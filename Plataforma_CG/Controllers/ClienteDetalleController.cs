@@ -235,6 +235,148 @@ namespace Plataforma_CG.Controllers
         }
 
         /// <summary>
+        /// Indicadores mensuales de compra para el mapa comercial.
+        /// La recurrencia usa los meses con factura sobre los meses de historia
+        /// disponibles desde la primera factura dentro de la ventana consultada.
+        /// GET /ClienteDetalle/Mapa?meses=12
+        /// </summary>
+        [HttpGet("ClienteDetalle/Mapa")]
+        public async Task<IActionResult> Mapa(
+            [FromQuery] int meses = 12,
+            CancellationToken ct = default)
+        {
+            if (meses <= 0 || meses > 60) meses = 12;
+
+            var hoy = DateTime.Today;
+            var desdeBase = hoy.AddMonths(-(meses - 1));
+            var desde = new DateTime(desdeBase.Year, desdeBase.Month, 1);
+            var connectionString = _configuration.GetConnectionString("DefaultConnection");
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                return StatusCode(500, new { ok = false, mensaje = "No se encontró la cadena de conexión 'DefaultConnection'." });
+            }
+
+            const string sql = @"
+                WITH VentasMensuales AS
+                (
+                    SELECT
+                        LTRIM(RTRIM(l.card_code)) AS cardCode,
+                        DATEFROMPARTS(YEAR(l.doc_date), MONTH(l.doc_date), 1) AS mes,
+                        CAST(SUM(l.Kilos) AS decimal(18, 2)) AS kilos,
+                        MAX(l.doc_date) AS ultimaCompra
+                    FROM dbo.sap_invoice_lines AS l WITH (NOLOCK)
+                    WHERE l.doc_date >= @desde
+                      AND l.card_code IS NOT NULL
+                      AND LTRIM(RTRIM(l.card_code)) <> ''
+                    GROUP BY LTRIM(RTRIM(l.card_code)), DATEFROMPARTS(YEAR(l.doc_date), MONTH(l.doc_date), 1)
+                ), MixCliente AS
+                (
+                    SELECT LTRIM(RTRIM(l.card_code)) AS cardCode, COUNT(DISTINCT l.sku) AS productosDistintos
+                    FROM dbo.sap_invoice_lines AS l WITH (NOLOCK)
+                    WHERE l.doc_date >= @desde
+                      AND l.card_code IS NOT NULL
+                      AND LTRIM(RTRIM(l.card_code)) <> ''
+                    GROUP BY LTRIM(RTRIM(l.card_code))
+                )
+                SELECT vm.cardCode, vm.mes, vm.kilos, vm.ultimaCompra, ISNULL(mc.productosDistintos, 0) AS productosDistintos
+                FROM VentasMensuales vm
+                LEFT JOIN MixCliente mc ON mc.cardCode = vm.cardCode
+                ORDER BY vm.cardCode, vm.mes;";
+
+            var ventas = new Dictionary<string, List<(DateTime Mes, decimal Kilos, DateTime? UltimaCompra, int Productos)>>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                await using var con = new SqlConnection(connectionString);
+                await con.OpenAsync(ct);
+                await using var cmd = new SqlCommand(sql, con);
+                cmd.Parameters.AddWithValue("@desde", desde);
+                await using var rd = await cmd.ExecuteReaderAsync(ct);
+
+                var iCard = rd.GetOrdinal("cardCode");
+                var iKilos = rd.GetOrdinal("kilos");
+                var iMes = rd.GetOrdinal("mes");
+                var iProductos = rd.GetOrdinal("productosDistintos");
+                var iUltima = rd.GetOrdinal("ultimaCompra");
+                while (await rd.ReadAsync(ct))
+                {
+                    var card = rd.IsDBNull(iCard) ? "" : rd.GetString(iCard).Trim();
+                    if (card.Length == 0) continue;
+                    if (!ventas.TryGetValue(card, out var mesesCliente))
+                    {
+                        mesesCliente = new List<(DateTime Mes, decimal Kilos, DateTime? UltimaCompra, int Productos)>();
+                        ventas[card] = mesesCliente;
+                    }
+                    mesesCliente.Add((
+                        rd.GetDateTime(iMes),
+                        rd.IsDBNull(iKilos) ? 0m : rd.GetDecimal(iKilos),
+                        rd.IsDBNull(iUltima) ? null : rd.GetDateTime(iUltima),
+                        rd.IsDBNull(iProductos) ? 0 : rd.GetInt32(iProductos)));
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error consultando indicadores para el mapa de clientes.");
+                return StatusCode(500, new { ok = false, mensaje = "No fue posible consultar las ventas para el mapa de clientes.", error = ex.GetBaseException().Message });
+            }
+
+            var clientes = await _context.ClienteSap.AsNoTracking()
+                .OrderBy(c => c.Nombrecliente)
+                .Select(c => new
+                {
+                    codigo = c.Cliente,
+                    nombre = c.Nombrecliente,
+                    clasificacion = c.U_MT_Clasificacion,
+                    canal = c.U_CANAL,
+                    vendedorId = c.VendedorId,
+                    vendedor = c.VendedorNombre,
+                    lista = c.PriceListName,
+                    listaId = c.PriceListNum,
+                    aplicaPresupuesto = c.AplicaPresupuesto
+                })
+                .ToListAsync(ct);
+
+            var puntos = clientes.Select(c =>
+            {
+                ventas.TryGetValue(c.codigo, out var ventasMensuales);
+                ventasMensuales ??= new List<(DateTime Mes, decimal Kilos, DateTime? UltimaCompra, int Productos)>();
+                var kilos = ventasMensuales.Sum(v => v.Kilos);
+                var mesesConCompra = ventasMensuales.Count;
+                var primerMes = ventasMensuales.Count > 0 ? ventasMensuales.Min(v => v.Mes) : (DateTime?)null;
+                var mesesHistoria = primerMes.HasValue
+                    ? Math.Max(1, ((hoy.Year - primerMes.Value.Year) * 12) + hoy.Month - primerMes.Value.Month + 1)
+                    : meses;
+                var potencial = mesesConCompra >= 3 ? kilos / mesesConCompra / 1000m : (decimal?)null;
+                DateTime? ultimaCompra = ventasMensuales
+                    .Where(v => v.UltimaCompra.HasValue)
+                    .Select(v => v.UltimaCompra)
+                    .Max();
+                return new
+                {
+                    c.codigo,
+                    c.nombre,
+                    c.clasificacion,
+                    c.canal,
+                    c.vendedorId,
+                    c.vendedor,
+                    c.lista,
+                    c.listaId,
+                    c.aplicaPresupuesto,
+                    kilosPeriodo = kilos,
+                    volumenMensual = kilos / meses / 1000m,
+                    vpm = mesesHistoria > 0 ? kilos / mesesHistoria / 1000m : 0m,
+                    potencial,
+                    mesesConCompra,
+                    mesesHistoria,
+                    recurrencia = (decimal)mesesConCompra / mesesHistoria,
+                    productosDistintos = ventasMensuales.Count > 0 ? ventasMensuales[0].Productos : 0,
+                    ultimaCompra
+                };
+            }).ToList();
+
+            return Json(new { ok = true, meses, desde, puntos });
+        }
+
+        /// <summary>
         /// Etiqueta local de los estatus de OrdenVenta. Mismos valores que
         /// OrdenesPorVendedor.cshtml; 7 se usa cuando se actualizan documentos.
         /// </summary>
