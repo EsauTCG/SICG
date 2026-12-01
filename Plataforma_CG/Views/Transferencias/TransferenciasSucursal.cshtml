@@ -44,9 +44,9 @@
 
 <style>
     /* =====================================================================
-           TRANSFERENCIAS · SIGO — hoja de estilos única
-           Sustituye transferencias-grid.css y transferencias-erp-consolidado-v2.css.
-           ===================================================================== */
+               TRANSFERENCIAS · SIGO — hoja de estilos única
+               Sustituye transferencias-grid.css y transferencias-erp-consolidado-v2.css.
+               ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -465,7 +465,7 @@
 
     .tr-grid {
         width: 100%;
-        min-width: 1050px;
+        min-width: 1170px;
         margin: 0;
         border-collapse: separate;
         border-spacing: 0;
@@ -542,7 +542,7 @@
             color: var(--es-muted);
         }
 
-            .tr-grid tbody tr.is-cancelada > td:nth-child(3), .tr-grid tbody tr.is-cancelada > td:nth-child(4) {
+            .tr-grid tbody tr.is-cancelada > td:nth-child(4), .tr-grid tbody tr.is-cancelada > td:nth-child(5) {
                 text-decoration: line-through;
             }
 
@@ -687,7 +687,7 @@
 
     .tr-datos {
         display: grid;
-        grid-template-columns: minmax(180px, 1.2fr) 280px minmax(160px, 1fr);
+        grid-template-columns: minmax(150px, 1fr) minmax(130px, .8fr) 280px minmax(150px, 1fr);
         gap: 10px;
         margin-bottom: 10px;
     }
@@ -1159,6 +1159,7 @@
                     <tr>
                         <th data-sort-col="cons" data-sort-type="text">Consecutivo<span class="sort-ind"></span></th>
                         <th data-sort-col="suc" data-sort-type="text">Sucursal<span class="sort-ind"></span></th>
+                        <th data-sort-col="planta" data-sort-type="text">Planta de surtido<span class="sort-ind"></span></th>
                         <th class="text-end" data-sort-col="cajas" data-sort-type="num">Total cajas<span class="sort-ind"></span></th>
                         <th class="text-end" data-sort-col="kg" data-sort-type="num">Total kg<span class="sort-ind"></span></th>
                         <th data-sort-col="sol" data-sort-type="text">Solicita<span class="sort-ind"></span></th>
@@ -1180,6 +1181,14 @@
                             <tr data-index="@idx" data-id="@(t?.Id)" data-estatus="@estGrupo" data-cajas="@(t?.TotalCajas ?? 0)" data-kg="@((t?.TotalKg ?? 0m).ToString(inv))" class="@(estVal == 0 ? "is-cancelada" : "")">
                                 <td><a href="#" class="ver-tr" data-id="@(t?.Id)" data-cons="@(t?.Consecutivo ?? "")">@(t?.Consecutivo ?? "")</a></td>
                                 <td>@(t?.SucursalNombre ?? "")</td>
+                                <td class="td-planta">
+                                    @{
+                                        var planta = (t?.PlantaSurtido ?? "").Trim();
+                                        var plantaNorm = planta.ToUpperInvariant();
+                                        var plantaClase = plantaNorm == "TIF" || plantaNorm == "TIF 776" ? "tr-est-5" : (plantaNorm == "PLANTA 1" || plantaNorm == "P1") ? "tr-est-4" : "";
+                                    }
+                                    <span class="badge-est @plantaClase">@(string.IsNullOrWhiteSpace(planta) ? "SIN ASIGNAR" : plantaNorm == "P1" ? "PLANTA 1" : plantaNorm)</span>
+                                </td>
                                 <td class="text-end" data-copy="@(t?.TotalCajas ?? 0)">@((t?.TotalCajas ?? 0).ToString("N0"))</td>
                                 <td class="text-end" data-copy="@((t?.TotalKg ?? 0m).ToString("0.##", inv))">@((t?.TotalKg ?? 0m).ToString("N2"))</td>
                                 <td>@(t?.UsuarioSolicita ?? "")</td>
@@ -1192,7 +1201,7 @@
                     }
                     else
                     {
-                        <tr class="t-msg"><td colspan="8">Sin transferencias con estos filtros.</td></tr>
+                        <tr class="t-msg"><td colspan="9">Sin transferencias con estos filtros.</td></tr>
                     }
                 </tbody>
             </table>
@@ -1218,6 +1227,7 @@
             <div class="modal-body">
                 <div class="tr-datos">
                     <div class="tr-dato"><div class="tr-label">Sucursal</div><div class="tr-value" id="trm-sucursal"></div></div>
+                    <div class="tr-dato"><div class="tr-label">Planta de surtido</div><div class="tr-fecha-row"><select id="trm-planta" class="form-control" disabled><option value="">Sin asignar</option><option value="P1">PLANTA 1</option><option value="TIF">TIF</option></select><button type="button" id="trm-planta-save" class="tr-btn tr-btn-sm tr-btn-primary" disabled title="Guardar planta"><i class="bi bi-check-lg"></i> Guardar</button></div><small id="trm-planta-help"></small></div>
                     <div class="tr-dato">
                         <div class="tr-label">Fecha de embarque</div>
                         <div class="tr-fecha-row">
@@ -1446,6 +1456,9 @@
             let cargandoId = null;
             async function cargarDetalleTr(id, consecutivo) {
                 cargandoId = id;
+                trIdActual = null;
+                $id('trm-planta').disabled = true;
+                $id('trm-planta-save').disabled = true;
                 const compTbody = $id('trm-comp-tbody');
                 compTbody.innerHTML = '<tr class="t-msg"><td colspan="12">Cargando…</td></tr>';
                 $id('trmKpis').innerHTML = '';
@@ -1462,6 +1475,11 @@
                     $id('trm-consecutivo').textContent = h.consecutivo || consecutivo || '';
                     $id('trm-id').textContent = trIdActual || '';
                     $id('trm-sucursal').textContent = h.sucursalNombre || h.sucursal || '';
+                    const planta = String(h.plantaSurtido || '').trim().toUpperCase();
+                    $id('trm-planta').value = planta === 'PLANTA 1' || planta === 'P1' ? 'P1' : planta === 'TIF' || planta === 'TIF 776' ? 'TIF' : '';
+                    $id('trm-planta').disabled = !h.puedeCambiarPlanta;
+                    $id('trm-planta-save').disabled = !h.puedeCambiarPlanta;
+                    $id('trm-planta-help').textContent = h.puedeCambiarPlanta ? 'Selecciona la planta y guarda.' : 'Cambio bloqueado por permisos, surtido, transporte o estatus.';
                     $id('trm-usuario').textContent = h.usuarioSolicita || '';
                     const est = $id('trm-estatus');
                     est.textContent = estatusTextoTr(h.estatus);
@@ -1519,19 +1537,19 @@
                         const clsEstado = estado === 'COMPLETO' ? 'estado-completo' : estado === 'INCOMPLETO' ? 'estado-incompleto' : estado === 'NO SURTIDO' ? 'estado-no-surtido' : 'estado-sin-confirmar';
                         const nd = (v, d) => `data-copy="${Math.round(v * 1000) / 1000}"`;
                         return `<tr>
-                                    <td>${i + 1}</td>
-                                    <td>${esc(r.sku)}</td>
-                                    <td>${esc(soloNombreProducto(r.productoNombre, r.productoCodigo))}</td>
-                                    <td class="text-end" ${nd(r.kgPedido)}>${fmtNum(r.kgPedido, 2)}</td>
-                                    <td class="text-end" ${nd(r.cajasPedido)}>${fmtNum(r.cajasPedido, 0)}</td>
-                                    <td class="text-end col-conf" ${nd(r.kgConfirmadas)}>${fmtNum(r.kgConfirmadas, 2)}</td>
-                                    <td class="text-end col-conf" ${nd(r.cajasConfirmadas)}>${fmtNum(r.cajasConfirmadas, 0)}</td>
-                                    <td class="text-end" ${nd(r.kgSurtido)}>${fmtNum(r.kgSurtido, 2)}</td>
-                                    <td class="text-end" ${nd(r.cajasSurtidas)}>${fmtNum(r.cajasSurtidas, 0)}</td>
-                                    <td class="text-end ${difClass(difKg)}" ${nd(difKg)}>${fmtNum(difKg, 2)}</td>
-                                    <td class="text-end ${difClass(difCaj)}" ${nd(difCaj)}>${fmtNum(difCaj, 0)}</td>
-                                    <td class="${clsEstado}"><span class="estado-pill">${estado}</span></td>
-                                </tr>`;
+                                            <td>${i + 1}</td>
+                                            <td>${esc(r.sku)}</td>
+                                            <td>${esc(soloNombreProducto(r.productoNombre, r.productoCodigo))}</td>
+                                            <td class="text-end" ${nd(r.kgPedido)}>${fmtNum(r.kgPedido, 2)}</td>
+                                            <td class="text-end" ${nd(r.cajasPedido)}>${fmtNum(r.cajasPedido, 0)}</td>
+                                            <td class="text-end col-conf" ${nd(r.kgConfirmadas)}>${fmtNum(r.kgConfirmadas, 2)}</td>
+                                            <td class="text-end col-conf" ${nd(r.cajasConfirmadas)}>${fmtNum(r.cajasConfirmadas, 0)}</td>
+                                            <td class="text-end" ${nd(r.kgSurtido)}>${fmtNum(r.kgSurtido, 2)}</td>
+                                            <td class="text-end" ${nd(r.cajasSurtidas)}>${fmtNum(r.cajasSurtidas, 0)}</td>
+                                            <td class="text-end ${difClass(difKg)}" ${nd(difKg)}>${fmtNum(difKg, 2)}</td>
+                                            <td class="text-end ${difClass(difCaj)}" ${nd(difCaj)}>${fmtNum(difCaj, 0)}</td>
+                                            <td class="${clsEstado}"><span class="estado-pill">${estado}</span></td>
+                                        </tr>`;
                     }).join('') : '<tr class="t-msg"><td colspan="12">Sin artículos.</td></tr>';
 
                     $id('trm-tot-kg-ped').textContent = fmtNum(t.kgPed, 2);
@@ -1547,10 +1565,10 @@
                     const pct = t.cajConf > 0 ? t.cajSur * 100 / t.cajConf : (t.kgConf > 0 ? t.kgSur * 100 / t.kgConf : null);
                     const nivel = pct == null ? '' : pct >= 100 ? 'ok' : pct >= 97 ? 'warn' : 'bad';
                     $id('trmKpis').innerHTML = `
-                                <div class="tr-kpi ${nivel}"><div class="t">Cumplimiento</div><div class="v">${pct == null ? '—' : fmtNum(pct, 1) + '%'}</div><div class="s">Surtido ÷ confirmado</div></div>
-                                <div class="tr-kpi ok"><div class="t">SKU completos</div><div class="v">${conteo.COMPLETO}</div><div class="s">de ${rows.length}</div></div>
-                                <div class="tr-kpi ${conteo.INCOMPLETO ? 'warn' : ''}"><div class="t">SKU incompletos</div><div class="v">${conteo.INCOMPLETO}</div><div class="s">Surtido parcial</div></div>
-                                <div class="tr-kpi ${conteo['NO SURTIDO'] ? 'bad' : ''}"><div class="t">SKU sin surtir</div><div class="v">${conteo['NO SURTIDO']}</div><div class="s">${conteo.otro ? conteo.otro + ' sin confirmar' : 'Confirmados sin surtido'}</div></div>`;
+                                        <div class="tr-kpi ${nivel}"><div class="t">Cumplimiento</div><div class="v">${pct == null ? '—' : fmtNum(pct, 1) + '%'}</div><div class="s">Surtido ÷ confirmado</div></div>
+                                        <div class="tr-kpi ok"><div class="t">SKU completos</div><div class="v">${conteo.COMPLETO}</div><div class="s">de ${rows.length}</div></div>
+                                        <div class="tr-kpi ${conteo.INCOMPLETO ? 'warn' : ''}"><div class="t">SKU incompletos</div><div class="v">${conteo.INCOMPLETO}</div><div class="s">Surtido parcial</div></div>
+                                        <div class="tr-kpi ${conteo['NO SURTIDO'] ? 'bad' : ''}"><div class="t">SKU sin surtir</div><div class="v">${conteo['NO SURTIDO']}</div><div class="s">${conteo.otro ? conteo.otro + ' sin confirmar' : 'Confirmados sin surtido'}</div></div>`;
 
                     modal().show(); // CORRECCIÓN: se reutiliza el modal (antes se creaba uno nuevo cada vez)
                 } catch (e) {
@@ -1559,6 +1577,28 @@
                     modal().show();
                 }
             }
+
+            $id('trm-planta-save').addEventListener('click', async () => {
+                const id = trIdActual, planta = $id('trm-planta').value;
+                if (!id || !['P1', 'TIF'].includes(planta)) return;
+                if (!confirm('¿Cambiar planta de surtido a ' + (planta === 'P1' ? 'PLANTA 1' : 'TIF') + '?')) return;
+                const btn = $id('trm-planta-save');
+                btn.disabled = true;
+                $id('trm-planta').disabled = true;
+                try {
+                    const res = await fetch('@Url.Action("ActualizarPlantaSurtido", "Transferencias")', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': getAntiForgeryToken() },
+                        body: JSON.stringify({ transferenciaId: Number(id), plantaSurtido: planta })
+                    });
+                    const { data } = await leerJson(res);
+                    if (!res.ok || !data?.ok) { showMsg('danger', data?.msg || 'No se pudo cambiar la planta.'); return; }
+                    const cell = filaDe(id)?.querySelector('.td-planta .badge-est');
+                    if (cell) { cell.textContent = planta === 'P1' ? 'PLANTA 1' : 'TIF'; cell.className = 'badge-est ' + (planta === 'P1' ? 'tr-est-4' : 'tr-est-5'); }
+                    showMsg('success', 'Planta de surtido actualizada.');
+                } catch (e) { showMsg('danger', 'Error de comunicación. Consulta nuevamente la transferencia.'); }
+                finally { if (trIdActual === id) await cargarDetalleTr(id, $id('trm-consecutivo').textContent); }
+            });
 
             $id('tr-tbody').addEventListener('click', ev => {
                 const a = ev.target.closest('a.ver-tr');

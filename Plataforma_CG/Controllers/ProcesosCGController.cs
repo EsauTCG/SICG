@@ -379,9 +379,83 @@ ORDER BY
         public async Task<IActionResult> EntregaJson(string referencia, string source = "P1")
         {
             var json = await _data.BuildJsonAsync(referencia, source);
-            return Content(json ?? "{}", "application/json");
+            json = NormalizarCantidadesEntregaDosDecimales(json);
+            return Content(json, "application/json");
         }
 
+
+
+        // =======================================================
+        // ENTREGA SAP: NORMALIZAR SOLO EL JSON A 2 DECIMALES
+        // No actualiza registros SQL ni altera los demás procesos.
+        // La cantidad de la línea se recalcula como suma de lotes
+        // redondeados, para evitar diferencias de 0.01 en SAP.
+        // =======================================================
+        private static string NormalizarCantidadesEntregaDosDecimales(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+                throw new InvalidOperationException("SAP: JSON de entrega vacío.");
+
+            var root = JsonNode.Parse(json) as JsonObject
+                ?? throw new InvalidOperationException("SAP: JSON de entrega inválido.");
+            var lines = root["DocumentLines"] as JsonArray
+                ?? throw new InvalidOperationException("SAP: JSON sin DocumentLines.");
+
+            foreach (var lineNode in lines)
+            {
+                if (lineNode is not JsonObject line)
+                    throw new InvalidOperationException("SAP: línea inválida.");
+
+                var item = line["ItemCode"]?.GetValue<string>() ?? "SIN SKU";
+                var cantidadOriginal = line["Quantity"]?.GetValue<decimal>()
+                    ?? throw new InvalidOperationException($"SAP: falta Quantity en {item}.");
+
+                if (cantidadOriginal <= 0m)
+                    throw new InvalidOperationException($"SAP: Quantity no positiva en {item}.");
+
+                if (line["BatchNumbers"] is JsonArray lotes)
+                {
+                    if (lotes.Count == 0)
+                        throw new InvalidOperationException($"SAP: {item} tiene BatchNumbers vacío.");
+
+                    decimal sumaOriginal = 0m;
+                    decimal sumaRedondeada = 0m;
+                    foreach (var loteNode in lotes)
+                    {
+                        if (loteNode is not JsonObject lote)
+                            throw new InvalidOperationException($"SAP: lote inválido en {item}.");
+
+                        var kg = lote["Quantity"]?.GetValue<decimal>()
+                            ?? throw new InvalidOperationException($"SAP: lote sin Quantity en {item}.");
+                        if (kg <= 0m)
+                            throw new InvalidOperationException($"SAP: lote con cantidad no positiva en {item}.");
+
+                        var kgDosDecimales = decimal.Round(kg, 2, MidpointRounding.AwayFromZero);
+                        if (kgDosDecimales <= 0m)
+                            throw new InvalidOperationException($"SAP: lote de {item} queda en cero al redondear.");
+
+                        sumaOriginal += kg;
+                        sumaRedondeada += kgDosDecimales;
+                        lote["Quantity"] = kgDosDecimales;
+                    }
+
+                    // Un desajuste preexistente NO debe ocultarse mediante redondeos.
+                    if (cantidadOriginal != sumaOriginal)
+                        throw new InvalidOperationException(
+                            $"SAP: {item} no concilia antes del redondeo. " +
+                            $"Línea={cantidadOriginal}, lotes={sumaOriginal}.");
+
+                    line["Quantity"] = sumaRedondeada;
+                }
+                else
+                {
+                    line["Quantity"] = decimal.Round(
+                        cantidadOriginal, 2, MidpointRounding.AwayFromZero);
+                }
+            }
+
+            return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        }
 
         [HttpPost("EnviarEntrega")]
         [RevisarPermiso("ENTREGAS_SAP", "ESCRIBIR")]
@@ -392,6 +466,7 @@ ORDER BY
             try
             {
                 var json = await _data.BuildJsonAsync(referencia, source);
+                json = NormalizarCantidadesEntregaDosDecimales(json);
 
                 string? uDocMeat = null;
                 string? numAtCard = null;
@@ -525,7 +600,8 @@ ORDER BY
                         continue;
                     }
 
-                    // Validación previa: no cambiar automáticamente cantidades comerciales.
+                    // Cantidades SAP a dos decimales, conciliadas por lote.
+                    json = NormalizarCantidadesEntregaDosDecimales(json);
                     ValidarCantidadesEntregaSap(json);
                     var r = await _sap.PostJsonAsync(sapEndpoint, json);
 
@@ -4622,8 +4698,8 @@ SELECT
                     {
                         ok = false,
                         msg =
-                            $"Los {kgTotal:N3} KG faltantes superan " +
-                            $"el máximo permitido de {maxKg:N3} KG."
+                            $"Los {kgTotal} KG faltantes superan " +
+                            $"el máximo permitido de {maxKg} KG."
                     });
                 }
 
@@ -4890,8 +4966,8 @@ SELECT
                         ok = false,
                         fase = faseActual,
                         msg =
-                            $"El faltante de {kgAutocompletados:N3} KG supera " +
-                            $"el máximo permitido de {maxKg:N3} KG."
+                            $"El faltante de {kgAutocompletados} KG supera " +
+                            $"el máximo permitido de {maxKg} KG."
                     });
                 }
 
@@ -9728,7 +9804,7 @@ OPTION (RECOMPILE);";
     <div class=""summary"">
         <strong>Total solicitudes:</strong> {totalSolicitudes}<br>
         <strong>Total cajas:</strong> {totalCajas:N0}<br>
-        <strong>Total kg:</strong> {totalKg:N3}
+        <strong>Total kg:</strong> {totalKg}
     </div>");
 
             if (!string.IsNullOrWhiteSpace(comentarios))
@@ -9775,7 +9851,7 @@ OPTION (RECOMPILE);";
                 <td>{H(r.FechaProduccionTxt)}</td>
                 <td>{H(r.FechaCaducidadTxt)}</td>
                 <td class=""right"">{r.Cuenta_De_Etiqueta:N0}</td>
-                <td class=""right"">{r.Suma_De_Kg:N3}</td>
+                <td class=""right"">{r.Suma_De_Kg}</td>
             </tr>");
             }
 
@@ -13265,7 +13341,7 @@ OPTION (RECOMPILE);";
     <div class=""summary"">
         <strong>Total solicitudes:</strong> {totalSolicitudes}<br>
         <strong>Total cajas:</strong> {totalCajas:N0}<br>
-        <strong>Total kg:</strong> {totalKg:N3}
+        <strong>Total kg:</strong> {totalKg}
     </div>");
 
             if (!string.IsNullOrWhiteSpace(comentarios))
@@ -13312,7 +13388,7 @@ OPTION (RECOMPILE);";
                 <td>{H(r.FechaProduccionTxt)}</td>
                 <td>{H(r.FechaCaducidadTxt)}</td>
                 <td class=""right"">{r.CuentaDeEtiqueta:N0}</td>
-                <td class=""right"">{r.SumaDeKg:N3}</td>
+                <td class=""right"">{r.SumaDeKg}</td>
             </tr>");
             }
 
@@ -17110,7 +17186,7 @@ OPTION (RECOMPILE);";
 
                 ws.Column(1).Style.DateFormat.Format = "dd/MM/yyyy HH:mm:ss";
                 ws.Column(7).Style.DateFormat.Format = "dd/MM/yyyy HH:mm:ss";
-                ws.Columns(18, 19).Style.NumberFormat.Format = "#,##0.000";
+                ws.Columns(18, 19).Style.NumberFormat.Format = "General";
 
                 ws.Columns(1, 19).AdjustToContents();
 
@@ -18234,7 +18310,7 @@ WHERE ISNULL(Activo,1)=1;",
                             {
                                 cumplimiento = "ROJO";
                                 cumplimientoTexto =
-                                    $"ENTRADA_KG_INSUFICIENTE: entrada={kgEntrada:N3} kg; mínimo configurado={reglasGrid.PesoMinimoEntrada:N3} kg.";
+                                    $"ENTRADA_KG_INSUFICIENTE: entrada={kgEntrada} kg; mínimo configurado={reglasGrid.PesoMinimoEntrada} kg.";
                             }
                             else if (
                                 reglasGrid != null &&
@@ -18244,7 +18320,7 @@ WHERE ISNULL(Activo,1)=1;",
                             {
                                 cumplimiento = "ROJO";
                                 cumplimientoTexto =
-                                    $"SALIDA_PESO_INVALIDO: salida={kgSalida:N3} kg; mínimo configurado={reglasGrid.PesoMinimoSalida:N3} kg.";
+                                    $"SALIDA_PESO_INVALIDO: salida={kgSalida} kg; mínimo configurado={reglasGrid.PesoMinimoSalida} kg.";
                             }
                             else if (
                                 config.RequiereEntradasLogistica &&
@@ -20488,7 +20564,7 @@ WHERE
                 return (
                     true,
                     "ENTRADA_KG_INSUFICIENTE",
-                    $"El lote tiene {kgEntrada:N3} kg de entrada y {kgSalida:N3} kg de salida. " +
+                    $"El lote tiene {kgEntrada} kg de entrada y {kgSalida} kg de salida. " +
                     "La entrada es cero o practicamente cero. No esta permitido cerrar el lote; " +
                     "deben revisarse los movimientos."
                 );
@@ -20505,7 +20581,7 @@ WHERE
                     return (
                         true,
                         "SALIDA_DESPROPORCIONADA",
-                        $"El lote tiene {kgEntrada:N3} kg de entrada y {kgSalida:N3} kg de salida. " +
+                        $"El lote tiene {kgEntrada} kg de entrada y {kgSalida} kg de salida. " +
                         $"La salida representa {relacionSalidaEntrada:N2} veces la entrada. " +
                         "La relacion es operativamente inconsistente. No esta permitido cerrar " +
                         "el lote hasta revisar los movimientos."
@@ -20545,8 +20621,8 @@ WHERE
             sb.Append($"<tr><td><b>Lote</b></td><td>{enc.Encode(d.LoteNombre)} ({d.LoteId})</td></tr>");
             sb.Append($"<tr><td><b>Solicita</b></td><td>{enc.Encode(usuario)}</td></tr>");
             sb.Append($"<tr><td><b>Motivo</b></td><td>{enc.Encode(motivo ?? "")}</td></tr>");
-            sb.Append($"<tr><td><b>Entradas</b></td><td>{d.Entradas:N0} / {d.KgEntrada:N3} kg</td></tr>");
-            sb.Append($"<tr><td><b>Salidas</b></td><td>{d.Salidas:N0} / {d.KgSalida:N3} kg</td></tr>");
+            sb.Append($"<tr><td><b>Entradas</b></td><td>{d.Entradas:N0} / {d.KgEntrada} kg</td></tr>");
+            sb.Append($"<tr><td><b>Salidas</b></td><td>{d.Salidas:N0} / {d.KgSalida} kg</td></tr>");
             sb.Append($"<tr><td><b>Variación</b></td><td>{d.VariacionPct:N2}%</td></tr>");
             sb.Append($"<tr><td><b>Aprobaciones requeridas</b></td><td>{d.AprobacionesRequeridas}</td></tr>");
             sb.Append("</table><h3>Anomalías que requieren revisión</h3><ul>");

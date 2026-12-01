@@ -85,6 +85,50 @@ namespace Plataforma_CG.Controllers
 
 
 
+        // Series de captura: solo sucursales asignadas al usuario autenticado.
+        // Sin asignaciones, no se muestran sucursales ni se permite guardar.
+        private async Task<List<SelectListItem>> CargarSeriesCapturaTransferenciaAsync(
+            CancellationToken ct = default)
+        {
+            ViewBag.SucursalesSinPresupuesto = Array.Empty<string>();
+            if (User?.Identity?.IsAuthenticated != true ||
+                string.IsNullOrWhiteSpace(User.Identity.Name))
+                return new List<SelectListItem>();
+
+            var asignadas = await ObtenerSeriesTransferenciasUsuarioActualAsync(ct);
+            var permitidas = asignadas
+                .Select(x => (x.Sucursal ?? "").Trim().ToUpperInvariant())
+                .Where(x => x.Length > 0 && x != "MATRIZ" && x != "LAGOS")
+                .Distinct()
+                .ToList();
+
+            if (permitidas.Count == 0)
+                return new List<SelectListItem>();
+
+            var filas = await _context.Series.AsNoTracking()
+                .Where(x => x.Sucursal != null &&
+                            permitidas.Contains(x.Sucursal.Trim().ToUpper()))
+                .Select(x => new { x.Sucursal, x.SerieId })
+                .ToListAsync(ct);
+
+            // Mantener el valor Sucursal que consumen los endpoints existentes.
+            // No confundir Series.Id (PK de permisos) con Series.SerieId.
+            var sucursales = filas
+                .Where(x => !string.IsNullOrWhiteSpace(x.Sucursal))
+                .GroupBy(x => x.Sucursal.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Select(x => x.SerieId).Distinct().Count() == 1)
+                .OrderBy(g => g.Key)
+                .ToList();
+
+            ViewBag.SucursalesSinPresupuesto = sucursales
+                .Where(g => g.First().SerieId == 0 || g.First().SerieId == 1)
+                .Select(g => g.Key.Trim().ToUpperInvariant()).ToArray();
+
+            return sucursales
+                .Select(g => new SelectListItem { Value = g.Key, Text = g.Key })
+                .ToList();
+        }
+
         // GET: /Transferencias/TransferenciasCedis
         // GET: /Transferencias/TransferenciasCedis
         [HttpGet]
@@ -102,15 +146,7 @@ namespace Plataforma_CG.Controllers
                 Consecutivo = consecutivo,
                 Sucursal = "",
                 FechaSolicitud = DateTime.Today,
-                SeriesDisponibles = await _context.Series
-                    .Where(s => s.Sucursal != "Matriz" && s.Sucursal != "Lagos") // 🔹 Filtro agregado
-                    .OrderBy(s => s.Sucursal)
-                    .Select(s => new SelectListItem
-                    {
-                        Value = s.Sucursal,
-                        Text = s.Sucursal
-                    })
-                    .ToListAsync(),
+                SeriesDisponibles = await CargarSeriesCapturaTransferenciaAsync(HttpContext.RequestAborted),
                 Productos = new List<SolicitudTransferenciaProductoVM> { new() }
             };
 
@@ -124,10 +160,7 @@ namespace Plataforma_CG.Controllers
         {
             var vm = new SolicitudTransferenciaViewModel
             {
-                SeriesDisponibles = await _context.Series
-                    .OrderBy(s => s.NombreSerie)
-                    .Select(s => new SelectListItem { Value = s.NombreSerie, Text = s.NombreSerie })
-                    .ToListAsync(),
+                SeriesDisponibles = await CargarSeriesCapturaTransferenciaAsync(HttpContext.RequestAborted),
                 Productos = new List<SolicitudTransferenciaProductoVM> { new() }
             };
             return View("NuevaSolicitudTransferencia", vm);
@@ -1582,8 +1615,31 @@ ORDER BY
             // ============================
             // Validaciones mínimas
             // ============================
+            var seriesPermitidas = await CargarSeriesCapturaTransferenciaAsync(
+                HttpContext.RequestAborted);
+
+            // La lista enviada por el navegador no es una fuente de permisos.
+            model.SeriesDisponibles = seriesPermitidas;
+            ModelState.Remove(nameof(model.SeriesDisponibles));
+
             if (string.IsNullOrWhiteSpace(model.Sucursal))
                 ModelState.AddModelError(nameof(model.Sucursal), "Selecciona una sucursal.");
+            else
+            {
+                var autorizada = seriesPermitidas.FirstOrDefault(x =>
+                    string.Equals(x.Value, model.Sucursal.Trim(),
+                        StringComparison.OrdinalIgnoreCase));
+
+                if (autorizada == null)
+                    ModelState.AddModelError(nameof(model.Sucursal),
+                        "No tienes permiso para solicitar transferencias a esta sucursal.");
+                else
+                    model.Sucursal = autorizada.Value;
+            }
+
+            if (seriesPermitidas.Count == 0)
+                ModelState.AddModelError(nameof(model.Sucursal),
+                    "No tienes series asignadas para solicitar transferencias.");
 
             bool tieneAlMenosUnaLineaValida = false;
 
@@ -1641,11 +1697,7 @@ ORDER BY
                     });
                 }
 
-                model.SeriesDisponibles = await _context.Series
-                    .Where(s => s.Sucursal != "Matriz" && s.Sucursal != "Lagos")
-                    .OrderBy(s => s.Sucursal)
-                    .Select(s => new SelectListItem { Value = s.Sucursal, Text = s.Sucursal })
-                    .ToListAsync();
+                model.SeriesDisponibles = await CargarSeriesCapturaTransferenciaAsync(HttpContext.RequestAborted);
 
                 TempData["Error"] = "Revisa la captura de la solicitud.";
                 return View("~/Views/Transferencias/TransferenciasCedis.cshtml", model);
@@ -1665,15 +1717,17 @@ ORDER BY
 
             var serieSucursal = await _context.Series
               .AsNoTracking()
-              .Where(s => s.Sucursal != null && s.Sucursal.ToUpper() == sucursalUp)
-              .Select(s => new { s.Canal })
+              .Where(s => s.Sucursal != null && s.Sucursal.Trim().ToUpper() == sucursalUp)
+              .Select(s => new { s.Canal, s.SerieId })
               .FirstOrDefaultAsync(HttpContext.RequestAborted);
 
             string canalSucursalUp = (serieSucursal?.Canal ?? "").Trim().ToUpperInvariant();
             bool esCanalCedis = canalSucursalUp.StartsWith("CEDIS");
 
             // Transferencias: normalmente solo validas en modo CEDIS (porque el SQL requiere CanalParam)
-            bool aplicarValidacionPresupuesto = esCanalCedis;
+            bool sinPresupuesto = serieSucursal != null &&
+                (serieSucursal.SerieId == 0 || serieSucursal.SerieId == 1);
+            bool aplicarValidacionPresupuesto = !sinPresupuesto && esCanalCedis;
 
             // En transferencias no hay vendedorId (tu SQL en modo CEDIS lo ignora)
             int? vendedorId = null;
@@ -1759,11 +1813,7 @@ ORDER BY
                     return BadRequest(new { ok = false, message = "No hay líneas válidas para guardar." });
 
                 ModelState.AddModelError("", "No hay líneas válidas para guardar.");
-                model.SeriesDisponibles = await _context.Series
-                    .Where(s => s.Sucursal != "Matriz" && s.Sucursal != "Lagos")
-                    .OrderBy(s => s.Sucursal)
-                    .Select(s => new SelectListItem { Value = s.Sucursal, Text = s.Sucursal })
-                    .ToListAsync();
+                model.SeriesDisponibles = await CargarSeriesCapturaTransferenciaAsync(HttpContext.RequestAborted);
                 return View("~/Views/Transferencias/TransferenciasCedis.cshtml", model);
             }
 
@@ -2253,11 +2303,7 @@ WHERE
             }
 
             // Si llega aquí es porque algo tronó y devolvemos la vista con el modelo
-            model.SeriesDisponibles = await _context.Series
-                .Where(s => s.Sucursal != "Matriz" && s.Sucursal != "Lagos")
-                .OrderBy(s => s.Sucursal)
-                .Select(s => new SelectListItem { Value = s.Sucursal, Text = s.Sucursal })
-                .ToListAsync();
+            model.SeriesDisponibles = await CargarSeriesCapturaTransferenciaAsync(HttpContext.RequestAborted);
 
             return View("~/Views/Transferencias/TransferenciasCedis.cshtml", model);
         }
@@ -2326,6 +2372,21 @@ WHERE
             {
                 return BadRequest("Sucursal y SKU son requeridos.");
             }
+
+            var permitidas = await CargarSeriesCapturaTransferenciaAsync(ct);
+            if (!permitidas.Any(x => string.Equals(x.Value, sucursal.Trim(),
+                    StringComparison.OrdinalIgnoreCase)))
+                return StatusCode(403, new { message = "Sucursal no autorizada." });
+
+            var excepciones = ViewBag.SucursalesSinPresupuesto as string[] ?? Array.Empty<string>();
+            if (excepciones.Contains(sucursal.Trim().ToUpperInvariant()))
+                return Json(new
+                {
+                    presupuesto = 0m,
+                    disponible = 0m,
+                    factorCaja = 0m,
+                    aplicaPresupuesto = false
+                });
 
             const string sql = @"
         SET NOCOUNT ON;
@@ -3245,6 +3306,8 @@ WHERE
           FechaCreacion = t.FechaCreacion,
           SucursalCodigo = t.Sucursal,
           SucursalNombre = t.Sucursal,
+          // NUEVO: PLANTA DE SURTIDO
+          PlantaSurtido = t.PlantaSurtido,
           Observacion = t.Observacion ?? "",
 
           TotalCajas = t.Detalles.Sum(d => d.Cajas),
@@ -3459,12 +3522,23 @@ WHERE
             }
 
 
+
+
+
+
+
+
+
+
+
+
+
             // ============================================================
             //  SI NO ES EXPORT, RENDERIZAMOS LA VISTA NORMAL
             // ============================================================
             var querySucursales = _context.Series
-     .AsNoTracking()
-     .Where(s => s.Sucursal != null && s.Sucursal.Trim() != "");
+         .AsNoTracking()
+         .Where(s => s.Sucursal != null && s.Sucursal.Trim() != "");
 
             if (!permisoSeriesTransferencias.IgnoraFiltroSerieTransferencias && sucursalesPermitidasUsuario.Any())
             {
@@ -3492,6 +3566,58 @@ WHERE
         }
 
 
+        private async Task<bool> PuedeCambiarPlantaSurtidoAsync(int id, string? sucursal, CancellationToken ct)
+        {
+            if (User.Identity?.IsAuthenticated != true) return false;
+            var permiso = await ObtenerPermisoSucursalesTransferenciasAsync(ct);
+            if (!permiso.IgnoraFiltroSerieTransferencias &&
+                !permiso.Sucursales.Contains((sucursal ?? "").Trim().ToUpperInvariant())) return false;
+
+            var cn = _context.Database.GetDbConnection();
+            if (cn.State != ConnectionState.Open) await cn.OpenAsync(ct);
+            return await cn.ExecuteScalarAsync<int>(new CommandDefinition(@"
+SELECT COUNT(*) FROM dbo.Transferencias t
+WHERE t.Id = @id AND t.Estatus IN (1,2,3)
+AND (SELECT COUNT(*) FROM dbo.Series s WHERE UPPER(LTRIM(RTRIM(s.Sucursal))) = UPPER(LTRIM(RTRIM(t.Sucursal)))) = 1
+AND NOT EXISTS (SELECT 1 FROM dbo.TransferenciaScanEtiqueta d WHERE d.TransferenciaId = t.Id)
+AND NOT EXISTS (SELECT 1 FROM dbo.TransferenciaSyncJob j WHERE j.TransferenciaId = t.Id)
+AND NOT EXISTS (SELECT 1 FROM dbo.TransferenciaSurtido d WHERE d.TransferenciaId = t.Id AND (ISNULL(d.KgSurtido,0) <> 0 OR ISNULL(d.CajasSurtidas,0) <> 0))
+AND NOT EXISTS (SELECT 1 FROM dbo.LogisticaFolioDocumento d WHERE d.DocumentoId = t.Id AND d.TipoDocumento = 'TRANSFERENCIA' AND d.Activo = 1)
+AND NOT EXISTS (SELECT 1 FROM dbo.Series s WHERE UPPER(LTRIM(RTRIM(s.Sucursal))) = UPPER(LTRIM(RTRIM(t.Sucursal))) AND s.SerieId IN (0,1));",
+                new { id }, transaction: _context.Database.CurrentTransaction?.GetDbTransaction(), cancellationToken: ct)) == 1;
+        }
+
+        public sealed class CambiarPlantaSurtidoReq
+        {
+            public int TransferenciaId { get; set; }
+            public string? PlantaSurtido { get; set; }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ActualizarPlantaSurtido([FromBody] CambiarPlantaSurtidoReq req, CancellationToken ct)
+        {
+            if (req == null || req.TransferenciaId <= 0)
+                return BadRequest(new { ok = false, msg = "Solicitud invalida." });
+            var planta = (req.PlantaSurtido ?? "").Trim().ToUpperInvariant();
+            if (planta != "P1" && planta != "TIF")
+                return BadRequest(new { ok = false, msg = "Selecciona PLANTA 1 o TIF." });
+            await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            var cn = _context.Database.GetDbConnection();
+            var tr = await cn.QuerySingleOrDefaultAsync<Transferencia>(new CommandDefinition(@"
+SELECT Id, Sucursal, Estatus, PlantaSurtido FROM dbo.Transferencias WITH (UPDLOCK,HOLDLOCK) WHERE Id = @id;",
+                new { id = req.TransferenciaId }, transaction: tx.GetDbTransaction(), cancellationToken: ct));
+            if (tr == null) return NotFound(new { ok = false, msg = "Transferencia no encontrada." });
+            if (!await PuedeCambiarPlantaSurtidoAsync(tr.Id, tr.Sucursal, ct))
+                return Conflict(new { ok = false, msg = "Cambio bloqueado: revisa permisos, estatus, etiquetas, Job, transporte o direccion entre plantas." });
+            var filas = await cn.ExecuteAsync(new CommandDefinition(@"
+UPDATE dbo.Transferencias SET PlantaSurtido = @planta WHERE Id = @id;",
+                new { planta, id = tr.Id }, transaction: tx.GetDbTransaction(), cancellationToken: ct));
+            if (filas != 1) return Conflict(new { ok = false, msg = "No se actualizo la transferencia." });
+            await tx.CommitAsync(ct);
+            return Ok(new { ok = true, plantaSurtido = planta });
+        }
+
         // GET: /Transferencias/DetalleApi?id=22
         [HttpGet]
         public async Task<IActionResult> DetalleApi(int id)
@@ -3504,8 +3630,12 @@ WHERE
             if (t == null)
                 return NotFound();
 
+            var puedeCambiarPlanta = await PuedeCambiarPlantaSurtidoAsync(t.Id, t.Sucursal, HttpContext.RequestAborted);
+
             var header = new
             {
+                plantaSurtido = t.PlantaSurtido,
+                puedeCambiarPlanta,
                 id = t.Id,
                 consecutivo = t.Consecutivo ?? "",
                 sucursal = t.Sucursal ?? "",
@@ -3901,6 +4031,7 @@ WHERE
                     SucursalCodigo = t.Sucursal,
                     SucursalNombre = t.Sucursal,
                     Observacion = t.Observacion ?? "",
+                    PlantaSurtido = t.PlantaSurtido,
                     Estatus = t.Estatus,
                     UsuarioSolicita = t.UsuarioSolicita
                 })
@@ -5296,6 +5427,7 @@ WHEN NOT MATCHED THEN
                     mes = t.FechaSolicitud.HasValue ? t.FechaSolicitud.Value.Month : (int?)null,
                     anio = t.FechaSolicitud.HasValue ? t.FechaSolicitud.Value.Year : (int?)null,
                     observacion = t.Observacion,
+                    plantaSurtido = t.PlantaSurtido,
                     estatus = t.Estatus,
                     usuarioSolicita = t.UsuarioSolicita,
                     fechaCreacion = t.FechaCreacion.ToString("yyyy-MM-dd HH:mm:ss")
@@ -5325,6 +5457,7 @@ WHEN NOT MATCHED THEN
                         ? t.FechaSolicitud.Value.ToString("yyyy-MM-dd")
                         : "",
                     observacion = t.Observacion,
+                    plantaSurtido = t.PlantaSurtido,
                     estatus = t.Estatus,
                     usuarioSolicita = t.UsuarioSolicita,
                     fechaCreacion = t.FechaCreacion.ToString("yyyy-MM-dd HH:mm:ss"),
@@ -5375,6 +5508,10 @@ WHEN NOT MATCHED THEN
                 trace.Add($"REQ null? {req is null}");
                 if (req == null) return BadRequest(new { ok = false, trace, msg = "req null" });
 
+                var planta = (req.PlantaSurtido ?? "").Trim().ToUpperInvariant();
+                if (planta != "P1" && planta != "TIF")
+                    return BadRequest(new { ok = false, msg = "Selecciona PLANTA 1 o TIF." });
+
                 trace.Add($"REQ.Id={req.Id}");
                 if (req.Id <= 0) return BadRequest(new { ok = false, trace, msg = "Id inválido" });
 
@@ -5399,6 +5536,7 @@ WHEN NOT MATCHED THEN
                         return BadRequest(new { ok = false, trace, msg = $"Cajas negativo en renglón {i + 1}" });
                 }
 
+                await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
                 trace.Add("Buscando Transferencia base...");
                 var trBase = await _context.Transferencias.FirstOrDefaultAsync(t => t.Id == req.Id);
 
@@ -5406,7 +5544,10 @@ WHEN NOT MATCHED THEN
                 if (trBase == null)
                     return NotFound(new { ok = false, trace, msg = "Transferencia no encontrada" });
 
-                await using var tx = await _context.Database.BeginTransactionAsync();
+                if (trBase.Estatus != 1 && trBase.Estatus != 3)
+                    return Conflict(new { ok = false, msg = "La transferencia ya no está disponible para editar." });
+
+                trBase.PlantaSurtido = planta;
                 trace.Add("BEGIN TRANSACTION");
 
                 trace.Add("Buscando PedidoTransferencia...");
@@ -10044,6 +10185,133 @@ WHERE
                 .ToList();
 
             return found;
+        }
+
+
+        [HttpGet]
+        public async Task<IActionResult> EstadoImpresionRomaneo(int id)
+        {
+            var conn = _context.Database.GetDbConnection();
+
+            if (conn.State != System.Data.ConnectionState.Open)
+                await conn.OpenAsync();
+
+            var resultado = await conn.QueryFirstOrDefaultAsync(@"
+        SELECT
+            T.Id,
+            T.Consecutivo,
+            T.Estatus,
+            J.JobId,
+            J.Estado AS EstadoJob,
+            ISNULL(J.TotalEtiquetas, 0) AS TotalEtiquetas,
+            ISNULL(J.Procesadas, 0) AS Procesadas,
+            ISNULL(J.Fallidas, 0) AS Fallidas,
+            ISNULL(D.TotalDetalles, 0) AS TotalDetalles,
+            ISNULL(D.DetallesError, 0) AS DetallesError
+
+        FROM dbo.Transferencias T
+
+        OUTER APPLY
+        (
+            SELECT TOP (1)
+                SJ.JobId,
+                SJ.Estado,
+                SJ.TotalEtiquetas,
+                SJ.Procesadas,
+                SJ.Fallidas
+            FROM dbo.TransferenciaSyncJob SJ
+            WHERE SJ.TransferenciaId = T.Id
+            ORDER BY SJ.JobId DESC
+        ) J
+
+        OUTER APPLY
+        (
+            SELECT
+                COUNT(*) AS TotalDetalles,
+                SUM(
+                    CASE
+                        WHEN SD.Estado IN ('Error', 'ErrorParcial')
+                            THEN 1
+                        ELSE 0
+                    END
+                ) AS DetallesError
+            FROM dbo.TransferenciaSyncDetalle SD
+            WHERE SD.JobId = J.JobId
+        ) D
+
+        WHERE T.Id = @Id;",
+                new { Id = id },
+                commandTimeout: 15);
+
+            if (resultado == null)
+                return NotFound();
+
+            int estatus = Convert.ToInt32(resultado.Estatus);
+
+            string estadoJob =
+                Convert.ToString(resultado.EstadoJob) ?? "";
+
+            int totalEtiquetas =
+                Convert.ToInt32(resultado.TotalEtiquetas);
+
+            int totalDetalles =
+                Convert.ToInt32(resultado.TotalDetalles);
+
+            int procesadas =
+                Convert.ToInt32(resultado.Procesadas);
+
+            int fallidas =
+                Convert.ToInt32(resultado.Fallidas);
+
+            int detallesError =
+                Convert.ToInt32(resultado.DetallesError);
+
+            // Validar que realmente se haya registrado el envío.
+
+            bool tieneJobValido =
+                resultado.JobId != null &&
+                totalEtiquetas > 0 &&
+                totalDetalles == totalEtiquetas &&
+                fallidas == 0 &&
+                detallesError == 0;
+
+            // No esperar a que el worker termine.
+
+            bool enviadaASincronizacion =
+                estatus == 4 &&
+                tieneJobValido &&
+                (
+                    estadoJob == "Pendiente" ||
+                    estadoJob == "EnProceso" ||
+                    estadoJob == "Completado"
+                );
+
+            bool surtida = estatus == 5;
+
+            bool permitido =
+                surtida || enviadaASincronizacion;
+
+            return Json(new
+            {
+                header = new
+                {
+                    id = id,
+                    consecutivo = Convert.ToString(
+                        resultado.Consecutivo),
+
+                    estatus,
+                    permitido,
+
+                    sincronizando =
+                        enviadaASincronizacion &&
+                        estadoJob != "Completado",
+
+                    estadoJob,
+                    totalEtiquetas,
+                    procesadas,
+                    fallidas
+                }
+            });
         }
 
         private async Task<List<string>> CopiarEtiquetasTifAP1Async(string csTif, string csP1, IEnumerable<string> etiquetas)

@@ -1,0 +1,244 @@
+@using Plataforma_CG.Models.Operaciones.Planeacion.Diaria
+@{
+    Layout = "~/Views/Shared/_Layout2.cshtml";
+    var fecha = ViewData["Fecha"] as string;
+    var tipoPlan = ViewData["TipoPlan"] as string;
+    var maquila = tipoPlan == PlanDiarioDestinosTipoPlan.Maquila;
+    var titulo = maquila ? "Publicación Maquila" : "Destinos del día";
+    var catalogo = maquila ? "Catálogo de Maquila" : "Agregados JSON";
+    var ambitoCatalogo = new { tipoPlan = maquila ? tipoPlan : null };
+    ViewData["Title"] = titulo;
+}
+<link rel="stylesheet" href="~/css/planeador-produccion-sigo.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/planeador-plan-diario-destinos.css" asp-append-version="true" />
+
+<div class="container-principal pp-sigo pp-page" id="publicacionDestinos"
+     data-maquila="@(maquila ? "true" : "false")"
+     data-catalogo="@catalogo"
+     data-previa="@Url.Action("VistaPrevia", "PlaneadorDestinosDiarios")"
+     data-publicar="@Url.Action("Publicar", "PlaneadorDestinosDiarios")"
+     data-agregados="@Url.Action("AgregadosJson", "PlaneadorDestinosDiarios", ambitoCatalogo)"
+     data-guardar-agregado="@Url.Action("GuardarAgregadoJson", "PlaneadorDestinosDiarios", ambitoCatalogo)"
+     data-guardar-agregados="@Url.Action("GuardarAgregadosJson", "PlaneadorDestinosDiarios", ambitoCatalogo)"
+     data-eliminar-agregado="@Url.Action("EliminarAgregadoJson", "PlaneadorDestinosDiarios", ambitoCatalogo)"
+     data-articulos="@Url.Action("Articulos", "PlaneadorPlanDiarioDestinos")"
+     data-consultar="@Url.Action("Consultar", "PlaneadorDestinosDiarios")">
+    <header class="pp-titlebar">
+        <div>
+            <h1>@titulo</h1>
+            <p>@(maquila
+                ? "Elige una fecha y publica los destinos del catálogo de Maquila para SIGO y el sistema externo."
+                : "Consulta el reparto del plan guardado y publica sus destinos para SIGO y el sistema externo.")</p>
+        </div>
+        <div class="pp-actions">
+            @if (maquila)
+            {
+                <a class="btn btn-outline-light" asp-controller="PlaneadorDestinosDiarios" asp-action="Index" asp-route-fecha="@fecha">Destinos NOV y VG</a>
+            }
+            else
+            {
+                <a class="btn btn-outline-light" asp-controller="PlaneadorDestinosDiarios" asp-action="Maquila" asp-route-fecha="@fecha">Publicación Maquila</a>
+                <a class="btn btn-outline-light" asp-controller="PlaneadorPlanDiarioDestinos" asp-action="Index">Destino por SKU</a>
+            }
+            <a class="btn btn-outline-light" asp-controller="Operaciones" asp-action="PlaneadorProduccion">Volver al Planeador</a>
+        </div>
+    </header>
+
+    <section class="pp-workspace" aria-label="Consultar destinos del día">
+        @Html.AntiForgeryToken()
+        <form class="pp-toolbar justify-content-start" id="destinosDiaFiltros">
+            <div>
+                <label for="destinosDiaFecha" class="form-label">@(maquila ? "Fecha de publicación" : "Fecha del plan")</label>
+                <input type="date" id="destinosDiaFecha" class="form-control" value="@fecha" required />
+            </div>
+            @if (maquila)
+            {
+                <input type="hidden" id="destinosDiaTipo" value="@tipoPlan" />
+            }
+            else
+            {
+                <div>
+                    <label for="destinosDiaTipo" class="form-label">Tipo de plan</label>
+                    <select id="destinosDiaTipo" class="form-select">
+                        <option value="NOV" selected="@(tipoPlan == "NOV")">NOV · Novillo</option>
+                        <option value="VG" selected="@(tipoPlan == "VG")">VG · Vaca Gorda</option>
+                    </select>
+                </div>
+            }
+            <button type="submit" class="btn btn-primary" id="destinosDiaConsultar">Consultar día</button>
+        </form>
+        <div id="destinosDiaMensaje" class="alert d-none" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="pp-workspace" aria-labelledby="agregadosJsonTitulo">
+        <div class="pp-workspace-heading">
+            <div>
+                <h2 class="h5" id="agregadosJsonTitulo">@catalogo</h2>
+                <p class="pp-help mb-0">@(maquila
+                    ? "Los SKU, kilos y lugares guardados se reutilizan cada vez que publicas Maquila."
+                    : "Los SKU activos se incluyen en cada publicación NOV y VG con los kilos capturados.")</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary" id="agregadosJsonRecargar">Actualizar lista</button>
+                <button type="button" class="btn btn-primary" id="agregadosJsonNuevo" disabled>Agregar SKU</button>
+            </div>
+        </div>
+        <div class="alert alert-info" role="status" id="agregadosJsonMensaje">Cargando agregados…</div>
+        <div class="table-responsive d-none" id="agregadosJsonTabla">
+            <table class="table table-sm table-bordered align-middle mb-0">
+                <thead><tr>
+                    <th scope="col">SKU y producto</th><th scope="col">Máster</th>
+                    <th scope="col">Lugares y CEDIS</th><th scope="col" class="text-end">Kilos</th>
+                    <th scope="col">Estado</th><th scope="col">Acciones</th>
+                </tr></thead>
+                <tbody id="agregadosJsonFilas"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="pp-workspace d-none" id="destinosDiaPrevia">
+        <div class="pp-workspace-heading">
+            <div><h2 class="h5">Vista previa</h2><p class="pp-help mb-0" id="destinosDiaTotal"></p></div>
+            <button type="button" class="btn btn-primary" id="destinosDiaPublicar" disabled>Publicar destinos del día</button>
+        </div>
+        <div id="destinosDiaPendientes" class="alert alert-warning d-none">
+            <strong>Resuelve estos pendientes antes de publicar</strong>
+            <ul id="destinosDiaPendientesLista" class="mb-0 mt-2"></ul>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0">
+                <caption class="visually-hidden">Distribución de kilos por lugar de congelamiento</caption>
+                <thead><tr>
+                    <th scope="col">SKU</th><th scope="col">Máster</th><th scope="col">Lugar de congelamiento</th>
+                    <th scope="col">CEDIS reales</th><th scope="col" class="text-end">Distribución</th><th scope="col" class="text-end">Kilos para publicar</th>
+                </tr></thead>
+                <tbody id="destinosDiaFilas"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="pp-workspace d-none" id="destinosDiaPublicado">
+        <div class="pp-workspace-heading">
+            <div><h2 class="h5">Publicaciones del día</h2><p class="pp-help mb-0" id="destinosDiaEstado"></p></div>
+        </div>
+        <form class="pp-toolbar justify-content-start d-none" id="destinosDiaVersiones">
+            <div>
+                <label for="destinosDiaRevision" class="form-label">Revisión</label>
+                <input type="number" min="1" step="1" id="destinosDiaRevision" class="form-control" required />
+            </div>
+            <button class="btn btn-outline-secondary" type="submit" id="destinosDiaCargarRevision">Ver revisión</button>
+            <a class="btn btn-outline-secondary d-none" id="destinosDiaDescargar">Descargar JSON</a>
+        </form>
+        <div class="table-responsive d-none mb-3" id="destinosDiaTablaPublicada">
+            <table class="table table-sm table-bordered mb-0">
+                <caption class="visually-hidden">Distribución de la revisión publicada</caption>
+                <thead><tr>
+                    <th scope="col">SKU</th><th scope="col">Máster</th><th scope="col">Lugar de congelamiento</th>
+                    <th scope="col">CEDIS reales</th><th scope="col" class="text-end">Distribución</th><th scope="col" class="text-end">Kilos</th>
+                </tr></thead>
+                <tbody id="destinosDiaFilasPublicadas"></tbody>
+            </table>
+        </div>
+        <details class="d-none" id="destinosDiaDetalle">
+            <summary>Ver JSON publicado</summary>
+            <pre class="border rounded p-3 my-2 overflow-auto" style="max-height:22rem" id="destinosDiaJson"></pre>
+        </details>
+    </section>
+</div>
+
+<div class="modal fade pp-sigo" id="agregadosJsonEditor" tabindex="-1" aria-labelledby="agregadosJsonEditorTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-fullscreen-md-down modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" id="agregadosJsonFormulario" novalidate>
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="agregadosJsonEditorTitulo">Agregar SKU al JSON</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger d-none" role="alert" id="agregadosJsonError"></div>
+                <div class="agregados-json-alta" id="agregadosJsonAlta">
+                    <section class="agregados-json-panel" aria-labelledby="agregadosJsonCatalogoTitulo">
+                        <h3 class="h6 mb-3" id="agregadosJsonCatalogoTitulo">Artículos de SAP</h3>
+                        <label for="agregadosJsonBuscar" class="form-label">Buscar por SKU o producto</label>
+                        <input id="agregadosJsonBuscar" type="search" class="form-control" maxlength="100" autocomplete="off" />
+                        <div class="agregados-json-resultados mt-3">
+                            <label class="agregados-json-marcar">
+                                <input id="agregadosJsonMarcar" type="checkbox" class="form-check-input m-0" disabled /> Marcar resultados
+                            </label>
+                            <ul class="list-unstyled mb-0" id="agregadosJsonResultados"></ul>
+                            <p class="pp-help mb-0 px-3 py-2" id="agregadosJsonBusquedaEstado" role="status"></p>
+                        </div>
+                    </section>
+                    <section class="agregados-json-panel" aria-labelledby="agregadosJsonSeleccionTitulo">
+                        <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2 mb-3">
+                            <h3 class="h6 m-0" id="agregadosJsonSeleccionTitulo">SKU seleccionados</h3>
+                            <span class="pp-help" id="agregadosJsonCantidad" aria-live="polite"></span>
+                        </div>
+                        <p class="pp-help mb-0" id="agregadosJsonSeleccionVacia">Marca artículos en los resultados para capturar sus kilos y lugar.</p>
+                        <div class="d-none" id="agregadosJsonCapturas">
+                            <div class="agregados-json-comunes mb-3">
+                                <label class="form-label m-0">Kilos por SKU
+                                    <input id="agregadosJsonKilosComunes" type="number" class="form-control form-control-sm mt-1" min="0.01" max="999999999999.99" step="0.01" />
+                                </label>
+                                <label class="form-label m-0">Lugar común
+                                    <select id="agregadosJsonLugarComun" class="form-select form-select-sm mt-1"></select>
+                                </label>
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="agregadosJsonAplicar">Aplicar a todos</button>
+                            </div>
+                            <div class="table-responsive agregados-json-capturas">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead><tr>
+                                        <th scope="col">SKU y producto</th><th scope="col">Kilos finales</th>
+                                        <th scope="col">Lugar de congelamiento</th><th scope="col"><span class="visually-hidden">Acciones</span></th>
+                                    </tr></thead>
+                                    <tbody id="agregadosJsonCapturasFilas"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+                <div class="mb-3" id="agregadosJsonEdicion">
+                    <p class="mb-3 fw-semibold" id="agregadosJsonArticulo"></p>
+                    <label for="agregadosJsonKilos" class="form-label">Kilos finales</label>
+                    <input id="agregadosJsonKilos" type="number" class="form-control" min="0.01" max="999999999999.99" step="0.01" required />
+                </div>
+                <section class="agregados-json-panel mt-3 d-none" id="agregadosJsonDetalle" aria-labelledby="agregadosJsonDetalleTitulo" tabindex="-1">
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                        <h3 class="h6 mb-0" id="agregadosJsonDetalleTitulo"></h3>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="agregadosJsonCerrarDetalle">Cerrar configuración</button>
+                    </div>
+                    <p class="pp-help">Reparte los kilos entre los lugares de congelamiento. El valor 1 equivale al 100%.</p>
+                    <div id="agregadosJsonLugares"></div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="agregadosJsonAgregarLugar">Agregar lugar</button>
+                </section>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="agregadosJsonGuardar">Guardar selección</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<template id="agregadosJsonLugarPlantilla">
+    <fieldset class="destino-lugar">
+        <legend class="float-none w-auto fs-6 px-1 mb-0" data-titulo></legend>
+        <div class="row g-2 align-items-end">
+            <label class="col-sm form-label mb-0">Lugar de congelamiento
+                <select class="form-select mt-1" data-lugar></select>
+            </label>
+            <label class="col-sm form-label mb-0" data-distribucion>Valor de distribución
+                <input type="number" class="form-control mt-1" min="0" max="1" step="0.000001" data-valor />
+            </label>
+            <div class="col-sm d-none" data-restante>Ráfaga TIF recibe el restante de la distribución.</div>
+            <div class="col-sm-auto"><button type="button" class="btn btn-outline-secondary" data-quitar>Quitar lugar</button></div>
+        </div>
+        <label class="form-check mb-0 mt-2">
+            <input type="checkbox" class="form-check-input" data-todos /> Usar todos los almacenes habilitados
+        </label>
+        <div class="destino-almacenes" data-almacenes></div>
+    </fieldset>
+</template>
+
+@section Scripts {
+    <script src="~/js/planeador-destinos-diarios.js" asp-append-version="true"></script>
+}

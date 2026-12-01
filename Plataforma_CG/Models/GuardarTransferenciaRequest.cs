@@ -5,6 +5,8 @@ namespace Plataforma_CG.Models
     public sealed class GuardarTransferenciaRequest
     {
         public int Id { get; set; }
+
+        public string? PlantaSurtido { get; set; }
         public List<GuardarTransferenciaItem> Items { get; set; } = new();
     }
 

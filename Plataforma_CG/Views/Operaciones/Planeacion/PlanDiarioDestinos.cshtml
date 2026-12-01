@@ -1,0 +1,95 @@
+@{ Layout = "~/Views/Shared/_Layout2.cshtml"; ViewData["Title"] = "Destino por SKU"; }
+<link rel="stylesheet" href="~/css/planeador-produccion-sigo.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/planeador-participacion.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/planeador-plan-diario-destinos.css" asp-append-version="true" />
+
+<div class="container-principal pp-sigo pp-page pp-part-catalog" id="destinosCatalogo"
+     data-listado="@Url.Action("Listado", "PlaneadorPlanDiarioDestinos")"
+     data-articulos="@Url.Action("Articulos", "PlaneadorPlanDiarioDestinos")"
+     data-guardar="@Url.Action("Guardar", "PlaneadorPlanDiarioDestinos")"
+     data-guardar-mapa="@Url.Action("GuardarMapa", "PlaneadorPlanDiarioDestinos")"
+     data-historial="@Url.Action("Historial", "PlaneadorPlanDiarioDestinos")">
+    @Html.AntiForgeryToken()
+    <header class="pp-titlebar">
+        <div><span class="pp-eyebrow">Planeador de producción · Excel</span><h1>Destino por SKU</h1><p>Configuración global para las descargas del plan diario NOV y VG.</p></div>
+        <div class="pp-actions">
+            <a class="btn btn-outline-light" asp-controller="PlaneadorDestinosDiarios" asp-action="Index">Destinos del día</a>
+            <a class="btn btn-outline-light" asp-controller="Operaciones" asp-action="PlaneadorProduccion"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver al Planeador</a>
+        </div>
+    </header>
+    <section class="pp-workspace" aria-label="Destinos globales por SKU">
+        <div class="part-summary">
+            <div class="part-counts"><span><b id="destinosTotal">—</b> SKU activos</span></div>
+            <div class="pp-actions">
+                <button class="btn btn-outline-secondary" type="button" id="destinosConfigurar" disabled>Almacenes por lugar</button>
+                <button class="btn btn-outline-secondary" type="button" id="destinosHistorial">Historial de cambios</button>
+                <button class="btn btn-primary" type="button" id="destinosNuevo" disabled><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar SKU</button>
+            </div>
+        </div>
+        <p class="part-help">Asigna uno o varios lugares y elige los almacenes reales de cada uno. El reparto por lugar se incluye en las próximas descargas NOV y VG.</p>
+        <div class="alert alert-warning d-none" id="destinosInstalacion" role="status"></div>
+        <div class="alert d-none" id="destinosMensaje" role="status" aria-live="polite"></div>
+        <form class="pp-toolbar destinos-filtros" id="destinosFiltros">
+            <div class="destinos-busqueda"><label class="form-label" for="destinosBusqueda">Buscar producto</label><input class="form-control" type="search" id="destinosBusqueda" maxlength="100" placeholder="SKU, producto o máster" /></div>
+            <div><label class="form-label" for="destinosDestino">Se congela en</label><select class="form-select" id="destinosDestino"><option value="">Todos</option></select></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="destinosInactivos" /><label class="form-check-label" for="destinosInactivos">Incluir inactivos</label></div>
+            <button class="btn btn-outline-secondary" type="button" id="destinosActualizar">Actualizar</button>
+        </form>
+        <div class="table-responsive"><table class="table table-bordered table-sm part-table destinos-tabla">
+            <caption class="visually-hidden">Catálogo global de destinos del Excel diario</caption>
+            <thead><tr><th scope="col">SKU / Producto</th><th scope="col">Máster</th><th scope="col">Se manda a P1</th><th scope="col">Lugares y almacenes reales</th><th scope="col">Producción kg/semana</th><th scope="col">Venta kg/semana</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+            <tbody id="destinosFilas"><tr><td colspan="8">Cargando destinos…</td></tr></tbody>
+        </table></div>
+        <div class="part-pagination"><span id="destinosPagina" aria-live="polite"></span><div class="pp-actions"><button class="btn btn-outline-secondary" type="button" id="destinosAnterior" disabled>Anterior</button><button class="btn btn-outline-secondary" type="button" id="destinosSiguiente" disabled>Siguiente</button></div></div>
+    </section>
+</div>
+
+<div class="modal fade pp-sigo pp-part-modal" id="destinoEditor" tabindex="-1" aria-labelledby="destinoTitulo" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="destinoTitulo">Agregar destino por SKU</h5><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <form id="destinoFormulario">
+        <div class="modal-body">
+            <div class="alert alert-danger d-none" id="destinoError" role="alert"></div>
+            <div class="row g-3">
+                <div class="col-md-6"><label class="form-label" for="destinoSku">SKU de conversión</label><input class="form-control" id="destinoSku" list="destinoArticulos" maxlength="50" autocomplete="off" required /><datalist id="destinoArticulos"></datalist><div class="part-help" id="destinoBusquedaAyuda" aria-live="polite">Busca en SIGO por código o nombre, o captura el SKU y su descripción.</div></div>
+                <div class="col-md-6"><label class="form-label" for="destinoMaster">Máster</label><input class="form-control" id="destinoMaster" maxlength="100" /></div>
+                <div class="col-12"><label class="form-label" for="destinoNombre">Producto</label><input class="form-control" id="destinoNombre" maxlength="250" required /></div>
+                <div class="col-md-6"><label class="form-label" for="destinoP1">Se manda a P1</label><select class="form-select" id="destinoP1" required></select></div>
+                <div class="col-md-6 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="destinoActivo" /><label class="form-check-label" for="destinoActivo">Destino activo en las descargas</label></div></div>
+                <div class="col-md-6"><label class="form-label" for="destinoProduccion">Producción kg por semana (opcional)</label><input class="form-control" type="number" id="destinoProduccion" min="0" max="999999999999999" step="0.001" /></div>
+                <div class="col-md-6"><label class="form-label" for="destinoVenta">Venta kg por semana (opcional)</label><input class="form-control" type="number" id="destinoVenta" min="0" max="999999999999999" step="0.001" /></div>
+                <fieldset class="col-12">
+                    <legend class="fs-6 fw-semibold">Lugares de congelamiento</legend>
+                    <p class="part-help">1 equivale al 100%. Ráfaga TIF recibe el restante. Selecciona sus almacenes si quieres asociarlos también a ese restante.</p>
+                    <div id="destinoLugares"></div>
+                    <button class="btn btn-sm btn-outline-secondary mt-2" type="button" id="destinoAgregarLugar">Agregar lugar</button>
+                </fieldset>
+            </div>
+            <p class="part-help mt-3 mb-0">Guardar aplica globalmente a las próximas descargas NOV y VG. Al desactivar, el SKU recibe el restante en Ráfaga TIF. El historial registra tu usuario y los valores anteriores.</p>
+        </div>
+        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" type="submit" id="destinoGuardar">Guardar globalmente</button></div>
+    </form>
+</div></div></div>
+
+<div class="modal fade pp-sigo pp-part-modal" id="destinosMapaModal" tabindex="-1" aria-labelledby="destinosMapaTitulo" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="destinosMapaTitulo">Almacenes por lugar de congelamiento</h5><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <form id="destinosMapaFormulario">
+        <div class="modal-body">
+            <div class="alert alert-danger d-none" id="destinosMapaError" role="alert"></div>
+            <p class="part-help" id="destinosMapaAyuda"></p>
+            <div class="table-responsive"><table class="table table-sm destinos-mapa">
+                <thead id="destinosMapaColumnas"></thead><tbody id="destinosMapaFilas"></tbody>
+            </table></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" type="submit" id="destinosMapaGuardar">Guardar almacenes permitidos</button></div>
+    </form>
+</div></div></div>
+
+<div class="modal fade pp-sigo pp-part-modal" id="destinosHistorialModal" tabindex="-1" aria-labelledby="destinosHistorialTitulo" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="destinosHistorialTitulo">Historial de destinos por SKU</h5><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-body"><div id="destinosHistorialContenido" aria-live="polite"></div></div>
+    <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" id="destinosHistorialAnterior">Anterior</button><span id="destinosHistorialPagina"></span><button class="btn btn-outline-secondary" type="button" id="destinosHistorialSiguiente">Siguiente</button><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cerrar</button></div>
+</div></div></div>
+
+@section Scripts {
+    <script src="~/js/planeador-plan-diario-destinos.js" asp-append-version="true"></script>
+}

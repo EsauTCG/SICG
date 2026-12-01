@@ -27,6 +27,9 @@ public class Transferencia
     [StringLength(100)]
     public string UsuarioSolicita { get; set; } = "";
 
+
+    public string? PlantaSurtido { get; set; }
+
     // si ya tienes detalle, lo dejas aquí
     public List<TransferenciaDetalle> Detalles { get; set; } = new();
 }

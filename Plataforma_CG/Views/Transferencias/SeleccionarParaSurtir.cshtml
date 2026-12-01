@@ -1,413 +1,1007 @@
 ﻿@model Plataforma_CG.ViewModels.SeleccionarTransferenciaVM
 @{
     Layout = "~/Views/Shared/_Layout2.cshtml";
+    ViewData["Title"] = "Seleccionar transferencia";
+    var buscar = (Model?.Buscar ?? "").Trim();
+    var hay = Model?.Resultados != null && Model.Resultados.Any();
+    var total = Model?.Resultados?.Count ?? 0;
+
+    // Campos de presentación: no se infiere la planta a partir de la sucursal destino.
+    string LeerTexto(object fila, params string[] campos)
+    {
+        if (fila == null) return "";
+        foreach (var campo in campos)
+        {
+            var propiedad = fila.GetType().GetProperty(campo);
+            var valor = propiedad?.GetValue(fila)?.ToString()?.Trim();
+            if (!string.IsNullOrWhiteSpace(valor)) return valor;
+        }
+        return "";
+    }
+
+    string PlantaDe(object fila)
+    {
+        var valor = LeerTexto(fila, "PlantaSurtido", "PlantaOrigenNombre", "PlantaOrigen");
+        var clave = valor.ToUpperInvariant().Replace(" ", "").Replace("-", "");
+        if (clave == "P1" || clave == "PLANTA1") return "PLANTA 1";
+        if (clave == "TIF" || clave == "PLANTATIF") return "TIF";
+        return string.IsNullOrWhiteSpace(valor) ? "Por confirmar" : valor;
+    }
+
 }
 
-<link rel="stylesheet" href="~/css/seleccionar-transferencia-grid.css" asp-append-version="true" />
-<link rel="stylesheet" href="~/css/seleccionar-transferencia-erp.css" asp-append-version="true" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 
+@*
+    Esta vista ya no usa seleccionar-transferencia-grid.css ni seleccionar-transferencia-erp.css:
+    todos sus estilos están aquí, acotados a .stx.
+*@
 
 <style>
-    /* =========================================================
-       FIX MÓVIL - ALINEAR VISTA A LA IZQUIERDA
-       No agrega barra de progreso ni cambia funcionalidad.
-       ========================================================= */
-    @@media (max-width: 768px) {
+    /* =====================================================================
+               SELECCIONAR TRANSFERENCIA · SIGO — hoja de estilos única
+               Mismo sistema visual que el resto de módulos.
+               ===================================================================== */
+    :root {
+        --es-tinto: #8d3e46;
+        --es-tinto-deep: #5c2229;
+        --es-tinto-soft: #f7eced;
+        --es-tinto-line: #e8d3d6;
+        --es-paper: #f6f4f4;
+        --es-surface: #ffffff;
+        --es-field: #ffffff;
+        --es-head: #faf7f7;
+        --es-hover: #fcf9f9;
+        --es-row-line: #f0eaeb;
+        --es-ink: #231a1c;
+        --es-muted: #76686b;
+        --es-line: #e6dfe0;
+        --es-line-strong: #cfc4c6;
+        --es-ok: #2f7a55;
+        --es-ok-bg: #e7f3ec;
+        --es-warn: #9a6410;
+        --es-warn-bg: #fbf1de;
+        --es-bad: #b42d2d;
+        --es-bad-bg: #fbe9e8;
+        --es-info: #2f5d86;
+        --es-info-bg: #e9f0f7;
+        --es-neutral-bg: #efecec;
+        --es-font: "Poppins", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+        --es-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    }
 
+    body[data-theme="dark"] {
+        --es-tinto: #c56b74;
+        --es-tinto-deep: #7a2d36;
+        --es-tinto-soft: #3a2427;
+        --es-tinto-line: #5a3439;
+        --es-paper: #16181c;
+        --es-surface: #202328;
+        --es-field: #181a1e;
+        --es-head: #262a30;
+        --es-hover: #2a2e34;
+        --es-row-line: #30343b;
+        --es-ink: #edf0f3;
+        --es-muted: #a9b0b9;
+        --es-line: #363b43;
+        --es-line-strong: #4a5059;
+        --es-ok: #6cc596;
+        --es-ok-bg: #1d3328;
+        --es-warn: #e0b061;
+        --es-warn-bg: #3a2f1b;
+        --es-bad: #f08a83;
+        --es-bad-bg: #3d2223;
+        --es-info: #8bb8e0;
+        --es-info-bg: #1e2b38;
+        --es-neutral-bg: #2c3036;
+    }
+
+    .stx {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: calc(100dvh - 92px);
+        padding: 14px 16px 10px;
+        background: var(--es-paper);
+        font-family: var(--es-font) !important;
+        color: var(--es-ink);
+        font-size: 13px;
+        line-height: 1.4;
+        min-width: 0;
+    }
+
+        .stx * {
+            box-sizing: border-box;
+        }
+
+        .stx .bi {
+            font-family: "bootstrap-icons" !important;
+        }
+
+    /* ---------- Encabezado ---------- */
+    .st-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+    }
+
+    .st-header__title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .st-header__icon {
+        width: 40px;
+        height: 40px;
+        flex: none;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: var(--es-tinto);
+        color: #fff;
+        font-size: 19px;
+    }
+
+    .st-header h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -.01em;
+        line-height: 1.15;
+    }
+
+    .st-header p {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: var(--es-muted);
+    }
+
+    .st-live {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11.5px;
+        color: var(--es-muted);
+    }
+
+        .st-live .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--es-ok);
+        }
+
+        .st-live.is-off .dot {
+            background: var(--es-line-strong);
+        }
+
+        .st-live.is-error .dot {
+            background: var(--es-bad);
+        }
+
+    /* ---------- Botones ---------- */
+    .st-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 7px;
+        background: var(--es-field);
+        color: var(--es-ink);
+        font: 600 12.5px/1 var(--es-font);
+        white-space: nowrap;
+        cursor: pointer;
+        text-decoration: none;
+        transition: background .12s, border-color .12s, color .12s;
+    }
+
+        .st-btn:hover {
+            background: var(--es-tinto-soft);
+            border-color: var(--es-tinto-line);
+            color: var(--es-ink);
+        }
+
+        .st-btn:focus-visible {
+            outline: 2px solid var(--es-tinto);
+            outline-offset: 2px;
+        }
+
+    .st-btn--primary {
+        background: var(--es-tinto);
+        border-color: var(--es-tinto);
+        color: #fff;
+    }
+
+        .st-btn--primary:hover {
+            background: var(--es-tinto-deep);
+            border-color: var(--es-tinto-deep);
+            color: #fff;
+        }
+
+    /* Botón Surtir y sus estados (normal · procesando · error) */
+    .st-surtir {
+        min-width: 110px;
+        background: var(--es-ok);
+        border-color: var(--es-ok);
+        color: #fff;
+    }
+
+        .st-surtir:hover {
+            filter: brightness(.93);
+            background: var(--es-ok);
+            border-color: var(--es-ok);
+            color: #fff;
+        }
+
+        .st-surtir.is-processing {
+            background: var(--es-info-bg);
+            border-color: transparent;
+            color: var(--es-info);
+            cursor: progress;
+            pointer-events: none;
+        }
+
+        .st-surtir.is-error {
+            background: var(--es-bad-bg);
+            border-color: var(--es-bad);
+            color: var(--es-bad);
+        }
+
+            .st-surtir.is-error:hover {
+                filter: none;
+                background: var(--es-bad);
+                color: #fff;
+            }
+
+    .st-spinner {
+        display: inline-block;
+        width: 13px;
+        height: 13px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: st-spin .7s linear infinite;
+    }
+
+    @@keyframes st-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* ---------- Tarjetas ---------- */
+    .st-card {
+        background: var(--es-surface);
+        border: 1px solid var(--es-line);
+        border-radius: 10px;
+        min-width: 0;
+    }
+
+    /* ---------- Búsqueda ---------- */
+    .st-filters {
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+    }
+
+    .st-field {
+        flex: 1 1 380px;
+        max-width: 620px;
+    }
+
+        .st-field label {
+            display: block;
+            margin: 0 0 5px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--es-muted);
+        }
+
+    .st-search {
+        position: relative;
+    }
+
+        .st-search i {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--es-muted);
+            pointer-events: none;
+        }
+
+        .st-search input {
+            width: 100%;
+            height: 38px;
+            padding: 0 10px 0 33px;
+            border: 1px solid var(--es-line-strong);
+            border-radius: 7px;
+            background: var(--es-field);
+            color: var(--es-ink);
+            font: 500 13.5px/1.2 var(--es-font);
+            outline: none;
+        }
+
+            .st-search input:focus {
+                border-color: var(--es-tinto);
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+            }
+
+    body[data-theme="dark"] .st-search input {
+        color-scheme: dark;
+    }
+
+    .st-filter-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    /* ---------- Resultados ---------- */
+    .st-results-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--es-line);
+    }
+
+        .st-results-head strong {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 13.5px;
+            font-weight: 600;
+        }
+
+            .st-results-head strong i {
+                color: var(--es-tinto);
+            }
+
+        .st-results-head small {
+            display: block;
+            font-size: 11.5px;
+            color: var(--es-muted);
+        }
+
+    .st-count {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 26px;
+        padding: 0 10px;
+        border-radius: 999px;
+        background: var(--es-neutral-bg);
+        font-size: 12px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .st-table-wrap {
+        overflow: auto;
+        max-height: calc(100dvh - 330px);
+    }
+
+    .st-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 13px;
+    }
+
+        .st-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            padding: 9px 12px;
+            background: var(--es-head);
+            border-bottom: 1px solid var(--es-line);
+            color: var(--es-muted);
+            font-size: 11.5px;
+            font-weight: 600;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .st-table tbody td {
+            padding: 9px 12px;
+            border-bottom: 1px solid var(--es-row-line);
+            vertical-align: middle;
+        }
+
+        .st-table tbody tr:hover > td {
+            background: var(--es-hover);
+        }
+
+        .st-table tbody tr.is-processing > td {
+            background: var(--es-info-bg);
+        }
+
+        .st-table tbody tr.is-error > td:first-child {
+            box-shadow: inset 3px 0 0 var(--es-bad);
+        }
+
+        .st-table .text-end {
+            text-align: right;
+        }
+
+        .st-table .text-center {
+            text-align: center;
+        }
+
+    .st-folio {
+        font-family: var(--es-mono);
+        font-weight: 700;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+
+    .st-muted {
+        color: var(--es-muted);
+    }
+
+    .st-num {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .st-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        background: var(--es-ok-bg);
+        color: var(--es-ok);
+    }
+
+        .st-badge.is-processing {
+            background: var(--es-info-bg);
+            color: var(--es-info);
+        }
+
+        .st-badge.is-error {
+            background: var(--es-bad-bg);
+            color: var(--es-bad);
+        }
+
+    .st-progress {
+        display: block;
+        width: 100%;
+        height: 4px;
+        margin-top: 5px;
+        border-radius: 999px;
+        background: rgba(47,93,134,.15);
+        overflow: hidden;
+    }
+
+        .st-progress span {
+            display: block;
+            height: 100%;
+            border-radius: 999px;
+            background: var(--es-info);
+            transition: width .4s ease;
+        }
+
+    .stx .st-planta {
+        display: inline-block;
+        padding: 4px 9px;
+        border: 1px solid var(--es-line);
+        border-radius: 6px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+        .stx .st-planta.p1 {
+            background: var(--es-info-bg);
+            color: var(--es-info);
+        }
+
+        .stx .st-planta.tif {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
+
+        .stx .st-planta.otro {
+            color: var(--es-muted);
+        }
+
+    .stx .st-comentario {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        min-width: 150px;
+        max-width: 420px;
+    }
+
+    .stx .st-tcard__info .st-comentario {
+        grid-column: 1 / -1;
+        min-width: 0;
+        max-width: none;
+    }
+
+    /* ---------- Vacío ---------- */
+    .st-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 48px 16px;
+        text-align: center;
+        color: var(--es-muted);
+    }
+
+        .st-empty i {
+            font-size: 30px;
+            color: var(--es-line-strong);
+        }
+
+        .st-empty strong {
+            color: var(--es-ink);
+            font-size: 14px;
+        }
+
+    /* ---------- Tarjetas móviles ---------- */
+    .st-cards {
+        display: none;
+        padding: 10px;
+        gap: 10px;
+        flex-direction: column;
+    }
+
+    .st-tcard {
+        padding: 12px;
+        border: 1px solid var(--es-line);
+        border-radius: 10px;
+        background: var(--es-surface);
+    }
+
+        .st-tcard.is-processing {
+            background: var(--es-info-bg);
+        }
+
+        .st-tcard.is-error {
+            box-shadow: inset 3px 0 0 var(--es-bad);
+        }
+
+    .st-tcard__head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
+        .st-tcard__head small {
+            display: block;
+            font-size: 11px;
+            color: var(--es-muted);
+        }
+
+    .st-tcard__info {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+
+        .st-tcard__info small {
+            display: block;
+            font-size: 11px;
+            color: var(--es-muted);
+        }
+
+        .st-tcard__info strong {
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+    .st-tcard .st-surtir {
+        width: 100%;
+        height: 42px;
+    }
+
+    .statusbar {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        margin-top: auto;
+        font-size: 11.5px;
+        color: var(--es-muted);
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .st-spinner {
+            animation: none;
+        }
+
+        .st-progress span {
+            transition: none;
+        }
+    }
+
+    /* ---------- Móvil ---------- */
+    @@media (max-width: 768px) {
+        .stx {
+            padding: 10px 8px;
+        }
+
+        .st-table-wrap {
+            display: none;
+        }
+
+        .st-cards {
+            display: flex;
+        }
+
+        .st-field {
+            max-width: none;
+        }
+
+        .st-filter-actions {
+            width: 100%;
+        }
+
+            .st-filter-actions .st-btn {
+                flex: 1;
+            }
+
+        .st-live-text {
+            display: none;
+        }
+        /* Se conserva el ajuste existente: en celular el layout desplazaba esta vista a la derecha. */
         body:has(.transferencias-seleccion-app) .layout-main-content,
-        body:has(.transferencias-seleccion-app) .layout-main-content.layout-sidebar-open,
-        body:has(.layout-sidebar.layout-hidden):has(.transferencias-seleccion-app) .layout-main-content,
-        body:has(.layout-sidebar.layout-hidden):has(.transferencias-seleccion-app) .layout-main-content.layout-sidebar-open {
+        body:has(.transferencias-seleccion-app) .layout-main-content.layout-sidebar-open {
             width: 100% !important;
             max-width: 100% !important;
             margin-left: 0 !important;
             transform: none !important;
-            padding-left: 4px !important;
-            padding-right: 4px !important;
-            overflow-x: hidden !important;
-            box-sizing: border-box !important;
-        }
-
-        body:has(.transferencias-seleccion-app) .layout-main-content .layout-container-fluid,
-        body:has(.layout-sidebar.layout-hidden):has(.transferencias-seleccion-app) .layout-main-content .layout-container-fluid {
-            width: 100% !important;
-            max-width: 100% !important;
-            margin-left: 0 !important;
-            margin-right: 0 !important;
             padding-left: 0 !important;
             padding-right: 0 !important;
-            box-sizing: border-box !important;
+            overflow-x: hidden !important;
         }
 
-        .transferencias-seleccion-app.window,
-        body:not([data-theme="dark"]) .transferencias-seleccion-app.window {
-            width: 100% !important;
-            max-width: 100% !important;
-            margin-left: 0 !important;
-            margin-right: 0 !important;
-        }
-
-        .transferencias-seleccion-app .content,
-        .transferencias-seleccion-app .workspace,
-        .transferencias-seleccion-app .section,
-        .transferencias-seleccion-app .mobile-cards {
-            width: 100% !important;
-            max-width: 100% !important;
-            margin-left: 0 !important;
-            margin-right: 0 !important;
-            box-sizing: border-box !important;
-        }
+            body:has(.transferencias-seleccion-app) .layout-main-content .layout-container-fluid {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
     }
 </style>
 
-<div class="window transferencias-seleccion-app">
+<div class="stx transferencias-seleccion-app">
 
-    <div class="titlebar">
-        <div class="transfer-title">
-            <i class="bi bi-arrow-left-right"></i>
-            Seleccionar Transferencia :: SIGO
-        </div>
-
-        <div class="actions">
-            <div class="win-btn"></div>
-            <div class="win-btn"></div>
-            <div class="win-btn"></div>
-        </div>
-    </div>
-
-    <div class="toolbar"></div>
-
-    <div class="content">
-        <div class="workspace">
-
-            <div class="section filter-section">
-                <div class="section-title">
-                    <i class="bi bi-funnel"></i>
-                    Filtros de búsqueda
-                </div>
-
-                <form id="frmBuscar"
-                      method="get"
-                      action="/Transferencias/SeleccionarParaSurtir">
-
-                    <div class="filters">
-                        <div class="filter-input-wrap">
-                            <i class="bi bi-search filter-search-icon"></i>
-
-                            <input name="buscar"
-                                   value="@Model.Buscar"
-                                   placeholder="Buscar por folio, sucursal u observación..."
-                                   autocomplete="off" />
-                        </div>
-
-                        <div>
-                            <button class="pm-btn pm-btn-primary"
-                                    type="submit">
-                                <i class="bi bi-search"></i>
-                                Buscar
-                            </button>
-                        </div>
-                    </div>
-                </form>
+    <header class="st-header">
+        <div class="st-header__title">
+            <span class="st-header__icon"><i class="bi bi-arrow-left-right"></i></span>
+            <div>
+                <h1>Seleccionar transferencia</h1>
+                <p>Elige la transferencia registrada que vas a surtir.</p>
             </div>
+        </div>
+        <span class="st-live" id="stLive" title="El estatus de surtido se revisa cada 10 segundos mientras la pestaña está visible">
+            <span class="dot"></span><span class="st-live-text" id="stLiveTxt">Estatus en vivo</span>
+        </span>
+    </header>
 
-            <div class="section results-section">
-
-                @if (!Model.Resultados.Any())
+    <!-- Búsqueda -->
+    <section class="st-card">
+        <form id="frmBuscar" method="get" action="/Transferencias/SeleccionarParaSurtir" class="st-filters" role="search">
+            <div class="st-field">
+                <label for="txtBuscar">Buscar transferencia</label>
+                <div class="st-search">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input id="txtBuscar" name="buscar" type="search" value="@buscar"
+                           placeholder="Folio, sucursal u observación" autocomplete="off" />
+                </div>
+            </div>
+            <div class="st-filter-actions">
+                <button class="st-btn st-btn--primary" type="submit"><i class="bi bi-search"></i> Buscar</button>
+                @if (!string.IsNullOrEmpty(buscar))
                 {
-                    <div class="no-results">
-                        <div class="no-results-icon">
-                            <i class="bi bi-inbox"></i>
-                        </div>
-                        <strong>No hay transferencias registradas</strong>
-                        <span>Prueba cambiando el texto de búsqueda.</span>
-                    </div>
+                    <a class="st-btn" href="/Transferencias/SeleccionarParaSurtir"><i class="bi bi-x-lg"></i> Quitar búsqueda</a>
+                }
+            </div>
+        </form>
+    </section>
+
+    <!-- Resultados -->
+    <section class="st-card">
+        @if (!hay)
+        {
+            <div class="st-empty">
+                <i class="bi bi-inbox"></i>
+                @if (!string.IsNullOrEmpty(buscar))
+                {
+                    <strong>Ninguna transferencia coincide con “@buscar”</strong>
+                    <span>Revisa el folio o quita la búsqueda para ver todas.</span>
                 }
                 else
                 {
-                    <div class="results-head">
-                        <div>
-                            <strong>Transferencias disponibles</strong>
-                            <small>Selecciona una transferencia para comenzar el surtido.</small>
-                        </div>
+                    <strong>No hay transferencias por surtir</strong>
+                    <span>Cuando se registre una transferencia aparecerá aquí.</span>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="st-results-head">
+                <div>
+                    <strong><i class="bi bi-list-check"></i> Transferencias disponibles</strong>
+                    <small>
+                        @if (!string.IsNullOrEmpty(buscar))
+                        {
+                            <text>Resultados para “@buscar”. </text>
+                        }
+                        Presiona Surtir para comenzar.
+                    </small>
+                </div>
+                <span class="st-count">@total registro@(total == 1 ? "" : "s")</span>
+            </div>
 
-                        <span class="results-count">
-                            <i class="bi bi-list-check"></i>
-                            @Model.Resultados.Count registro(s)
-                        </span>
-                    </div>
-
-                    <!-- Desktop -->
-                    <div class="table-wrap desktop-table">
-                        <table class="tbl-sel">
-                            <thead>
-                                <tr>
-                                    <th>Folio</th>
-                                    <th>Sucursal</th>
-                                    <th>Fecha</th>
-                                    <th class="text-center">Estatus</th>
-                                    <th class="text-end">Acción</th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-                                @foreach (var t in Model.Resultados)
-                                {
-                                    <tr>
-                                        <td>
-                                            <span class="folio-cell">
-                                                <i class="bi bi-file-earmark-text"></i>
-                                                <b>@t.Consecutivo</b>
-                                            </span>
-                                        </td>
-
-                                        <td title="@t.SucursalNombre">
-                                            <span class="sucursal-cell">
-                                                <i class="bi bi-building"></i>
-                                                @t.SucursalNombre
-                                            </span>
-                                        </td>
-
-                                        <td>
-                                            <span class="fecha-cell">
-                                                <i class="bi bi-calendar3"></i>
-                                                @(t.FechaSolicitud?.ToString("yyyy-MM-dd") ?? "")
-                                            </span>
-                                        </td>
-
-                                        <td class="text-center">
-                                            <span class="badge-est">
-                                                <i class="bi bi-check-circle"></i>
-                                                Registrada
-                                            </span>
-                                        </td>
-
-                                        <td class="text-end">
-                                            <a class="pm-btn pm-btn-success btn-surtir"
-                                               href="/Transferencias/OTransferencia?id=@t.Id"
-                                               data-btn-surtir="@t.Id">
-                                                <i class="bi bi-box-arrow-right"></i>
-                                                <span>Surtir</span>
-                                            </a>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Móvil -->
-                    <div class="mobile-cards">
+            <!-- Escritorio -->
+            <div class="st-table-wrap">
+                <table class="st-table">
+                    <thead>
+                        <tr>
+                            <th>Folio</th>
+                            <th>Sucursal destino</th>
+                            <th>Planta de surtido</th>
+                            <th>Comentarios</th>
+                            <th>Fecha de solicitud</th>
+                            <th class="text-center">Estatus</th>
+                            <th class="text-end"><span class="visually-hidden">Acción</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
                         @foreach (var t in Model.Resultados)
                         {
-                            <div class="tr-card">
-
-                                <div class="tr-card-head">
-                                    <div>
-                                        <small>Folio</small>
-                                        <span class="tr-card-folio">
-                                            @t.Consecutivo
-                                        </span>
-                                    </div>
-
-                                    <span class="badge-est">
-                                        <i class="bi bi-check-circle"></i>
-                                        Registrada
+                            var planta = PlantaDe(t);
+                            var clasePlanta = planta == "PLANTA 1" ? "p1" : planta == "TIF" ? "tif" : "otro";
+                            var comentario = LeerTexto(t, "Comentarios", "Comentario", "Observaciones", "Observacion");
+                            <tr data-tr-id="@t.Id">
+                                <td><span class="st-folio">@t.Consecutivo</span></td>
+                                <td title="@t.SucursalNombre">@t.SucursalNombre</td>
+                                <td><span class="st-planta @clasePlanta">@planta</span></td>
+                                <td class="st-comentario @(string.IsNullOrWhiteSpace(comentario) ? "st-muted" : "")">@(string.IsNullOrWhiteSpace(comentario) ? "Sin comentarios" : comentario)</td>
+                                <td class="st-num">@(t.FechaSolicitud?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td class="text-center">
+                                    <span class="st-badge" data-estado-badge>
+                                        <i class="bi bi-check-circle"></i> Registrada
                                     </span>
-                                </div>
-
-                                <div class="tr-card-info">
-                                    <div class="tr-info-row">
-                                        <span class="tr-info-icon">
-                                            <i class="bi bi-building"></i>
-                                        </span>
-
-                                        <div>
-                                            <small>Sucursal</small>
-                                            <strong>@t.SucursalNombre</strong>
-                                        </div>
-                                    </div>
-
-                                    <div class="tr-info-row">
-                                        <span class="tr-info-icon">
-                                            <i class="bi bi-calendar3"></i>
-                                        </span>
-
-                                        <div>
-                                            <small>Fecha</small>
-                                            <strong>
-                                                @(t.FechaSolicitud?.ToString("yyyy-MM-dd") ?? "")
-                                            </strong>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <a class="pm-btn pm-btn-success btn-surtir-mobile"
-                                   href="/Transferencias/OTransferencia?id=@t.Id"
-                                   data-btn-surtir="@t.Id">
-                                    <i class="bi bi-box-arrow-right"></i>
-                                    <span>Surtir transferencia</span>
-                                </a>
-
-                            </div>
+                                    <span class="st-progress" data-progreso hidden><span style="width:0"></span></span>
+                                </td>
+                                <td class="text-end">
+                                    <a class="st-btn st-surtir"
+                                       href="/Transferencias/OTransferencia?id=@t.Id"
+                                       data-btn-surtir="@t.Id"
+                                       data-etiqueta="Surtir"
+                                       aria-label="Surtir transferencia @t.Consecutivo">
+                                        <i class="bi bi-box-arrow-right"></i><span>Surtir</span>
+                                    </a>
+                                </td>
+                            </tr>
                         }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Móvil -->
+            <div class="st-cards">
+                @foreach (var t in Model.Resultados)
+                {
+                    var planta = PlantaDe(t);
+                    var clasePlanta = planta == "PLANTA 1" ? "p1" : planta == "TIF" ? "tif" : "otro";
+                    var comentario = LeerTexto(t, "Comentarios", "Comentario", "Observaciones", "Observacion");
+                    <div class="st-tcard" data-tr-id="@t.Id">
+                        <div class="st-tcard__head">
+                            <div>
+                                <small>Folio</small>
+                                <span class="st-folio">@t.Consecutivo</span>
+                            </div>
+                            <span class="st-badge" data-estado-badge>
+                                <i class="bi bi-check-circle"></i> Registrada
+                            </span>
+                        </div>
+                        <div class="st-tcard__info">
+                            <div>
+                                <small>Sucursal destino</small>
+                                <strong>@t.SucursalNombre</strong>
+                            </div>
+                            <div>
+                                <small>Planta de surtido</small>
+                                <span class="st-planta @clasePlanta">@planta</span>
+                            </div>
+                            <div class="st-comentario">
+                                <small>Comentarios</small>
+                                <strong class="@(string.IsNullOrWhiteSpace(comentario) ? "st-muted" : "")">@(string.IsNullOrWhiteSpace(comentario) ? "Sin comentarios" : comentario)</strong>
+                            </div>
+                            <div>
+                                <small>Fecha de solicitud</small>
+                                <strong class="st-num">@(t.FechaSolicitud?.ToString("dd/MM/yyyy") ?? "—")</strong>
+                            </div>
+                        </div>
+                        <span class="st-progress" data-progreso hidden style="margin:0 0 10px"><span style="width:0"></span></span>
+                        <a class="st-btn st-surtir"
+                           href="/Transferencias/OTransferencia?id=@t.Id"
+                           data-btn-surtir="@t.Id"
+                           data-etiqueta="Surtir transferencia"
+                           aria-label="Surtir transferencia @t.Consecutivo">
+                            <i class="bi bi-box-arrow-right"></i><span>Surtir transferencia</span>
+                        </a>
                     </div>
                 }
             </div>
+        }
+    </section>
 
-        </div>
-    </div>
-
-    <div class="statusbar">
-        <div>
-            <i class="bi bi-circle-fill status-dot"></i>
-            Registro listo
-        </div>
-
-        <div>
-            <i class="bi bi-person"></i>
-            Usuario: @User.Identity.Name
-        </div>
-
-        <div>
-            <i class="bi bi-building"></i>
-            Empresa: Carnes G SA de CV
-        </div>
-
-        <div>
-            <i class="bi bi-arrow-left-right"></i>
-            Módulo: Transferencias
-        </div>
-    </div>
-
+    <footer class="statusbar">
+        <span>Usuario: @(User?.Identity?.Name ?? "")</span>
+        <span>Carnes G SA de CV</span>
+        <span>Módulo: Transferencias</span>
+    </footer>
 </div>
 
 <script>
-(function () {
-    let refrescando = false;
-    let ultimoEstado = null;
+    (function () {
+        'use strict';
 
-    // estado por transferenciaId: 'procesando' | 'error' | null
-    const estadosBotones = {};
+        const INTERVALO_MS = 10000;
+        let refrescando = false;
+        let ultimoEstado = null;
+        let revisando = false;
 
-    function actualizarBotones(jobs) {
-        // Resetear todos primero
-        document.querySelectorAll('[data-btn-surtir]').forEach(btn => {
-            const id = parseInt(btn.dataset.btnSurtir);
-            const job = (jobs || []).find(j => j.transferenciaId === id);
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const live = document.getElementById('stLive');
+        const liveTxt = document.getElementById('stLiveTxt');
+
+        // Pinta un contenedor (renglón o tarjeta) según el trabajo de surtido en segundo plano.
+        function pintarContenedor(cont, job) {
+            const btn = cont.querySelector('[data-btn-surtir]');
+            const badge = cont.querySelector('[data-estado-badge]');
+            const prog = cont.querySelector('[data-progreso]');
+            const etiqueta = btn?.dataset.etiqueta || 'Surtir';
+
+            cont.classList.remove('is-processing', 'is-error');
 
             if (!job) {
-                // Sin job activo → botón normal
-                btn.removeAttribute('disabled');
-                btn.style.opacity = '';
-                btn.title = '';
-                btn.innerHTML = '<i class="bi bi-box-arrow-right"></i><span>' +
-                    (btn.classList.contains('btn-surtir-mobile')
-                        ? 'Surtir transferencia'
-                        : 'Surtir') +
-                    '</span>';
-                btn.style.pointerEvents = '';
-                btn.classList.remove('is-processing', 'is-error');
+                if (btn) {
+                    btn.classList.remove('is-processing', 'is-error');
+                    btn.removeAttribute('aria-disabled');
+                    btn.removeAttribute('tabindex');
+                    btn.title = '';
+                    btn.innerHTML = `<i class="bi bi-box-arrow-right"></i><span>${esc(etiqueta)}</span>`;
+                }
+                if (badge) { badge.className = 'st-badge'; badge.innerHTML = '<i class="bi bi-check-circle"></i> Registrada'; }
+                if (prog) prog.hidden = true;
                 return;
             }
 
-            const estado = (job.estado || '').toLowerCase();
+            const estado = String(job.estado || '').toLowerCase();
+            const total = Number(job.total || 0);
+            const procesadas = Number(job.procesadas || 0);
+            const fallidas = Number(job.fallidas || 0);
+            const pct = total > 0 ? Math.round((procesadas / total) * 100) : 0;
 
             if (estado === 'error' || estado === 'errorparcial') {
-                // Error → puede reintentar
-                btn.removeAttribute('disabled');
-                btn.style.opacity = '1';
-                btn.title = `Error: ${job.fallidas} fallidas de ${job.total}`;
-                btn.innerHTML =
-                    '<i class="bi bi-arrow-clockwise"></i><span>Reintentar</span>';
-                btn.style.pointerEvents = '';
-                btn.classList.remove('is-processing');
-                btn.classList.add('is-error');
-            } else {
-                // Pendiente / EnProceso / Completado en proceso
-                btn.setAttribute('disabled', 'disabled');
-                btn.style.opacity = '0.65';
-                btn.style.pointerEvents = 'none';
+                // Error: se puede reintentar entrando de nuevo a la transferencia.
+                cont.classList.add('is-error');
+                if (btn) {
+                    btn.classList.remove('is-processing');
+                    btn.classList.add('is-error');
+                    btn.removeAttribute('aria-disabled');
+                    btn.removeAttribute('tabindex');
+                    btn.title = `Error: ${fallidas} de ${total} partidas fallaron. Entra para reintentar.`;
+                    btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i><span>Reintentar</span>';
+                }
+                if (badge) {
+                    badge.className = 'st-badge is-error';
+                    badge.innerHTML = `<i class="bi bi-exclamation-triangle"></i> ${esc(fallidas)} con error`;
+                    badge.title = btn?.title || '';
+                }
+                if (prog) prog.hidden = true;
+                return;
+            }
 
-                const pct = job.total > 0
-                    ? Math.round((job.procesadas / job.total) * 100)
-                    : 0;
-
-                btn.title =
-                    `Procesando... ${job.procesadas}/${job.total} (${pct}%)`;
-
-                btn.innerHTML =
-                    `<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>` +
-                    `<span>${pct}%</span>`;
-
+            // Pendiente / en proceso: el botón queda bloqueado (también con teclado).
+            cont.classList.add('is-processing');
+            if (btn) {
                 btn.classList.remove('is-error');
                 btn.classList.add('is-processing');
+                btn.setAttribute('aria-disabled', 'true');
+                btn.setAttribute('tabindex', '-1');
+                btn.title = `Procesando… ${procesadas}/${total} (${pct}%)`;
+                btn.innerHTML = `<span class="st-spinner" aria-hidden="true"></span><span>${pct}%</span>`;
             }
+            if (badge) {
+                badge.className = 'st-badge is-processing';
+                badge.innerHTML = `<i class="bi bi-hourglass-split"></i> ${esc(procesadas)}/${esc(total)}`;
+                badge.title = `Procesando ${procesadas} de ${total}`;
+            }
+            if (prog) {
+                prog.hidden = false;
+                prog.firstElementChild.style.width = pct + '%';
+            }
+        }
+
+        function actualizarBotones(jobs) {
+            const lista = Array.isArray(jobs) ? jobs : [];
+            document.querySelectorAll('[data-tr-id]').forEach(cont => {
+                const id = parseInt(cont.dataset.trId, 10);
+                pintarContenedor(cont, lista.find(j => Number(j.transferenciaId) === id));
+            });
+        }
+
+        // CORRECCIÓN: un enlace con "disabled" se podía abrir con Enter o con clic en algunos navegadores.
+        // Ahora se bloquea de forma explícita mientras la transferencia se está procesando.
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('[data-btn-surtir]');
+            if (btn && btn.getAttribute('aria-disabled') === 'true') e.preventDefault();
         });
-    }
 
-    async function revisarEstatus() {
-        if (refrescando) return;
-
-        try {
-            const resp = await fetch(
-                '/Transferencias/EstatusTransferencias',
-                {
+        async function revisarEstatus() {
+            if (refrescando || revisando || document.hidden) return;
+            revisando = true;
+            try {
+                const resp = await fetch('/Transferencias/EstatusTransferencias', {
                     cache: 'no-store',
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest'
-                    }
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const data = await resp.json();
+                const existen = !!data.existen;
+
+                actualizarBotones(data.jobs || []);
+                live.classList.remove('is-error');
+                liveTxt.textContent = 'Actualizado ' + new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                if (ultimoEstado === null) { ultimoEstado = existen; return; }
+
+                // Cuando terminan todos los procesos, se recarga para mostrar la lista al día.
+                if (ultimoEstado === true && existen === false) {
+                    refrescando = true;
+                    window.location.reload();
+                    return;
                 }
-            );
-
-            if (!resp.ok) return;
-
-            const data = await resp.json();
-            const existen = !!data.existen;
-
-            actualizarBotones(data.jobs || []);
-
-            if (ultimoEstado === null) {
                 ultimoEstado = existen;
-                return;
-            }
-
-            if (ultimoEstado === true && existen === false) {
-                refrescando = true;
-                window.location.reload();
-                return;
-            }
-
-            ultimoEstado = existen;
-        }
-        catch (e) {
-            console.error(
-                'Error al validar estatus:',
-                e
-            );
-        }
-    }
-
-    window.addEventListener(
-        'pageshow',
-        function (e) {
-            const nav =
-                performance.getEntriesByType('navigation')[0];
-
-            if (
-                e.persisted ||
-                nav?.type === 'back_forward'
-            ) {
-                window.location.reload();
+            } catch (e) {
+                console.error('Error al validar estatus:', e);
+                live.classList.add('is-error');
+                liveTxt.textContent = 'Sin conexión con el estatus';
+            } finally {
+                revisando = false;
             }
         }
-    );
 
-    revisarEstatus();
+        // Al regresar con el botón Atrás se recarga para no mostrar una lista vieja.
+        window.addEventListener('pageshow', e => {
+            const nav = performance.getEntriesByType('navigation')[0];
+            if (e.persisted || nav?.type === 'back_forward') window.location.reload();
+        });
 
-    setInterval(
-        revisarEstatus,
-        10000
-    );
-})();
+        // CORRECCIÓN: la revisión se pausa cuando la pestaña no está visible
+        // (antes seguía consultando al servidor cada 10 s aunque nadie la viera).
+        document.addEventListener('visibilitychange', () => {
+            live.classList.toggle('is-off', document.hidden);
+            if (!document.hidden) revisarEstatus();
+        });
+
+        revisarEstatus();
+        setInterval(revisarEstatus, INTERVALO_MS);
+    })();
 </script>

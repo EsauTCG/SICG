@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Plataforma_CG.ViewModels
@@ -18,10 +18,25 @@ namespace Plataforma_CG.ViewModels
         public List<CartaPorteMercanciaVm> Mercancias { get; set; } = new();
         public decimal PesoTotalKg { get; set; }
         public DateTime FechaPreparacion { get; set; } = DateTime.Now;
-        // Identificador de esta generación; no es un UUID fiscal ni queda persistido.
         public string FolioInterno { get; set; } = "";
-        // QR informativo, sin conexión con validación del SAT.
         public string CodigoQrInternoBase64 { get; set; } = "";
+
+        // Mapeo EXPLICITO de la empresa SAP para lectura de catalogos.
+        // Null: no hay mapeo y NO se ofrecen listas SAP.
+        public string? EmpresaSapCatalogos { get; set; }
+        public bool CatalogosSapHabilitados =>
+            EmpresaSapCatalogos == "CARNES_G" || EmpresaSapCatalogos == "3G";
+    }
+
+    // Se utiliza si posteriormente se persiste la seleccion del usuario.
+    // No contiene los datos fiscales del PDF; solo IDs de las filas SAP.
+    public sealed class CartaPorteCatalogoSeleccionVm
+    {
+        public string EmpresaSap { get; set; } = "";
+        public string? CodigoOperador { get; set; }
+        public string? CodigoVehiculo { get; set; }
+        public string? CodigoOrigen { get; set; }
+        public string? CodigoDestino { get; set; }
     }
 
     public sealed class CartaPorteMercanciaVm
@@ -32,17 +47,14 @@ namespace Plataforma_CG.ViewModels
         public decimal PesoKg { get; set; }
         public decimal Cajas { get; set; }
         public string Referencia { get; set; } = "";
-
         public string DescripcionCompleta
         {
             get
             {
                 var codigo = (Codigo ?? "").Trim();
                 var nombre = (Descripcion ?? "").Trim();
-                if (nombre.Length == 0 || nombre.Equals(codigo, StringComparison.OrdinalIgnoreCase))
-                    return codigo;
-                if (nombre.StartsWith(codigo + " ", StringComparison.OrdinalIgnoreCase))
-                    return nombre;
+                if (nombre.Length == 0 || nombre.Equals(codigo, StringComparison.OrdinalIgnoreCase)) return codigo;
+                if (nombre.StartsWith(codigo + " ", StringComparison.OrdinalIgnoreCase)) return nombre;
                 return (codigo + " " + nombre).Trim();
             }
         }
