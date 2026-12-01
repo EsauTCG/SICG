@@ -2881,8 +2881,8 @@ namespace Plataforma_CG.Services
         }
 
         // Guarda en la tabla local las existencias por almacén de cada artículo.
-        public async Task<(int insertados, int actualizados, int eliminados, int total)>
-            SincronizarAlmacenesConsumiblesSapAsync()
+        public async Task<(int insertados, int actualizados, int eliminados, int total, int refaccionesActualizadas)>
+            SincronizarAlmacenesConsumiblesSapAsync(string? usuario = null)
         {
             // Una sincronización solicitada por el usuario debe consultar el estado
             // actual en SAP, aunque la vista previa haya dejado una copia en caché.
@@ -2916,6 +2916,7 @@ namespace Plataforma_CG.Services
             var ahora = DateTime.Now;
             int insertados = 0;
             int actualizados = 0;
+            int refaccionesActualizadas = 0;
 
             static string ClaveAlmacen(string? producto, string? almacen) =>
                 ((producto ?? "").Trim().ToUpperInvariant()) + "|" +
@@ -2924,6 +2925,10 @@ namespace Plataforma_CG.Services
             static bool DecCambio(decimal? a, decimal? b) =>
                 Math.Round(a ?? 0m, 4, MidpointRounding.AwayFromZero) !=
                 Math.Round(b ?? 0m, 4, MidpointRounding.AwayFromZero);
+
+            static string ClaveSkuPlanta(string? sku, string? planta) =>
+                ((sku ?? "").Trim().ToUpperInvariant()) + "|" +
+                ((RefaccionPlantaHelper.NormalizarPlanta(planta) ?? "").ToUpperInvariant());
 
             foreach (var item in itemsSap)
             {
@@ -2990,6 +2995,65 @@ namespace Plataforma_CG.Services
                 }
             }
 
+            // Además del detalle por almacén, el inventario operativo de SIGO
+            // mantiene un stock por SKU y planta. Se refresca desde SAP usando
+            // MAN001 + MAN003 para TIF y MAN002 para P1. Si SAP no devolvió
+            // almacenes mapeados o cantidades para esa planta, conservamos el
+            // stock local para evitar ponerlo en cero por una respuesta parcial.
+            var stockSapPorSkuPlanta = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in itemsSap)
+            {
+                var sku = (item.ItemCode ?? "").Trim();
+                if (sku.Length == 0 || item.Almacenes == null)
+                    continue;
+
+                foreach (var grupoPlanta in item.Almacenes
+                    .Where(a => !string.IsNullOrWhiteSpace(a.WarehouseCode)
+                                && a.InStock.HasValue
+                                && RefaccionPlantaHelper.PlantaDeAlmacen(a.WarehouseCode) != null)
+                    .GroupBy(a => RefaccionPlantaHelper.PlantaDeAlmacen(a.WarehouseCode)!, StringComparer.OrdinalIgnoreCase))
+                {
+                    var cantidadSap = grupoPlanta.Sum(a => a.InStock!.Value);
+                    var cantidadEntera = decimal.Truncate(cantidadSap);
+                    var stock = cantidadEntera <= 0m ? 0
+                        : cantidadEntera >= int.MaxValue ? int.MaxValue
+                        : (int)cantidadEntera;
+                    stockSapPorSkuPlanta[ClaveSkuPlanta(sku, grupoPlanta.Key)] = stock;
+                }
+            }
+
+            if (stockSapPorSkuPlanta.Count > 0)
+            {
+                var refacciones = await _context.Refacciones
+                    .Where(r => r.Activo && r.Planta != null)
+                    .ToListAsync();
+                var usuarioAjuste = string.IsNullOrWhiteSpace(usuario) ? "SAP" : usuario.Trim();
+
+                foreach (var refaccion in refacciones)
+                {
+                    var clave = ClaveSkuPlanta(refaccion.Sku, RefaccionPlantaHelper.NormalizarPlanta(refaccion.Planta));
+                    if (!stockSapPorSkuPlanta.TryGetValue(clave, out var stockSap) || refaccion.Stock == stockSap)
+                        continue;
+
+                    var stockAnterior = refaccion.Stock;
+                    refaccion.Stock = stockSap;
+                    refaccion.FechaModificacion = ahora;
+                    refaccion.UsuarioModificacion = usuarioAjuste;
+                    _context.RefaccionMovimientos.Add(new RefaccionMovimiento
+                    {
+                        RefaccionId = refaccion.Id,
+                        Tipo = "AJUSTE",
+                        Cantidad = stockSap - stockAnterior,
+                        StockResultante = stockSap,
+                        Referencia = "Sincronización SAP",
+                        Comentario = $"Stock SIGO actualizado desde SAP ({stockAnterior} a {stockSap}).",
+                        Usuario = usuarioAjuste,
+                        Fecha = ahora
+                    });
+                    refaccionesActualizadas++;
+                }
+            }
+
             int eliminados = 0;
             foreach (var local in locales)
             {
@@ -3004,7 +3068,7 @@ namespace Plataforma_CG.Services
             }
 
             await _context.SaveChangesAsync();
-            return (insertados, actualizados, eliminados, itemsSap.Count);
+            return (insertados, actualizados, eliminados, itemsSap.Count, refaccionesActualizadas);
         }
 
         public async Task<(int insertados, int actualizados, int desactivados, int total)> SincronizarConsumiblesSapAsync()
