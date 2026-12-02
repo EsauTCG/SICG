@@ -294,6 +294,104 @@
             flex-basis: 40%;
         }
     }
+
+    
+/* MATRIZ DE SACRIFICIO Y DECOMISOS */
+
+#reporte-decomisos-tif .tabla-matriz-decomisos {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos th,
+#reporte-decomisos-tif .tabla-matriz-decomisos td {
+    min-width: 125px;
+    padding: 12px 14px;
+    text-align: right;
+    white-space: nowrap;
+    border-bottom: 1px solid #eee7e9;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos thead th {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: #f3f0f1;
+    color: #5c2330;
+    font-weight: 700;
+    text-align: center;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos th:nth-child(1),
+#reporte-decomisos-tif .tabla-matriz-decomisos td:nth-child(1) {
+    min-width: 130px;
+    position: sticky;
+    left: 0;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos th:nth-child(2),
+#reporte-decomisos-tif .tabla-matriz-decomisos td:nth-child(2) {
+    min-width: 110px;
+    position: sticky;
+    left: 130px;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos th:nth-child(3),
+#reporte-decomisos-tif .tabla-matriz-decomisos td:nth-child(3) {
+    min-width: 140px;
+    position: sticky;
+    left: 240px;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos thead th:nth-child(-n+3) {
+    z-index: 8;
+    background: #eee9eb;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos tbody td:nth-child(-n+3) {
+    background: #fff;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos tbody tr:nth-child(even) td {
+    background: #faf8f9;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos tbody tr:hover td {
+    background: #fff6f7;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos td:nth-child(1) {
+    text-align: center;
+    font-weight: 700;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos td:nth-child(2),
+#reporte-decomisos-tif .tabla-matriz-decomisos td:nth-child(3) {
+    color: #176b42;
+    font-weight: 700;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos .columna-total {
+    background: #f5ebee !important;
+    color: #820b1b;
+    font-weight: 800;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos .columna-porcentaje {
+    color: #820b1b;
+    font-weight: 800;
+}
+
+#reporte-decomisos-tif .tabla-matriz-decomisos tfoot td {
+    background: #f0e3e7 !important;
+    color: #820b1b;
+    font-weight: 800;
+    border-top: 2px solid #820b1b;
+}
+
 </style>
 
 
@@ -418,52 +516,49 @@
        <section class="panel">
 
             <div class="tablebar">
-                <h3>Detalle de decomisos TIF</h3>
+                <h3>Resumen en Sacrificio y decomisos</h3>
                 <small id="contadorDecomisos">Sin consultar</small>
             </div>
 
             <p class="foot">
-                Resultados agrupados por fecha de producción y SKU.
-                El porcentaje representa los kilogramos decomisados
-                respecto al peso pie del día correspondiente.
+                Comparativa diaria de animales sacrificados, kilogramos de
+                peso pie y kilogramos decomisados por SKU.
+                Los días sin decomisos también se muestren.
             </p>
 
             <div class="scroll">
 
-                <table class="data">
+                <table class="data tabla-matriz-decomisos">
 
-                    <thead>
+                    <thead id="theadMatrizDecomisos">
                         <tr>
                             <th>Fecha</th>
-                            <th>SKU</th>
-                            <th>Producto</th>
-                            <th>Kg decomisados</th>
                             <th>Animales</th>
                             <th>Kg peso pie</th>
-                            <th>Porcentaje</th>
+                            <th>Total kg</th>
+                            <th>% decomiso</th>
                         </tr>
                     </thead>
 
-                    <tbody id="tbodyDecomisos">
+                    <tbody id="tbodyMatrizDecomisos">
                         <tr>
-                            <td colspan="7" style="text-align:center;">
+                            <td colspan="5" style="text-align:center;">
                                 Consulta un periodo para mostrar los resultados.
                             </td>
                         </tr>
                     </tbody>
 
-                    <tfoot>
-                        <tr>
-                            <td colspan="3">TOTAL DEL PERIODO</td>
-                            <td id="totalKgDecomisados">0.000</td>
-                            <td id="totalAnimalesDecomisos">0</td>
-                            <td id="totalKgPieDecomisos">0.000</td>
-                            <td id="totalPorcentajeDecomisos">0.0000%</td>
-                        </tr>
-                    </tfoot>
+                    <tfoot id="tfootMatrizDecomisos"></tfoot>
+
 
                 </table>
+                
+            </div>
 
+            <div class="foot">
+                El porcentaje diarios se calcula respecto al peso pie de cada fecha.
+                Los totales del perioso se calculan sobre la suma de kilogramos,
+                no mediante la suma de porcentajes diarios
             </div>
 
         </section>
@@ -478,6 +573,9 @@
 
         const API_DECOMISOS =
             '@Url.Action("ConsultarDecomisosTIF", "Retrabajos")';
+
+        const API_SACRIFICIO =
+            '@Url.Action("ConsultarSacrificio", "Retrabajos")';
 
         const $ = (id) => document.getElementById(id);
 
@@ -496,19 +594,18 @@
             kpiAnimales: $("kpiAnimales"),
             kpiPorcentaje: $("kpiPorcentaje"),
 
-            tbody: $("tbodyDecomisos"),
+            thead: $("theadMatrizDecomisos"),
+            tbody: $("tbodyMatrizDecomisos"),
+            tfoot: $("tfootMatrizDecomisos"),
             contador: $("contadorDecomisos"),
-
-            totalKg: $("totalKgDecomisados"),
-            totalAnimales: $("totalAnimalesDecomisos"),
-            totalPie: $("totalKgPieDecomisos"),
-            totalPorcentaje: $("totalPorcentajeDecomisos"),
 
             graficaFecha: $("graficaEvolucionDecomisos"),
             graficaSku: $("graficaSkuDecomisos")
         };
 
         let datosDecomisos = [];
+        let datosSacrificio = [];
+        let matrizActual = null;
 
         const formatoKg = new Intl.NumberFormat("es-MX", {
             minimumFractionDigits: 2,
@@ -574,110 +671,505 @@
                 ? ""
                 : String(valor);
         }
+        
+function obtenerValor(item, propiedad) {
+    // Soporta tanto camelCase como PascalCase.
+    return item[propiedad] ??
+        item[propiedad.charAt(0).toUpperCase() + propiedad.slice(1)];
+}
+
+function construirMatrizDecomisos() {
+
+    const fechas = new Map();
+    const skusEncontrados = new Set();
+
+    // 1. Primero incorporamos todas las fechas de sacrificio.
+    datosSacrificio.forEach(item => {
+
+        const fecha = obtenerFechaKey(
+            obtenerValor(item, "fecha")
+        );
+
+        if (!fecha) return;
+
+        if (!fechas.has(fecha)) {
+            fechas.set(fecha, {
+                fecha,
+                animales: numero(
+                    obtenerValor(item, "cantidadAnimales")
+                ),
+                kgPie: numero(
+                    obtenerValor(item, "kgPie")
+                ),
+                skus: new Map(),
+                totalKg: 0
+            });
+        }
+    });
+
+    // 2. Incorporamos los decomisos por fecha y SKU.
+    datosDecomisos.forEach(item => {
+
+        const fecha = obtenerFechaKey(
+            obtenerValor(item, "fecha")
+        );
+
+        const sku = limpiarTexto(
+            obtenerValor(item, "sku")
+        );
+
+        if (!fecha || !sku) return;
+
+        skusEncontrados.add(sku);
+
+        // También conservamos fechas que tengan decomisos
+        // aunque no aparezcan en la consulta de sacrificio.
+        if (!fechas.has(fecha)) {
+            fechas.set(fecha, {
+                fecha,
+                animales: 0,
+                kgPie: 0,
+                skus: new Map(),
+                totalKg: 0
+            });
+        }
+
+        const fila = fechas.get(fecha);
+
+        const kg = numero(
+            obtenerValor(item, "totalKg")
+        );
+
+        fila.skus.set(
+            sku,
+            (fila.skus.get(sku) || 0) + kg
+        );
+
+        fila.totalKg += kg;
+
+    });
+
+    // 3. Ordenamos los SKU y las fechas.
+    const skus = Array.from(skusEncontrados)
+        .sort((a, b) => a.localeCompare(b));
+
+    const filas = Array.from(fechas.values())
+        .sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+    // 4. Calculamos los totales por SKU.
+    const totalesSKU = new Map();
+
+    skus.forEach(sku => {
+        totalesSKU.set(sku, 0);
+    });
+
+    filas.forEach(fila => {
+
+        fila.porcentaje = fila.kgPie > 0
+            ? (fila.totalKg / fila.kgPie) * 100
+            : 0;
+
+        skus.forEach(sku => {
+
+            const kg = fila.skus.get(sku) || 0;
+
+            totalesSKU.set(
+                sku,
+                totalesSKU.get(sku) + kg
+            );
+
+        });
+
+    });
+
+    return {
+        skus,
+        filas,
+        totalesSKU
+    };
+}
+
+// --------------------------------------------------
+// RESUMEN GENERAL
+// --------------------------------------------------
+
+function calcularResumen() {
+
+    const totalKg = datosDecomisos.reduce(
+        (suma, item) =>
+            suma + numero(obtenerValor(item, "totalKg")),
+        0
+    );
+
+    // El endpoint de sacrificio ya devuelve una fila por fecha.
+    // Usamos Map para evitar sumar dos veces una misma fecha.
+    const sacrificioPorFecha = new Map();
+
+    datosSacrificio.forEach(item => {
+
+        const fecha = obtenerFechaKey(
+            obtenerValor(item, "fecha")
+        );
+
+        if (!fecha || sacrificioPorFecha.has(fecha)) {
+            return;
+        }
+
+        sacrificioPorFecha.set(fecha, {
+            animales: numero(
+                obtenerValor(item, "cantidadAnimales")
+            ),
+            kgPie: numero(
+                obtenerValor(item, "kgPie")
+            )
+        });
+
+    });
+
+    const sacrificio = Array.from(
+        sacrificioPorFecha.values()
+    );
+
+    const totalAnimales = sacrificio.reduce(
+        (suma, item) => suma + item.animales,
+        0
+    );
+
+    const totalKgPie = sacrificio.reduce(
+        (suma, item) => suma + item.kgPie,
+        0
+    );
+
+    return {
+        totalKg,
+        totalKgPie,
+        totalAnimales,
+        porcentaje: totalKgPie > 0
+            ? (totalKg / totalKgPie) * 100
+            : 0
+    };
+}
+
+// --------------------------------------------------
+// TARJETAS KPI
+// --------------------------------------------------
+
+function renderizarKpis(resumen) {
+
+    elementos.kpiKg.textContent =
+        formatoKg.format(resumen.totalKg);
+
+    elementos.kpiPie.textContent =
+        formatoKg.format(resumen.totalKgPie);
+
+    elementos.kpiAnimales.textContent =
+        formatoEntero.format(resumen.totalAnimales);
+
+    elementos.kpiPorcentaje.textContent =
+        formatoPorcentaje.format(resumen.porcentaje) + "%";
+}
+
+// --------------------------------------------------
+// CONSTRUIR TABLA DINÁMICA
+// --------------------------------------------------
+
+
+function renderizarMatriz(matriz) {
+
+    const { skus, filas, totalesSKU } = matriz;
+
+    elementos.thead.replaceChildren();
+    elementos.tbody.replaceChildren();
+    elementos.tfoot.replaceChildren();
+
+    elementos.contador.textContent =
+        `${filas.length} fechas · ${skus.length} SKU`;
+
+    // ENCABEZADOS
+    const encabezado = document.createElement("tr");
+
+    const agregarEncabezado = (texto) => {
+        const th = document.createElement("th");
+        th.textContent = texto;
+        encabezado.appendChild(th);
+    };
+
+    agregarEncabezado("Fecha");
+    agregarEncabezado("Animales");
+    agregarEncabezado("Kg peso pie");
+
+    // Dos columnas por SKU: kilogramos y porcentaje.
+    skus.forEach(sku => {
+        agregarEncabezado(`${sku} · Kg`);
+        agregarEncabezado(`${sku} · %`);
+    });
+
+    agregarEncabezado("Total kg");
+    agregarEncabezado("% decomiso");
+
+    elementos.thead.appendChild(encabezado);
+
+    // SIN RESULTADOS
+    if (!filas.length) {
+
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+
+        td.colSpan = 5 + (skus.length * 2);
+        td.textContent = "No se encontraron registros para el periodo.";
+        td.style.textAlign = "center";
+
+        tr.appendChild(td);
+        elementos.tbody.appendChild(tr);
+    }
+
+    // FILAS POR FECHA
+    filas.forEach(fila => {
+
+        const tr = document.createElement("tr");
+
+        const agregarCelda = (valor, clase = "") => {
+
+            const td = document.createElement("td");
+            td.textContent = valor;
+
+            if (clase) {
+                td.classList.add(clase);
+            }
+
+            tr.appendChild(td);
+        };
+
+        agregarCelda(mostrarFecha(fila.fecha));
+        agregarCelda(formatoEntero.format(fila.animales));
+        agregarCelda(formatoKg.format(fila.kgPie));
+
+        skus.forEach(sku => {
+
+            const kg = fila.skus.get(sku) || 0;
+
+            const porcentajeSKU = fila.kgPie > 0
+                ? (kg / fila.kgPie) * 100
+                : 0;
+
+            agregarCelda(formatoKg.format(kg));
+
+            agregarCelda(
+                formatoPorcentaje.format(porcentajeSKU) + "%",
+                "columna-porcentaje"
+            );
+
+        });
+
+        agregarCelda(
+            formatoKg.format(fila.totalKg),
+            "columna-total"
+        );
+
+        agregarCelda(
+            formatoPorcentaje.format(fila.porcentaje) + "%",
+            "columna-porcentaje"
+        );
+
+        elementos.tbody.appendChild(tr);
+    });
+
+    // TOTALES DEL PERIODO
+    const totalAnimales = filas.reduce(
+        (suma, fila) => suma + fila.animales,
+        0
+    );
+
+    const totalKgPie = filas.reduce(
+        (suma, fila) => suma + fila.kgPie,
+        0
+    );
+
+    const totalKg = filas.reduce(
+        (suma, fila) => suma + fila.totalKg,
+        0
+    );
+
+    const porcentajeTotal = totalKgPie > 0
+        ? (totalKg / totalKgPie) * 100
+        : 0;
+
+    const total = document.createElement("tr");
+
+    const agregarTotal = (valor, clase = "") => {
+
+        const td = document.createElement("td");
+        td.textContent = valor;
+
+        if (clase) {
+            td.classList.add(clase);
+        }
+
+        total.appendChild(td);
+    };
+
+    agregarTotal("TOTAL DEL PERIODO");
+    agregarTotal(formatoEntero.format(totalAnimales));
+    agregarTotal(formatoKg.format(totalKgPie));
+
+    // Totales y porcentajes de cada SKU.
+    skus.forEach(sku => {
+
+        const kgSKU = totalesSKU.get(sku) || 0;
+
+        const porcentajeSKU = totalKgPie > 0
+            ? (kgSKU / totalKgPie) * 100
+            : 0;
+
+        agregarTotal(formatoKg.format(kgSKU));
+
+        agregarTotal(
+            formatoPorcentaje.format(porcentajeSKU) + "%",
+            "columna-porcentaje"
+        );
+    });
+
+    agregarTotal(
+        formatoKg.format(totalKg),
+        "columna-total"
+    );
+
+    agregarTotal(
+        formatoPorcentaje.format(porcentajeTotal) + "%",
+        "columna-porcentaje"
+    );
+
+    elementos.tfoot.appendChild(total);
+
+    matrizActual = matriz;
+}
+
+
 
         // --------------------------------------------------
         // CONSULTAR API
         // --------------------------------------------------
 
-        async function consultarDecomisos() {
+        
+async function consultarDecomisos() {
 
-            const fechaInicio = elementos.fechaInicio.value;
-            const fechaFin = elementos.fechaFin.value;
+    const fechaInicio = elementos.fechaInicio.value;
+    const fechaFin = elementos.fechaFin.value;
 
-            if (!fechaInicio || !fechaFin) {
-                mostrarEstado("Selecciona ambas fechas.", true);
-                return;
-            }
+    if (!fechaInicio || !fechaFin) {
+        mostrarEstado("Selecciona ambas fechas.", true);
+        return;
+    }
 
-            if (fechaFin < fechaInicio) {
-                mostrarEstado(
-                    "La fecha final no puede ser menor a la inicial.",
-                    true
-                );
-                return;
-            }
+    if (fechaFin < fechaInicio) {
+        mostrarEstado(
+            "La fecha final no puede ser menor a la inicial.",
+            true
+        );
+        return;
+    }
 
-            const dias =
-                (new Date(fechaFin + "T00:00:00") -
-                 new Date(fechaInicio + "T00:00:00")) /
-                (1000 * 60 * 60 * 24);
+    const dias =
+        (new Date(fechaFin + "T00:00:00") -
+         new Date(fechaInicio + "T00:00:00")) /
+        (1000 * 60 * 60 * 24);
 
-            if (dias > 366) {
-                mostrarEstado(
-                    "El periodo no puede superar los 366 días.",
-                    true
-                );
-                return;
-            }
+    if (dias > 366) {
+        mostrarEstado(
+            "El periodo no puede superar los 366 días.",
+            true
+        );
+        return;
+    }
 
-            elementos.consultar.disabled = true;
-            elementos.consultar.textContent = "Consultando...";
+    elementos.consultar.disabled = true;
+    elementos.consultar.textContent = "Consultando...";
 
-            mostrarEstado("Consultando información de PyMeat...", false);
+    mostrarEstado("Consultando sacrificio y decomisos...", false);
 
-            try {
+    try {
 
-                const parametros = new URLSearchParams({
-                    fechaInicio: fechaInicio,
-                    fechaFin: fechaFin
-                });
+        const parametros = new URLSearchParams({
+            fechaInicio,
+            fechaFin
+        });
 
-                const respuesta = await fetch(
-                    `${API_DECOMISOS}?${parametros.toString()}`,
-                    {
-                        method: "GET",
-                        headers: {
-                            "Accept": "application/json"
-                        }
-                    }
-                );
+        // Consultamos ambos endpoints simultáneamente.
+        const [respuestaDecomisos, respuestaSacrificio] =
+            await Promise.all([
+                fetch(`${API_DECOMISOS}?${parametros}`),
+                fetch(`${API_SACRIFICIO}?${parametros}`)
+            ]);
 
-                if (!respuesta.ok) {
-                    throw new Error(
-                        `Error HTTP ${respuesta.status}`
-                    );
-                }
-
-                const resultado = await respuesta.json();
-
-                if (!resultado.success) {
-                    throw new Error(
-                        resultado.message || "No fue posible consultar."
-                    );
-                }
-
-                datosDecomisos = Array.isArray(resultado.data)
-                    ? resultado.data
-                    : [];
-
-                renderizarReporte();
-
-                mostrarEstado(
-                    datosDecomisos.length
-                        ? `Consulta completada. ${datosDecomisos.length} registros encontrados.`
-                        : "La consulta finalizó, pero no se encontraron registros.",
-                    false
-                );
-
-            } catch (error) {
-
-                console.error("Error consultando decomisos:", error);
-
-                datosDecomisos = [];
-                renderizarReporte();
-
-                mostrarEstado(
-                    error.message || "Ocurrió un error al consultar.",
-                    true
-                );
-
-            } finally {
-
-                elementos.consultar.disabled = false;
-                elementos.consultar.textContent = "Consultar";
-
-            }
+        if (!respuestaDecomisos.ok) {
+            throw new Error(
+                `Error consultando decomisos: HTTP ${respuestaDecomisos.status}`
+            );
         }
+
+        if (!respuestaSacrificio.ok) {
+            throw new Error(
+                `Error consultando sacrificio: HTTP ${respuestaSacrificio.status}`
+            );
+        }
+
+        const [resultadoDecomisos, resultadoSacrificio] =
+            await Promise.all([
+                respuestaDecomisos.json(),
+                respuestaSacrificio.json()
+            ]);
+
+        if (!resultadoDecomisos.success) {
+            throw new Error(
+                resultadoDecomisos.message ||
+                "No fue posible consultar los decomisos."
+            );
+        }
+
+        if (!resultadoSacrificio.success) {
+            throw new Error(
+                resultadoSacrificio.message ||
+                "No fue posible consultar el sacrificio."
+            );
+        }
+
+        datosDecomisos = Array.isArray(resultadoDecomisos.data)
+            ? resultadoDecomisos.data
+            : [];
+
+        datosSacrificio = Array.isArray(resultadoSacrificio.data)
+            ? resultadoSacrificio.data
+            : [];
+
+        renderizarReporte();
+
+        mostrarEstado(
+            `Consulta completada. ${datosSacrificio.length} fechas de sacrificio y ${datosDecomisos.length} registros de decomisos.`,
+            false
+        );
+
+    } catch (error) {
+
+        console.error("Error consultando reporte:", error);
+
+        datosDecomisos = [];
+        datosSacrificio = [];
+        matrizActual = null;
+
+        renderizarReporte();
+
+        mostrarEstado(
+            error.message || "Ocurrió un error al consultar.",
+            true
+        );
+
+    } finally {
+
+        elementos.consultar.disabled = false;
+        elementos.consultar.textContent = "Consultar";
+
+    }
+}
 
         // --------------------------------------------------
         // ESTADO DEL REPORTE
@@ -695,59 +1187,7 @@
                 : "Reporte de Decomisos TIF";
         }
 
-        // --------------------------------------------------
-        // PROCESAMIENTO Y TOTALES
-        // --------------------------------------------------
-
-        function calcularResumen(datos) {
-
-            const totalKg = datos.reduce(
-                (suma, fila) => suma + numero(fila.totalKg),
-                0
-            );
-
-            // Los datos de sacrificio vienen repetidos por SKU.
-            // Por eso se toma una sola fila por fecha.
-            const sacrificioPorFecha = new Map();
-
-            datos.forEach(fila => {
-
-                const fecha = obtenerFechaKey(fila.fecha);
-
-                if (!fecha || sacrificioPorFecha.has(fecha)) {
-                    return;
-                }
-
-                sacrificioPorFecha.set(fecha, {
-                    kgPie: numero(fila.kgPie),
-                    animales: numero(fila.cantidadAnimales)
-                });
-
-            });
-
-            const dias = Array.from(sacrificioPorFecha.values());
-
-            const totalKgPie = dias.reduce(
-                (suma, dia) => suma + dia.kgPie,
-                0
-            );
-
-            const totalAnimales = dias.reduce(
-                (suma, dia) => suma + dia.animales,
-                0
-            );
-
-            const porcentaje = totalKgPie > 0
-                ? (totalKg / totalKgPie) * 100
-                : 0;
-
-            return {
-                totalKg,
-                totalKgPie,
-                totalAnimales,
-                porcentaje
-            };
-        }
+    
 
         // --------------------------------------------------
         // TARJETAS KPI
@@ -767,134 +1207,139 @@
             elementos.kpiPorcentaje.textContent =
                 formatoPorcentaje.format(resumen.porcentaje) + "%";
 
-            elementos.totalKg.textContent =
-                formatoKg.format(resumen.totalKg);
+            // elementos.totalKg.textContent =
+            //     formatoKg.format(resumen.totalKg);
 
-            elementos.totalPie.textContent =
-                formatoKg.format(resumen.totalKgPie);
+            // elementos.totalPie.textContent =
+            //     formatoKg.format(resumen.totalKgPie);
 
-            elementos.totalAnimales.textContent =
-                formatoEntero.format(resumen.totalAnimales);
+            // elementos.totalAnimales.textContent =
+            //     formatoEntero.format(resumen.totalAnimales);
 
-            elementos.totalPorcentaje.textContent =
-                formatoPorcentaje.format(resumen.porcentaje) + "%";
+            // elementos.totalPorcentaje.textContent =
+            //     formatoPorcentaje.format(resumen.porcentaje) + "%";
         }
 
         // --------------------------------------------------
         // TABLA
         // --------------------------------------------------
 
-        function renderizarTabla(datos) {
+        // function renderizarTabla(datos) {
 
-            elementos.tbody.replaceChildren();
+        //     elementos.tbody.replaceChildren();
 
-            elementos.contador.textContent =
-                `${datos.length} registros`;
+        //     elementos.contador.textContent =
+        //         `${datos.length} registros`;
 
-            if (!datos.length) {
+        //     if (!datos.length) {
 
-                const fila = document.createElement("tr");
-                const celda = document.createElement("td");
+        //         const fila = document.createElement("tr");
+        //         const celda = document.createElement("td");
 
-                celda.colSpan = 7;
-                celda.style.textAlign = "center";
-                celda.textContent =
-                    "No se encontraron decomisos para el periodo seleccionado.";
+        //         celda.colSpan = 7;
+        //         celda.style.textAlign = "center";
+        //         celda.textContent =
+        //             "No se encontraron decomisos para el periodo seleccionado.";
 
-                fila.appendChild(celda);
-                elementos.tbody.appendChild(fila);
+        //         fila.appendChild(celda);
+        //         elementos.tbody.appendChild(fila);
 
-                return;
-            }
+        //         return;
+        //     }
 
-            const fragmento = document.createDocumentFragment();
+        //     const fragmento = document.createDocumentFragment();
 
-            datos.forEach(item => {
+        //     datos.forEach(item => {
 
-                const fila = document.createElement("tr");
+        //         const fila = document.createElement("tr");
 
-                const valores = [
-                    mostrarFecha(item.fecha),
-                    limpiarTexto(item.sku),
-                    limpiarTexto(item.producto),
-                    formatoKg.format(numero(item.totalKg)),
-                    formatoEntero.format(numero(item.cantidadAnimales)),
-                    formatoKg.format(numero(item.kgPie)),
-                    formatoPorcentaje.format(numero(item.porcentaje)) + "%"
-                ];
+        //         const valores = [
+        //             mostrarFecha(item.fecha),
+        //             limpiarTexto(item.sku),
+        //             limpiarTexto(item.producto),
+        //             formatoKg.format(numero(item.totalKg)),
+        //             formatoEntero.format(numero(item.cantidadAnimales)),
+        //             formatoKg.format(numero(item.kgPie)),
+        //             formatoPorcentaje.format(numero(item.porcentaje)) + "%"
+        //         ];
 
-                valores.forEach((valor, indice) => {
+        //         valores.forEach((valor, indice) => {
 
-                    const celda = document.createElement("td");
+        //             const celda = document.createElement("td");
 
-                    celda.textContent = valor;
+        //             celda.textContent = valor;
 
-                    if (indice === 6) {
-                        celda.classList.add("pct");
-                    }
+        //             if (indice === 6) {
+        //                 celda.classList.add("pct");
+        //             }
 
-                    fila.appendChild(celda);
+        //             fila.appendChild(celda);
 
-                });
+        //         });
 
-                fragmento.appendChild(fila);
+        //         fragmento.appendChild(fila);
 
-            });
+        //     });
 
-            elementos.tbody.appendChild(fragmento);
-        }
+        //     elementos.tbody.appendChild(fragmento);
+        // }
 
         // --------------------------------------------------
         // AGRUPACIONES PARA GRÁFICAS
         // --------------------------------------------------
 
-        function agruparPorFecha(datos) {
+        // function agruparPorFecha(datos) {
 
-            const agrupacion = new Map();
+        //     const agrupacion = new Map();
 
-            datos.forEach(item => {
+        //     datos.forEach(item => {
 
-                const fecha = obtenerFechaKey(item.fecha);
+        //         const fecha = obtenerFechaKey(item.fecha);
 
-                agrupacion.set(
-                    fecha,
-                    (agrupacion.get(fecha) || 0) +
-                    numero(item.totalKg)
-                );
+        //         agrupacion.set(
+        //             fecha,
+        //             (agrupacion.get(fecha) || 0) +
+        //             numero(item.totalKg)
+        //         );
 
-            });
+        //     });
 
-            return Array.from(agrupacion.entries())
-                .sort((a, b) => a[0].localeCompare(b[0]))
-                .map(([fecha, kg]) => ({
-                    fecha,
-                    kg
-                }));
-        }
+        //     return Array.from(agrupacion.entries())
+        //         .sort((a, b) => a[0].localeCompare(b[0]))
+        //         .map(([fecha, kg]) => ({
+        //             fecha,
+        //             kg
+        //         }));
+        // }
 
-        function agruparPorSku(datos) {
+        
+function agruparPorSku(datos) {
 
-            const agrupacion = new Map();
+    const agrupacion = new Map();
 
-            datos.forEach(item => {
+    datos.forEach(item => {
 
-                const sku = limpiarTexto(item.sku);
+        const sku = limpiarTexto(
+            obtenerValor(item, "sku")
+        );
 
-                agrupacion.set(
-                    sku,
-                    (agrupacion.get(sku) || 0) +
-                    numero(item.totalKg)
-                );
+        if (!sku) return;
 
-            });
+        agrupacion.set(
+            sku,
+            (agrupacion.get(sku) || 0) +
+            numero(obtenerValor(item, "totalKg"))
+        );
 
-            return Array.from(agrupacion.entries())
-                .sort((a, b) => b[1] - a[1])
-                .map(([sku, kg]) => ({
-                    sku,
-                    kg
-                }));
-        }
+    });
+
+    return Array.from(agrupacion.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([sku, kg]) => ({
+            sku,
+            kg
+        }));
+}
 
         // --------------------------------------------------
         // UTILIDAD PARA CANVAS
@@ -1152,106 +1597,191 @@
         // RENDERIZAR REPORTE
         // --------------------------------------------------
 
-        function renderizarReporte() {
+        
+function renderizarReporte() {
 
-            const resumen = calcularResumen(datosDecomisos);
+    const matriz = construirMatrizDecomisos();
+    const resumen = calcularResumen();
 
-            renderizarKpis(resumen);
+    // Actualizar indicadores generales.
+    renderizarKpis(resumen);
 
-            renderizarTabla(datosDecomisos);
+    // Actualizar matriz.
+    renderizarMatriz(matriz);
 
-            dibujarGraficaFechas(
-                agruparPorFecha(datosDecomisos)
-            );
+    // Gráfica de evolución diaria.
+    const datosPorFecha = matriz.filas.map(fila => ({
+        fecha: fila.fecha,
+        kg: fila.totalKg
+    }));
 
-            dibujarGraficaSku(
-                agruparPorSku(datosDecomisos)
-            );
-        }
+    dibujarGraficaFechas(datosPorFecha);
+
+    // Gráfica por SKU.
+    dibujarGraficaSku(
+        agruparPorSku(datosDecomisos)
+    );
+}
+
 
         // --------------------------------------------------
         // EXPORTAR CSV
         // --------------------------------------------------
 
-        function exportarCSV() {
+        
 
-            if (!datosDecomisos.length) {
-                mostrarEstado(
-                    "No hay información para exportar.",
-                    true
-                );
-                return;
-            }
+function exportarCSV() {
 
-            const encabezados = [
-                "Fecha",
-                "SKU",
-                "Producto",
-                "Kg decomisados",
-                "Animales",
-                "Kg peso pie",
-                "Porcentaje"
-            ];
+    if (!matrizActual || !matrizActual.filas.length) {
+        mostrarEstado(
+            "No hay información para exportar.",
+            true
+        );
+        return;
+    }
 
-            const filas = datosDecomisos.map(item => [
+    const { skus, filas, totalesSKU } = matrizActual;
 
-                mostrarFecha(item.fecha),
-                item.sku,
-                item.producto,
-                numero(item.totalKg).toFixed(2),
-                numero(item.cantidadAnimales),
-                numero(item.kgPie).toFixed(2),
-                numero(item.porcentaje).toFixed(2) + "%"
-            ]);
+    const encabezados = [
+        "Fecha",
+        "Animales",
+        "Kg peso pie"
+    ];
 
-            const escaparCSV = valor =>
-                `"${String(valor ?? "").replace(/"/g, '""')}"`;
+    // Dos columnas por SKU.
+    skus.forEach(sku => {
+        encabezados.push(`${sku} Kg`);
+        encabezados.push(`${sku} %`);
+    });
 
-            const contenido = [
-                encabezados,
-                ...filas
-            ]
-                .map(fila => fila.map(escaparCSV).join(","))
-                .join("\r\n");
+    encabezados.push("Total kg", "% decomiso");
 
-            const blob = new Blob(
-                ["\uFEFF" + contenido],
-                { type: "text/csv;charset=utf-8;" }
-            );
+    // FILAS POR FECHA
+    const contenidoFilas = filas.map(fila => {
 
-            const url = URL.createObjectURL(blob);
-            const enlace = document.createElement("a");
+        const valores = [
+            mostrarFecha(fila.fecha),
+            fila.animales,
+            fila.kgPie.toFixed(2)
+        ];
 
-            enlace.href = url;
-            enlace.download =
-                `Decomisos_TIF_${elementos.fechaInicio.value}_${elementos.fechaFin.value}.csv`;
+        skus.forEach(sku => {
 
-            document.body.appendChild(enlace);
-            enlace.click();
-            enlace.remove();
+            const kg = fila.skus.get(sku) || 0;
 
-            URL.revokeObjectURL(url);
-        }
+            const porcentajeSKU = fila.kgPie > 0
+                ? (kg / fila.kgPie) * 100
+                : 0;
+
+            valores.push(kg.toFixed(2));
+            valores.push(porcentajeSKU.toFixed(2) + "%");
+
+        });
+
+        valores.push(fila.totalKg.toFixed(2));
+        valores.push(fila.porcentaje.toFixed(2) + "%");
+
+        return valores;
+    });
+
+    // TOTALES GENERALES
+    const totalAnimales = filas.reduce(
+        (suma, fila) => suma + fila.animales,
+        0
+    );
+
+    const totalKgPie = filas.reduce(
+        (suma, fila) => suma + fila.kgPie,
+        0
+    );
+
+    const totalKg = filas.reduce(
+        (suma, fila) => suma + fila.totalKg,
+        0
+    );
+
+    const porcentajeTotal = totalKgPie > 0
+        ? totalKg / totalKgPie * 100
+        : 0;
+
+    const filaTotal = [
+        "TOTAL DEL PERIODO",
+        totalAnimales,
+        totalKgPie.toFixed(2)
+    ];
+
+    skus.forEach(sku => {
+
+        const kgSKU = totalesSKU.get(sku) || 0;
+
+        const porcentajeSKU = totalKgPie > 0
+            ? (kgSKU / totalKgPie) * 100
+            : 0;
+
+        filaTotal.push(kgSKU.toFixed(2));
+        filaTotal.push(porcentajeSKU.toFixed(2) + "%");
+
+    });
+
+    filaTotal.push(totalKg.toFixed(2));
+    filaTotal.push(porcentajeTotal.toFixed(2) + "%");
+
+    // GENERAR CSV
+    const escaparCSV = valor =>
+        `"${String(valor ?? "").replace(/"/g, '""')}"`;
+
+    const contenido = [
+        encabezados,
+        ...contenidoFilas,
+        filaTotal
+    ]
+        .map(fila => fila.map(escaparCSV).join(","))
+        .join("\r\n");
+
+    const blob = new Blob(
+        ["\uFEFF" + contenido],
+        { type: "text/csv;charset=utf-8;" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+
+    enlace.href = url;
+    enlace.download =
+        `Decomisos_TIF_${elementos.fechaInicio.value}_${elementos.fechaFin.value}.csv`;
+
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+
+    URL.revokeObjectURL(url);
+}
+
+
 
         // --------------------------------------------------
         // LIMPIAR
         // --------------------------------------------------
 
-        function limpiarReporte() {
+        
+function limpiarReporte() {
 
-            inicializarFechas();
+    inicializarFechas();
 
-            datosDecomisos = [];
+    datosDecomisos = [];
+    datosSacrificio = [];
+    matrizActual = null;
 
-            renderizarReporte();
+    renderizarReporte();
 
-            elementos.contador.textContent = "Sin consultar";
+    elementos.contador.textContent = "Sin consultar";
 
-            mostrarEstado(
-                "Filtros restablecidos. Selecciona un periodo y consulta.",
-                false
-            );
-        }
+    mostrarEstado(
+        "Filtros restablecidos. Selecciona un periodo y consulta.",
+        false
+    );
+}
+
 
         // --------------------------------------------------
         // EVENTOS
@@ -1274,15 +1804,11 @@
 
         window.addEventListener("resize", () => {
 
-            if (!datosDecomisos.length) return;
+            if (!datosSacrificio.length && !datosDecomisos.length){
+                return;
+            }
 
-            dibujarGraficaFechas(
-                agruparPorFecha(datosDecomisos)
-            );
-
-            dibujarGraficaSku(
-                agruparPorSku(datosDecomisos)
-            );
+            renderizarReporte();
 
         });
 
