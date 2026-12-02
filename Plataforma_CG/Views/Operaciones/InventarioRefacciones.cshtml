@@ -2481,6 +2481,9 @@
                 <button type="button" class="ref-more-btn" onclick="abrirModal('modalCatalogos')">
                     <i class="bi bi-sliders"></i> Catálogos
                 </button>
+                <button type="button" class="ref-more-btn" onclick="alternarImportacionMinMax()" title="Cargar mínimos y máximos desde el Excel de clasificación">
+                    <i class="bi bi-file-earmark-spreadsheet"></i> Mínimos y máximos
+                </button>
                 <button type="button" class="ref-more-btn position-relative" id="btnSyncSap" onclick="sincronizarSap()" title="Ver los consumibles activos e importarlos a refacciones">
                     <i class="bi bi-cloud-arrow-down"></i> Importar consumibles
                     <span id="badgeSyncSap" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="display:none;font-size:.65rem;border:2px solid var(--ref-brand-dark);z-index:10;">0</span>
@@ -2530,6 +2533,23 @@
                 <i class="bi bi-file-earmark-excel me-1"></i>Excel categoría
             </button>
         </div>
+        <section id="panelImportacionMinMax" class="card shadow-sm my-3" style="display:none; border:1px solid #dbe3ef; border-radius:14px;">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <h6 class="fw-bold mb-1"><i class="bi bi-file-earmark-spreadsheet me-2"></i>Cargar mínimos y máximos por planta</h6>
+                        <div class="text-muted small">Usa la hoja <strong>Base de Articulos</strong>. Se cargan solo artículos del grupo 102, identificados por SKU y planta.</div>
+                    </div>
+                    <button type="button" class="btn-close" aria-label="Cerrar" onclick="alternarImportacionMinMax(false)"></button>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <input type="file" id="archivoMinMaxExcel" class="form-control" accept=".xlsx" style="max-width:420px" />
+                    <button type="button" class="btn btn-outline-primary" id="btnPrevisualizarMinMax" onclick="previsualizarMinMaxExcel()"><i class="bi bi-eye me-1"></i>Vista previa</button>
+                    <button type="button" class="btn btn-success" id="btnAplicarMinMax" onclick="aplicarMinMaxExcel()" disabled><i class="bi bi-check2-circle me-1"></i>Aplicar cambios</button>
+                </div>
+                <div id="resultadoImportacionMinMax" class="mt-3" aria-live="polite"></div>
+            </div>
+        </section>
         <div class="ref-grid" id="gridRefacciones"></div>
         <div class="ref-pager" id="pagerRefacciones"></div>
 
@@ -2785,11 +2805,11 @@
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="form-label">Mínimo</label>
-                            <input type="number" id="newMin" class="form-control text-center" value="1" min="0" />
+                            <input type="number" id="newMin" class="form-control text-center" value="1" min="0" step="any" />
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="form-label">Máximo</label>
-                            <input type="number" id="newMax" class="form-control text-center" value="0" min="0" />
+                            <input type="number" id="newMax" class="form-control text-center" value="0" min="0" step="any" />
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="form-label">Stock</label>
@@ -3204,6 +3224,8 @@
             const URL_MARCAR_SOLICITUD_STOCK = '@Url.Action("MarcarSolicitudStock", "InventarioRefacciones")' || '/InventarioRefacciones/MarcarSolicitudStock';
             const URL_EXPORTAR_PENDIENTES_EXCEL = '@Url.Action("ExportarPendientesExcel", "InventarioRefacciones")' || '/InventarioRefacciones/ExportarPendientesExcel';
             const URL_EXPORTAR_CATEGORIA_EXCEL = '@Url.Action("ExportarCategoriaExcel", "InventarioRefacciones")' || '/InventarioRefacciones/ExportarCategoriaExcel';
+            const URL_PREVISUALIZAR_MINMAX = '@Url.Action("PrevisualizarMinMaxExcel", "InventarioRefacciones")' || '/InventarioRefacciones/PrevisualizarMinMaxExcel';
+            const URL_APLICAR_MINMAX = '@Url.Action("AplicarMinMaxExcel", "InventarioRefacciones")' || '/InventarioRefacciones/AplicarMinMaxExcel';
             const URL_MOVIMIENTO = '@Url.Action("RegistrarMovimiento", "InventarioRefacciones")' || '/InventarioRefacciones/RegistrarMovimiento';
             const URL_SALIDA_POS = '@Url.Action("RegistrarSalidaPos", "InventarioRefacciones")' || '/InventarioRefacciones/RegistrarSalidaPos';
             const URL_SALIDAS_POS_REIMPRESION = '@Url.Action("SalidasPosRecientes", "InventarioRefacciones")' || '/InventarioRefacciones/SalidasPosRecientes';
@@ -3260,6 +3282,112 @@
                 const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
                 return await res.json();
             }
+
+            let previaMinMaxLista = false;
+            let previaMinMaxFirma = '';
+            function alternarImportacionMinMax(mostrar) {
+                const panel = document.getElementById('panelImportacionMinMax');
+                if (!panel) return;
+                const visible = mostrar === undefined ? panel.style.display === 'none' : mostrar;
+                panel.style.display = visible ? 'block' : 'none';
+                if (visible) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+
+            function crearResumenMinMax(data) {
+                const resultado = document.getElementById('resultadoImportacionMinMax');
+                resultado.replaceChildren();
+                const resumen = document.createElement('div');
+                resumen.className = 'alert alert-light border py-2';
+                resumen.textContent = `Listos para actualizar: ${data.listos ?? 0} · Sin cambios: ${data.sinCambios ?? 0} · SKU/planta no encontrados: ${data.noEncontrados ?? 0} · Omitidos: ${data.omitidos ?? 0}`;
+                resultado.appendChild(resumen);
+
+                const wrap = document.createElement('div');
+                wrap.className = 'table-responsive';
+                const tabla = document.createElement('table');
+                tabla.className = 'table table-sm table-hover align-middle mb-0';
+                const thead = document.createElement('thead');
+                thead.innerHTML = '<tr><th>SKU</th><th>Planta</th><th>Mínimo Excel</th><th>Máximo Excel</th><th>Estado</th><th>Detalle</th></tr>';
+                const tbody = document.createElement('tbody');
+                (data.filas || []).forEach(f => {
+                    const tr = document.createElement('tr');
+                    [f.sku, f.planta, f.minimoNuevo ?? '—', f.maximoNuevo ?? '—', f.estado, f.detalle].forEach((valor, indice) => {
+                        const td = document.createElement('td');
+                        td.textContent = valor == null ? '—' : String(valor);
+                        if (indice === 4) td.className = f.estado === 'LISTO' ? 'text-success fw-bold' : f.estado === 'NO_ENCONTRADO' ? 'text-warning fw-bold' : 'text-muted';
+                        tr.appendChild(td);
+                    });
+                    tbody.appendChild(tr);
+                });
+                tabla.append(thead, tbody);
+                wrap.appendChild(tabla);
+                wrap.style.maxHeight = '360px';
+                wrap.style.overflow = 'auto';
+                resultado.appendChild(wrap);
+            }
+
+            async function enviarExcelMinMax(url) {
+                const archivo = document.getElementById('archivoMinMaxExcel')?.files?.[0];
+                if (!archivo) throw new Error('Selecciona el archivo Excel primero.');
+                const form = new FormData();
+                form.append('archivo', archivo);
+                const res = await fetch(url, { method: 'POST', body: form, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const data = await res.json();
+                if (!res.ok || !data?.ok) throw new Error(data?.mensaje || 'No se pudo procesar el Excel.');
+                return data;
+            }
+
+            function obtenerFirmaArchivoMinMax() {
+                const archivo = document.getElementById('archivoMinMaxExcel')?.files?.[0];
+                return archivo ? `${archivo.name}|${archivo.size}|${archivo.lastModified}` : '';
+            }
+
+            async function previsualizarMinMaxExcel() {
+                const boton = document.getElementById('btnPrevisualizarMinMax');
+                const aplicar = document.getElementById('btnAplicarMinMax');
+                boton.disabled = true;
+                previaMinMaxLista = false;
+                aplicar.disabled = true;
+                try {
+                    const data = await enviarExcelMinMax(URL_PREVISUALIZAR_MINMAX);
+                    crearResumenMinMax(data);
+                    previaMinMaxLista = (data.listos || 0) > 0;
+                    previaMinMaxFirma = obtenerFirmaArchivoMinMax();
+                    aplicar.disabled = !previaMinMaxLista;
+                } catch (error) {
+                    document.getElementById('resultadoImportacionMinMax').textContent = error.message;
+                } finally { boton.disabled = false; }
+            }
+
+            async function aplicarMinMaxExcel() {
+                if (!previaMinMaxLista || previaMinMaxFirma !== obtenerFirmaArchivoMinMax()) {
+                    previaMinMaxLista = false;
+                    document.getElementById('btnAplicarMinMax').disabled = true;
+                    alert('El archivo cambió. Genera una nueva vista previa antes de aplicar.');
+                    return;
+                }
+                if (!previaMinMaxLista || !confirm('¿Aplicar los mínimos y máximos válidos del archivo a los artículos existentes?')) return;
+                const boton = document.getElementById('btnAplicarMinMax');
+                boton.disabled = true;
+                try {
+                    const data = await enviarExcelMinMax(URL_APLICAR_MINMAX);
+                    alert(data.mensaje + ` No encontrados: ${data.noEncontrados}; omitidos: ${data.omitidos}.`);
+                    previaMinMaxLista = false;
+                    previaMinMaxFirma = '';
+                    document.getElementById('resultadoImportacionMinMax').replaceChildren();
+                    document.getElementById('archivoMinMaxExcel').value = '';
+                    await cargarDatos();
+                } catch (error) {
+                    alert(error.message);
+                    boton.disabled = false;
+                }
+            }
+
+            document.getElementById('archivoMinMaxExcel')?.addEventListener('change', () => {
+                previaMinMaxLista = false;
+                previaMinMaxFirma = '';
+                document.getElementById('btnAplicarMinMax').disabled = true;
+                document.getElementById('resultadoImportacionMinMax').replaceChildren();
+            });
 
             async function cargarDatos() {
                 try {
@@ -5448,7 +5576,8 @@
 
             document.getElementById('btnExportarPendientesExcel')?.addEventListener('click', function (e) {
                 e.preventDefault();
-                window.location.href = URL_EXPORTAR_PENDIENTES_EXCEL;
+                const planta = (plantaRefGlobal === 'TIF' || plantaRefGlobal === 'P1') ? plantaRefGlobal : 'TIF';
+                window.location.href = `${URL_EXPORTAR_PENDIENTES_EXCEL}?planta=${encodeURIComponent(planta)}`;
             });
 
             document.getElementById('tbodyAlertasRef')?.addEventListener('change', function (e) {
@@ -5534,8 +5663,8 @@
                     loc: $('#newLoc').val(),
                     planta: $('#newPlanta').val(),
                     stock: parseInt($('#newStock').val()) || 0,
-                    min: parseInt($('#newMin').val()) || 0,
-                    max: parseInt($('#newMax').val()) || 0,
+                    min: parseFloat($('#newMin').val()) || 0,
+                    max: parseFloat($('#newMax').val()) || 0,
                     costo: parseFloat($('#newCost').val()) || 0
                 };
 
