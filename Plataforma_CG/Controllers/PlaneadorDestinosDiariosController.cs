@@ -81,6 +81,18 @@ public sealed class PlaneadorDestinosDiariosController(PlaneadorPlanDiarioDestin
         return Json(new { mensaje = "Agregado eliminado de las próximas publicaciones." });
     });
 
+    [Authorize]
+    [HttpPost("Operaciones/DestinosDiarios/EliminarAgregadosJson")]
+    public Task<IActionResult> EliminarAgregadosJson([FromBody] PlanDiarioAgregadosJsonEliminar? input, CancellationToken ct,
+        [FromQuery] string? tipoPlan = null) => EjecutarAsync(async () =>
+    {
+        if (input is null || !ModelState.IsValid) return BadRequest(new { mensaje = "Selecciona los SKU que quieres eliminar." });
+        await agregados.EliminarSeleccionAsync(input.Agregados, User.Identity?.Name ?? "", ct, EsCatalogoMaquila(tipoPlan));
+        var cantidad = input.Agregados.Count;
+        return Json(new { mensaje = cantidad == 1 ? "Se eliminó 1 SKU de las próximas publicaciones."
+            : $"Se eliminaron {cantidad} SKU de las próximas publicaciones." });
+    });
+
     private static bool EsCatalogoMaquila(string? tipoPlan)
         => tipoPlan is not null && PlaneadorPlanDiarioDestinosPublicacionService.NormalizarTipo(tipoPlan) == PlanDiarioDestinosTipoPlan.Maquila;
 
@@ -103,6 +115,11 @@ public sealed class PlaneadorDestinosDiariosController(PlaneadorPlanDiarioDestin
         catch (PlanDiarioCatalogoValidacionException ex) { return BadRequest(new { mensaje = ex.Message }); }
         catch (PlanDiarioCatalogoConflictoException ex) { return Conflict(new { mensaje = ex.Message }); }
         catch (PlanDiarioDestinosPublicacionNoInstaladaException ex) { return StatusCode(503, new { mensaje = ex.Message }); }
+        catch (PlanDiarioDestinosReplicaException ex)
+        {
+            logger.LogError(ex, "Error al replicar la publicación de destinos diarios.");
+            return StatusCode(503, new { mensaje = ex.Message });
+        }
         catch (KeyNotFoundException ex) { return NotFound(new { mensaje = ex.Message }); }
         catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested) { return StatusCode(499); }
         catch (Exception ex)
