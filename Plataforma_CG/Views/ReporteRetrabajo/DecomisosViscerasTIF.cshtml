@@ -1,0 +1,1297 @@
+﻿@{
+    Layout = "~/Views/Shared/_Layout2.cshtml";
+    ViewData["Title"] = "Indicadores de Decomisos TIF";
+}
+
+<style>
+    #reporte-decomisos-tif {
+        --wine: #820b1b;
+        --ink: #20252d;
+        --muted: #647185;
+        --line: #e5e7ed;
+        --bg: #f5f6f9;
+        margin: 0;
+        background: var(--bg);
+        font: 14px "Segoe UI", Arial, sans-serif;
+        color: var(--ink);
+    }
+
+    #reporte-decomisos-tif * {
+        box-sizing: border-box;
+    }
+
+    #reporte-decomisos-tif header {
+        background: linear-gradient(110deg, #690b19, #9c1730);
+        color: white;
+        padding: 22px 32px;
+    }
+
+    #reporte-decomisos-tif header .brand {
+        font-size: 12px;
+        letter-spacing: 2px;
+        font-weight: 700;
+        opacity: .75;
+    }
+
+    #reporte-decomisos-tif header h1 {
+        font-size: 24px;
+        margin: 6px 0;
+    }
+
+    #reporte-decomisos-tif header p {
+        opacity: .85;
+        margin: 0;
+    }
+
+    #reporte-decomisos-tif .wrap {
+        padding: 24px 28px;
+        max-width: 1750px;
+        margin: auto;
+    }
+
+    #reporte-decomisos-tif .notice {
+        border: 1px solid #eac78c;
+        background: #fff9eb;
+        color: #79551d;
+        padding: 12px 16px;
+        border-radius: 9px;
+        margin-bottom: 20px;
+    }
+
+    #reporte-decomisos-tif .panel {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: 0 2px 8px #14203608;
+        margin-bottom: 18px;
+        padding: 18px;
+    }
+
+    #reporte-decomisos-tif .panel h3 {
+        margin: 0 0 14px;
+        font-size: 16px;
+    }
+
+    #reporte-decomisos-tif .filters {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: end;
+    }
+
+    #reporte-decomisos-tif .field {
+        min-width: 160px;
+        flex: 1;
+    }
+
+    #reporte-decomisos-tif .field label {
+        display: block;
+        margin: 0 0 6px;
+        color: #607080;
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+    #reporte-decomisos-tif input,
+    #reporte-decomisos-tif button {
+        font: inherit;
+    }
+
+    #reporte-decomisos-tif input {
+        width: 100%;
+        border: 1px solid #d9dce4;
+        border-radius: 7px;
+        padding: 10px;
+        background: white;
+    }
+
+    #reporte-decomisos-tif button {
+        cursor: pointer;
+    }
+
+    #reporte-decomisos-tif .primary {
+        border: 0;
+        border-radius: 7px;
+        background: var(--wine);
+        color: white;
+        padding: 10px 17px;
+    }
+
+    #reporte-decomisos-tif .secondary {
+        border: 1px solid #d9dce4;
+        border-radius: 7px;
+        background: #fff;
+        padding: 10px 15px;
+    }
+
+    #reporte-decomisos-tif .stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(140px, 1fr));
+        gap: 14px;
+        margin-bottom: 18px;
+    }
+
+    #reporte-decomisos-tif .stat {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px;
+    }
+
+    #reporte-decomisos-tif .stat small {
+        display: block;
+        color: var(--muted);
+        margin-bottom: 7px;
+        font-weight: 650;
+    }
+
+    #reporte-decomisos-tif .stat strong {
+        display: block;
+        font-size: 25px;
+        letter-spacing: -.8px;
+        color: var(--wine);
+        font-variant-numeric: tabular-nums;
+    }
+
+    #reporte-decomisos-tif .stat em {
+        display: block;
+        font-style: normal;
+        color: #8a94a4;
+        font-size: 11px;
+        margin-top: 5px;
+    }
+
+    #reporte-decomisos-tif .charts {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        gap: 18px;
+    }
+
+    #reporte-decomisos-tif .chartbox {
+        height: 250px;
+        overflow: hidden;
+        position: relative;
+    }
+
+    #reporte-decomisos-tif canvas {
+        width: 100%;
+        height: 100%;
+    }
+
+    #reporte-decomisos-tif .tablebar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    #reporte-decomisos-tif .tablebar small {
+        color: var(--muted);
+    }
+
+    #reporte-decomisos-tif .scroll {
+        overflow: auto;
+        max-height: 560px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+    }
+
+    #reporte-decomisos-tif .data {
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 12px;
+        min-width: 850px;
+        width: 100%;
+        font-variant-numeric: tabular-nums;
+    }
+
+    #reporte-decomisos-tif .data th {
+        position: sticky;
+        top: 0;
+        background: #f0edf0;
+        border-bottom: 1px solid #d9d8dc;
+        padding: 12px;
+        text-align: center;
+        z-index: 2;
+        white-space: nowrap;
+        color: #5c2330;
+    }
+
+    #reporte-decomisos-tif .data td {
+        border-bottom: 1px solid #edf0f4;
+        padding: 11px 12px;
+        white-space: nowrap;
+        text-align: right;
+    }
+
+    #reporte-decomisos-tif .data td:nth-child(1),
+    #reporte-decomisos-tif .data td:nth-child(2),
+    #reporte-decomisos-tif .data td:nth-child(3) {
+        text-align: left;
+    }
+
+    #reporte-decomisos-tif .data tbody tr:hover td {
+        background: #fff6f7;
+    }
+
+    #reporte-decomisos-tif .data td:nth-child(2) {
+        color: var(--wine);
+        font-weight: 700;
+    }
+
+    #reporte-decomisos-tif .data .pct {
+        color: #7f2435;
+        font-weight: 700;
+        background: #f8f6f7;
+    }
+
+    #reporte-decomisos-tif .data tfoot td {
+        background: #f5ebee;
+        color: var(--wine);
+        font-weight: 800;
+        border-top: 2px solid var(--wine);
+    }
+
+    #reporte-decomisos-tif .foot {
+        font-size: 12px;
+        color: #697587;
+        margin-top: 12px;
+    }
+
+    #reporte-decomisos-tif [hidden] {
+        display: none !important;
+    }
+
+    @@media(max-width: 850px) {
+        #reporte-decomisos-tif .stats {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        #reporte-decomisos-tif .charts {
+            grid-template-columns: 1fr;
+        }
+
+        #reporte-decomisos-tif .wrap {
+            padding: 15px;
+        }
+
+        #reporte-decomisos-tif header {
+            padding: 20px;
+        }
+
+        #reporte-decomisos-tif .stat strong {
+            font-size: 20px;
+        }
+    }
+
+    @@media(max-width: 500px) {
+        #reporte-decomisos-tif .stats {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        #reporte-decomisos-tif .field {
+            flex-basis: 40%;
+        }
+    }
+</style>
+
+
+<div id="reporte-decomisos-tif">
+
+    <header>
+        <div class="brand">SIGO / REPORTES OPERATIVOS</div>
+        <h1>Indicadores de Decomisos · TIF</h1>
+        <p>Consulta y seguimiento de decomisos de vísceras</p>
+    </header>
+
+    <main class="wrap">
+        <div class="notice" id="estadoModuloDecomisos">
+            Decomisos TIF. Selecciona un periodo y preciona Consultar
+        </div>
+
+        <!-- Filtros -->
+        <section class="panel">
+            <h3>Filtros del reporte</h3>
+
+            <div class="filters">
+
+                <div class="field">
+                    <label for="fechaInicioDecomisos">Fecha inicial</label>
+                    <input type="date" id="fechaInicioDecomisos">
+                </div>
+
+                <div class="field">
+                    <label for="fechaFinDecomisos">Fecha final</label>
+                    <input type="date" id="fechaFinDecomisos">
+                </div>
+
+                <button class="primary"
+                        id="consultarDecomisos"
+                        type="button">
+                    Consultar
+                </button>
+
+                <button class="secondary"
+                        id="limpiarDecomisos"
+                        type="button">
+                    Limpiar
+                </button>
+
+                <button class="secondary"
+                        id="exportarDecomisos"
+                        type="button">
+                    Exportar CSV
+                </button>
+
+            </div>
+
+            <div class="foot"
+                 id="estadoConsultaDecomisos"
+                 role="status"
+                 aria-live="polite">
+                Sin consulta.
+            </div>
+        </section>
+
+        <!-- Indicadores -->
+        <div class="stats" id="statsDecomisos">
+
+            <div class="stat">
+                <small>KG DECOMISADOS</small>
+                <strong id="kpiKgDecomisados">--</strong>
+                <em>Total de kilogramos decomisados</em>
+            </div>
+
+            <div class="stat">
+                <small>KG PESO PIE</small>
+                <strong id="kpiKgPie">--</strong>
+                <em>Kilogramos sacrificados</em>
+            </div>
+
+            <div class="stat">
+                <small>ANIMALES SACRIFICADOS</small>
+                <strong id="kpiAnimales">--</strong>
+                <em>Total de animales del periodo</em>
+            </div>
+
+            <div class="stat">
+                <small>PORCENTAJE DE DECOMISO</small>
+                <strong id="kpiPorcentaje">--</strong>
+                <em>Decomiso respecto al peso pie</em>
+            </div>
+
+        </div>
+
+
+        <!-- Gráficas -->
+        <div class="charts">
+
+            <section class="panel">
+                <h3>Evolución de decomisos por fecha</h3>
+
+                <div class="chartbox">
+                    <canvas id="graficaEvolucionDecomisos"></canvas>
+                </div>
+
+                <div class="foot">
+                    Kilogramos decomisados agrupados por fecha de producción.
+                </div>
+            </section>
+
+            <section class="panel">
+                <h3>Decomisos por SKU</h3>
+
+                <div class="chartbox">
+                    <canvas id="graficaSkuDecomisos"></canvas>
+                </div>
+
+                <div class="foot">
+                    Distribución de kilogramos decomisados por SKU.
+                </div>
+            </section>
+
+        </div>
+
+
+       <!-- Tabla Principal -->
+       <section class="panel">
+
+            <div class="tablebar">
+                <h3>Detalle de decomisos TIF</h3>
+                <small id="contadorDecomisos">Sin consultar</small>
+            </div>
+
+            <p class="foot">
+                Resultados agrupados por fecha de producción y SKU.
+                El porcentaje representa los kilogramos decomisados
+                respecto al peso pie del día correspondiente.
+            </p>
+
+            <div class="scroll">
+
+                <table class="data">
+
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>SKU</th>
+                            <th>Producto</th>
+                            <th>Kg decomisados</th>
+                            <th>Animales</th>
+                            <th>Kg peso pie</th>
+                            <th>Porcentaje</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="tbodyDecomisos">
+                        <tr>
+                            <td colspan="7" style="text-align:center;">
+                                Consulta un periodo para mostrar los resultados.
+                            </td>
+                        </tr>
+                    </tbody>
+
+                    <tfoot>
+                        <tr>
+                            <td colspan="3">TOTAL DEL PERIODO</td>
+                            <td id="totalKgDecomisados">0.000</td>
+                            <td id="totalAnimalesDecomisos">0</td>
+                            <td id="totalKgPieDecomisos">0.000</td>
+                            <td id="totalPorcentajeDecomisos">0.0000%</td>
+                        </tr>
+                    </tfoot>
+
+                </table>
+
+            </div>
+
+        </section>
+
+    </main>
+</div>
+
+
+<script>
+    (() => {
+        "use strict";
+
+        const API_DECOMISOS =
+            '@Url.Action("ConsultarDecomisosTIF", "Retrabajos")';
+
+        const $ = (id) => document.getElementById(id);
+
+        const elementos = {
+            fechaInicio: $("fechaInicioDecomisos"),
+            fechaFin: $("fechaFinDecomisos"),
+            consultar: $("consultarDecomisos"),
+            limpiar: $("limpiarDecomisos"),
+            exportar: $("exportarDecomisos"),
+
+            estado: $("estadoConsultaDecomisos"),
+            notice: $("estadoModuloDecomisos"),
+
+            kpiKg: $("kpiKgDecomisados"),
+            kpiPie: $("kpiKgPie"),
+            kpiAnimales: $("kpiAnimales"),
+            kpiPorcentaje: $("kpiPorcentaje"),
+
+            tbody: $("tbodyDecomisos"),
+            contador: $("contadorDecomisos"),
+
+            totalKg: $("totalKgDecomisados"),
+            totalAnimales: $("totalAnimalesDecomisos"),
+            totalPie: $("totalKgPieDecomisos"),
+            totalPorcentaje: $("totalPorcentajeDecomisos"),
+
+            graficaFecha: $("graficaEvolucionDecomisos"),
+            graficaSku: $("graficaSkuDecomisos")
+        };
+
+        let datosDecomisos = [];
+
+        const formatoKg = new Intl.NumberFormat("es-MX", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+        const formatoEntero = new Intl.NumberFormat("es-MX", {
+            maximumFractionDigits: 0
+        });
+
+        const formatoPorcentaje = new Intl.NumberFormat("es-MX", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+        // --------------------------------------------------
+        // FECHAS INICIALES
+        // --------------------------------------------------
+
+        function fechaLocalISO(fecha) {
+            const anio = fecha.getFullYear();
+            const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+            const dia = String(fecha.getDate()).padStart(2, "0");
+
+            return `${anio}-${mes}-${dia}`;
+        }
+
+        function inicializarFechas() {
+            const hoy = new Date();
+            const inicio = new Date(hoy);
+
+            inicio.setDate(inicio.getDate() - 29);
+
+            elementos.fechaInicio.value = fechaLocalISO(inicio);
+            elementos.fechaFin.value = fechaLocalISO(hoy);
+        }
+
+        // --------------------------------------------------
+        // FORMATEO
+        // --------------------------------------------------
+
+        function obtenerFechaKey(fecha) {
+            if (!fecha) return "";
+
+            return String(fecha).substring(0, 10);
+        }
+
+        function mostrarFecha(fecha) {
+            const partes = obtenerFechaKey(fecha).split("-");
+
+            if (partes.length !== 3) return fecha ?? "";
+
+            return `${partes[2]}/${partes[1]}/${partes[0]}`;
+        }
+
+        function numero(valor) {
+            const resultado = Number(valor);
+            return Number.isFinite(resultado) ? resultado : 0;
+        }
+
+        function limpiarTexto(valor) {
+            return valor === null || valor === undefined
+                ? ""
+                : String(valor);
+        }
+
+        // --------------------------------------------------
+        // CONSULTAR API
+        // --------------------------------------------------
+
+        async function consultarDecomisos() {
+
+            const fechaInicio = elementos.fechaInicio.value;
+            const fechaFin = elementos.fechaFin.value;
+
+            if (!fechaInicio || !fechaFin) {
+                mostrarEstado("Selecciona ambas fechas.", true);
+                return;
+            }
+
+            if (fechaFin < fechaInicio) {
+                mostrarEstado(
+                    "La fecha final no puede ser menor a la inicial.",
+                    true
+                );
+                return;
+            }
+
+            const dias =
+                (new Date(fechaFin + "T00:00:00") -
+                 new Date(fechaInicio + "T00:00:00")) /
+                (1000 * 60 * 60 * 24);
+
+            if (dias > 366) {
+                mostrarEstado(
+                    "El periodo no puede superar los 366 días.",
+                    true
+                );
+                return;
+            }
+
+            elementos.consultar.disabled = true;
+            elementos.consultar.textContent = "Consultando...";
+
+            mostrarEstado("Consultando información de PyMeat...", false);
+
+            try {
+
+                const parametros = new URLSearchParams({
+                    fechaInicio: fechaInicio,
+                    fechaFin: fechaFin
+                });
+
+                const respuesta = await fetch(
+                    `${API_DECOMISOS}?${parametros.toString()}`,
+                    {
+                        method: "GET",
+                        headers: {
+                            "Accept": "application/json"
+                        }
+                    }
+                );
+
+                if (!respuesta.ok) {
+                    throw new Error(
+                        `Error HTTP ${respuesta.status}`
+                    );
+                }
+
+                const resultado = await respuesta.json();
+
+                if (!resultado.success) {
+                    throw new Error(
+                        resultado.message || "No fue posible consultar."
+                    );
+                }
+
+                datosDecomisos = Array.isArray(resultado.data)
+                    ? resultado.data
+                    : [];
+
+                renderizarReporte();
+
+                mostrarEstado(
+                    datosDecomisos.length
+                        ? `Consulta completada. ${datosDecomisos.length} registros encontrados.`
+                        : "La consulta finalizó, pero no se encontraron registros.",
+                    false
+                );
+
+            } catch (error) {
+
+                console.error("Error consultando decomisos:", error);
+
+                datosDecomisos = [];
+                renderizarReporte();
+
+                mostrarEstado(
+                    error.message || "Ocurrió un error al consultar.",
+                    true
+                );
+
+            } finally {
+
+                elementos.consultar.disabled = false;
+                elementos.consultar.textContent = "Consultar";
+
+            }
+        }
+
+        // --------------------------------------------------
+        // ESTADO DEL REPORTE
+        // --------------------------------------------------
+
+        function mostrarEstado(mensaje, error) {
+            elementos.estado.textContent = mensaje;
+
+            elementos.estado.style.color = error
+                ? "#b4233c"
+                : "#697587";
+
+            elementos.notice.textContent = error
+                ? "No fue posible completar la consulta."
+                : "Reporte de Decomisos TIF";
+        }
+
+        // --------------------------------------------------
+        // PROCESAMIENTO Y TOTALES
+        // --------------------------------------------------
+
+        function calcularResumen(datos) {
+
+            const totalKg = datos.reduce(
+                (suma, fila) => suma + numero(fila.totalKg),
+                0
+            );
+
+            // Los datos de sacrificio vienen repetidos por SKU.
+            // Por eso se toma una sola fila por fecha.
+            const sacrificioPorFecha = new Map();
+
+            datos.forEach(fila => {
+
+                const fecha = obtenerFechaKey(fila.fecha);
+
+                if (!fecha || sacrificioPorFecha.has(fecha)) {
+                    return;
+                }
+
+                sacrificioPorFecha.set(fecha, {
+                    kgPie: numero(fila.kgPie),
+                    animales: numero(fila.cantidadAnimales)
+                });
+
+            });
+
+            const dias = Array.from(sacrificioPorFecha.values());
+
+            const totalKgPie = dias.reduce(
+                (suma, dia) => suma + dia.kgPie,
+                0
+            );
+
+            const totalAnimales = dias.reduce(
+                (suma, dia) => suma + dia.animales,
+                0
+            );
+
+            const porcentaje = totalKgPie > 0
+                ? (totalKg / totalKgPie) * 100
+                : 0;
+
+            return {
+                totalKg,
+                totalKgPie,
+                totalAnimales,
+                porcentaje
+            };
+        }
+
+        // --------------------------------------------------
+        // TARJETAS KPI
+        // --------------------------------------------------
+
+        function renderizarKpis(resumen) {
+
+            elementos.kpiKg.textContent =
+                formatoKg.format(resumen.totalKg);
+
+            elementos.kpiPie.textContent =
+                formatoKg.format(resumen.totalKgPie);
+
+            elementos.kpiAnimales.textContent =
+                formatoEntero.format(resumen.totalAnimales);
+
+            elementos.kpiPorcentaje.textContent =
+                formatoPorcentaje.format(resumen.porcentaje) + "%";
+
+            elementos.totalKg.textContent =
+                formatoKg.format(resumen.totalKg);
+
+            elementos.totalPie.textContent =
+                formatoKg.format(resumen.totalKgPie);
+
+            elementos.totalAnimales.textContent =
+                formatoEntero.format(resumen.totalAnimales);
+
+            elementos.totalPorcentaje.textContent =
+                formatoPorcentaje.format(resumen.porcentaje) + "%";
+        }
+
+        // --------------------------------------------------
+        // TABLA
+        // --------------------------------------------------
+
+        function renderizarTabla(datos) {
+
+            elementos.tbody.replaceChildren();
+
+            elementos.contador.textContent =
+                `${datos.length} registros`;
+
+            if (!datos.length) {
+
+                const fila = document.createElement("tr");
+                const celda = document.createElement("td");
+
+                celda.colSpan = 7;
+                celda.style.textAlign = "center";
+                celda.textContent =
+                    "No se encontraron decomisos para el periodo seleccionado.";
+
+                fila.appendChild(celda);
+                elementos.tbody.appendChild(fila);
+
+                return;
+            }
+
+            const fragmento = document.createDocumentFragment();
+
+            datos.forEach(item => {
+
+                const fila = document.createElement("tr");
+
+                const valores = [
+                    mostrarFecha(item.fecha),
+                    limpiarTexto(item.sku),
+                    limpiarTexto(item.producto),
+                    formatoKg.format(numero(item.totalKg)),
+                    formatoEntero.format(numero(item.cantidadAnimales)),
+                    formatoKg.format(numero(item.kgPie)),
+                    formatoPorcentaje.format(numero(item.porcentaje)) + "%"
+                ];
+
+                valores.forEach((valor, indice) => {
+
+                    const celda = document.createElement("td");
+
+                    celda.textContent = valor;
+
+                    if (indice === 6) {
+                        celda.classList.add("pct");
+                    }
+
+                    fila.appendChild(celda);
+
+                });
+
+                fragmento.appendChild(fila);
+
+            });
+
+            elementos.tbody.appendChild(fragmento);
+        }
+
+        // --------------------------------------------------
+        // AGRUPACIONES PARA GRÁFICAS
+        // --------------------------------------------------
+
+        function agruparPorFecha(datos) {
+
+            const agrupacion = new Map();
+
+            datos.forEach(item => {
+
+                const fecha = obtenerFechaKey(item.fecha);
+
+                agrupacion.set(
+                    fecha,
+                    (agrupacion.get(fecha) || 0) +
+                    numero(item.totalKg)
+                );
+
+            });
+
+            return Array.from(agrupacion.entries())
+                .sort((a, b) => a[0].localeCompare(b[0]))
+                .map(([fecha, kg]) => ({
+                    fecha,
+                    kg
+                }));
+        }
+
+        function agruparPorSku(datos) {
+
+            const agrupacion = new Map();
+
+            datos.forEach(item => {
+
+                const sku = limpiarTexto(item.sku);
+
+                agrupacion.set(
+                    sku,
+                    (agrupacion.get(sku) || 0) +
+                    numero(item.totalKg)
+                );
+
+            });
+
+            return Array.from(agrupacion.entries())
+                .sort((a, b) => b[1] - a[1])
+                .map(([sku, kg]) => ({
+                    sku,
+                    kg
+                }));
+        }
+
+        // --------------------------------------------------
+        // UTILIDAD PARA CANVAS
+        // --------------------------------------------------
+
+        function prepararCanvas(canvas) {
+
+            const rect = canvas.getBoundingClientRect();
+
+            const ancho = Math.max(rect.width, 300);
+            const alto = Math.max(rect.height, 200);
+
+            const escala = window.devicePixelRatio || 1;
+
+            canvas.width = ancho * escala;
+            canvas.height = alto * escala;
+
+            const ctx = canvas.getContext("2d");
+
+            ctx.setTransform(escala, 0, 0, escala, 0, 0);
+
+            ctx.clearRect(0, 0, ancho, alto);
+
+            return { ctx, ancho, alto };
+        }
+
+        function dibujarMensajeCanvas(canvas, mensaje) {
+
+            const { ctx, ancho, alto } = prepararCanvas(canvas);
+
+            ctx.fillStyle = "#8a94a4";
+            ctx.font = "13px Segoe UI";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            ctx.fillText(mensaje, ancho / 2, alto / 2);
+        }
+
+        // --------------------------------------------------
+        // GRÁFICA DE EVOLUCIÓN
+        // --------------------------------------------------
+
+        function dibujarGraficaFechas(datos) {
+
+            if (!datos.length) {
+                dibujarMensajeCanvas(
+                    elementos.graficaFecha,
+                    "Sin datos para mostrar"
+                );
+                return;
+            }
+
+            const { ctx, ancho, alto } =
+                prepararCanvas(elementos.graficaFecha);
+
+            const margen = {
+                top: 20,
+                right: 20,
+                bottom: 40,
+                left: 55
+            };
+
+            const anchoGrafica =
+                ancho - margen.left - margen.right;
+
+            const altoGrafica =
+                alto - margen.top - margen.bottom;
+
+            const maximo = Math.max(
+                ...datos.map(x => x.kg),
+                1
+            ) * 1.15;
+
+            // Líneas horizontales
+            ctx.font = "10px Segoe UI";
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+
+            for (let i = 0; i <= 4; i++) {
+
+                const y = margen.top +
+                    altoGrafica - (i / 4) * altoGrafica;
+
+                const valor = maximo * (i / 4);
+
+                ctx.strokeStyle = "#e5e7ed";
+                ctx.beginPath();
+                ctx.moveTo(margen.left, y);
+                ctx.lineTo(ancho - margen.right, y);
+                ctx.stroke();
+
+                ctx.fillStyle = "#647185";
+                ctx.fillText(
+                    formatoKg.format(valor),
+                    margen.left - 7,
+                    y
+                );
+            }
+
+            const puntos = datos.map((item, indice) => {
+
+                const x = datos.length === 1
+                    ? margen.left + anchoGrafica / 2
+                    : margen.left +
+                      (indice / (datos.length - 1)) * anchoGrafica;
+
+                const y = margen.top + altoGrafica -
+                    (item.kg / maximo) * altoGrafica;
+
+                return { x, y, item };
+            });
+
+            // Área
+            ctx.beginPath();
+            ctx.moveTo(puntos[0].x, margen.top + altoGrafica);
+
+            puntos.forEach(p => ctx.lineTo(p.x, p.y));
+
+            ctx.lineTo(
+                puntos[puntos.length - 1].x,
+                margen.top + altoGrafica
+            );
+
+            ctx.closePath();
+            ctx.fillStyle = "rgba(130, 11, 27, 0.10)";
+            ctx.fill();
+
+            // Línea
+            ctx.beginPath();
+
+            puntos.forEach((p, i) => {
+                if (i === 0) {
+                    ctx.moveTo(p.x, p.y);
+                } else {
+                    ctx.lineTo(p.x, p.y);
+                }
+            });
+
+            ctx.strokeStyle = "#820b1b";
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Puntos
+            puntos.forEach(p => {
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+                ctx.fillStyle = "#820b1b";
+                ctx.fill();
+
+            });
+
+            // Etiquetas
+            ctx.fillStyle = "#647185";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+            ctx.font = "10px Segoe UI";
+
+            const salto = Math.max(
+                1,
+                Math.ceil(datos.length / 7)
+            );
+
+            puntos.forEach((p, i) => {
+
+                if (i % salto !== 0 && i !== puntos.length - 1) {
+                    return;
+                }
+
+                ctx.fillText(
+                    mostrarFecha(p.item.fecha),
+                    p.x,
+                    alto - margen.bottom + 10
+                );
+
+            });
+        }
+
+        // --------------------------------------------------
+        // GRÁFICA POR SKU
+        // --------------------------------------------------
+
+        function dibujarGraficaSku(datos) {
+
+            if (!datos.length) {
+                dibujarMensajeCanvas(
+                    elementos.graficaSku,
+                    "Sin datos para mostrar"
+                );
+                return;
+            }
+
+            const { ctx, ancho, alto } =
+                prepararCanvas(elementos.graficaSku);
+
+            const maxElementos = 8;
+            const elementosVisibles = datos.slice(0, maxElementos);
+
+            const margenIzquierdo = 65;
+            const margenDerecho = 20;
+            const margenSuperior = 12;
+
+            const anchoGrafica =
+                ancho - margenIzquierdo - margenDerecho;
+
+            const altoDisponible =
+                alto - margenSuperior - 10;
+
+            const altoBarra = Math.min(
+                22,
+                altoDisponible / elementosVisibles.length - 7
+            );
+
+            const espacio = altoDisponible / elementosVisibles.length;
+
+            const maximo = Math.max(
+                ...elementosVisibles.map(x => x.kg),
+                1
+            );
+
+            elementosVisibles.forEach((item, i) => {
+
+                const y = margenSuperior + i * espacio;
+
+                const largo = (item.kg / maximo) * anchoGrafica;
+
+                ctx.fillStyle = "#647185";
+                ctx.font = "11px Segoe UI";
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+
+                ctx.fillText(item.sku, margenIzquierdo - 9, y + altoBarra / 2);
+
+                ctx.fillStyle = "#820b1b";
+                ctx.fillRect(
+                    margenIzquierdo,
+                    y,
+                    largo,
+                    altoBarra
+                );
+
+                ctx.fillStyle = "#647185";
+                ctx.textAlign = "left";
+
+                ctx.fillText(
+                    formatoKg.format(item.kg),
+                    margenIzquierdo + largo + 5,
+                    y + altoBarra / 2
+                );
+
+            });
+        }
+
+        // --------------------------------------------------
+        // RENDERIZAR REPORTE
+        // --------------------------------------------------
+
+        function renderizarReporte() {
+
+            const resumen = calcularResumen(datosDecomisos);
+
+            renderizarKpis(resumen);
+
+            renderizarTabla(datosDecomisos);
+
+            dibujarGraficaFechas(
+                agruparPorFecha(datosDecomisos)
+            );
+
+            dibujarGraficaSku(
+                agruparPorSku(datosDecomisos)
+            );
+        }
+
+        // --------------------------------------------------
+        // EXPORTAR CSV
+        // --------------------------------------------------
+
+        function exportarCSV() {
+
+            if (!datosDecomisos.length) {
+                mostrarEstado(
+                    "No hay información para exportar.",
+                    true
+                );
+                return;
+            }
+
+            const encabezados = [
+                "Fecha",
+                "SKU",
+                "Producto",
+                "Kg decomisados",
+                "Animales",
+                "Kg peso pie",
+                "Porcentaje"
+            ];
+
+            const filas = datosDecomisos.map(item => [
+
+                mostrarFecha(item.fecha),
+                item.sku,
+                item.producto,
+                numero(item.totalKg).toFixed(2),
+                numero(item.cantidadAnimales),
+                numero(item.kgPie).toFixed(2),
+                numero(item.porcentaje).toFixed(2) + "%"
+            ]);
+
+            const escaparCSV = valor =>
+                `"${String(valor ?? "").replace(/"/g, '""')}"`;
+
+            const contenido = [
+                encabezados,
+                ...filas
+            ]
+                .map(fila => fila.map(escaparCSV).join(","))
+                .join("\r\n");
+
+            const blob = new Blob(
+                ["\uFEFF" + contenido],
+                { type: "text/csv;charset=utf-8;" }
+            );
+
+            const url = URL.createObjectURL(blob);
+            const enlace = document.createElement("a");
+
+            enlace.href = url;
+            enlace.download =
+                `Decomisos_TIF_${elementos.fechaInicio.value}_${elementos.fechaFin.value}.csv`;
+
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+
+            URL.revokeObjectURL(url);
+        }
+
+        // --------------------------------------------------
+        // LIMPIAR
+        // --------------------------------------------------
+
+        function limpiarReporte() {
+
+            inicializarFechas();
+
+            datosDecomisos = [];
+
+            renderizarReporte();
+
+            elementos.contador.textContent = "Sin consultar";
+
+            mostrarEstado(
+                "Filtros restablecidos. Selecciona un periodo y consulta.",
+                false
+            );
+        }
+
+        // --------------------------------------------------
+        // EVENTOS
+        // --------------------------------------------------
+
+        elementos.consultar.addEventListener(
+            "click",
+            consultarDecomisos
+        );
+
+        elementos.limpiar.addEventListener(
+            "click",
+            limpiarReporte
+        );
+
+        elementos.exportar.addEventListener(
+            "click",
+            exportarCSV
+        );
+
+        window.addEventListener("resize", () => {
+
+            if (!datosDecomisos.length) return;
+
+            dibujarGraficaFechas(
+                agruparPorFecha(datosDecomisos)
+            );
+
+            dibujarGraficaSku(
+                agruparPorSku(datosDecomisos)
+            );
+
+        });
+
+        // --------------------------------------------------
+        // INICIALIZACIÓN
+        // --------------------------------------------------
+
+        inicializarFechas();
+        renderizarReporte();
+
+    })();
+</script>

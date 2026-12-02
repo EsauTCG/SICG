@@ -11,6 +11,10 @@
 
         public decimal? TotalKg { get; set; }
 
+        public int? CantidadAnimales { get; set; }
+
+        public decimal? KgPie { get; set; }
+
         public decimal? Porcentaje { get; set; }
     }
 }
