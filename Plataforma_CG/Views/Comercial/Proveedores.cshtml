@@ -5,708 +5,1372 @@
     Layout = "~/Views/Shared/_Layout2.cshtml";
 }
 
-<link rel="stylesheet" href="~/css/catalogo-proveedores-grid.css" asp-append-version="true" />
-<link rel="stylesheet" href="~/css/catalogo-proveedores-erp-compacto.css" asp-append-version="true" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-<div id="catalogoProveedoresApp" class="supplier-window">
-    <header class="supplier-header">
-        <div class="supplier-title">
-            <div class="supplier-title-icon">
-                <i class="bi bi-truck"></i>
-            </div>
+@*
+    Esta vista ya no usa catalogo-proveedores-grid.css ni catalogo-proveedores-erp-compacto.css:
+    todos sus estilos están aquí, acotados a .prx, a la ventana de detalle y a los avisos.
+*@
+
+<style>
+    /* =====================================================================
+           CATÁLOGO DE PROVEEDORES · SIGO — hoja de estilos única
+           Mismo sistema visual que el resto de módulos.
+           ===================================================================== */
+    :root {
+        --es-tinto: #8d3e46;
+        --es-tinto-deep: #5c2229;
+        --es-tinto-soft: #f7eced;
+        --es-tinto-line: #e8d3d6;
+        --es-paper: #f6f4f4;
+        --es-surface: #ffffff;
+        --es-field: #ffffff;
+        --es-head: #faf7f7;
+        --es-hover: #fcf9f9;
+        --es-row-line: #f0eaeb;
+        --es-ink: #231a1c;
+        --es-muted: #76686b;
+        --es-line: #e6dfe0;
+        --es-line-strong: #cfc4c6;
+        --es-ok: #2f7a55;
+        --es-ok-bg: #e7f3ec;
+        --es-warn: #9a6410;
+        --es-warn-bg: #fbf1de;
+        --es-bad: #b42d2d;
+        --es-bad-bg: #fbe9e8;
+        --es-info: #2f5d86;
+        --es-info-bg: #e9f0f7;
+        --es-neutral-bg: #efecec;
+        --es-font: "Poppins", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+        --es-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    }
+
+    body[data-theme="dark"] {
+        --es-tinto: #c56b74;
+        --es-tinto-deep: #7a2d36;
+        --es-tinto-soft: #3a2427;
+        --es-tinto-line: #5a3439;
+        --es-paper: #16181c;
+        --es-surface: #202328;
+        --es-field: #181a1e;
+        --es-head: #262a30;
+        --es-hover: #2a2e34;
+        --es-row-line: #30343b;
+        --es-ink: #edf0f3;
+        --es-muted: #a9b0b9;
+        --es-line: #363b43;
+        --es-line-strong: #4a5059;
+        --es-ok: #6cc596;
+        --es-ok-bg: #1d3328;
+        --es-warn: #e0b061;
+        --es-warn-bg: #3a2f1b;
+        --es-bad: #f08a83;
+        --es-bad-bg: #3d2223;
+        --es-info: #8bb8e0;
+        --es-info-bg: #1e2b38;
+        --es-neutral-bg: #2c3036;
+    }
+
+    .prx, .pr-modal, .pr-toasts {
+        font-family: var(--es-font) !important;
+        color: var(--es-ink);
+        font-size: 13px;
+        line-height: 1.4;
+    }
+
+        .prx *, .pr-modal *, .pr-toasts * {
+            box-sizing: border-box;
+        }
+
+        .prx .bi, .pr-modal .bi, .pr-toasts .bi {
+            font-family: "bootstrap-icons" !important;
+        }
+
+    .prx {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        height: calc(100dvh - 92px);
+        min-height: 560px;
+        padding: 14px 16px 8px;
+        background: var(--es-paper);
+        overflow: hidden;
+        min-width: 0;
+    }
+
+    .num {
+        text-align: right !important;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------- Encabezado ---------- */
+    .pr-header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+    }
+
+    .pr-header__title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .pr-header__icon {
+        width: 40px;
+        height: 40px;
+        flex: none;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: var(--es-tinto);
+        color: #fff;
+        font-size: 19px;
+    }
+
+    .pr-header h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -.01em;
+        line-height: 1.15;
+        color: var(--es-ink);
+    }
+
+    .pr-header p {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: var(--es-muted);
+    }
+
+    .pr-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 11px;
+        border-radius: 999px;
+        border: 1px solid var(--es-line);
+        background: var(--es-surface);
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--es-muted);
+        white-space: nowrap;
+    }
+
+        .pr-chip i {
+            color: var(--es-tinto);
+        }
+
+    /* ---------- Botones ---------- */
+    .pr-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 7px;
+        background: var(--es-field);
+        color: var(--es-ink);
+        font: 600 12.5px/1 var(--es-font);
+        white-space: nowrap;
+        cursor: pointer;
+        text-decoration: none;
+        transition: background .12s, border-color .12s, color .12s;
+    }
+
+        .pr-btn:hover {
+            background: var(--es-tinto-soft);
+            border-color: var(--es-tinto-line);
+            color: var(--es-ink);
+        }
+
+        .pr-btn:focus-visible {
+            outline: 2px solid var(--es-tinto);
+            outline-offset: 2px;
+        }
+
+        .pr-btn:disabled {
+            opacity: .55;
+            cursor: not-allowed;
+        }
+
+    .pr-btn--primary {
+        background: var(--es-tinto);
+        border-color: var(--es-tinto);
+        color: #fff;
+    }
+
+        .pr-btn--primary:hover {
+            background: var(--es-tinto-deep);
+            border-color: var(--es-tinto-deep);
+            color: #fff;
+        }
+
+    .pr-btn--sm {
+        height: 28px;
+        padding: 0 10px;
+        font-size: 11.5px;
+        border-radius: 6px;
+    }
+
+    .pr-btn--icon {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+    }
+
+    .pr-spinner {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: pr-spin .7s linear infinite;
+    }
+
+    @@keyframes pr-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* ---------- Tarjetas ---------- */
+    .pr-card {
+        background: var(--es-surface);
+        border: 1px solid var(--es-line);
+        border-radius: 10px;
+        min-width: 0;
+    }
+
+    /* ---------- Filtros ---------- */
+    .pr-filters {
+        flex: none;
+        display: grid;
+        grid-template-columns: minmax(240px, 2fr) 150px minmax(180px, 1.2fr) 120px auto;
+        gap: 10px;
+        align-items: end;
+        padding: 10px 14px;
+    }
+
+    .pr-field label {
+        display: block;
+        margin: 0 0 5px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--es-muted);
+        white-space: nowrap;
+    }
+
+    .pr-input {
+        width: 100%;
+        height: 36px;
+        padding: 0 10px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 7px;
+        background: var(--es-field);
+        color: var(--es-ink);
+        font: 500 13px/1.2 var(--es-font);
+        outline: none;
+    }
+
+    select.pr-input {
+        padding-right: 28px;
+    }
+
+    .pr-input:focus {
+        border-color: var(--es-tinto);
+        box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+    }
+
+    .pr-input.has-value {
+        border-color: var(--es-tinto);
+        background-color: var(--es-tinto-soft);
+        font-weight: 600;
+    }
+
+    body[data-theme="dark"] .pr-input {
+        color-scheme: dark;
+    }
+
+    .pr-search {
+        position: relative;
+    }
+
+        .pr-search i {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--es-muted);
+            pointer-events: none;
+        }
+
+        .pr-search .pr-input {
+            padding-left: 32px;
+        }
+
+    .pr-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    /* ---------- Indicadores (clic = filtrar por estatus) ---------- */
+    .pr-kpis {
+        flex: none;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        overflow: hidden;
+    }
+
+    .pr-kpi {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        padding: 8px 14px;
+        border: 0;
+        border-right: 1px solid var(--es-line);
+        background: transparent;
+        box-shadow: inset 0 3px 0 var(--k, var(--es-line-strong));
+        text-align: left;
+        font-family: var(--es-font);
+        color: var(--es-ink);
+        min-width: 0;
+    }
+
+        .pr-kpi:last-child {
+            border-right: 0;
+        }
+
+    button.pr-kpi {
+        cursor: pointer;
+        transition: background .12s;
+    }
+
+        button.pr-kpi:hover {
+            background: var(--es-hover);
+        }
+
+        button.pr-kpi:focus-visible {
+            outline: 2px solid var(--es-tinto);
+            outline-offset: -2px;
+        }
+
+    .pr-kpi.is-active {
+        background: var(--es-tinto-soft);
+    }
+
+    .pr-kpi span {
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--es-muted);
+    }
+
+    .pr-kpi strong {
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .pr-kpi--total {
+        --k: var(--es-tinto);
+    }
+
+    .pr-kpi--ok {
+        --k: var(--es-ok);
+    }
+
+    .pr-kpi--off {
+        --k: var(--es-line-strong);
+    }
+
+    .pr-kpi--frozen {
+        --k: var(--es-info);
+    }
+
+    .pr-kpi--saldo {
+        --k: var(--es-warn);
+    }
+
+    /* ---------- Tabla ---------- */
+    .pr-table-card {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .pr-table-head {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 9px 14px;
+        border-bottom: 1px solid var(--es-line);
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+        .pr-table-head i {
+            color: var(--es-tinto);
+        }
+
+        .pr-table-head small {
+            font-size: 11.5px;
+            font-weight: 500;
+            color: var(--es-muted);
+        }
+
+    .pr-table-wrap {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+
+    #supplierTable {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 12px;
+    }
+
+        #supplierTable thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            padding: 8px 7px;
+            background: var(--es-head);
+            border-bottom: 1px solid var(--es-line);
+            color: var(--es-muted);
+            font-size: 11.5px;
+            font-weight: 600;
+            text-align: left;
+            white-space: normal;
+            line-height: 1.2;
+            vertical-align: bottom;
+        }
+
+        #supplierTable tbody td {
+            padding: 7px 7px;
+            border-bottom: 1px solid var(--es-row-line);
+            background: var(--es-surface);
+            vertical-align: middle;
+            line-height: 1.3;
+            overflow-wrap: anywhere;
+        }
+
+        #supplierTable tbody tr:hover > td {
+            background: var(--es-hover);
+        }
+
+        #supplierTable tbody tr.is-off > td {
+            color: var(--es-muted);
+        }
+
+        #supplierTable .provider-code {
+            font-family: var(--es-mono);
+            font-size: 11.5px;
+            font-weight: 600;
+            overflow-wrap: normal;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        #supplierTable .pr-nombre strong {
+            display: block;
+            font-weight: 600;
+        }
+
+        #supplierTable .pr-nombre small {
+            display: block;
+            font-size: 11px;
+            color: var(--es-muted);
+        }
+
+        #supplierTable .clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        #supplierTable .pr-rfc {
+            font-family: var(--es-mono);
+            font-size: 11.5px;
+            white-space: nowrap;
+            overflow-wrap: normal;
+        }
+
+        #supplierTable td.num {
+            white-space: nowrap;
+            overflow-wrap: normal;
+        }
+
+            #supplierTable td.num.is-neg {
+                color: var(--es-bad);
+            }
+
+        #supplierTable a {
+            color: var(--es-tinto);
+            text-decoration: none;
+        }
+
+            #supplierTable a:hover {
+                text-decoration: underline;
+            }
+
+    .empty-row {
+        padding: 40px 12px !important;
+        text-align: center;
+        color: var(--es-muted);
+    }
+
+        .empty-row.is-error {
+            color: var(--es-bad);
+        }
+
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+        .status-badge.active {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
+
+        .status-badge.inactive {
+            background: var(--es-neutral-bg);
+            color: var(--es-muted);
+        }
+
+        .status-badge.frozen {
+            background: var(--es-info-bg);
+            color: var(--es-info);
+        }
+
+    /* ---------- Paginador ---------- */
+    .pager {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 7px 14px;
+        border-top: 1px solid var(--es-line);
+        font-size: 12px;
+        color: var(--es-muted);
+    }
+
+    .pager-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .statusbar {
+        flex: none;
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        font-size: 11.5px;
+        color: var(--es-muted);
+    }
+
+    /* ---------- Detalle ---------- */
+    .pr-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        background: rgba(22,24,28,.5);
+    }
+
+        .pr-modal.show {
+            display: flex;
+        }
+
+    .pr-modal__dialog {
+        width: min(860px, 96vw);
+        max-height: 92vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border-radius: 12px;
+        background: var(--es-surface);
+        box-shadow: 0 18px 50px rgba(35,26,28,.3);
+    }
+
+    .pr-modal__head {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 13px 18px;
+        background: var(--es-tinto-deep);
+        color: #fff;
+    }
+
+        .pr-modal__head h3 {
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            min-width: 0;
+        }
+
+    .pr-modal__close {
+        width: 32px;
+        height: 32px;
+        flex: none;
+        border: 1px solid rgba(255,255,255,.35);
+        border-radius: 7px;
+        background: transparent;
+        color: #fff;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+    }
+
+        .pr-modal__close:hover {
+            background: rgba(255,255,255,.12);
+        }
+
+    .pr-modal__body {
+        flex: 1 1 auto;
+        overflow: auto;
+        padding: 14px 16px;
+        background: var(--es-paper);
+    }
+
+    .detail-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .detail-field {
+        padding: 8px 11px;
+        border: 1px solid var(--es-line);
+        border-radius: 8px;
+        background: var(--es-surface);
+        min-width: 0;
+    }
+
+        .detail-field.full {
+            grid-column: 1 / -1;
+        }
+
+        .detail-field label {
+            display: block;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--es-muted);
+        }
+
+        .detail-field div {
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+            .detail-field div.is-empty {
+                font-weight: 400;
+                color: var(--es-muted);
+                font-style: italic;
+            }
+
+            .detail-field div a {
+                color: var(--es-tinto);
+            }
+
+    /* ---------- Avisos ---------- */
+    .pr-toasts {
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 2100;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: min(560px, 92vw);
+        pointer-events: none;
+    }
+
+    .pr-toast {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 11px 14px;
+        border-radius: 10px;
+        background: var(--es-surface);
+        border: 1px solid var(--es-line);
+        border-left: 4px solid var(--c, var(--es-info));
+        box-shadow: 0 12px 30px rgba(0,0,0,.18);
+        white-space: pre-line;
+        pointer-events: auto;
+    }
+
+        .pr-toast i {
+            color: var(--c);
+            font-size: 16px;
+            margin-top: 1px;
+        }
+
+        .pr-toast span {
+            flex: 1;
+        }
+
+        .pr-toast button {
+            border: 0;
+            background: none;
+            color: var(--es-muted);
+            font-size: 16px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .pr-toast.success {
+            --c: var(--es-ok);
+        }
+
+        .pr-toast.danger {
+            --c: var(--es-bad);
+        }
+
+        .pr-toast.warning {
+            --c: var(--es-warn);
+        }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .pr-spinner {
+            animation: none;
+        }
+    }
+
+    /* ---------- Adaptación ---------- */
+    @@media (max-width: 1400px) {
+        .pr-filters {
+            grid-template-columns: minmax(220px, 2fr) 140px minmax(160px, 1fr) 110px;
+        }
+
+        .pr-actions {
+            grid-column: 1 / -1;
+            justify-content: flex-end;
+        }
+    }
+
+    @@media (max-width: 1280px) {
+        .pr-table-wrap {
+            overflow-x: auto;
+        }
+
+        #supplierTable {
+            min-width: 1150px;
+        }
+    }
+
+    @@media (max-width: 900px) {
+        .prx {
+            height: auto;
+            overflow: visible;
+        }
+
+        .pr-table-card {
+            min-height: 520px;
+        }
+
+        .pr-filters {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .pr-kpis {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .detail-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+</style>
+
+@Html.AntiForgeryToken()
+
+<div id="catalogoProveedoresApp" class="prx">
+    <header class="pr-header">
+        <div class="pr-header__title">
+            <span class="pr-header__icon"><i class="bi bi-truck"></i></span>
             <div>
-                <h1>Catálogo de Proveedores</h1>
-                <small>Maestro local sincronizado desde SAP Business One Service Layer</small>
+                <h1>Catálogo de proveedores</h1>
+                <p>Maestro local sincronizado desde SAP Business One (BusinessPartners de tipo proveedor).</p>
             </div>
         </div>
-
-        <div class="header-source">
-            <i class="bi bi-database-check"></i>
-            BusinessPartners · Proveedores
-        </div>
+        <span class="pr-chip"><i class="bi bi-database-check"></i> SAP Business One · Service Layer</span>
     </header>
 
-    <div class="toolbar">
-        <div class="field">
-            <label>Buscar proveedor</label>
-            <input id="searchInput"
-                   autocomplete="off"
-                   placeholder="Código, nombre, RFC, correo, grupo, ciudad..." />
+    <!-- Filtros -->
+    <section class="pr-card pr-filters">
+        <div class="pr-field">
+            <label for="searchInput">Buscar proveedor</label>
+            <div class="pr-search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input id="searchInput" type="search" class="pr-input" autocomplete="off"
+                       placeholder="Código, nombre, RFC, correo, grupo o ciudad" />
+            </div>
         </div>
-
-        <div class="field">
-            <label>Estatus</label>
-            <select id="statusFilter">
+        <div class="pr-field">
+            <label for="statusFilter">Estatus</label>
+            <select id="statusFilter" class="pr-input">
                 <option value="todos">Todos</option>
                 <option value="activos">Activos</option>
                 <option value="inactivos">Inactivos</option>
                 <option value="congelados">Congelados</option>
             </select>
         </div>
-
-        <div class="field">
-            <label>Grupo de proveedor</label>
-            <select id="groupFilter">
+        <div class="pr-field">
+            <label for="groupFilter">Grupo de proveedor</label>
+            <select id="groupFilter" class="pr-input">
                 <option value="">Todos los grupos</option>
             </select>
         </div>
-
-        <div class="field">
-            <label>Moneda</label>
-            <select id="currencyFilter">
+        <div class="pr-field">
+            <label for="currencyFilter">Moneda</label>
+            <select id="currencyFilter" class="pr-input">
                 <option value="">Todas</option>
             </select>
         </div>
-
-        <div class="toolbar-actions">
-            <button type="button" class="tool-btn" id="btnReload">
-                <i class="bi bi-arrow-clockwise"></i>
-                Actualizar
+        <div class="pr-actions">
+            <button type="button" class="pr-btn" id="btnClear" title="Quitar todos los filtros">
+                <i class="bi bi-eraser"></i> Limpiar
             </button>
-
-            <button type="button" class="tool-btn success" id="btnExcel">
-                <i class="bi bi-file-earmark-excel"></i>
-                Excel
+            <button type="button" class="pr-btn" id="btnReload" title="Volver a consultar el catálogo local">
+                <i class="bi bi-arrow-clockwise"></i> Actualizar
             </button>
-
-            <button type="button" class="tool-btn primary" id="btnSync">
-                <i class="bi bi-cloud-arrow-down"></i>
-                Sincronizar SAP
+            <button type="button" class="pr-btn" id="btnExcel" title="Descargar en Excel los proveedores filtrados">
+                <i class="bi bi-file-earmark-excel" style="color:var(--es-ok)"></i> Excel
             </button>
-
-            <span class="loading-inline" id="loader">
-                Consultando...
-            </span>
+            <button type="button" class="pr-btn pr-btn--primary" id="btnSync" title="Traer el catálogo completo desde SAP">
+                <i class="bi bi-cloud-arrow-down"></i> Sincronizar SAP
+            </button>
         </div>
-    </div>
+    </section>
 
-    <main class="content">
-        <div class="kpi-grid">
-            <div class="kpi">
-                <small>Total local</small>
-                <strong id="kpiTotal">0</strong>
-                <span>proveedores registrados</span>
-            </div>
+    <!-- Indicadores -->
+    <section class="pr-card pr-kpis" aria-label="Resumen del catálogo">
+        <button type="button" class="pr-kpi pr-kpi--total" data-status="todos" title="Mostrar todos">
+            <span>Total local</span>
+            <strong id="kpiTotal">0</strong>
+        </button>
+        <button type="button" class="pr-kpi pr-kpi--ok" data-status="activos" title="Mostrar solo activos">
+            <span>Activos</span>
+            <strong id="kpiActive">0</strong>
+        </button>
+        <button type="button" class="pr-kpi pr-kpi--off" data-status="inactivos" title="Inactivos o que ya no existen en SAP">
+            <span>Inactivos</span>
+            <strong id="kpiInactive">0</strong>
+        </button>
+        <button type="button" class="pr-kpi pr-kpi--frozen" data-status="congelados" title="Bloqueados en SAP">
+            <span>Congelados</span>
+            <strong id="kpiFrozen">0</strong>
+        </button>
+        <div class="pr-kpi pr-kpi--saldo" title="Saldo acumulado del maestro de proveedores (todo el catálogo)">
+            <span>Saldo acumulado</span>
+            <strong id="kpiBalance">$0.00</strong>
+        </div>
+    </section>
 
-            <div class="kpi">
-                <small>Activos</small>
-                <strong id="kpiActive">0</strong>
-                <span>vigentes en SAP</span>
-            </div>
-
-            <div class="kpi">
-                <small>Inactivos</small>
-                <strong id="kpiInactive">0</strong>
-                <span>inactivos o fuera de SAP</span>
-            </div>
-
-            <div class="kpi">
-                <small>Congelados</small>
-                <strong id="kpiFrozen">0</strong>
-                <span>bloqueados en SAP</span>
-            </div>
-
-            <div class="kpi">
-                <small>Saldo acumulado</small>
-                <strong id="kpiBalance">$0.00</strong>
-                <span>saldo del maestro de proveedores</span>
-            </div>
+    <!-- Tabla -->
+    <section class="pr-card pr-table-card">
+        <div class="pr-table-head">
+            <span><i class="bi bi-building"></i> Proveedores <small id="resultStatus">Sin consultar</small></span>
+            <small>Clic en el nombre o en <i class="bi bi-eye"></i> para ver el detalle</small>
         </div>
 
-        <section class="section">
-            <div class="section-title">
-                <span>
-                    <i class="bi bi-building"></i>
-                    Proveedores sincronizados
-                </span>
+        <div class="pr-table-wrap">
+            <table id="supplierTable">
+                <colgroup>
+                    <col style="width:8%">   @* Código *@
+                    <col style="width:19%">  @* Proveedor *@
+                    <col style="width:9%">   @* RFC *@
+                    <col style="width:10%">  @* Grupo *@
+                    <col style="width:5%">   @* Moneda *@
+                    <col style="width:9%">   @* Condición *@
+                    <col style="width:8%">   @* Saldo *@
+                    <col style="width:7%">   @* Teléfono *@
+                    <col style="width:10%">  @* Correo *@
+                    <col style="width:6%">   @* Ciudad *@
+                    <col style="width:7%">   @* Estatus *@
+                    <col style="width:7%">   @* Actualización *@
+                    <col style="width:3.5%"> @* Acción *@
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th>Código</th>
+                        <th>Proveedor</th>
+                        <th>RFC</th>
+                        <th>Grupo</th>
+                        <th>Moneda</th>
+                        <th>Condición de pago</th>
+                        <th class="num">Saldo</th>
+                        <th>Teléfono</th>
+                        <th>Correo</th>
+                        <th>Ciudad</th>
+                        <th>Estatus</th>
+                        <th>Actualización</th>
+                        <th><span class="visually-hidden">Acción</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td colspan="13" class="empty-row">Cargando catálogo…</td></tr>
+                </tbody>
+            </table>
+        </div>
 
-                <span class="status" id="resultStatus">
-                    Sin consultar
-                </span>
+        <div class="pager">
+            <span class="page-info" id="pageInfo">Página 1</span>
+            <div class="pager-actions">
+                <button type="button" class="pr-btn pr-btn--icon" id="firstPage" title="Primera página" aria-label="Primera página"><i class="bi bi-chevron-double-left"></i></button>
+                <button type="button" class="pr-btn pr-btn--sm" id="prevPage"><i class="bi bi-chevron-left"></i> Anterior</button>
+                <button type="button" class="pr-btn pr-btn--sm" id="nextPage">Siguiente <i class="bi bi-chevron-right"></i></button>
+                <button type="button" class="pr-btn pr-btn--icon" id="lastPage" title="Última página" aria-label="Última página"><i class="bi bi-chevron-double-right"></i></button>
             </div>
+        </div>
+    </section>
 
-            <div class="table-wrap">
-                <table id="supplierTable">
-                    <thead>
-                        <tr>
-                            <th style="width:110px;">ProveedorId</th>
-                            <th style="width:280px;">Proveedor</th>
-                            <th style="width:130px;">RFC</th>
-                            <th style="width:190px;">Grupo</th>
-                            <th style="width:85px;">Moneda</th>
-                            <th style="width:210px;">Condición de pago</th>
-                            <th style="width:120px;" class="num">Saldo</th>
-                            <th style="width:120px;">Teléfono</th>
-                            <th style="width:210px;">Correo</th>
-                            <th style="width:120px;">Ciudad</th>
-                            <th style="width:105px;">Estatus</th>
-                            <th style="width:140px;">Actualización</th>
-                            <th style="width:90px;">Acción</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td colspan="13" class="empty-row">
-                                Cargando catálogo...
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="pager">
-                <div class="page-info" id="pageInfo">
-                    Página 1
-                </div>
-
-                <div class="pager-actions">
-                    <button type="button" class="tool-btn" id="prevPage">
-                        <i class="bi bi-chevron-left"></i>
-                        Anterior
-                    </button>
-
-                    <button type="button" class="tool-btn" id="nextPage">
-                        Siguiente
-                        <i class="bi bi-chevron-right"></i>
-                    </button>
-                </div>
-            </div>
-        </section>
-    </main>
+    <footer class="statusbar">
+        <span>Usuario: @(User?.Identity?.Name ?? "")</span>
+        <span>Carnes G SA de CV</span>
+        <span>Módulo: Catálogo de proveedores</span>
+    </footer>
 </div>
 
-<div class="modal-overlay" id="detailModal">
-    <div class="provider-modal">
-        <div class="modal-head">
-            <h3 id="detailTitle">Detalle del proveedor</h3>
-            <button type="button"
-                    class="tool-btn"
-                    onclick="cerrarDetalleProveedor()">
-                Cerrar
-            </button>
+<!-- Detalle del proveedor -->
+<div class="pr-modal" id="detailModal" aria-hidden="true">
+    <div class="pr-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+        <div class="pr-modal__head">
+            <h3><i class="bi bi-building"></i> <span id="detailTitle">Detalle del proveedor</span></h3>
+            <button type="button" class="pr-modal__close" id="btnCloseDetail" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
         </div>
-
-        <div class="modal-body">
+        <div class="pr-modal__body">
             <div class="detail-grid" id="detailContent">
-                <div class="detail-field full">
-                    Consultando...
-                </div>
+                <div class="detail-field full">Consultando…</div>
             </div>
         </div>
     </div>
 </div>
+
+<div class="pr-toasts" id="prToasts" aria-live="polite"></div>
 
 @section Scripts {
-<script>
-    let currentPage = 1;
-    const pageSize = 50;
-    let totalPages = 1;
-    let debounceTimer = null;
+    <script>
+        (() => {
+            'use strict';
 
-    const moneyFormatter = new Intl.NumberFormat('es-MX', {
-        style: 'currency',
-        currency: 'MXN',
-        maximumFractionDigits: 2
-    });
+            let currentPage = 1;
+            const pageSize = 50;
+            let totalPages = 1;
+            let debounceTimer = null;
+            let consultaSeq = 0;
+            let detalleSeq = 0;
+            let ultimoFoco = null;
 
-    const numberFormatter = new Intl.NumberFormat('es-MX');
+            const $ = id => document.getElementById(id);
+            const moneyFormatter = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 2 });
+            const numberFormatter = new Intl.NumberFormat('es-MX');
+            const token = () => document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
 
-    function escapeHtml(value) {
-        return String(value ?? '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#039;');
-    }
+            function escapeHtml(value) {
+                return String(value ?? '')
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+            }
 
-    function formatDate(value) {
-        if (!value) return '';
+            // CORRECCIÓN: devuelve texto plano. Antes devolvía texto ya escapado y el detalle lo escapaba
+            // otra vez, así que una fecha inválida con caracteres especiales se veía con "&amp;".
+            function formatDate(value) {
+                if (!value) return '';
+                const date = new Date(value);
+                return Number.isNaN(date.getTime())
+                    ? String(value)
+                    : date.toLocaleString('es-MX', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+            }
 
-        const date = new Date(value);
-
-        return Number.isNaN(date.getTime())
-            ? escapeHtml(value)
-            : date.toLocaleString('es-MX', {
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit'
-            });
-    }
-
-    function currentFilters() {
-        return {
-            search: document.getElementById('searchInput').value || '',
-            estatus: document.getElementById('statusFilter').value || 'todos',
-            grupoId: document.getElementById('groupFilter').value || '',
-            moneda: document.getElementById('currencyFilter').value || ''
-        };
-    }
-
-    function buildQuery(page) {
-        const filters = currentFilters();
-        const query = new URLSearchParams();
-
-        query.set('page', page);
-        query.set('pageSize', pageSize);
-        query.set('search', filters.search);
-        query.set('estatus', filters.estatus);
-
-        if (filters.grupoId)
-            query.set('grupoId', filters.grupoId);
-
-        if (filters.moneda)
-            query.set('moneda', filters.moneda);
-
-        return query;
-    }
-
-    function statusBadge(row) {
-        if (row.congelado) {
-            return `
-                <span class="status-badge frozen">
-                    <i class="bi bi-snow"></i>
-                    Congelado
-                </span>`;
-        }
-
-        if (row.activo && row.existeEnSap) {
-            return `
-                <span class="status-badge active">
-                    <i class="bi bi-check-circle"></i>
-                    Activo
-                </span>`;
-        }
-
-        return `
-            <span class="status-badge inactive">
-                <i class="bi bi-x-circle"></i>
-                Inactivo
-            </span>`;
-    }
-
-    async function cargarProveedores(page = 1) {
-        const tbody = document.querySelector('#supplierTable tbody');
-        const loader = document.getElementById('loader');
-
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="13" class="empty-row">
-                    Consultando proveedores...
-                </td>
-            </tr>`;
-
-        loader.style.display = 'inline';
-        document.getElementById('prevPage').disabled = true;
-        document.getElementById('nextPage').disabled = true;
-
-        try {
-            const response = await fetch(
-                `/Comercial/GetProveedoresJsonPaged?${buildQuery(page).toString()}`,
-                {
-                    method: 'GET',
-                    headers: { 'Accept': 'application/json' },
-                    cache: 'no-store'
-                });
-
-            if (!response.ok) {
+            async function leerJson(response) {
                 const text = await response.text();
-                throw new Error(text || 'No fue posible cargar proveedores.');
+                try { return JSON.parse(text); }
+                catch {
+                    const html = /^\s*</.test(text);
+                    throw new Error(html
+                        ? 'El servidor regresó una página en lugar de datos. Posible sesión vencida; recarga la página.'
+                        : (text || `Respuesta inválida del servidor (HTTP ${response.status}).`).substring(0, 300));
+                }
             }
 
-            const data = await response.json();
-            const rows = Array.isArray(data.proveedores)
-                ? data.proveedores
-                : [];
-
-            currentPage = Number(data.page || page);
-            totalPages = Math.max(
-                1,
-                Math.ceil(
-                    Number(data.total || 0) /
-                    Number(data.pageSize || pageSize)));
-
-            if (!rows.length) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="13" class="empty-row">
-                            No existen proveedores con los filtros seleccionados.
-                        </td>
-                    </tr>`;
-            } else {
-                tbody.innerHTML = rows.map(row => `
-                    <tr>
-                        <td class="provider-code"
-                            title="${escapeHtml(row.proveedor)}">
-                            ${escapeHtml(row.proveedor)}
-                        </td>
-
-                        <td title="${escapeHtml(row.nombreProveedor)}">
-                            <strong>${escapeHtml(row.nombreProveedor)}</strong>
-                            ${row.nombreExtranjero
-                                ? `<br><small>${escapeHtml(row.nombreExtranjero)}</small>`
-                                : ''}
-                        </td>
-
-                        <td title="${escapeHtml(row.rfc)}">
-                            ${escapeHtml(row.rfc)}
-                        </td>
-
-                        <td title="${escapeHtml(row.grupoNombre)}">
-                            ${escapeHtml(row.grupoNombre || row.grupoId || '')}
-                        </td>
-
-                        <td>
-                            ${escapeHtml(row.moneda)}
-                        </td>
-
-                        <td title="${escapeHtml(row.condicionPagoNombre)}">
-                            ${escapeHtml(
-                                row.condicionPagoNombre ||
-                                row.condicionPagoId ||
-                                '')}
-                        </td>
-
-                        <td class="num">
-                            ${moneyFormatter.format(Number(row.saldoCuenta || 0))}
-                        </td>
-
-                        <td title="${escapeHtml(row.telefono)}">
-                            ${escapeHtml(row.telefono || row.celular || '')}
-                        </td>
-
-                        <td title="${escapeHtml(row.correo)}">
-                            ${row.correo
-                                ? `<a href="mailto:${escapeHtml(row.correo)}">${escapeHtml(row.correo)}</a>`
-                                : ''}
-                        </td>
-
-                        <td title="${escapeHtml(row.ciudad)}">
-                            ${escapeHtml(row.ciudad)}
-                        </td>
-
-                        <td>
-                            ${statusBadge(row)}
-                        </td>
-
-                        <td>
-                            ${formatDate(row.fechaModificacion)}
-                        </td>
-
-                        <td>
-                            <button type="button"
-                                    class="detail-btn"
-                                    onclick="abrirDetalleProveedor('${escapeHtml(row.proveedor)}')">
-                                Ver detalle
-                            </button>
-                        </td>
-                    </tr>
-                `).join('');
+            function toast(type, text, ms) {
+                const cont = $('prToasts');
+                const icon = { success: 'bi-check-circle-fill', danger: 'bi-x-circle-fill', warning: 'bi-exclamation-triangle-fill' }[type] || 'bi-info-circle-fill';
+                const el = document.createElement('div');
+                el.className = `pr-toast ${type}`;
+                el.setAttribute('role', type === 'danger' ? 'alert' : 'status');
+                el.innerHTML = `<i class="bi ${icon}"></i><span>${escapeHtml(text)}</span><button type="button" aria-label="Cerrar">×</button>`;
+                el.querySelector('button').onclick = () => el.remove();
+                cont.appendChild(el);
+                const dur = ms ?? (type === 'danger' ? 9000 : 6000);
+                if (dur > 0) setTimeout(() => el.remove(), dur);
             }
 
-            document.getElementById('resultStatus').textContent =
-                `${numberFormatter.format(Number(data.total || 0))} resultado(s)`;
-
-            document.getElementById('pageInfo').textContent =
-                `Página ${currentPage} de ${totalPages} · ` +
-                `${numberFormatter.format(Number(data.total || 0))} registro(s)`;
-
-            document.getElementById('prevPage').disabled =
-                currentPage <= 1;
-
-            document.getElementById('nextPage').disabled =
-                currentPage >= totalPages;
-        } catch (error) {
-            console.error(error);
-
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="13" class="empty-row">
-                        Error: ${escapeHtml(error.message)}
-                    </td>
-                </tr>`;
-
-            document.getElementById('resultStatus').textContent =
-                'Error de consulta';
-        } finally {
-            loader.style.display = 'none';
-        }
-    }
-
-    async function cargarFiltros() {
-        try {
-            const response = await fetch(
-                '/Comercial/GetFiltrosProveedores',
-                {
-                    headers: { 'Accept': 'application/json' },
-                    cache: 'no-store'
-                });
-
-            if (!response.ok)
-                throw new Error('No fue posible cargar los filtros.');
-
-            const data = await response.json();
-
-            const groupSelect = document.getElementById('groupFilter');
-            const selectedGroup = groupSelect.value;
-
-            groupSelect.innerHTML =
-                '<option value="">Todos los grupos</option>' +
-                (Array.isArray(data.grupos) ? data.grupos : [])
-                    .map(group => `
-                        <option value="${escapeHtml(group.id)}">
-                            ${escapeHtml(group.nombre)}
-                            (${numberFormatter.format(Number(group.total || 0))})
-                        </option>`)
-                    .join('');
-
-            groupSelect.value = selectedGroup;
-
-            const currencySelect =
-                document.getElementById('currencyFilter');
-
-            const selectedCurrency = currencySelect.value;
-
-            currencySelect.innerHTML =
-                '<option value="">Todas</option>' +
-                (Array.isArray(data.monedas) ? data.monedas : [])
-                    .map(currency => `
-                        <option value="${escapeHtml(currency)}">
-                            ${escapeHtml(currency)}
-                        </option>`)
-                    .join('');
-
-            currencySelect.value = selectedCurrency;
-
-            const resumen = data.resumen || {};
-
-            document.getElementById('kpiTotal').textContent =
-                numberFormatter.format(Number(resumen.total || 0));
-
-            document.getElementById('kpiActive').textContent =
-                numberFormatter.format(Number(resumen.activos || 0));
-
-            document.getElementById('kpiInactive').textContent =
-                numberFormatter.format(Number(resumen.inactivos || 0));
-
-            document.getElementById('kpiFrozen').textContent =
-                numberFormatter.format(Number(resumen.congelados || 0));
-
-            document.getElementById('kpiBalance').textContent =
-                moneyFormatter.format(Number(resumen.saldoTotal || 0));
-        } catch (error) {
-            console.error(error);
-        }
-    }
-
-    async function abrirDetalleProveedor(codigo) {
-        const modal = document.getElementById('detailModal');
-        const content = document.getElementById('detailContent');
-
-        modal.classList.add('show');
-        content.innerHTML = `
-            <div class="detail-field full">
-                Consultando proveedor ${escapeHtml(codigo)}...
-            </div>`;
-
-        try {
-            const response = await fetch(
-                `/Comercial/GetProveedorDetalle?proveedor=${encodeURIComponent(codigo)}`,
-                {
-                    headers: { 'Accept': 'application/json' },
-                    cache: 'no-store'
-                });
-
-            const data = await response.json();
-
-            if (!response.ok || !data.ok)
-                throw new Error(
-                    data.mensaje || 'No fue posible cargar el detalle.');
-
-            const item = data.proveedor || {};
-
-            document.getElementById('detailTitle').textContent =
-                `${item.proveedor || ''} · ${item.nombreProveedor || ''}`;
-
-            content.innerHTML = `
-                ${detailField('Código', item.proveedor)}
-                ${detailField('Proveedor', item.nombreProveedor)}
-                ${detailField('Nombre extranjero', item.nombreExtranjero)}
-                ${detailField('RFC', item.rfc)}
-                ${detailField('Grupo', item.grupoNombre || item.grupoId)}
-                ${detailField('Moneda', item.moneda)}
-                ${detailField(
-                    'Condición de pago',
-                    item.condicionPagoNombre || item.condicionPagoId)}
-                ${detailField(
-                    'Saldo de cuenta',
-                    moneyFormatter.format(Number(item.saldoCuenta || 0)))}
-                ${detailField('Teléfono', item.telefono)}
-                ${detailField('Celular', item.celular)}
-                ${detailField('Correo', item.correo)}
-                ${detailField(
-                    'Estatus',
-                    item.congelado
-                        ? 'Congelado'
-                        : item.activo && item.existeEnSap
-                            ? 'Activo'
-                            : 'Inactivo')}
-                ${detailField(
-                    'Dirección',
-                    [
-                        item.direccion,
-                        item.ciudad,
-                        item.estado,
-                        item.codigoPostal,
-                        item.pais
-                    ].filter(Boolean).join(', '),
-                    true)}
-                ${detailField(
-                    'Última sincronización',
-                    formatDate(item.fechaModificacion),
-                    true)}
-            `;
-        } catch (error) {
-            content.innerHTML = `
-                <div class="detail-field full">
-                    Error: ${escapeHtml(error.message)}
-                </div>`;
-        }
-    }
-
-    function detailField(label, value, full = false) {
-        return `
-            <div class="detail-field ${full ? 'full' : ''}">
-                <label>${escapeHtml(label)}</label>
-                <div>${escapeHtml(value || 'Sin información')}</div>
-            </div>`;
-    }
-
-    function cerrarDetalleProveedor() {
-        document.getElementById('detailModal')
-            .classList.remove('show');
-    }
-
-    async function sincronizarProveedores() {
-        if (!confirm(
-            '¿Deseas sincronizar el catálogo completo de proveedores desde SAP?'))
-            return;
-
-        const button = document.getElementById('btnSync');
-        const original = button.innerHTML;
-
-        button.disabled = true;
-        button.innerHTML =
-            '<span class="spinner-border spinner-border-sm"></span> Sincronizando...';
-
-        try {
-            const response = await fetch(
-                '/Comercial/SincronizarProveedoresSap',
-                {
-                    method: 'POST',
-                    headers: { 'Accept': 'application/json' }
-                });
-
-            const text = await response.text();
-
-            let data;
-
-            try {
-                data = JSON.parse(text);
-            } catch {
-                throw new Error(text || 'El servidor no devolvió JSON.');
+            function currentFilters() {
+                return {
+                    search: ($('searchInput').value || '').trim(),
+                    estatus: $('statusFilter').value || 'todos',
+                    grupoId: $('groupFilter').value || '',
+                    moneda: $('currencyFilter').value || ''
+                };
             }
 
-            if (!response.ok || !data.ok)
-                throw new Error(
-                    data.mensaje || 'Error al sincronizar proveedores.');
+            function buildQuery(page) {
+                const f = currentFilters();
+                const query = new URLSearchParams();
+                query.set('page', page);
+                query.set('pageSize', pageSize);
+                query.set('search', f.search);
+                query.set('estatus', f.estatus);
+                if (f.grupoId) query.set('grupoId', f.grupoId);
+                if (f.moneda) query.set('moneda', f.moneda);
+                return query;
+            }
 
-            alert(
-                `Sincronización completada.\n\n` +
-                `Proveedores SAP: ${data.totalSap}\n` +
-                `Insertados: ${data.insertados}\n` +
-                `Actualizados: ${data.actualizados}\n` +
-                `Fuera de SAP: ${data.fueraDeSap}`);
+            function marcarFiltros() {
+                const f = currentFilters();
+                $('statusFilter').classList.toggle('has-value', f.estatus !== 'todos');
+                $('groupFilter').classList.toggle('has-value', !!f.grupoId);
+                $('currencyFilter').classList.toggle('has-value', !!f.moneda);
+                document.querySelectorAll('.pr-kpi[data-status]').forEach(k =>
+                    k.classList.toggle('is-active', f.estatus !== 'todos' && k.dataset.status === f.estatus));
+            }
 
-            await cargarFiltros();
-            await cargarProveedores(1);
-        } catch (error) {
-            alert(`Error: ${error.message}`);
-        } finally {
-            button.disabled = false;
-            button.innerHTML = original;
-        }
-    }
+            const estatusDe = row => row.congelado ? 'frozen' : (row.activo && row.existeEnSap) ? 'active' : 'inactive';
+            function statusBadge(row) {
+                const e = estatusDe(row);
+                if (e === 'frozen') return `<span class="status-badge frozen"><i class="bi bi-snow"></i> Congelado</span>`;
+                if (e === 'active') return `<span class="status-badge active"><i class="bi bi-check-circle"></i> Activo</span>`;
+                const titulo = row.existeEnSap ? 'Inactivo en SAP' : 'Ya no existe en SAP';
+                return `<span class="status-badge inactive" title="${titulo}"><i class="bi bi-x-circle"></i> Inactivo</span>`;
+            }
 
-    function descargarExcel() {
-        const query = buildQuery(1);
+            function filaHtml(row) {
+                const saldo = Number(row.saldoCuenta || 0);
+                const telefono = row.telefono || row.celular || '';
+                return `
+                        <tr class="${estatusDe(row) === 'inactive' ? 'is-off' : ''}">
+                            <td class="provider-code" title="${escapeHtml(row.proveedor)}">${escapeHtml(row.proveedor)}</td>
+                            <td class="pr-nombre" title="${escapeHtml(row.nombreProveedor)}">
+                                <a href="#" data-detalle="${escapeHtml(row.proveedor)}"><strong class="clamp-2">${escapeHtml(row.nombreProveedor)}</strong></a>
+                                ${row.nombreExtranjero ? `<small>${escapeHtml(row.nombreExtranjero)}</small>` : ''}
+                            </td>
+                            <td class="pr-rfc" title="${escapeHtml(row.rfc)}">${escapeHtml(row.rfc)}</td>
+                            <td title="${escapeHtml(row.grupoNombre)}"><span class="clamp-2">${escapeHtml(row.grupoNombre || row.grupoId || '')}</span></td>
+                            <td>${escapeHtml(row.moneda)}</td>
+                            <td title="${escapeHtml(row.condicionPagoNombre)}"><span class="clamp-2">${escapeHtml(row.condicionPagoNombre || row.condicionPagoId || '')}</span></td>
+                            <td class="num ${saldo < 0 ? 'is-neg' : ''}">${moneyFormatter.format(saldo)}</td>
+                            <td title="${escapeHtml(telefono)}">${telefono ? `<a href="tel:${escapeHtml(telefono.replace(/[^\d+]/g, ''))}">${escapeHtml(telefono)}</a>` : ''}</td>
+                            <td title="${escapeHtml(row.correo)}">${row.correo ? `<a href="mailto:${escapeHtml(row.correo)}"><span class="clamp-2">${escapeHtml(row.correo)}</span></a>` : ''}</td>
+                            <td title="${escapeHtml(row.ciudad)}"><span class="clamp-2">${escapeHtml(row.ciudad)}</span></td>
+                            <td>${statusBadge(row)}</td>
+                            <td>${escapeHtml(formatDate(row.fechaModificacion))}</td>
+                            <td>
+                                <button type="button" class="pr-btn pr-btn--icon" data-detalle="${escapeHtml(row.proveedor)}"
+                                        title="Ver detalle de ${escapeHtml(row.proveedor)}" aria-label="Ver detalle de ${escapeHtml(row.proveedor)}">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </td>
+                        </tr>`;
+            }
 
-        query.delete('page');
-        query.delete('pageSize');
+            function botonesPaginador(bloquear) {
+                $('firstPage').disabled = bloquear || currentPage <= 1;
+                $('prevPage').disabled = bloquear || currentPage <= 1;
+                $('nextPage').disabled = bloquear || currentPage >= totalPages;
+                $('lastPage').disabled = bloquear || currentPage >= totalPages;
+            }
 
-        window.location.href =
-            `/Comercial/DescargarProveedoresExcel?${query.toString()}`;
-    }
+            async function cargarProveedores(page = 1) {
+                const seq = ++consultaSeq; // CORRECCIÓN: al escribir rápido solo se pinta la última consulta
+                const tbody = document.querySelector('#supplierTable tbody');
+                marcarFiltros();
+                tbody.innerHTML = `<tr><td colspan="13" class="empty-row"><span class="pr-spinner"></span> Consultando proveedores…</td></tr>`;
+                $('resultStatus').textContent = '· consultando…';
+                botonesPaginador(true);
 
-    document.getElementById('searchInput')
-        .addEventListener('input', () => {
-            clearTimeout(debounceTimer);
+                try {
+                    const response = await fetch(`/Comercial/GetProveedoresJsonPaged?${buildQuery(page).toString()}`,
+                        { method: 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                    if (!response.ok) {
+                        const text = await response.text();
+                        throw new Error(/^\s*</.test(text) ? `Error del servidor (HTTP ${response.status}).` : (text || 'No fue posible cargar proveedores.'));
+                    }
+                    const data = await leerJson(response);
+                    if (seq !== consultaSeq) return;
 
-            debounceTimer = setTimeout(() => {
-                currentPage = 1;
+                    const rows = Array.isArray(data.proveedores) ? data.proveedores : [];
+                    const total = Number(data.total || 0);
+                    currentPage = Number(data.page || page);
+                    totalPages = Math.max(1, Math.ceil(total / Number(data.pageSize || pageSize)));
+
+                    tbody.innerHTML = rows.length
+                        ? rows.map(filaHtml).join('')
+                        : `<tr><td colspan="13" class="empty-row">No hay proveedores con estos filtros.</td></tr>`;
+
+                    $('resultStatus').textContent = `· ${numberFormatter.format(total)} resultado(s)`;
+                    const desde = total ? (currentPage - 1) * pageSize + 1 : 0;
+                    const hasta = Math.min(currentPage * pageSize, total);
+                    $('pageInfo').textContent = `${numberFormatter.format(desde)}–${numberFormatter.format(hasta)} de ${numberFormatter.format(total)} · página ${currentPage} de ${totalPages}`;
+                    document.querySelector('.pr-table-wrap').scrollTop = 0;
+                } catch (error) {
+                    if (seq !== consultaSeq) return;
+                    console.error(error);
+                    tbody.innerHTML = `<tr><td colspan="13" class="empty-row is-error">${escapeHtml(error.message)}</td></tr>`;
+                    $('resultStatus').textContent = '· error de consulta';
+                } finally {
+                    if (seq === consultaSeq) botonesPaginador(false);
+                }
+            }
+
+            async function cargarFiltros() {
+                try {
+                    const response = await fetch('/Comercial/GetFiltrosProveedores', { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                    if (!response.ok) throw new Error('No fue posible cargar los filtros.');
+                    const data = await leerJson(response);
+
+                    const groupSelect = $('groupFilter');
+                    const selectedGroup = groupSelect.value;
+                    groupSelect.innerHTML = '<option value="">Todos los grupos</option>' +
+                        (Array.isArray(data.grupos) ? data.grupos : [])
+                            .map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.nombre)} (${numberFormatter.format(Number(g.total || 0))})</option>`)
+                            .join('');
+                    groupSelect.value = selectedGroup;
+                    if (groupSelect.value !== selectedGroup) groupSelect.value = '';
+
+                    const currencySelect = $('currencyFilter');
+                    const selectedCurrency = currencySelect.value;
+                    currencySelect.innerHTML = '<option value="">Todas</option>' +
+                        (Array.isArray(data.monedas) ? data.monedas : [])
+                            .map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
+                            .join('');
+                    currencySelect.value = selectedCurrency;
+                    if (currencySelect.value !== selectedCurrency) currencySelect.value = '';
+
+                    const r = data.resumen || {};
+                    $('kpiTotal').textContent = numberFormatter.format(Number(r.total || 0));
+                    $('kpiActive').textContent = numberFormatter.format(Number(r.activos || 0));
+                    $('kpiInactive').textContent = numberFormatter.format(Number(r.inactivos || 0));
+                    $('kpiFrozen').textContent = numberFormatter.format(Number(r.congelados || 0));
+                    $('kpiBalance').textContent = moneyFormatter.format(Number(r.saldoTotal || 0));
+                } catch (error) {
+                    console.error(error);
+                    toast('warning', 'No se pudieron cargar los filtros y el resumen. La tabla sigue disponible.');
+                }
+            }
+
+            /* ---------- Detalle ---------- */
+            function detailField(label, value, { full = false, html = false } = {}) {
+                const vacio = value === undefined || value === null || String(value).trim() === '';
+                const contenido = vacio ? 'Sin información' : (html ? value : escapeHtml(value));
+                return `<div class="detail-field ${full ? 'full' : ''}"><label>${escapeHtml(label)}</label><div class="${vacio ? 'is-empty' : ''}">${contenido}</div></div>`;
+            }
+
+            async function abrirDetalleProveedor(codigo) {
+                if (!codigo) return;
+                const seq = ++detalleSeq;
+                const modal = $('detailModal');
+                const content = $('detailContent');
+                ultimoFoco = document.activeElement;
+                $('detailTitle').textContent = codigo;
+                content.innerHTML = `<div class="detail-field full"><span class="pr-spinner"></span> Consultando proveedor ${escapeHtml(codigo)}…</div>`;
+                modal.classList.add('show');
+                modal.setAttribute('aria-hidden', 'false');
+                setTimeout(() => $('btnCloseDetail').focus(), 0);
+
+                try {
+                    const response = await fetch(`/Comercial/GetProveedorDetalle?proveedor=${encodeURIComponent(codigo)}`,
+                        { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                    const data = await leerJson(response);
+                    if (seq !== detalleSeq) return;
+                    if (!response.ok || !data.ok) throw new Error(data.mensaje || 'No fue posible cargar el detalle.');
+
+                    const item = data.proveedor || {};
+                    $('detailTitle').textContent = `${item.proveedor || codigo} · ${item.nombreProveedor || ''}`;
+                    const estatus = item.congelado ? 'Congelado' : (item.activo && item.existeEnSap) ? 'Activo' : (item.existeEnSap ? 'Inactivo' : 'Inactivo · ya no existe en SAP');
+                    const correo = item.correo ? `<a href="mailto:${escapeHtml(item.correo)}">${escapeHtml(item.correo)}</a>` : '';
+
+                    content.innerHTML = `
+                            ${detailField('Código', item.proveedor)}
+                            ${detailField('RFC', item.rfc)}
+                            ${detailField('Estatus', estatus)}
+                            ${detailField('Proveedor', item.nombreProveedor, { full: true })}
+                            ${detailField('Nombre extranjero', item.nombreExtranjero, { full: true })}
+                            ${detailField('Grupo', item.grupoNombre || item.grupoId)}
+                            ${detailField('Moneda', item.moneda)}
+                            ${detailField('Condición de pago', item.condicionPagoNombre || item.condicionPagoId)}
+                            ${detailField('Saldo de cuenta', moneyFormatter.format(Number(item.saldoCuenta || 0)))}
+                            ${detailField('Teléfono', item.telefono)}
+                            ${detailField('Celular', item.celular)}
+                            ${detailField('Correo', correo, { full: true, html: true })}
+                            ${detailField('Dirección', [item.direccion, item.ciudad, item.estado, item.codigoPostal, item.pais].filter(Boolean).join(', '), { full: true })}
+                            ${detailField('Última sincronización', formatDate(item.fechaModificacion), { full: true })}`;
+                } catch (error) {
+                    if (seq !== detalleSeq) return;
+                    content.innerHTML = `<div class="detail-field full" style="color:var(--es-bad)">${escapeHtml(error.message)}</div>`;
+                }
+            }
+
+            function cerrarDetalleProveedor() {
+                const modal = $('detailModal');
+                if (!modal.classList.contains('show')) return;
+                modal.classList.remove('show');
+                modal.setAttribute('aria-hidden', 'true');
+                detalleSeq++;
+                ultimoFoco?.focus?.();
+            }
+            // Se conserva el nombre global por compatibilidad con otras pantallas que pudieran llamarla.
+            window.cerrarDetalleProveedor = cerrarDetalleProveedor;
+            window.abrirDetalleProveedor = abrirDetalleProveedor;
+
+            /* ---------- Sincronización ---------- */
+            async function sincronizarProveedores() {
+                if (!confirm('¿Sincronizar el catálogo completo de proveedores desde SAP?\n\nPuede tardar varios minutos; no cierres la página mientras termina.')) return;
+
+                const button = $('btnSync');
+                const original = button.innerHTML;
+                button.disabled = true;
+                button.innerHTML = '<span class="pr-spinner"></span> Sincronizando…';
+
+                try {
+                    const response = await fetch('/Comercial/SincronizarProveedoresSap', {
+                        method: 'POST',
+                        // Se envía el token antifalsificación; el servidor debe validarlo.
+                        headers: { 'Accept': 'application/json', 'RequestVerificationToken': token() }
+                    });
+                    const data = await leerJson(response);
+                    if (!response.ok || !data.ok) throw new Error(data.mensaje || 'Error al sincronizar proveedores.');
+
+                    const n = v => numberFormatter.format(Number(v || 0));
+                    toast('success',
+                        `Sincronización completada.\nProveedores en SAP: ${n(data.totalSap)} · Insertados: ${n(data.insertados)} · ` +
+                        `Actualizados: ${n(data.actualizados)} · Fuera de SAP: ${n(data.fueraDeSap)}`, 0);
+
+                    await cargarFiltros();
+                    await cargarProveedores(1);
+                } catch (error) {
+                    toast('danger', `No se completó la sincronización: ${error.message}`);
+                } finally {
+                    button.disabled = false;
+                    button.innerHTML = original;
+                }
+            }
+
+            function descargarExcel() {
+                const query = buildQuery(1);
+                query.delete('page');
+                query.delete('pageSize');
+                window.location.href = `/Comercial/DescargarProveedoresExcel?${query.toString()}`;
+            }
+
+            /* ---------- Eventos ---------- */
+            $('searchInput').addEventListener('input', () => {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => cargarProveedores(1), 350);
+            });
+            $('searchInput').addEventListener('keydown', e => {
+                if (e.key === 'Enter') { clearTimeout(debounceTimer); cargarProveedores(1); }
+                if (e.key === 'Escape' && $('searchInput').value) { e.stopPropagation(); $('searchInput').value = ''; cargarProveedores(1); }
+            });
+
+            ['statusFilter', 'groupFilter', 'currencyFilter'].forEach(id =>
+                $(id).addEventListener('change', () => cargarProveedores(1)));
+
+            document.querySelectorAll('.pr-kpi[data-status]').forEach(k => k.addEventListener('click', () => {
+                const sel = $('statusFilter');
+                sel.value = (sel.value === k.dataset.status) ? 'todos' : k.dataset.status;
                 cargarProveedores(1);
-            }, 350);
-        });
+            }));
 
-    ['statusFilter', 'groupFilter', 'currencyFilter']
-        .forEach(id => {
-            document.getElementById(id)
-                .addEventListener('change', () => {
-                    currentPage = 1;
-                    cargarProveedores(1);
-                });
-        });
+            $('btnClear').addEventListener('click', () => {
+                $('searchInput').value = '';
+                $('statusFilter').value = 'todos';
+                $('groupFilter').value = '';
+                $('currencyFilter').value = '';
+                cargarProveedores(1);
+            });
 
-    document.getElementById('prevPage')
-        .addEventListener('click', () => {
-            if (currentPage > 1)
-                cargarProveedores(currentPage - 1);
-        });
+            $('firstPage').addEventListener('click', () => { if (currentPage > 1) cargarProveedores(1); });
+            $('prevPage').addEventListener('click', () => { if (currentPage > 1) cargarProveedores(currentPage - 1); });
+            $('nextPage').addEventListener('click', () => { if (currentPage < totalPages) cargarProveedores(currentPage + 1); });
+            $('lastPage').addEventListener('click', () => { if (currentPage < totalPages) cargarProveedores(totalPages); });
 
-    document.getElementById('nextPage')
-        .addEventListener('click', () => {
-            if (currentPage < totalPages)
-                cargarProveedores(currentPage + 1);
-        });
+            $('btnReload').addEventListener('click', async () => {
+                await cargarFiltros();
+                await cargarProveedores(currentPage);
+            });
+            $('btnExcel').addEventListener('click', descargarExcel);
+            $('btnSync').addEventListener('click', sincronizarProveedores);
 
-    document.getElementById('btnReload')
-        .addEventListener('click', async () => {
-            await cargarFiltros();
-            await cargarProveedores(currentPage);
-        });
+            // CORRECCIÓN: el detalle se abre con un atributo de datos y un solo manejador.
+            // Antes el código del proveedor se pegaba dentro de onclick="…('CÓDIGO')"; un código
+            // con apóstrofo rompía el botón y permitía inyectar código en la página.
+            $('supplierTable').addEventListener('click', e => {
+                const el = e.target.closest('[data-detalle]');
+                if (!el) return;
+                e.preventDefault();
+                abrirDetalleProveedor(el.dataset.detalle);
+            });
 
-    document.getElementById('btnExcel')
-        .addEventListener('click', descargarExcel);
+            $('btnCloseDetail').addEventListener('click', cerrarDetalleProveedor);
+            $('detailModal').addEventListener('click', e => { if (e.target.id === 'detailModal') cerrarDetalleProveedor(); });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarDetalleProveedor(); });
 
-    document.getElementById('btnSync')
-        .addEventListener('click', sincronizarProveedores);
-
-    document.getElementById('detailModal')
-        .addEventListener('click', event => {
-            if (event.target.id === 'detailModal')
-                cerrarDetalleProveedor();
-        });
-
-    document.addEventListener('keydown', event => {
-        if (event.key === 'Escape')
-            cerrarDetalleProveedor();
-    });
-
-    document.addEventListener('DOMContentLoaded', async () => {
-        await cargarFiltros();
-        await cargarProveedores(1);
-    });
-</script>
+            /* ---------- Inicio ---------- */
+            async function iniciar() {
+                await cargarFiltros();
+                await cargarProveedores(1);
+                $('searchInput').focus();
+            }
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+            else iniciar();
+        })();
+    </script>
 }

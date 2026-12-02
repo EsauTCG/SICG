@@ -9,10 +9,10 @@
 
 <style>
     /* =====================================================================
-           INVENTARIO POR PLANTA · SIGO — hoja de estilos única
-           Mismo sistema visual que el resto de módulos. Sustituye las capas
-           anteriores y la hoja externa inventario-planta-erp-compacto-v6.css.
-           ===================================================================== */
+                   INVENTARIO POR PLANTA · SIGO — hoja de estilos única
+                   Mismo sistema visual que el resto de módulos. Sustituye las capas
+                   anteriores y la hoja externa inventario-planta-erp-compacto-v6.css.
+                   ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -1343,7 +1343,7 @@
         <div class="main-kpi-card kpi-main-camaras"><div class="main-kpi-title"><i class="bi bi-snow"></i> Cámaras</div><div class="main-kpi-value" id="kpi-main-camaras">0</div><div class="main-kpi-sub" id="kpi-main-camaras-sub">Sin selección</div></div>
         <div class="main-kpi-card kpi-main-skus"><div class="main-kpi-title"><i class="bi bi-upc"></i> SKU</div><div class="main-kpi-value" id="kpi-main-skus">0</div><div class="main-kpi-sub">Productos distintos</div></div>
         <div class="main-kpi-card kpi-main-cajas"><div class="main-kpi-title"><i class="bi bi-box"></i> Cajas</div><div class="main-kpi-value" id="kpi-main-cajas">0</div><div class="main-kpi-sub">Total filtrado</div></div>
-        <div class="main-kpi-card kpi-main-kg"><div class="main-kpi-title"><i class="bi bi-speedometer2"></i> Kg en inventario</div><div class="main-kpi-value" id="kpi-main-kg">0.000</div><div class="main-kpi-sub">Peso total</div></div>
+        <div class="main-kpi-card kpi-main-kg"><div class="main-kpi-title"><i class="bi bi-speedometer2"></i> Kg en inventario</div><div class="main-kpi-value" id="kpi-main-kg">0.00</div><div class="main-kpi-sub">Peso total</div></div>
         <div class="main-kpi-card kpi-main-prom"><div class="main-kpi-title"><i class="bi bi-calculator"></i> Kg por caja</div><div class="main-kpi-value" id="kpi-main-prom">0.00</div><div class="main-kpi-sub">Kg ÷ cajas</div></div>
         <div class="main-kpi-card kpi-main-alertas sin-alerta" id="kpi-main-alertas-card"><div class="main-kpi-title"><i class="bi bi-exclamation-triangle"></i> Inactivos</div><div class="main-kpi-value" id="kpi-main-alertas">0</div><div class="main-kpi-sub" id="kpi-main-alertas-sub">Sin alertas</div></div>
     </section>
@@ -1589,7 +1589,9 @@
     <script>
         /* ================= Inventario por planta ================= */
         const nf = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
-        const nfK = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+        // Muestra los kg recibidos sin limitar la precisión a 2 o 3 decimales.
+        // Se mantienen al menos 2 posiciones visuales para cantidades como 25.20.
+        const nfK = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 15, useGrouping: true });
         const nfP = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
         let plantaActual = "P1";
@@ -1860,7 +1862,9 @@
             set("kpi-main-camaras-sub", sel ? `de ${totalCamaras} seleccionadas` : etq ? "Con coincidencias" : `${totalCamaras} en la planta`);
             set("kpi-main-skus", nf.format(skus.size));
             set("kpi-main-cajas", nf.format(totalCajas));
-            set("kpi-main-kg", nfK.format(totalKg));
+            // El KPI es solo visual: evita residuos IEEE-754 (ej. 60.4599999999).
+            // Los valores originales de inventario permanecen intactos.
+            set("kpi-main-kg", nfP.format(totalKg));
             set("kpi-main-prom", nfP.format(totalCajas > 0 ? totalKg / totalCajas : 0));
             set("kpi-main-alertas", nf.format(inactivos));
             set("kpi-main-alertas-sub", inactivos > 0 ? "Renglones con estatus no activo" : "Sin alertas");
@@ -1884,7 +1888,7 @@
             const tbody = document.getElementById("tbody-inv");
             actualizarKpisInventario(rows);
             document.getElementById("tot-cajas").textContent = nf.format(rows.reduce((s, r) => s + Number(r.cajas || 0), 0));
-            document.getElementById("tot-kg").textContent = nfK.format(rows.reduce((s, r) => s + Number(r.kg || 0), 0));
+            document.getElementById("tot-kg").textContent = nfP.format(rows.reduce((s, r) => s + Number(r.kg || 0), 0));
             document.getElementById("sb-registros").textContent = "Registros: " + nf.format(rows.length);
             document.getElementById("lbl-camara-activa").textContent = textoCamaraActiva();
 
@@ -1894,17 +1898,17 @@
                 return;
             }
             tbody.innerHTML = rows.map((r, i) => `
-                        <tr data-idx="${i}" tabindex="0">
-                            <td class="text-center">${i + 1}</td>
-                            <td>${esc(r.almacen)}</td>
-                            <td>${esc(r.sku)}</td>
-                            <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.nombre)}">${esc(r.nombre)}</td>
-                            <td class="text-end">${nf.format(r.cajas)}</td>
-                            <td class="text-end">${nfK.format(r.kg)}</td>
-                            <td class="text-end">${nfP.format(r.prom)}</td>
-                            <td>${esc(r.lineaId)}</td>
-                            <td><span class="${esActivo(r.estatus) ? "badge-activo" : "badge-inactivo"}">${esc(r.estatus || "-")}</span></td>
-                        </tr>`).join("");
+                                        <tr data-idx="${i}" tabindex="0">
+                                            <td class="text-center">${i + 1}</td>
+                                            <td>${esc(r.almacen)}</td>
+                                            <td>${esc(r.sku)}</td>
+                                            <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.nombre)}">${esc(r.nombre)}</td>
+                                            <td class="text-end">${nf.format(r.cajas)}</td>
+                                            <td class="text-end">${nfK.format(r.kg)}</td>
+                                            <td class="text-end">${nfP.format(r.prom)}</td>
+                                            <td>${esc(r.lineaId)}</td>
+                                            <td><span class="${esActivo(r.estatus) ? "badge-activo" : "badge-inactivo"}">${esc(r.estatus || "-")}</span></td>
+                                        </tr>`).join("");
         }
 
         // ---------- Detalle (trazabilidad) ----------
@@ -1937,30 +1941,30 @@
             const tbody = document.getElementById("tbody-traz");
             if (!rows.length) { tbody.innerHTML = msgFila(18, "Selecciona un renglón del inventario o presiona “Total cámara”."); return; }
             const totalKg = rows.reduce((s, t) => s + Number(getVal(t, "Kg", "kg") || 0), 0);
-            document.getElementById("lbl-camara-activa").textContent = `Detalle${contexto ? ' ' + contexto : ''}: ${nf.format(rows.length)} cajas · ${nfK.format(totalKg)} kg`;
+            document.getElementById("lbl-camara-activa").textContent = `Detalle${contexto ? ' ' + contexto : ''}: ${nf.format(rows.length)} cajas · ${nfP.format(totalKg)} kg`;
             tbody.innerHTML = rows.map((r, i) => {
                 const fecha = getVal(r, "Fecha", "fecha");
                 const dias = diasInventario(fecha);
                 return `<tr>
-                            <td class="text-center">${i + 1}</td>
-                            <td>${esc(formatDate(fecha))}</td>
-                            <td>${esc(formatDateTime(getVal(r, "FechaIngresoCamara", "fechaIngresoCamara")))}</td>
-                            <td>${esc(getVal(r, "CodigoEtiqueta", "codigoEtiqueta"))}</td>
-                            <td>${esc(getVal(r, "Sku", "sku"))}</td>
-                            <td>${esc(getVal(r, "Producto", "producto"))}</td>
-                            <td>${esc(getVal(r, "Etiquetacion", "etiquetacion") || "-")}</td>
-                            <td class="text-end">${nfK.format(Number(getVal(r, "Kg", "kg") || 0))}</td>
-                            <td>${esc(getVal(r, "Nombre", "nombre"))}</td>
-                            <td>${esc(getVal(r, "Lote", "lote"))}</td>
-                            <td>${esc(getVal(r, "Empaque", "empaque"))}</td>
-                            <td>${esc(getVal(r, "Cantidad", "cantidad"))}</td>
-                            <td>${esc(getVal(r, "Tar", "tar"))}</td>
-                            <td>${esc(getVal(r, "ActTar", "actTar"))}</td>
-                            <td>${esc(getVal(r, "Ubic", "ubic"))}</td>
-                            <td class="text-center ${claseDiasInventario(dias)}">${nf.format(dias)}</td>
-                            <td>${esc(getVal(r, "Reclasificacion", "reclasificacion"))}</td>
-                            <td>${esc(formatDate(getVal(r, "Fechas_Caducidad", "Caducidad", "caducidad")))}</td>
-                        </tr>`;
+                                            <td class="text-center">${i + 1}</td>
+                                            <td>${esc(formatDate(fecha))}</td>
+                                            <td>${esc(formatDateTime(getVal(r, "FechaIngresoCamara", "fechaIngresoCamara")))}</td>
+                                            <td>${esc(getVal(r, "CodigoEtiqueta", "codigoEtiqueta"))}</td>
+                                            <td>${esc(getVal(r, "Sku", "sku"))}</td>
+                                            <td>${esc(getVal(r, "Producto", "producto"))}</td>
+                                            <td>${esc(getVal(r, "Etiquetacion", "etiquetacion") || "-")}</td>
+                                            <td class="text-end">${nfK.format(Number(getVal(r, "Kg", "kg") || 0))}</td>
+                                            <td>${esc(getVal(r, "Nombre", "nombre"))}</td>
+                                            <td>${esc(getVal(r, "Lote", "lote"))}</td>
+                                            <td>${esc(getVal(r, "Empaque", "empaque"))}</td>
+                                            <td>${esc(getVal(r, "Cantidad", "cantidad"))}</td>
+                                            <td>${esc(getVal(r, "Tar", "tar"))}</td>
+                                            <td>${esc(getVal(r, "ActTar", "actTar"))}</td>
+                                            <td>${esc(getVal(r, "Ubic", "ubic"))}</td>
+                                            <td class="text-center ${claseDiasInventario(dias)}">${nf.format(dias)}</td>
+                                            <td>${esc(getVal(r, "Reclasificacion", "reclasificacion"))}</td>
+                                            <td>${esc(formatDate(getVal(r, "Fechas_Caducidad", "Caducidad", "caducidad")))}</td>
+                                        </tr>`;
             }).join("");
         }
 
@@ -2040,7 +2044,7 @@
             if (typeof XLSX === 'undefined') { alert("La biblioteca de Excel no se cargó."); return; }
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(datosInv.map(r => ({
-                Almacén: r.almacen, SKU: r.sku, Nombre: r.nombre, Cajas: r.cajas, Kg: Number(r.kg.toFixed(3)), 'Kg por caja': Number(r.prom.toFixed(2)), Línea: r.lineaId, Estatus: r.estatus
+                Almacén: r.almacen, SKU: r.sku, Nombre: r.nombre, Cajas: r.cajas, Kg: r.kg, 'Kg por caja': Number(r.prom.toFixed(2)), Línea: r.lineaId, Estatus: r.estatus
             }))), "Inventario");
             XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet((datosTraz || []).map(r => ({
                 'Fecha producción': formatDate(getVal(r, "Fecha", "fecha")),
@@ -2448,8 +2452,8 @@
         const inpEtq = document.getElementById("txt-etiquetacion-buscar");
         inpEtq?.addEventListener("focus", () => abrirComboEtiquetacion(true));
         inpEtq?.addEventListener("click", () => abrirComboEtiquetacion(false));
-        inpEtq?.addEventListener("input", function() { document.getElementById("cmb-etiquetacion")?.classList.add("open"); renderListaEtiquetaciones(this.value); });
-        inpEtq?.addEventListener("keydown", function(e) {
+        inpEtq?.addEventListener("input", function () { document.getElementById("cmb-etiquetacion")?.classList.add("open"); renderListaEtiquetaciones(this.value); });
+        inpEtq?.addEventListener("keydown", function (e) {
             if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); document.getElementById("cmb-etiquetacion")?.classList.add("open"); moverActivoEtiquetacion(e.key === "ArrowDown" ? 1 : -1); return; }
             if (e.key === "Enter") { e.preventDefault(); (document.querySelector("#lst-etiquetacion .etq-combo-item.activo-busqueda") || document.querySelector("#lst-etiquetacion .etq-combo-item"))?.click(); return; }
             if (e.key === "Escape") { cerrarComboEtiquetacion(); this.value = obtenerNombreEtiquetacionSeleccionada(); }
@@ -2488,18 +2492,18 @@
         // CORRECCIÓN: Esc cierra la vista 3D
         document.addEventListener("keydown", e => { if (e.key === "Escape" && document.getElementById("modal-rack3d").classList.contains("show")) cerrarRack3D(); });
 
-        document.querySelectorAll("#tbl-inv th[data-col]").forEach(th => th.addEventListener("click", function() { ordenarInventario(this.dataset.col); }));
-        document.querySelectorAll("#tbl-traz th[data-col-traz]").forEach(th => th.addEventListener("click", function() { ordenarTrazabilidad(this.dataset.colTraz); }));
+        document.querySelectorAll("#tbl-inv th[data-col]").forEach(th => th.addEventListener("click", function () { ordenarInventario(this.dataset.col); }));
+        document.querySelectorAll("#tbl-traz th[data-col-traz]").forEach(th => th.addEventListener("click", function () { ordenarTrazabilidad(this.dataset.colTraz); }));
 
         // Antes estaban en onclick="" del HTML; se conservan los nombres globales por compatibilidad.
-        window.seleccionarTodas = function() {
+        window.seleccionarTodas = function () {
             if (!PLANTAS[plantaActual].camaras.length) return;
             camarasSeleccionadas = new Set(PLANTAS[plantaActual].camaras);
             camaraActual = null;
             renderSidebar();
             cargarInventario();
         };
-        window.limpiarSeleccion = function() {
+        window.limpiarSeleccion = function () {
             camarasSeleccionadas.clear();
             camaraActual = null;
             datosInv = []; datosTraz = []; datosTrazOriginal = [];
@@ -2519,7 +2523,7 @@
         // Clic derecho sobre el inventario o el detalle: copia la tabla, el renglón o la celda
         // en un formato que Excel pega directo en celdas (columnas separadas por tabulador).
         // Los números se copian sin separador de miles para que Excel los tome como número.
-        (function() {
+        (function () {
             const menu = document.getElementById("ipCtxMenu");
             const toast = document.getElementById("ipToast");
             let ctx = null; // { tabla, fila, celda }

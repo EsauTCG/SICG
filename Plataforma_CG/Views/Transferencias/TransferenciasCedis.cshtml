@@ -12,10 +12,10 @@
 
 <style>
     /* =====================================================================
-           NUEVA SOLICITUD DE TRANSFERENCIA · SIGO — hoja de estilos única
-           Mismo sistema visual que la Orden de Venta y el resto de módulos.
-           Sustituye las capas anteriores y el script de ancho del sidebar.
-           ===================================================================== */
+                   NUEVA SOLICITUD DE TRANSFERENCIA · SIGO — hoja de estilos única
+                   Mismo sistema visual que la Orden de Venta y el resto de módulos.
+                   Sustituye las capas anteriores y el script de ancho del sidebar.
+                   ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -773,11 +773,33 @@
                             <span asp-validation-for="FechaSolicitud" class="text-danger small"></span>
                         </div>
                         <div class="st-col-2">
-                            <label class="form-label" for="Sucursal">Sucursal</label>
-                            <select asp-for="Sucursal" class="form-select st-primary-field" asp-items="Model.SeriesDisponibles">
+
+                            <label class="form-label" for="Sucursal">
+                                Sucursal
+                            </label>
+
+                            <select asp-for="Sucursal"
+                                    class="form-select st-primary-field"
+                                    asp-items="Model.SeriesDisponibles">
+
                                 <option value="">Selecciona sucursal</option>
+
                             </select>
-                            <span asp-validation-for="Sucursal" class="text-danger small"></span>
+
+                            @if (Model.SeriesDisponibles == null ||
+                                 !Model.SeriesDisponibles.Any())
+                            {
+                                <div class="form-text text-danger">
+                                    No tienes series asignadas.
+                                    Solicita a Sistemas que configure
+                                    las series de tu usuario.
+                                </div>
+                            }
+
+                            <span asp-validation-for="Sucursal"
+                                  class="text-danger small">
+                            </span>
+
                         </div>
                         <div class="st-col-2">
                             <label class="form-label" for="LogisticaFolioId">Folio de transporte (opcional)</label>
@@ -809,7 +831,7 @@
                     </div>
                     <div class="st-help">
                         <i class="bi bi-info-circle"></i>
-                        <span>Escribe dos letras del producto y selecciónalo. Captura cajas <b>o</b> kilos: el otro se calcula con los kilos por caja del SKU. Si el disponible queda negativo, la fila se marca en rojo.</span>
+                        <span>Escribe dos letras del producto y selecciónalo. Captura cajas <b>o</b> kilos: el otro se calcula con los kilos por caja del SKU. Si aplica presupuesto y el disponible queda negativo, la fila se marca en rojo.</span>
                     </div>
                 </div>
             </section>
@@ -889,7 +911,7 @@
                 </table>
             </div>
             <div class="st-products-tools">
-                <span>Cada producto necesita presupuesto, kilos y cajas mayores a 0, y disponible que no quede negativo.</span>
+                <span id="stReglaPresupuesto">Cada producto necesita presupuesto, kilos y cajas mayores a 0, y disponible que no quede negativo.</span>
                 <span>Enter no envía el formulario.</span>
             </div>
         </section>
@@ -954,16 +976,16 @@
             if (document.getElementById('saveToast')) return;
             const wrap = document.createElement('div');
             wrap.innerHTML = `
-                        <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index:1080">
-                            <div id="saveToast" class="toast" role="status" aria-live="polite" aria-atomic="true">
-                                <div class="toast-header">
-                                    <i class="bi bi-arrow-left-right me-2"></i>
-                                    <strong class="me-auto">Transferencia</strong>
-                                    <button type="button" class="btn-close ms-2" data-bs-dismiss="toast" aria-label="Cerrar"></button>
-                                </div>
-                                <div class="toast-body" id="saveToastBody">Listo.</div>
-                            </div>
-                        </div>`;
+                                <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index:1080">
+                                    <div id="saveToast" class="toast" role="status" aria-live="polite" aria-atomic="true">
+                                        <div class="toast-header">
+                                            <i class="bi bi-arrow-left-right me-2"></i>
+                                            <strong class="me-auto">Transferencia</strong>
+                                            <button type="button" class="btn-close ms-2" data-bs-dismiss="toast" aria-label="Cerrar"></button>
+                                        </div>
+                                        <div class="toast-body" id="saveToastBody">Listo.</div>
+                                    </div>
+                                </div>`;
             document.body.appendChild(wrap);
         }
         function showToast(msg, delay = 4000) {
@@ -1002,6 +1024,24 @@
         const toUpper = (s) => (s ?? "").toString().toUpperCase().trim();
         const num = (v) => { const x = parseFloat(String(v ?? "").replace(",", ".")); return isFinite(x) ? x : 0; };
 
+        // Excepciones determinadas por Series.SerieId en el servidor.
+        const sucursalesSinPresupuesto = new Set(
+            @Html.Raw(System.Text.Json.JsonSerializer.Serialize((ViewBag.SucursalesSinPresupuesto as string[]) ?? System.Array.Empty<string>()))
+        );
+        function requierePresupuesto() {
+            const valor = toUpper($("select[name='Sucursal']").val());
+            return !valor || !sucursalesSinPresupuesto.has(valor);
+        }
+
+        function actualizarReglaPresupuesto() {
+            const aplica = requierePresupuesto();
+            $("#stReglaPresupuesto").text(aplica
+                ? "Cada producto necesita presupuesto, kilos y cajas mayores a 0, y disponible que no quede negativo."
+                : "Transferencia entre plantas: no aplica presupuesto. Captura kilos y cajas mayores a 0.");
+            $("#tbodyArt input[name$='.Presupuesto'], #tbodyArt input[name$='.Disponible']")
+                .attr("title", aplica ? "" : "No aplica presupuesto");
+        }
+
         function renumerar() {
             $("#tbodyArt tr").each(function (i) {
                 $(this).find("td:first").text(i + 1);
@@ -1015,26 +1055,27 @@
         function agregarFila() {
             const i = $("#tbodyArt tr").length;
             $("#tbodyArt").append(`
-                        <tr>
-                            <td>${i + 1}</td>
-                            <td>
-                                <input name="Productos[${i}].ProductoNombre" class="form-control productoInput" placeholder="Buscar producto…" />
-                                <input type="hidden" name="Productos[${i}].ProductoCodigo" class="productoCodigo" />
-                            </td>
-                            <td><input name="Productos[${i}].CantidadKg" type="number" step="0.01" min="0.01" class="form-control cant" value="0" /></td>
-                            <td><input name="Productos[${i}].Cajas" type="number" step="1" min="0" inputmode="numeric" pattern="[0-9]*" class="form-control cajas" value="0" /></td>
-                            <td><input name="Productos[${i}].Presupuesto" type="number" step="0.01" min="0" class="form-control bg-light" value="0" readonly /></td>
-                            <td><input name="Productos[${i}].Disponible" type="number" step="0.01" class="form-control bg-light" value="0" readonly /></td>
-                            <td class="text-center">
-                                <button type="button" class="btn btn-light btn-sm cell-btn btn-nota" title="Agregar comentario" aria-label="Comentario del producto" onclick="abrirComentarioModal(this)"><i class="bi bi-chat-left-text"></i></button>
-                                <input type="hidden" name="Productos[${i}].Nota" class="notaHidden" />
-                            </td>
-                            <td class="text-center">
-                                <a href="#" class="btn btn-outline-danger btn-sm cell-btn" title="Quitar producto" aria-label="Quitar producto" onclick="eliminarFila(this);return false;"><i class="bi bi-trash"></i></a>
-                            </td>
-                        </tr>`);
+                                <tr>
+                                    <td>${i + 1}</td>
+                                    <td>
+                                        <input name="Productos[${i}].ProductoNombre" class="form-control productoInput" placeholder="Buscar producto…" />
+                                        <input type="hidden" name="Productos[${i}].ProductoCodigo" class="productoCodigo" />
+                                    </td>
+                                    <td><input name="Productos[${i}].CantidadKg" type="number" step="0.01" min="0.01" class="form-control cant" value="0" /></td>
+                                    <td><input name="Productos[${i}].Cajas" type="number" step="1" min="0" inputmode="numeric" pattern="[0-9]*" class="form-control cajas" value="0" /></td>
+                                    <td><input name="Productos[${i}].Presupuesto" type="number" step="0.01" min="0" class="form-control bg-light" value="0" readonly /></td>
+                                    <td><input name="Productos[${i}].Disponible" type="number" step="0.01" class="form-control bg-light" value="0" readonly /></td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-light btn-sm cell-btn btn-nota" title="Agregar comentario" aria-label="Comentario del producto" onclick="abrirComentarioModal(this)"><i class="bi bi-chat-left-text"></i></button>
+                                        <input type="hidden" name="Productos[${i}].Nota" class="notaHidden" />
+                                    </td>
+                                    <td class="text-center">
+                                        <a href="#" class="btn btn-outline-danger btn-sm cell-btn" title="Quitar producto" aria-label="Quitar producto" onclick="eliminarFila(this);return false;"><i class="bi bi-trash"></i></a>
+                                    </td>
+                                </tr>`);
             const $last = $("#tbodyArt tr:last .productoInput");
             initAutoComplete($last);
+            actualizarReglaPresupuesto();
             setTimeout(() => $last.trigger("focus"), 50);
             refrescarEstado();
         }
@@ -1100,8 +1141,17 @@
             const fecha = $("input[name='FechaSolicitud']").val();
             if (!sku || !sucursal || !fecha) { callback(0); return; }
             $.getJSON('/Transferencias/PresupuestoDisponible', { sucursal, sku, fechaSolicitud: fecha })
-                .done(d => callback(setFactor($row, parseFactorFromObject(d))))
-                .fail(() => callback(0));
+                .done(d => {
+                    if (toUpper($row.find(".productoCodigo").val()) !== sku ||
+                        String($("select[name='Sucursal']").val() ?? "").trim() !== sucursal ||
+                        $("input[name='FechaSolicitud']").val() !== fecha) return;
+                    callback(setFactor($row, parseFactorFromObject(d)));
+                })
+                .fail(() => {
+                    if (toUpper($row.find(".productoCodigo").val()) === sku &&
+                        String($("select[name='Sucursal']").val() ?? "").trim() === sucursal &&
+                        $("input[name='FechaSolicitud']").val() === fecha) callback(0);
+                });
         }
 
         function resetRow($row) {
@@ -1122,6 +1172,12 @@
         function recalcularFila($row) {
             const cant = num($row.find(".cant").val());
             const $disp = $row.find("input[name$='.Disponible']");
+            if (!requierePresupuesto()) {
+                $row.find("input[name$='.Presupuesto']").val("0.00");
+                $disp.val("0.00").data("base", 0);
+                $row.removeClass("table-danger");
+                return 0;
+            }
             const base = parseFloat($disp.data("base"));
             const original = isFinite(base) ? base : num($disp.val());
             const final = original - cant;
@@ -1244,14 +1300,30 @@
                 return;
             }
 
+            // Evitar que respuestas de una sucursal anterior modifiquen esta fila.
+            const solicitud = ($row.data("presupuestoSolicitud") || 0) + 1;
+            $row.data("presupuestoSolicitud", solicitud);
+            const vigente = () => $row.data("presupuestoSolicitud") === solicitud
+                && String($("select[name='Sucursal']").val() ?? "").trim() === sucursal
+                && $("input[name='FechaSolicitud']").val() === fecha
+                && toUpper($row.find(".productoCodigo").val()) === sku;
+            if (!requierePresupuesto()) {
+                recalcularFila($row);
+                // Si el autocompletado ya proporcionó el factor, no consultar presupuesto.
+                if (getFactor($row) > 0) { refrescarEstado(); return; }
+            }
+            else {
+                $row.find("input[name$='.Presupuesto']").val("0.00");
+                $row.find("input[name$='.Disponible']").val("0.00").data("base", 0);
+            }
             pendingPresupuestos++;
             $.getJSON('/Transferencias/PresupuestoDisponible', { sucursal, sku, fechaSolicitud: fecha })
                 .done(function (data) {
-                    if (!data) return;
+                    if (!vigente() || !data) return;
                     const pres = num(data.presupuesto);
                     const disp = num(data.disponible);
 
-                    if (disp <= 0) {
+                    if (requierePresupuesto() && disp <= 0) {
                         showToast(`No puedes agregar el SKU ${sku}: no tiene disponible para esta sucursal y fecha.`);
                         resetRow($row);
                         setTimeout(() => $row.find(".productoInput").trigger("focus"), 150);
@@ -1269,7 +1341,13 @@
                     if (final < 0) showToast(`El SKU ${sku} se pasa del presupuesto. Disponible final: ${final.toFixed(2)} kg`);
                 })
                 .fail(function (xhr) {
+                    if (!vigente()) return;
                     console.error(xhr);
+                    if (!requierePresupuesto()) {
+                        // Mantener SKU, cantidades y factor disponible aunque falle presupuesto.
+                        recalcularFila($row);
+                        return;
+                    }
                     limpiarPresupuestoFila($row);
                     $row.addClass('table-danger');
                 })
@@ -1284,6 +1362,7 @@
         $(document).on('change', "select[name='Sucursal'], input[name='FechaSolicitud']", function () {
             const sucursal = ($("select[name='Sucursal']").val() || "").toString().trim();
             const fecha = $("input[name='FechaSolicitud']").val();
+            actualizarReglaPresupuesto();
             const haySku = $("#tbodyArt .productoCodigo").toArray().some(x => toUpper(x.value));
 
             if (!sucursal || !fecha || !haySku) {
@@ -1293,14 +1372,14 @@
                 return;
             }
 
-            showOverlay(false, "Recalculando presupuesto…");
-            pendingPresupuestos = 0;
+            if (requierePresupuesto()) showOverlay(false, "Recalculando presupuesto…");
             $("#tbodyArt tr").each(function () {
                 const $row = $(this);
                 if (toUpper($row.find(".productoCodigo").val())) cargarPresupuestoRow($row);
                 else limpiarPresupuestoFila($row);
             });
-            if (pendingPresupuestos <= 0) hideOverlay();
+            if (!requierePresupuesto() || pendingPresupuestos <= 0) hideOverlay();
+            calcKg();
         });
 
         /* ---------- Folio de transporte (opcional) ---------- */
@@ -1440,6 +1519,10 @@
             $(document).on("change.logisticaTransferencia", "#LogisticaFolioId", actualizarResumenFolioTransferencia);
             $(document).on("change input", "select[name='Sucursal'], input[name='FechaSolicitud']", refrescarEstado);
             cargarFoliosLogisticaTransferencia();
+            actualizarReglaPresupuesto();
+            if (!requierePresupuesto()) {
+                $("#tbodyArt tr").each(function () { recalcularFila($(this)); });
+            }
             calcKg();
 
             $('#formST').on('submit', async function (e) {
@@ -1460,6 +1543,10 @@
                     msg += `- La transferencia tiene ${fmtKgLogistica(kgTransferencia)} kg, pero el folio seleccionado solo tiene ${fmtKgLogistica(kgDisponibleFolio)} kg disponibles.\n`;
                 }
 
+                if (requierePresupuesto() && pendingPresupuestos > 0) {
+                    showToast("Espera a que termine la consulta de presupuesto antes de guardar.");
+                    return false;
+                }
                 let alMenosUno = false;
                 $("#tbodyArt tr").each(function () {
                     const $row = $(this);
@@ -1470,9 +1557,9 @@
                     const pres = num($row.find("input[name$='.Presupuesto']").val());
                     $row.removeClass('table-danger');
                     if (!code) return;
-                    if (pres <= 0) { ok = false; msg += `- El producto ${code} no tiene presupuesto asignado.\n`; $row.addClass('table-danger'); return; }
+                    if (requierePresupuesto() && pres <= 0) { ok = false; msg += `- El producto ${code} no tiene presupuesto asignado.\n`; $row.addClass('table-danger'); return; }
                     if (kg <= 0 || cajas <= 0) { ok = false; msg += `- El producto ${code} necesita cantidad y cajas mayores a 0. Corrige o quita la línea.\n`; $row.addClass('table-danger'); return; }
-                    if (disp < 0) { ok = false; msg += `- El producto ${code} deja el disponible en ${disp.toFixed(2)} kg (debe ser 0 o más).\n`; $row.addClass('table-danger'); return; }
+                    if (requierePresupuesto() && disp < 0) { ok = false; msg += `- El producto ${code} deja el disponible en ${disp.toFixed(2)} kg (debe ser 0 o más).\n`; $row.addClass('table-danger'); return; }
                     alMenosUno = true;
                 });
                 if (!alMenosUno) { ok = false; msg += "- Agrega al menos un producto con cantidad.\n"; }

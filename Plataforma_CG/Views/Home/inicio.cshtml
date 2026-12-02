@@ -1,528 +1,1204 @@
 @{
     Layout = "_Layout2";
     ViewData["Title"] = "Inicio";
+    var usuarioInicio = User?.Identity?.Name ?? "";
+    var primerNombre = usuarioInicio.Split(new[] { ' ', '.', '_', '@' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+    if (primerNombre.Length > 1) { primerNombre = char.ToUpper(primerNombre[0]) + primerNombre.Substring(1).ToLower(); }
 }
+
+@*
+    Inicio en una sola pantalla (sin scroll en escritorio):
+    - Arriba: portada de ancho completo con los banners y el saludo.
+    - Abajo: franja con el emblema de SIGO, el mensaje y los cuatro pilares.
+    La altura se ajusta al espacio real entre el encabezado y el pie del layout.
+    Esta vista ya no usa los archivos inicio-sigo-layout2-home*.css ni el mapa de la canal.
+*@
 
 @section Styles {
-    <link rel="stylesheet"
-          href="~/css/inicio-sigo-layout2-home.css"
-          asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/inicio-sigo-layout2-home-fit.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/inicio-sigo-layout2-home-up.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/inicio-sigo-layout2-home-final-ajuste.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/inicio-sigo-layout2-home-final-v2.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/inicio-sigo-layout2-home-final-v3.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/inicio-sigo-layout2-home-final-v4.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/inicio-sigo-layout2-home-final-v5.css" asp-append-version="true" />
+    <style>
+        .ihx {
+            --c-tinto: var(--es-tinto, #8d3e46);
+            --c-tinto-soft: var(--es-tinto-soft, #f7eced);
+            --c-cobre: #d99a5b;
+            --c-cobre-soft: #e8b878;
+            --c-night-1: #2a0f13;
+            --c-night-2: #45171d;
+            --c-night-3: #180608;
+            --c-surface: var(--es-surface, #fff);
+            --c-ink: var(--es-ink, #231a1c);
+            --c-muted: var(--es-muted, #76686b);
+            --c-line: var(--es-line, #e6dfe0);
+            --franja: clamp(158px, 21vh, 196px);
+            display: grid;
+            grid-template-rows: minmax(0, 1fr) var(--franja);
+            gap: 12px;
+            /* Respaldo; el script la ajusta al espacio exacto disponible */
+            height: var(--ih-alto, calc(100dvh - 130px));
+            min-height: 470px;
+            padding: 12px 16px;
+            overflow: hidden;
+            font-family: var(--es-font, "Poppins", "Segoe UI", system-ui, sans-serif);
+            color: var(--c-ink);
+        }
+
+            .ihx * {
+                box-sizing: border-box;
+            }
+
+            .ihx .bi {
+                font-family: "bootstrap-icons" !important;
+            }
+
+        .ih-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 11.5px;
+            font-weight: 600;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--c-tinto);
+        }
+
+            .ih-kicker::before {
+                content: "";
+                width: 24px;
+                height: 2px;
+                border-radius: 2px;
+                background: var(--c-cobre);
+            }
+
+        /* =====================================================================
+                   PORTADA EN 3D
+                   El banner central queda de frente y grande (con su proporción real, sin
+                   recortes raros); los banners vecinos asoman a los lados girados en
+                   perspectiva. El central se inclina siguiendo el mouse, con un brillo.
+                   ===================================================================== */
+        .inicio-carousel {
+            --ih-pie: clamp(104px, 21%, 138px);
+            position: relative;
+            min-height: 0;
+            border-radius: 18px;
+            overflow: hidden;
+            isolation: isolate;
+            background: linear-gradient(160deg, var(--c-night-2) 0%, var(--c-night-1) 55%, var(--c-night-3) 100%);
+            box-shadow: 0 20px 50px -28px rgba(35,26,28,.6);
+        }
+
+        /* Fondo: el banner activo difuminado */
+        .ih-backdrop {
+            position: absolute;
+            inset: -50px;
+            z-index: -2;
+        }
+
+            .ih-backdrop img {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                filter: blur(34px) saturate(1.2) brightness(.5);
+                opacity: 0;
+                transition: opacity 1s ease;
+            }
+
+                .ih-backdrop img.is-on {
+                    opacity: 1;
+                }
+
+        .inicio-carousel::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background: radial-gradient(75% 70% at 50% 38%, transparent 35%, rgba(24,6,8,.6) 100%), linear-gradient(180deg, transparent 62%, rgba(24,6,8,.88) 100%);
+        }
+
+        .carousel-track {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 0;
+            bottom: var(--ih-pie);
+            perspective: 1600px;
+            perspective-origin: 50% 48%;
+        }
+
+            /* Sombra de "piso" bajo el banner central */
+            .carousel-track::after {
+                content: "";
+                position: absolute;
+                left: 50%;
+                bottom: 2%;
+                width: calc(var(--ih-w, 70%) * .8);
+                height: 26px;
+                transform: translateX(-50%);
+                border-radius: 50%;
+                background: radial-gradient(closest-side, rgba(0,0,0,.55), transparent);
+                filter: blur(6px);
+                pointer-events: none;
+            }
+
+        .carousel-slide {
+            --x: 0px;
+            --z: 0px;
+            --ry: 0deg;
+            --s: 1;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: var(--ih-w, 70%);
+            height: var(--ih-h, 80%);
+            margin-left: calc(var(--ih-w, 70%) / -2);
+            margin-top: calc(var(--ih-h, 80%) / -2);
+            transform-style: preserve-3d;
+            transform: translateX(var(--x)) translateZ(var(--z)) rotateY(var(--ry)) scale(var(--s));
+            transition: transform .9s cubic-bezier(.22,.61,.36,1), opacity .9s ease;
+            cursor: pointer;
+        }
+
+            .carousel-slide.is-active {
+                cursor: default;
+            }
+
+            .carousel-slide.is-far {
+                pointer-events: none;
+            }
+
+        /* Cara del banner (se inclina con el mouse sin mover su posición) */
+        .slide-face {
+            --tx: 0deg;
+            --ty: 0deg;
+            --mx: 50%;
+            --my: 30%;
+            position: absolute;
+            inset: 0;
+            border-radius: 14px;
+            overflow: hidden;
+            background: var(--c-night-3);
+            box-shadow: 0 30px 60px -22px rgba(0,0,0,.8);
+            transform: rotateX(var(--tx)) rotateY(var(--ty));
+            transition: transform .25s ease-out, box-shadow .4s;
+        }
+
+        .carousel-slide.is-active .slide-face {
+            box-shadow: 0 34px 70px -22px rgba(0,0,0,.85), 0 0 0 1px rgba(232,184,120,.3);
+        }
+
+        .slide-face img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 35%;
+        }
+
+        /* Velo de las laterales */
+        .slide-face::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: rgba(24,6,8,.42);
+            transition: opacity .9s ease;
+            pointer-events: none;
+        }
+
+        .carousel-slide.is-active .slide-face::after {
+            opacity: 0;
+        }
+
+        /* Brillo que sigue al mouse sobre el banner central */
+        .slide-shine {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background: radial-gradient(45% 60% at var(--mx) var(--my), rgba(255,255,255,.18), transparent 70%);
+            opacity: 0;
+            transition: opacity .3s;
+        }
+
+        .inicio-carousel.is-hover .carousel-slide.is-active .slide-shine {
+            opacity: 1;
+        }
+
+        /* Texto y controles en la franja baja de la portada */
+        .ih-hero-text {
+            position: absolute;
+            left: clamp(20px, 3vw, 44px);
+            right: clamp(20px, 3vw, 44px);
+            bottom: clamp(14px, 2.2vh, 24px);
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 24px;
+            color: #fff;
+        }
+
+            .ih-hero-text .ih-kicker {
+                color: var(--c-cobre-soft);
+            }
+
+            .ih-hero-text h1 {
+                margin: 6px 0 0;
+                font-size: clamp(22px, min(2.5vw, 4.4vh), 40px);
+                font-weight: 700;
+                letter-spacing: -.02em;
+                line-height: 1.05;
+                color: #fff;
+            }
+
+            .ih-hero-text .ih-fecha {
+                margin: 4px 0 0;
+                font-size: 13px;
+                color: rgba(255,255,255,.72);
+                text-transform: capitalize;
+            }
+
+            .ih-hero-text .ih-slide-title {
+                margin: 2px 0 0;
+                font-size: 12.5px;
+                font-weight: 500;
+                color: rgba(255,255,255,.85);
+            }
+
+                .ih-hero-text .ih-slide-title:empty {
+                    display: none;
+                }
+
+        .ih-hero-ctrl {
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }
+
+        .ih-counter {
+            font-size: 12.5px;
+            font-weight: 600;
+            letter-spacing: .08em;
+            color: rgba(255,255,255,.7);
+            font-variant-numeric: tabular-nums;
+        }
+
+            .ih-counter b {
+                font-size: 20px;
+                color: #fff;
+            }
+
+        .ih-ctrl-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .carousel-dots {
+            display: flex;
+            gap: 6px;
+        }
+
+            .carousel-dots button {
+                position: relative;
+                width: 40px;
+                height: 3px;
+                padding: 0;
+                border: 0;
+                border-radius: 999px;
+                background: rgba(255,255,255,.3);
+                overflow: hidden;
+                cursor: pointer;
+            }
+
+                .carousel-dots button::after {
+                    content: "";
+                    position: absolute;
+                    inset: 0;
+                    width: 0;
+                    border-radius: inherit;
+                    background: var(--c-cobre-soft);
+                }
+
+                .carousel-dots button.active::after {
+                    animation: ih-fill var(--ih-intervalo, 6s) linear forwards;
+                }
+
+        .inicio-carousel.is-paused .carousel-dots button.active::after {
+            animation-play-state: paused;
+        }
+
+        @@keyframes ih-fill {
+            to {
+                width: 100%;
+            }
+        }
+
+        .carousel-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            border: 1px solid rgba(255,255,255,.35);
+            background: transparent;
+            color: #fff;
+            font-size: 15px;
+            cursor: pointer;
+            transition: background .15s, border-color .15s;
+        }
+
+            .carousel-btn:hover {
+                background: rgba(255,255,255,.14);
+                border-color: rgba(255,255,255,.6);
+            }
+
+            .carousel-btn:focus-visible {
+                outline: 2px solid #fff;
+                outline-offset: 2px;
+            }
+
+        /* =====================================================================
+                   FRANJA INFERIOR: emblema · mensaje · pilares
+                   ===================================================================== */
+        .ih-strip {
+            display: grid;
+            /* La primera columna mide lo mismo que el alto de la franja: el emblema queda cuadrado
+                       y el mensaje empieza después de él, sin encimarse. */
+            grid-template-columns: var(--franja) minmax(230px, 1fr) minmax(0, 2.4fr);
+            gap: 14px;
+            height: 100%;
+            min-height: 0;
+        }
+
+        /* Panel del emblema: cuadrado, del alto de la franja */
+        .ih-emblem-panel {
+            position: relative;
+            overflow: hidden;
+            isolation: isolate;
+            width: 100%;
+            height: 100%;
+            border-radius: 16px;
+            display: grid;
+            place-items: center;
+            background: radial-gradient(70% 60% at 50% 50%, rgba(217,154,91,.2) 0%, transparent 70%), linear-gradient(158deg, var(--c-night-2) 0%, var(--c-night-1) 55%, var(--c-night-3) 100%);
+            box-shadow: 0 18px 40px -26px rgba(35,26,28,.6);
+        }
+
+            .ih-emblem-panel::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                z-index: -1;
+                background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+                background-size: 22px 22px;
+                -webkit-mask-image: radial-gradient(60% 60% at 50% 50%, #000, transparent 80%);
+                mask-image: radial-gradient(60% 60% at 50% 50%, #000, transparent 80%);
+            }
+
+        .emblem {
+            position: relative;
+            width: 76%;
+            aspect-ratio: 1 / 1;
+            container-type: inline-size;
+        }
+
+        .em-ring {
+            position: absolute;
+            border-radius: 50%;
+        }
+
+        .em-ring--base {
+            inset: 0;
+            border: 1px solid rgba(255,255,255,.1);
+        }
+
+        .em-ring--glow {
+            inset: 0;
+            background: conic-gradient(from 0deg, transparent 0deg, transparent 40deg, var(--c-cobre-soft) 110deg, transparent 160deg, transparent 360deg);
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+            animation: ih-spin 6s linear infinite;
+        }
+
+        .em-ring--ticks {
+            inset: 13%;
+            background: repeating-conic-gradient(rgba(255,255,255,.3) 0deg 1deg, transparent 1deg 7.5deg);
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+            animation: ih-spin 60s linear infinite reverse;
+        }
+
+        .em-ring--inner {
+            inset: 25%;
+            border: 1px dashed rgba(232,184,120,.3);
+            animation: ih-spin 28s linear infinite;
+        }
+
+        .em-orbit {
+            position: absolute;
+            inset: 0;
+            animation: ih-spin 40s linear infinite;
+        }
+
+        .em-node {
+            --node: 15cqw;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: var(--node);
+            height: var(--node);
+            margin: calc(var(--node) / -2) 0 0 calc(var(--node) / -2);
+            transform: rotate(var(--a)) translate(49cqw) rotate(calc(-1 * var(--a)));
+        }
+
+            .em-node span {
+                width: 100%;
+                height: 100%;
+                border-radius: 26%;
+                display: grid;
+                place-items: center;
+                font-size: 6.4cqw;
+                color: var(--c-cobre-soft);
+                background: rgba(24,6,8,.9);
+                border: 1px solid rgba(232,184,120,.45);
+                box-shadow: 0 4px 12px rgba(0,0,0,.45);
+                animation: ih-spin 40s linear infinite reverse;
+            }
+
+        .em-core {
+            position: absolute;
+            inset: 30%;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            perspective: 600px;
+            background: radial-gradient(circle at 35% 30%, #5a1f27 0%, #2a0f13 70%);
+            border: 2px solid rgba(232,184,120,.55);
+            box-shadow: 0 0 0 4px rgba(232,184,120,.08), 0 10px 26px rgba(0,0,0,.55);
+            animation: ih-pulse 4s ease-in-out infinite;
+        }
+
+            .em-core img {
+                width: 78%;
+                max-height: 62%;
+                object-fit: contain;
+                filter: drop-shadow(0 3px 8px rgba(0,0,0,.45));
+                animation: ih-coin 6s ease-in-out infinite;
+            }
+
+        @@keyframes ih-spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @@keyframes ih-coin {
+            0% {
+                transform: rotateY(0deg);
+            }
+
+            18% {
+                transform: rotateY(360deg);
+            }
+
+            100% {
+                transform: rotateY(360deg);
+            }
+        }
+
+        @@keyframes ih-pulse {
+            0%, 100% {
+                box-shadow: 0 0 0 4px rgba(232,184,120,.08), 0 10px 26px rgba(0,0,0,.55);
+            }
+
+            50% {
+                box-shadow: 0 0 0 9px rgba(232,184,120,.05), 0 10px 30px rgba(0,0,0,.6);
+            }
+        }
+
+        /* Mensaje */
+        .ih-brief {
+            min-width: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 2px 4px;
+        }
+
+            .ih-brief h2 {
+                margin: 8px 0 0;
+                font-size: clamp(17px, min(1.35vw, 2.6vh), 24px);
+                font-weight: 700;
+                letter-spacing: -.015em;
+                line-height: 1.2;
+                color: var(--c-ink);
+                display: -webkit-box;
+                -webkit-line-clamp: 2;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+
+                .ih-brief h2 em {
+                    font-style: normal;
+                    color: var(--c-tinto);
+                }
+
+            .ih-brief p {
+                margin: 8px 0 0;
+                font-size: 12.5px;
+                line-height: 1.55;
+                color: var(--c-muted);
+                display: -webkit-box;
+                -webkit-line-clamp: 2;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+
+        .ih-seals {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+
+            .ih-seals span {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 5px 11px;
+                border-radius: 999px;
+                font-size: 11.5px;
+                font-weight: 600;
+                background: var(--c-surface);
+                border: 1px solid var(--c-line);
+                color: var(--c-ink);
+            }
+
+                .ih-seals span i {
+                    color: var(--c-tinto);
+                }
+
+        /* Pilares */
+        .ih-pillars {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            min-height: 0;
+        }
+
+        /* Cada pilar con su color institucional:
+                   Producto = tinto · Procesos = azul · Control = verde · Logística = ámbar */
+        .ih-pillar {
+            --p: #8d3e46;
+            --p-bg: #f7eced;
+            position: relative;
+            overflow: hidden;
+            min-width: 0;
+            min-height: 0;
+            height: 100%;
+            padding: 15px 16px 13px;
+            border-radius: 16px;
+            background: linear-gradient(160deg, var(--p-bg) 0%, var(--c-surface) 72%);
+            border: 1px solid color-mix(in srgb, var(--p) 22%, var(--c-line));
+            display: flex;
+            flex-direction: column;
+            transition: transform .2s, box-shadow .2s;
+        }
+
+            .ih-pillar.pil-procesos {
+                --p: #2f5d86;
+                --p-bg: #e9f0f7;
+            }
+
+            .ih-pillar.pil-control {
+                --p: #2f7a55;
+                --p-bg: #e7f3ec;
+            }
+
+            .ih-pillar.pil-logistica {
+                --p: #b06a1f;
+                --p-bg: #fbf1de;
+            }
+
+        body[data-theme="dark"] .ih-pillar {
+            --p: #d07a84;
+            --p-bg: #3a2427;
+        }
+
+            body[data-theme="dark"] .ih-pillar.pil-procesos {
+                --p: #8bb8e0;
+                --p-bg: #1e2b38;
+            }
+
+            body[data-theme="dark"] .ih-pillar.pil-control {
+                --p: #6cc596;
+                --p-bg: #1d3328;
+            }
+
+            body[data-theme="dark"] .ih-pillar.pil-logistica {
+                --p: #e0b061;
+                --p-bg: #3a2f1b;
+            }
+
+        /* Barra de color superior, siempre visible */
+        .ih-pillar::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 0;
+            height: 4px;
+            background: var(--p);
+            transition: height .2s ease;
+        }
+
+        /* Ícono grande de marca de agua en la esquina inferior */
+        .ih-pillar .wm {
+            position: absolute;
+            right: -10px;
+            bottom: -18px;
+            font-size: 96px;
+            line-height: 1;
+            color: var(--p);
+            opacity: .07;
+            pointer-events: none;
+            transition: opacity .2s, transform .3s;
+        }
+
+        .ih-pillar:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 18px 36px -20px color-mix(in srgb, var(--p) 55%, transparent);
+        }
+
+            .ih-pillar:hover::before {
+                height: 6px;
+            }
+
+            .ih-pillar:hover .wm {
+                opacity: .12;
+                transform: rotate(-6deg) scale(1.05);
+            }
+
+        .ih-pillar .num {
+            position: absolute;
+            right: 14px;
+            top: 12px;
+            font-size: 26px;
+            font-weight: 700;
+            line-height: 1;
+            color: color-mix(in srgb, var(--p) 28%, transparent);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .ih-pillar .ic {
+            position: relative;
+            flex: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            font-size: 17px;
+            color: #fff;
+            background: var(--p);
+            box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--p) 70%, transparent);
+        }
+
+        .ih-pillar small {
+            position: relative;
+            display: block;
+            margin-top: auto;
+            padding-top: 8px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--p);
+        }
+
+        .ih-pillar h3 {
+            position: relative;
+            margin: 1px 0 0;
+            font-size: 14.5px;
+            font-weight: 700;
+            line-height: 1.25;
+            color: var(--c-ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ih-pillar p {
+            position: relative;
+            margin: 4px 0 0;
+            font-size: 12px;
+            line-height: 1.45;
+            color: var(--c-muted);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        /* Entrada al cargar */
+        @@media (prefers-reduced-motion: no-preference) {
+            .ih-in {
+                animation: ih-rise .7s cubic-bezier(.22,.61,.36,1) both;
+                animation-delay: calc(var(--d, 0) * 90ms);
+            }
+        }
+
+        @@keyframes ih-rise {
+            from {
+                opacity: 0;
+                transform: translateY(14px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        /* ---------- Pantallas con poca altura: se compacta la franja ---------- */
+        @@media (max-height: 860px) and (min-width: 1101px) {
+            .ih-pillar p, .ih-brief p {
+                display: none;
+            }
+        }
+
+        /* ---------- Menos animación si el usuario lo pidió ---------- */
+        @@media (prefers-reduced-motion: reduce) {
+            .carousel-slide, .carousel-slide.is-active, .slide-face, .ih-backdrop img {
+                transition: none;
+            }
+
+                .carousel-slide.is-active img,
+                .em-ring--glow, .em-ring--ticks, .em-ring--inner, .em-orbit, .em-node span, .em-core, .em-core img,
+                .carousel-dots button.active::after {
+                    animation: none !important;
+                }
+
+            .carousel-dots button.active::after {
+                width: 100%;
+            }
+        }
+
+        /* ---------- Pantallas medianas: el mensaje se oculta para que quepan los pilares ---------- */
+        @@media (max-width: 1500px) and (min-width: 1101px) {
+            .ih-strip {
+                grid-template-columns: var(--franja) minmax(0, 1fr);
+            }
+
+            .ih-brief {
+                display: none;
+            }
+        }
+
+        /* ---------- Tablet y celular: aquí sí se permite desplazar ---------- */
+        @@media (max-width: 1100px) {
+            .ihx {
+                display: flex;
+                flex-direction: column;
+                height: auto !important;
+                overflow: visible;
+            }
+
+            .inicio-carousel {
+                height: clamp(300px, 52vh, 460px);
+            }
+
+            .ih-strip {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+
+            .ih-emblem-panel {
+                display: none;
+            }
+
+            .ih-pillar {
+                height: auto;
+            }
+
+            .ih-pillars {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @@media (max-width: 600px) {
+            .ihx {
+                padding: 10px 8px;
+            }
+
+            .ih-hero-text {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .ih-hero-ctrl {
+                align-items: flex-start;
+            }
+        }
+    </style>
 }
 
-<div class="inicio-home-root">
+<div class="ihx inicio-home-root" id="ihRoot">
 
-    <div class="inicio-carousel">
+    <!-- ================= PORTADA ================= -->
+    <section class="inicio-carousel ih-in" aria-roledescription="carrusel" aria-label="Avisos de Carnes G" tabindex="0">
+        <div class="ih-backdrop" id="ihBackdrop" aria-hidden="true"></div>
         <div class="carousel-track" id="carouselTrack"></div>
 
-        <button type="button"
-                class="carousel-btn prev"
-                aria-label="Anterior">
-            &#10094;
-        </button>
-
-        <button type="button"
-                class="carousel-btn next"
-                aria-label="Siguiente">
-            &#10095;
-        </button>
-
-        <div class="carousel-dots"></div>
-    </div>
-
-    <section class="inicio-cut-panel" id="cutPanel">
-        <div class="cutmap-stage"
-             id="cutmapStage"
-             aria-label="Mapa interactivo de canal de res">
-
-            <svg id="cutmapSvg"
-                 viewBox="0 0 1000 600"
-                 class="cutmap-svg"
-                 role="img"
-                 aria-label="Mapa de cortes"
-                 preserveAspectRatio="xMidYMid meet">
-
-                <image href="/images/vinil sigo 2 canales.jpeg"
-                       x="-20"
-                       y="0"
-                       width="1000"
-                       height="600"
-                       preserveAspectRatio="xMidYMid meet"></image>
-
-                <polygon class="cut-zone"
-                         points="270,160 460,120 560,170 520,250 310,260"
-                         data-part="Costillar C/Faldón"
-                         data-cuts='[
-                            {"name":"Suaderito","img":"/images/suaderito.jpg"},
-                            {"name":"Conchita","img":"/images/conchita.jpeg"},
-                            {"name":"Costilla","img":"/images/Costilla.jpeg"}
-                         ]'>
-                </polygon>
-
-                <polygon class="cut-zone"
-                         points="320,280 540,270 585,330 520,380 350,370"
-                         data-part="Lomo"
-                         data-cuts='[
-                            {"name":"Top Sirloin","img":"/images/Top Sirlon.png"},
-                            {"name":"Sirloin","img":"/images/sirlon.png"},
-                            {"name":"Strip loin","img":"/images/strip loin.png"},
-                            {"name":"Filete","img":"/images/filete.jpg"},
-                            {"name":"Riñon","img":"/images/riñon.png"},
-                            {"name":"Arrachera a Gallo","img":"/images/arrachera gallo.png"},
-                            {"name":"T-bone","img":"/images/tbone.jpg"},
-                            {"name":"Rib-Eye","img":"/images/ribeye.jpg"},
-                            {"name":"Chuleton","img":"/images/Chuleton.png"},
-                            {"name":"Costilla Rib","img":"/images/Costilla Cargada.jpg"},
-                            {"name":"Falda","img":"/images/Falda.jpg"}
-                         ]'>
-                </polygon>
-
-                <polygon class="cut-zone"
-                         points="180,300 390,285 360,380 260,430 170,390"
-                         data-part="Costillar C/Faldón"
-                         data-cuts='[
-                            {"name":"Suadero","img":"/images/suadero.jpeg"},
-                            {"name":"Costilla S/F","img":"/images/Costilla.jpeg"},
-                            {"name":"Arrachera","img":"/images/arrachera.png"}
-                         ]'>
-                </polygon>
-
-                <polygon class="cut-zone"
-                         points="560,190 650,151 720,220 690,280 585,265"
-                         data-part="Piña"
-                         data-cuts='[
-                            {"name":"Chambarete","img":"/images/Chamberete.png"},
-                            {"name":"Pulpa Blanca","img":"/images/Pulpa Blanca.jpeg"},
-                            {"name":"Pulpa Bola","img":"/images/Pulpa Bola.jpg"},
-                            {"name":"Pulpa Negra","img":"/images/Pulpa Negra.jpeg"},
-                            {"name":"Cola","img":"/images/Cola.png"}
-                         ]'>
-                </polygon>
-
-                <polygon class="cut-zone"
-                         points="540,330 740,310 820,380 760,520 560,540 500,450"
-                         data-part="Cuarto"
-                         data-cuts='[
-                            {"name":"Pecho","img":"/images/Pecho.png"},
-                            {"name":"Short Rib","img":"/images/short-rib.png"},
-                            {"name":"Cuña o Juil","img":"/images/Cuña.jpeg"},
-                            {"name":"Giba","img":"/images/giba.png"},
-                            {"name":"Tapa de pescuezo","img":"/images/Tapapescue.png"},
-                            {"name":"Paleta","img":"/images/Paleta.jpeg"},
-                            {"name":"Diezmillo","img":"/images/Diezmillo.jpg"},
-                            {"name":"Pescuezo","img":"/images/Pescuezo.jpg"}
-                         ]'>
-                </polygon>
-            </svg>
-
-            <div id="cutHoverCard"
-                 class="cut-hover-card"
-                 aria-hidden="true">
-                <div id="cutHoverTitle" class="cut-hover-title"></div>
-                <div id="cutHoverGrid" class="cut-hover-grid"></div>
+        <div class="ih-hero-text">
+            <div>
+                <span class="ih-kicker" id="ihSaludoTurno">Bienvenido</span>
+                <h1>@(string.IsNullOrWhiteSpace(primerNombre) ? "Bienvenido a SIGO" : $"Hola, {primerNombre}")</h1>
+                <p class="ih-fecha" id="ihFecha"></p>
+                <p class="ih-slide-title" id="ihSlideTitle" aria-live="polite"></p>
             </div>
+
+            <div class="ih-hero-ctrl" id="ihHeroCtrl">
+                <div class="ih-counter" aria-hidden="true"><b id="ihCount">01</b> / <span id="ihTotal">01</span></div>
+                <div class="ih-ctrl-row">
+                    <div class="carousel-dots"></div>
+                    <button type="button" class="carousel-btn prev" aria-label="Anterior"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+                    <button type="button" class="carousel-btn next" aria-label="Siguiente"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= FRANJA INFERIOR ================= -->
+    <section class="ih-strip">
+        <div class="ih-emblem-panel ih-in" style="--d:1" aria-hidden="true">
+            <div class="emblem">
+                <div class="em-ring em-ring--base"></div>
+                <div class="em-ring em-ring--glow"></div>
+                <div class="em-ring em-ring--ticks"></div>
+                <div class="em-ring em-ring--inner"></div>
+                <div class="em-orbit">
+                    <div class="em-node" style="--a:-90deg"><span><i class="bi bi-clipboard2-pulse"></i></span></div>
+                    <div class="em-node" style="--a:-18deg"><span><i class="bi bi-scissors"></i></span></div>
+                    <div class="em-node" style="--a:54deg"><span><i class="bi bi-box-seam"></i></span></div>
+                    <div class="em-node" style="--a:126deg"><span><i class="bi bi-upc-scan"></i></span></div>
+                    <div class="em-node" style="--a:198deg"><span><i class="bi bi-truck"></i></span></div>
+                </div>
+                <div class="em-core">
+                    <img src="~/images/logSIGO.png" alt="" onerror="this.onerror=null;this.src='@Url.Content("~/images/logoCubo.png")';" />
+                </div>
+            </div>
+        </div>
+
+        <div class="ih-brief ih-in" style="--d:2">
+            <span class="ih-kicker">SIGO · Gestión operativa</span>
+            <h2>Toda la operación de Carnes G, <em>en un solo sistema.</em></h2>
+            <p>Ventas, inventario, logística, cobranza y calidad con la misma información. Menos tiempo validando, más tiempo decidiendo.</p>
+        </div>
+
+        <div class="ih-pillars">
+            <article class="ih-pillar pil-producto ih-in" style="--d:3">
+                <i class="bi bi-award wm" aria-hidden="true"></i>
+                <span class="num">01</span>
+                <div class="ic"><i class="bi bi-award" aria-hidden="true"></i></div>
+                <small>Producto</small>
+                <h3 title="Calidad e inocuidad">Calidad e inocuidad</h3>
+                <p>Estrictos controles en cada etapa, de la materia prima a la mesa.</p>
+            </article>
+            <article class="ih-pillar pil-procesos ih-in" style="--d:4">
+                <i class="bi bi-gear-wide-connected wm" aria-hidden="true"></i>
+                <span class="num">02</span>
+                <div class="ic"><i class="bi bi-gear-wide-connected" aria-hidden="true"></i></div>
+                <small>Procesos</small>
+                <h3 title="Operación integrada">Operación integrada</h3>
+                <p>Ventas, inventario y cobranza conectados con SAP Business One.</p>
+            </article>
+            <article class="ih-pillar pil-control ih-in" style="--d:5">
+                <i class="bi bi-upc-scan wm" aria-hidden="true"></i>
+                <span class="num">03</span>
+                <div class="ic"><i class="bi bi-upc-scan" aria-hidden="true"></i></div>
+                <small>Control</small>
+                <h3 title="Trazabilidad total">Trazabilidad total</h3>
+                <p>Cada caja y cada kilo identificados por etiqueta, lote y tarima.</p>
+            </article>
+            <article class="ih-pillar pil-logistica ih-in" style="--d:6">
+                <i class="bi bi-truck wm" aria-hidden="true"></i>
+                <span class="num">04</span>
+                <div class="ic"><i class="bi bi-truck" aria-hidden="true"></i></div>
+                <small>Logística</small>
+                <h3 title="Cobertura nacional">Cobertura nacional</h3>
+                <p>Entregas a autoservicios y restaurantes en todo México.</p>
+            </article>
         </div>
     </section>
 </div>
 
-<div class="modal fade"
-     id="cutModal"
-     tabindex="-1"
-     aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content shadow">
-            <div class="modal-header inicio-cut-modal-head">
-                <h5 class="modal-title text-white" id="cutModalTitle">Cortes</h5>
-                <button type="button"
-                        class="btn-close btn-close-white"
-                        data-bs-dismiss="modal"
-                        aria-label="Cerrar"></button>
-            </div>
-
-            <div class="modal-body">
-                <div id="cutModalGrid" class="row g-3"></div>
-            </div>
-
-            <div class="modal-footer">
-                <button type="button"
-                        class="btn btn-outline-secondary"
-                        data-bs-dismiss="modal">
-                    Cerrar
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
 @section Scripts {
-<script>
-(function () {
-    function safeParseCuts(raw) {
-        try { return JSON.parse(raw || "[]"); }
-        catch { return []; }
-    }
+    <script>
+        (function () {
+            'use strict';
 
-    // ==========================================================
-    // MODAL DE CORTES — DOBLE CLIC
-    // ==========================================================
-    (function initCutMapModal() {
-        const svg = document.getElementById("cutmapSvg");
-        const modalEl = document.getElementById("cutModal");
-        const modalTitle = document.getElementById("cutModalTitle");
-        const grid = document.getElementById("cutModalGrid");
+            const BANNER_RESPALDO = '/images/3G CALIDAD.png';
+            const INTERVALO_MS = 6000;
+            const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const dos = n => String(n).padStart(2, '0');
 
-        if (!svg || !modalEl || !modalTitle || !grid) return;
-
-        const bsModal = new bootstrap.Modal(modalEl);
-
-        function renderCuts(cuts) {
-            grid.innerHTML = "";
-
-            if (!cuts.length) {
-                grid.innerHTML =
-                    '<div class="col-12">' +
-                    '<div class="alert alert-light border mb-0">' +
-                    'No hay cortes configurados.' +
-                    '</div></div>';
-                return;
+            // ==========================================================
+            // AJUSTE A UNA SOLA PANTALLA
+            // Mide el espacio real entre el inicio de la vista y el pie del layout,
+            // para que todo quepa sin barra de desplazamiento.
+            // ==========================================================
+            const root = document.getElementById('ihRoot');
+            function ajustarAlto() {
+                if (!root) return;
+                if (window.matchMedia('(max-width: 1100px)').matches) { root.style.removeProperty('--ih-alto'); return; }
+                const top = root.getBoundingClientRect().top + window.scrollY;
+                const pie = document.querySelector('.layout-footer');
+                const altoPie = pie && getComputedStyle(pie).position !== 'fixed' ? pie.getBoundingClientRect().height : 0;
+                const contenedor = root.parentElement;
+                const estilos = contenedor ? getComputedStyle(contenedor) : null;
+                const rellenoInferior = estilos ? parseFloat(estilos.paddingBottom) || 0 : 0;
+                const alto = Math.floor(window.innerHeight - top - altoPie - rellenoInferior - 12);
+                root.style.setProperty('--ih-alto', Math.max(470, alto) + 'px');
             }
+            let tAjuste = 0;
+            window.addEventListener('resize', () => { clearTimeout(tAjuste); tAjuste = setTimeout(ajustarAlto, 80); });
+            window.addEventListener('load', ajustarAlto);
+            ajustarAlto();
 
-            cuts.forEach(c => {
-                const col = document.createElement("div");
-                col.className = "col-12 col-sm-6 col-lg-4";
+            // ==========================================================
+            // SALUDO Y FECHA
+            // ==========================================================
+            (function () {
+                const h = new Date().getHours();
+                const turno = document.getElementById('ihSaludoTurno');
+                if (turno) turno.textContent = h >= 5 && h < 12 ? 'Buenos días' : h >= 12 && h < 19 ? 'Buenas tardes' : 'Buenas noches';
+                const f = document.getElementById('ihFecha');
+                if (f) f.textContent = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Mexico_City' }).format(new Date());
+            })();
 
-                col.innerHTML = `
-                    <div class="card h-100 shadow-sm">
-                        <div class="ratio ratio-4x3 bg-light">
-                            ${
-                                c.img
-                                ? `<img src="${c.img}"
-                                         class="card-img-top"
-                                         style="object-fit:cover;"
-                                         alt="${c.name || ""}"
-                                         onerror="this.onerror=null;this.src='/images/cortes/no-image.png';">`
-                                : `<div class="d-flex align-items-center justify-content-center text-muted small">
-                                       Sin imagen
-                                   </div>`
-                            }
-                        </div>
-                        <div class="card-body py-2">
-                            <div class="fw-bold">${c.name || ""}</div>
-                        </div>
-                    </div>`;
+            // ==========================================================
+            // PORTADA EN 3D
+            // ==========================================================
+            const carrusel = document.querySelector('.inicio-carousel');
+            const track = document.getElementById('carouselTrack');
+            const backdrop = document.getElementById('ihBackdrop');
+            const dotsContainer = carrusel?.querySelector('.carousel-dots');
+            const ctrl = document.getElementById('ihHeroCtrl');
+            const slideTitle = document.getElementById('ihSlideTitle');
+            const menosMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            carrusel?.style.setProperty('--ih-intervalo', (INTERVALO_MS / 1000) + 's');
 
-                grid.appendChild(col);
-            });
-        }
+            let proporcion = 3.2;   // ancho/alto de los banners; se toma del primer banner real
+            let anchoSlide = 0, anchoTrack = 0;
 
-        svg.querySelectorAll(".cut-zone").forEach(zone => {
-            zone.addEventListener("dblclick", () => {
-                modalTitle.textContent = zone.dataset.part || "Cortes";
-                renderCuts(safeParseCuts(zone.dataset.cuts));
-                bsModal.show();
-            });
-        });
-    })();
-
-    // ==========================================================
-    // TARJETA HOVER
-    // ==========================================================
-    (function initCutMapHoverCard() {
-        const stage = document.getElementById("cutmapStage");
-        const svg = document.getElementById("cutmapSvg");
-        const card = document.getElementById("cutHoverCard");
-        const title = document.getElementById("cutHoverTitle");
-        const grid = document.getElementById("cutHoverGrid");
-
-        if (!stage || !svg || !card || !title || !grid) return;
-
-        const isCoarse = window.matchMedia("(pointer: coarse)").matches;
-        let pinned = false;
-
-        function renderCuts(cuts) {
-            grid.innerHTML = "";
-            const list = (cuts || []).slice(0, 6);
-
-            if (!list.length) {
-                grid.innerHTML =
-                    '<div class="text-muted small">No hay cortes configurados.</div>';
-                return;
-            }
-
-            list.forEach(c => {
-                const div = document.createElement("div");
-                div.className = "cut-hover-item";
-
-                div.innerHTML = `
-                    ${
-                        c.img
-                        ? `<img src="${c.img}"
-                                 alt="${c.name || ""}"
-                                 onerror="this.onerror=null;this.src='/images/cortes/no-image.png';">`
-                        : `<div class="cut-hover-no-image">Sin imagen</div>`
-                    }
-                    <div class="name">${c.name || ""}</div>`;
-
-                grid.appendChild(div);
-            });
-        }
-
-        function placeCard(clientX, clientY) {
-            const rect = stage.getBoundingClientRect();
-
-            let x = clientX - rect.left + 14;
-            let y = clientY - rect.top + 14;
-
-            card.classList.add("show");
-            card.setAttribute("aria-hidden", "false");
-
-            const cardRect = card.getBoundingClientRect();
-
-            if (x > rect.width - cardRect.width - 10) {
-                x = Math.max(10, rect.width - cardRect.width - 10);
-            }
-
-            if (y > rect.height - cardRect.height - 10) {
-                y = Math.max(10, rect.height - cardRect.height - 10);
-            }
-
-            card.style.left = x + "px";
-            card.style.top = y + "px";
-        }
-
-        function showForZone(zone, evt) {
-            title.textContent = zone.dataset.part || "Cortes";
-            renderCuts(safeParseCuts(zone.dataset.cuts));
-
-            if (evt && evt.clientX) {
-                placeCard(evt.clientX, evt.clientY);
-            } else {
-                const rect = stage.getBoundingClientRect();
-                placeCard(
-                    rect.left + rect.width * 0.5,
-                    rect.top + rect.height * 0.35
-                );
-            }
-        }
-
-        function hideCard(force = false) {
-            if (pinned && !force) return;
-
-            card.classList.remove("show");
-            card.setAttribute("aria-hidden", "true");
-        }
-
-        svg.querySelectorAll(".cut-zone").forEach(zone => {
-            zone.addEventListener("pointerenter", e => {
-                if (!isCoarse && !pinned) showForZone(zone, e);
-            });
-
-            zone.addEventListener("pointermove", e => {
-                if (!isCoarse &&
-                    !pinned &&
-                    card.classList.contains("show")) {
-                    placeCard(e.clientX, e.clientY);
-                }
-            });
-
-            zone.addEventListener("pointerleave", () => {
-                if (!isCoarse) hideCard();
-            });
-
-            zone.addEventListener("click", e => {
-                if (!isCoarse) return;
-
-                e.preventDefault();
-                pinned = true;
-                showForZone(zone, e);
-            });
-        });
-
-        document.addEventListener("click", e => {
-            if (!card.classList.contains("show")) return;
-            if (stage.contains(e.target) && e.target.closest(".cut-zone")) return;
-            if (card.contains(e.target)) return;
-
-            pinned = false;
-            hideCard(true);
-        });
-
-        document.addEventListener("keydown", e => {
-            if (e.key === "Escape") {
-                pinned = false;
-                hideCard(true);
-            }
-        });
-    })();
-
-    // ==========================================================
-    // CARRUSEL
-    // ==========================================================
-    document.addEventListener("DOMContentLoaded", async () => {
-        const track = document.getElementById("carouselTrack");
-        const dotsContainer = document.querySelector(".carousel-dots");
-
-        if (!track || !dotsContainer) return;
-
-        function renderFallback() {
-            track.innerHTML = "";
-            dotsContainer.innerHTML = "";
-
-            const slide = document.createElement("div");
-            slide.className = "carousel-slide";
-            slide.innerHTML = '<img src="/images/3G CALIDAD.png" alt="Banner">';
-
-            track.appendChild(slide);
-            initCarousel();
-        }
-
-        try {
-            const res = await fetch("/Home/ObtenerCarouselInicio", {
-                method: "GET",
-                headers: {
-                    "X-Requested-With": "XMLHttpRequest",
-                    "Accept": "application/json"
-                },
-                cache: "no-store"
-            });
-
-            if (res.redirected || !res.ok) {
-                renderFallback();
-                return;
-            }
-
-            const ct = (res.headers.get("content-type") || "").toLowerCase();
-
-            if (!ct.includes("application/json")) {
-                renderFallback();
-                return;
-            }
-
-            const banners = await res.json();
-            const lista = Array.isArray(banners) ? banners : [];
-
-            track.innerHTML = "";
-            dotsContainer.innerHTML = "";
-
-            if (!lista.length) {
-                lista.push({ imagen: "/images/default-banner.jpg" });
-            }
-
-            lista.forEach((b, i) => {
-                const slide = document.createElement("div");
-                slide.className = "carousel-slide";
-
+            function crearSlide(b, i) {
+                const src = (b && b.imagen) ? b.imagen : BANNER_RESPALDO;
+                const slide = document.createElement('div');
+                slide.className = 'carousel-slide';
+                slide.dataset.titulo = b?.titulo || b?.Titulo || b?.title || '';
+                slide.dataset.url = b?.url || b?.Url || b?.enlace || '';
+                slide.setAttribute('role', 'group');
+                slide.setAttribute('aria-roledescription', 'diapositiva');
                 slide.innerHTML = `
-                    <img src="${b && b.imagen ? b.imagen : "/images/3G CALIDAD.png"}"
-                         alt="Banner ${i + 1}"
-                         onerror="this.onerror=null;this.src='/images/3G CALIDAD.png';">`;
-
-                track.appendChild(slide);
-            });
-
-            initCarousel();
-        }
-        catch {
-            renderFallback();
-        }
-    });
-
-    function initCarousel() {
-        const track = document.querySelector(".carousel-track");
-        if (!track) return;
-
-        const slides = Array.from(track.children);
-        const nextBtn = document.querySelector(".carousel-btn.next");
-        const prevBtn = document.querySelector(".carousel-btn.prev");
-        const dotsContainer = document.querySelector(".carousel-dots");
-
-        if (!slides.length || !nextBtn || !prevBtn || !dotsContainer) return;
-
-        let index = 0;
-        let interval = null;
-
-        dotsContainer.innerHTML = "";
-
-        slides.forEach((_, i) => {
-            const dot = document.createElement("button");
-            dot.type = "button";
-            dot.setAttribute("aria-label", `Ir al banner ${i + 1}`);
-
-            if (i === 0) dot.classList.add("active");
-
-            dot.addEventListener("click", () => {
-                index = i;
-                update();
-                resetAuto();
-            });
-
-            dotsContainer.appendChild(dot);
-        });
-
-        const dots = Array.from(dotsContainer.children);
-
-        function update() {
-            track.style.transform = `translateX(-${index * 100}%)`;
-
-            dots.forEach(dot => dot.classList.remove("active"));
-
-            if (dots[index]) {
-                dots[index].classList.add("active");
+                            <div class="slide-face">
+                                <img src="${esc(src)}" alt="${esc(slide.dataset.titulo || `Banner ${i + 1}`)}"
+                                     onerror="this.onerror=null;this.src='${BANNER_RESPALDO}';">
+                                <span class="slide-shine"></span>
+                            </div>`;
+                return slide;
             }
-        }
 
-        function next() {
-            index = (index + 1) % slides.length;
-            update();
-        }
+            // Tamaño del banner central: lo más grande posible respetando la proporción del banner
+            function medir() {
+                if (!track) return;
+                const w = track.clientWidth, h = track.clientHeight;
+                if (!w || !h) return;
+                const maxW = w * (w < 700 ? .84 : .72);
+                const maxH = h * .86;
+                let sw = Math.min(maxW, maxH * proporcion);
+                let sh = sw / proporcion;
+                anchoSlide = sw; anchoTrack = w;
+                carrusel.style.setProperty('--ih-w', Math.round(sw) + 'px');
+                carrusel.style.setProperty('--ih-h', Math.round(sh) + 'px');
+            }
 
-        function prev() {
-            index = (index - 1 + slides.length) % slides.length;
-            update();
-        }
+            // Posición de cada banner según su distancia al central
+            function posicion(off) {
+                const lado = Math.sign(off);
+                const asomo = anchoTrack / 2 - anchoSlide * .16;   // los vecinos asoman en los bordes
+                if (off === 0) return { x: 0, z: 0, ry: 0, s: 1, o: 1 };
+                if (Math.abs(off) === 1) return { x: lado * asomo, z: -280, ry: -lado * 38, s: .86, o: .9 };
+                return { x: lado * (asomo + anchoSlide * .5), z: -560, ry: -lado * 50, s: .7, o: 0 };
+            }
 
-        function startAuto() {
-            interval = setInterval(next, 4000);
-        }
+            async function cargarBanners() {
+                if (!track || !dotsContainer) return;
+                let lista = [];
+                try {
+                    const res = await fetch('/Home/ObtenerCarouselInicio', {
+                        method: 'GET',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                        cache: 'no-store'
+                    });
+                    const ct = (res.headers.get('content-type') || '').toLowerCase();
+                    if (res.ok && !res.redirected && ct.includes('application/json')) {
+                        const data = await res.json();
+                        lista = Array.isArray(data) ? data : [];
+                    }
+                } catch { /* se usa el banner de respaldo */ }
+                if (!lista.length) lista = [{ imagen: BANNER_RESPALDO }];
 
-        function resetAuto() {
-            clearInterval(interval);
-            startAuto();
-        }
+                track.innerHTML = '';
+                backdrop.innerHTML = '';
+                lista.forEach((b, i) => {
+                    track.appendChild(crearSlide(b, i));
+                    const fondo = document.createElement('img');
+                    fondo.src = (b && b.imagen) ? b.imagen : BANNER_RESPALDO;
+                    fondo.alt = '';
+                    fondo.onerror = () => fondo.remove();
+                    backdrop.appendChild(fondo);
+                });
 
-        nextBtn.addEventListener("click", () => {
-            next();
-            resetAuto();
-        });
+                // Proporción real del primer banner (si carga); mientras tanto se usa 3.2 : 1
+                const primera = track.querySelector('img');
+                const tomarProporcion = () => {
+                    if (primera?.naturalWidth && primera?.naturalHeight) {
+                        proporcion = Math.min(4.2, Math.max(1.6, primera.naturalWidth / primera.naturalHeight));
+                        medir();
+                        window.__ihReposicionar?.();
+                    }
+                };
+                if (primera?.complete) tomarProporcion(); else primera?.addEventListener('load', tomarProporcion, { once: true });
 
-        prevBtn.addEventListener("click", () => {
-            prev();
-            resetAuto();
-        });
+                medir();
+                iniciarCarrusel();
+            }
 
-        let startX = 0;
+            function iniciarCarrusel() {
+                const slides = [...track.children];
+                const fondos = [...backdrop.children];
+                const n = slides.length;
+                const nextBtn = carrusel.querySelector('.carousel-btn.next');
+                const prevBtn = carrusel.querySelector('.carousel-btn.prev');
+                if (!n) return;
 
-        track.addEventListener("touchstart", e => {
-            startX = e.touches[0].clientX;
-        }, { passive: true });
+                let index = 0, timer = null;
+                const unSolo = n === 1;
+                if (unSolo) ctrl.style.display = 'none';
+                document.getElementById('ihTotal').textContent = dos(n);
 
-        track.addEventListener("touchend", e => {
-            const endX = e.changedTouches[0].clientX;
+                dotsContainer.innerHTML = '';
+                slides.forEach((_, i) => {
+                    const dot = document.createElement('button');
+                    dot.type = 'button';
+                    dot.setAttribute('aria-label', `Ir al banner ${i + 1}`);
+                    dot.addEventListener('click', () => { ir(i); reiniciar(); });
+                    dotsContainer.appendChild(dot);
+                });
+                const dots = [...dotsContainer.children];
 
-            if (startX - endX > 50) next();
-            if (endX - startX > 50) prev();
+                function colocar() {
+                    slides.forEach((s, k) => {
+                        let off = ((k - index) % n + n) % n;
+                        if (off > n / 2) off -= n;
+                        const p = posicion(off);
+                        s.style.setProperty('--x', p.x + 'px');
+                        s.style.setProperty('--z', p.z + 'px');
+                        s.style.setProperty('--ry', p.ry + 'deg');
+                        s.style.setProperty('--s', p.s);
+                        s.style.opacity = p.o;
+                        s.style.zIndex = String(10 - Math.abs(off));
+                        s.classList.toggle('is-active', off === 0);
+                        s.classList.toggle('is-far', p.o === 0);
+                        s.dataset.off = String(off);
+                        s.setAttribute('aria-hidden', String(off !== 0));
+                        if (off !== 0) { const f = s.querySelector('.slide-face'); f?.style.setProperty('--tx', '0deg'); f?.style.setProperty('--ty', '0deg'); }
+                    });
+                }
+                window.__ihReposicionar = colocar;
 
-            resetAuto();
-        }, { passive: true });
+                function ir(i) {
+                    index = (i + n) % n;
+                    colocar();
+                    fondos.forEach((f, k) => f.classList.toggle('is-on', k === index));
+                    dots.forEach((d, k) => {
+                        d.classList.remove('active');
+                        if (k === index) { void d.offsetWidth; d.classList.add('active'); }
+                        d.setAttribute('aria-current', String(k === index));
+                    });
+                    document.getElementById('ihCount').textContent = dos(index + 1);
+                    slideTitle.textContent = slides[index].dataset.titulo || '';
+                }
+                const siguiente = () => ir(index + 1);
+                const anterior = () => ir(index - 1);
 
-        startAuto();
-    }
-})();
-</script>
+                function iniciar() { if (!unSolo && !timer) timer = setInterval(siguiente, INTERVALO_MS); }
+                function detener() { clearInterval(timer); timer = null; }
+                function reiniciar() { detener(); ir(index); iniciar(); }
+
+                nextBtn.addEventListener('click', e => { e.stopPropagation(); siguiente(); reiniciar(); });
+                prevBtn.addEventListener('click', e => { e.stopPropagation(); anterior(); reiniciar(); });
+
+                // Clic en un vecino lo trae al centro; clic en el central abre su enlace (si tiene)
+                track.addEventListener('click', e => {
+                    const s = e.target.closest('.carousel-slide');
+                    if (!s) return;
+                    const off = Number(s.dataset.off || 0);
+                    if (off !== 0) { ir(index + off); reiniciar(); return; }
+                    if (s.dataset.url) window.location.href = s.dataset.url;
+                });
+
+                // Inclinación 3D del banner central siguiendo el mouse
+                if (!menosMovimiento && window.matchMedia('(pointer: fine)').matches) {
+                    track.addEventListener('pointermove', e => {
+                        const cara = slides[index]?.querySelector('.slide-face');
+                        if (!cara) return;
+                        const r = cara.getBoundingClientRect();
+                        const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+                        if (px < -.1 || px > 1.1 || py < -.2 || py > 1.2) return;
+                        cara.style.setProperty('--ty', ((px - .5) * 10).toFixed(2) + 'deg');
+                        cara.style.setProperty('--tx', ((.5 - py) * 8).toFixed(2) + 'deg');
+                        cara.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+                        cara.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+                    });
+                }
+                const enderezar = () => {
+                    const cara = slides[index]?.querySelector('.slide-face');
+                    cara?.style.setProperty('--tx', '0deg');
+                    cara?.style.setProperty('--ty', '0deg');
+                };
+
+                carrusel.addEventListener('mouseenter', () => { detener(); carrusel.classList.add('is-paused', 'is-hover'); });
+                carrusel.addEventListener('mouseleave', () => { carrusel.classList.remove('is-paused', 'is-hover'); enderezar(); reiniciar(); });
+                document.addEventListener('visibilitychange', () => { document.hidden ? detener() : reiniciar(); });
+
+                let startX = 0;
+                carrusel.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
+                carrusel.addEventListener('touchend', e => {
+                    const dx = e.changedTouches[0].clientX - startX;
+                    if (Math.abs(dx) > 50) { dx < 0 ? siguiente() : anterior(); reiniciar(); }
+                }, { passive: true });
+
+                carrusel.addEventListener('keydown', e => {
+                    if (e.key === 'ArrowRight') { e.preventDefault(); siguiente(); reiniciar(); }
+                    if (e.key === 'ArrowLeft') { e.preventDefault(); anterior(); reiniciar(); }
+                });
+
+                // Al cambiar el tamaño de la ventana se recalcula el banner y la posición de los vecinos
+                // (también cuando la vista ajusta su alto al cargar)
+                let tMedir = 0;
+                const remedir = () => { clearTimeout(tMedir); tMedir = setTimeout(() => { medir(); colocar(); }, 60); };
+                if ('ResizeObserver' in window) new ResizeObserver(remedir).observe(track);
+                else window.addEventListener('resize', remedir);
+
+                ir(0);
+                iniciar();
+            }
+
+            cargarBanners();
+        })();
+    </script>
 }

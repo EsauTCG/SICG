@@ -13,9 +13,6 @@
     <link rel="icon" type="image/png" href="~/images/ico_sigo.ico" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/fonts/bootstrap-icons.css" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <script>
         // Mismo tema (claro/oscuro) que eligió el usuario dentro de SIGO; se aplica antes de pintar.
@@ -24,193 +21,1408 @@
 
     <style>
         /* =====================================================================
-           ACCESO · SIGO — hoja de estilos única
-           Mismo sistema visual que los módulos y el layout.
-           Sustituye acceso-sigo-grid.css, acceso-sigo-tinto-poppins.css y el
-           bloque de ajustes; ya no depende de Font Awesome por CDN (los íconos
-           son Bootstrap Icons locales, así la pantalla también carga sin internet).
-           ===================================================================== */
+                   ACCESO · SIGO — Carnes G
+                   Conserva intacta toda la lógica de autenticación
+                   (online/offline, PBKDF2 v2, service worker, tema claro/oscuro).
+                   Tipografía: Fraunces (display) + Inter (interfaz).
+                   ===================================================================== */
         :root {
-            --es-tinto: #8d3e46;
-            --es-tinto-deep: #5c2229;
-            --es-tinto-soft: #f7eced;
-            --es-tinto-line: #e8d3d6;
-            --es-accent: #f3c9a1;
-            --es-paper: #f6f4f4;
-            --es-surface: #ffffff;
-            --es-field: #ffffff;
-            --es-ink: #231a1c;
-            --es-muted: #76686b;
-            --es-line: #e6dfe0;
-            --es-line-strong: #cfc4c6;
-            --es-ok: #2f7a55;
-            --es-warn: #9a6410;
-            --es-warn-bg: #fbf1de;
-            --es-bad: #b42d2d;
-            --es-bad-bg: #fbe9e8;
-            --es-font: "Poppins", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+            /* Marca */
+            --tinto: #7a2d36;
+            --tinto-bright: #a23c48;
+            --cobre: #d99a5b;
+            --cobre-soft: #e8b878;
+            --hueso: #f4efe9;
+            /* Superficies claro */
+            --bg: #ece7e1;
+            --surface: #fbf8f5;
+            --field: #ffffff;
+            --ink: #2a2023;
+            --muted: #8a7a7d;
+            --line: #e3d9d6;
+            --line-strong: #cdbfbc;
+            /* Estados */
+            --ok: #2f7a55;
+            --warn: #9a6410;
+            --warn-bg: #f7ecd6;
+            --bad: #b42d2d;
+            --bad-bg: #f8e6e4;
+            --f-display: "Fraunces", Georgia, serif;
+            --f-ui: "Inter", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+            /* Noche del panel de marca (constante en ambos temas) */
+            --night-1: #2a0f13;
+            --night-2: #45171d;
+            --night-3: #180608;
         }
+
         [data-theme="dark"] {
-            --es-tinto: #c56b74;
-            --es-tinto-deep: #7a2d36;
-            --es-tinto-soft: #3a2427;
-            --es-tinto-line: #5a3439;
-            --es-paper: #16181c;
-            --es-surface: #202328;
-            --es-field: #181a1e;
-            --es-ink: #edf0f3;
-            --es-muted: #a9b0b9;
-            --es-line: #363b43;
-            --es-line-strong: #4a5059;
-            --es-ok: #6cc596;
-            --es-warn: #e0b061;
-            --es-warn-bg: #3a2f1b;
-            --es-bad: #f08a83;
-            --es-bad-bg: #3d2223;
+            --tinto: #c56b74;
+            --tinto-bright: #d98089;
+            --cobre: #e3a968;
+            --cobre-soft: #f0c48a;
+            --hueso: #f1ece6;
+            --bg: #14100f;
+            --surface: #1e1a19;
+            --field: #141110;
+            --ink: #f0eae6;
+            --muted: #a99a9c;
+            --line: #332b2a;
+            --line-strong: #473d3c;
+            --ok: #6cc596;
+            --warn: #e0b061;
+            --warn-bg: #352a18;
+            --bad: #f08a83;
+            --bad-bg: #38201f;
         }
 
-        * { box-sizing: border-box; }
-        html, body { height: 100%; }
-        body { margin: 0; background: var(--es-paper); color: var(--es-ink); font-family: var(--es-font); -webkit-font-smoothing: antialiased; }
-        a { color: var(--es-tinto); }
-        :focus-visible { outline: 2px solid var(--es-tinto); outline-offset: 2px; }
+        * {
+            box-sizing: border-box;
+        }
 
-        .cg-view-section { display: none; min-height: 100vh; min-height: 100dvh; }
-        .cg-view-section.active-view { display: grid; animation: cg-in .25s ease-out; }
-        @@keyframes cg-in { from { opacity: 0; } to { opacity: 1; } }
-        @@media (prefers-reduced-motion: reduce) { .cg-view-section.active-view { animation: none; } }
+        html, body {
+            height: 100%;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: var(--f-ui);
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--cobre);
+            outline-offset: 2px;
+        }
+
+        .view {
+            display: none;
+            min-height: 100vh;
+            min-height: 100dvh;
+        }
+
+            .view.on {
+                display: grid;
+            }
 
         /* =============================== INICIO =============================== */
-        #view-home { grid-template-columns: minmax(0, 1.15fr) minmax(400px, .85fr); }
-
-        /* Panel izquierdo (marca) */
-        .cg-hero {
-            position: relative; overflow: hidden; color: #fff;
-            display: flex; flex-direction: column; justify-content: space-between; gap: 28px;
-            padding: clamp(24px, 4vw, 56px) clamp(24px, 4.5vw, 72px);
-            background:
-                linear-gradient(160deg, rgba(92,34,41,.94) 0%, rgba(74,26,32,.9) 55%, rgba(40,14,18,.96) 100%),
-                url('@Url.Content("~/images/banner-cow.jpg")') center / cover no-repeat;
+        #view-home {
+            grid-template-columns: minmax(0, 1.08fr) minmax(430px, .92fr);
         }
-        .cg-hero::after {
-            content: ""; position: absolute; right: -120px; bottom: -120px; width: 420px; height: 420px; border-radius: 50%;
-            background: radial-gradient(circle, rgba(243,201,161,.18) 0%, transparent 70%); pointer-events: none;
+
+        /* ---------- Panel de marca (la escena) ---------- */
+        .stage {
+            position: relative;
+            overflow: hidden;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: clamp(26px, 3.4vw, 52px) clamp(26px, 4vw, 66px);
+            background: radial-gradient(135% 120% at 8% 8%, rgba(217,154,91,.16) 0%, transparent 42%), linear-gradient(158deg, var(--night-2) 0%, var(--night-1) 52%, var(--night-3) 100%);
+            isolation: isolate;
         }
-        .cg-hero > * { position: relative; z-index: 1; }
+            /* Textura de res, muy sutil, con un acercamiento lento */
+            .stage::before {
+                content: "";
+                position: absolute;
+                inset: -4%;
+                z-index: -3;
+                background: url('@Url.Content("~/images/banner-cow.jpg")') center / cover no-repeat;
+                opacity: .14;
+                mix-blend-mode: luminosity;
+                animation: drift 38s ease-in-out infinite alternate;
+            }
 
-        .cg-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-        .cg-hero-logo { height: clamp(40px, 4.2vw, 56px); width: auto; filter: drop-shadow(0 2px 6px rgba(0,0,0,.25)); }
-        .cg-clock-card { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 12px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); }
-        .cg-clock-time { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-        .cg-clock-ampm { margin-left: 4px; font-size: 12px; opacity: .75; }
-        .cg-clock-date { font-size: 11.5px; opacity: .75; display: flex; align-items: center; gap: 6px; text-transform: capitalize; }
+        @@keyframes drift {
+            from {
+                transform: scale(1) translate(0, 0);
+            }
 
-        .cg-copy { max-width: 620px; }
-        .cg-tagline-sub { font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--es-accent); }
-        .cg-hero-title { margin: 6px 0 0; font-size: clamp(2.4rem, 4.4vw, 4.4rem); font-weight: 800; line-height: 1; letter-spacing: -.02em; }
-        .cg-hero-title span { color: var(--es-accent); }
-        .cg-divider { width: 56px; height: 3px; margin: 18px 0; border-radius: 3px; background: var(--es-accent); }
-        .cg-hero-desc { margin: 0; max-width: 52ch; font-size: clamp(.95rem, 1vw, 1.05rem); line-height: 1.6; color: rgba(255,255,255,.82); }
-
-        .cg-features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 28px; }
-        .cg-feature { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
-        .cg-feature-icon { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(243,201,161,.16); color: var(--es-accent); font-size: 17px; }
-        .cg-feature-label { display: block; font-size: 12.5px; font-weight: 700; line-height: 1.15; }
-        .cg-feature-sub { display: block; font-size: 11px; opacity: .7; }
-
-        .cg-hero-bottom { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; font-size: 12px; color: rgba(255,255,255,.7); }
-        .cg-trust-items { display: flex; gap: 18px; flex-wrap: wrap; }
-        .cg-trust-item { display: inline-flex; align-items: center; gap: 6px; }
-        .cg-trust-item i { color: var(--es-accent); }
-        .cg-link-light { color: #fff; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); background: transparent; font: inherit; cursor: pointer; }
-        .cg-link-light:hover { background: rgba(255,255,255,.1); color: #fff; }
-
-        /* Panel derecho (acceso) */
-        .cg-access { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: clamp(24px, 4vw, 56px); background: var(--es-paper); }
-        .cg-card { width: 100%; max-width: 420px; padding: clamp(24px, 3vw, 36px); border-radius: 16px; background: var(--es-surface); border: 1px solid var(--es-line); box-shadow: 0 18px 50px rgba(35,26,28,.10); }
-        .cg-card-icon { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--es-tinto); color: #fff; font-size: 24px; margin-bottom: 16px; }
-        .cg-card h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.01em; color: var(--es-ink); }
-        .cg-card .cg-sub { margin: 4px 0 22px; font-size: 13px; color: var(--es-muted); }
-
-        .cg-field { margin-bottom: 14px; }
-        .cg-field label { display: block; margin-bottom: 6px; font-size: 12.5px; font-weight: 600; color: var(--es-muted); }
-        .cg-input-wrap { position: relative; }
-        .cg-input-wrap > i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--es-muted); font-size: 15px; pointer-events: none; }
-        .cg-input {
-            width: 100%; height: 46px; padding: 0 44px 0 40px; border: 1px solid var(--es-line-strong); border-radius: 10px;
-            background: var(--es-field); color: var(--es-ink); font: 500 14px/1 var(--es-font); transition: border-color .12s, box-shadow .12s;
+            to {
+                transform: scale(1.08) translate(-1.5%, -1%);
+            }
         }
-        .cg-input::placeholder { color: var(--es-muted); opacity: .8; }
-        .cg-input:focus { outline: none; border-color: var(--es-tinto); box-shadow: 0 0 0 3px rgba(141,62,70,.16); }
-        [data-theme="dark"] .cg-input { color-scheme: dark; }
-        .cg-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--es-muted); display: grid; place-items: center; cursor: pointer; }
-        .cg-eye:hover { background: var(--es-tinto-soft); color: var(--es-ink); }
-        .cg-caps { display: none; margin-top: 6px; font-size: 12px; color: var(--es-warn); }
-        .cg-caps.show { display: flex; align-items: center; gap: 6px; }
 
-        .cg-alert { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 4px 0 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; }
-        .cg-alert i { margin-top: 2px; }
-        .cg-alert-warn { background: var(--es-warn-bg); color: var(--es-warn); }
-        .cg-alert-bad { background: var(--es-bad-bg); color: var(--es-bad); }
-        .cg-alert.d-none { display: none !important; }
-        #offlineAccessBox .cg-offline-title { font-weight: 700; margin-bottom: 2px; }
-        #btnEntrarOfflineBascula { margin-top: 10px; width: 100%; height: 40px; border-radius: 9px; border: 1px solid var(--es-warn); background: transparent; color: var(--es-warn); font: 600 13px var(--es-font); display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
-        #btnEntrarOfflineBascula:hover { background: var(--es-warn); color: #fff; }
-
-        .cg-login-btn {
-            width: 100%; height: 48px; margin-top: 6px; border: 0; border-radius: 10px; background: var(--es-tinto); color: #fff;
-            font: 600 14.5px/1 var(--es-font); display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
-            box-shadow: 0 8px 20px rgba(141,62,70,.28); transition: background .12s, transform .12s;
+        /* Retícula técnica muy tenue: da sensación de plataforma, no de cartel */
+        .stage-grid {
+            position: absolute;
+            inset: 0;
+            z-index: -2;
+            pointer-events: none;
+            background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+            background-size: 56px 56px;
+            -webkit-mask-image: radial-gradient(120% 90% at 85% 90%, #000 0%, transparent 70%);
+            mask-image: radial-gradient(120% 90% at 85% 90%, #000 0%, transparent 70%);
         }
-        .cg-login-btn:hover { background: var(--es-tinto-deep); }
-        .cg-login-btn:active { transform: translateY(1px); }
-        .cg-login-btn:disabled { opacity: .7; cursor: progress; }
-        .cg-spin { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: cg-spin .8s linear infinite; }
-        @@keyframes cg-spin { to { transform: rotate(360deg); } }
 
-        .cg-card-foot { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--es-line); text-align: center; font-size: 13px; color: var(--es-muted); }
-        .cg-card-foot a { font-weight: 600; text-decoration: none; }
-        .cg-card-foot a:hover { text-decoration: underline; }
+        /* Halo de cobre que respira */
+        .stage::after {
+            content: "";
+            position: absolute;
+            z-index: -1;
+            right: -160px;
+            bottom: -180px;
+            width: 540px;
+            height: 540px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(217,154,91,.22) 0%, transparent 68%);
+            animation: breathe 7s ease-in-out infinite;
+        }
 
-        .cg-social { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
-        .cg-social a { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--es-muted); background: var(--es-surface); border: 1px solid var(--es-line); text-decoration: none; transition: color .12s, border-color .12s; }
-        .cg-social a:hover { color: var(--es-tinto); border-color: var(--es-tinto-line); }
-        .cg-copy-foot { margin-top: 14px; font-size: 11.5px; color: var(--es-muted); text-align: center; }
+        @@keyframes breathe {
+            0%, 100% {
+                transform: scale(1);
+                opacity: .85;
+            }
+
+            50% {
+                transform: scale(1.12);
+                opacity: 1;
+            }
+        }
+
+        /* Órbitas decorativas en la esquina (detrás del texto) */
+        .stage-orbit {
+            position: absolute;
+            z-index: -1;
+            pointer-events: none;
+            right: -150px;
+            bottom: -150px;
+            width: 520px;
+            height: 520px;
+        }
+
+            .stage-orbit span {
+                position: absolute;
+                inset: 0;
+                border-radius: 50%;
+                border: 1px dashed rgba(232,184,120,.22);
+                animation: spin 70s linear infinite;
+            }
+
+                .stage-orbit span:nth-child(2) {
+                    inset: 70px;
+                    border-style: solid;
+                    border-color: rgba(255,255,255,.07);
+                    border-top-color: rgba(232,184,120,.45);
+                    animation-duration: 18s;
+                    animation-direction: reverse;
+                }
+
+                .stage-orbit span:nth-child(3) {
+                    inset: 150px;
+                    border: 1px dashed rgba(255,255,255,.08);
+                    animation-duration: 45s;
+                }
+
+        @@keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .stage-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        /* ---------- Logo que se voltea tipo moneda (sutil) ---------- */
+        .brand-coin {
+            perspective: 600px;
+        }
+
+        .brand-logo {
+            height: clamp(42px, 4vw, 56px);
+            width: auto;
+            filter: drop-shadow(0 3px 10px rgba(0,0,0,.4));
+            transform-style: preserve-3d;
+            backface-visibility: visible;
+            animation: coinFlip 5s ease-in-out infinite;
+        }
+
+        .brand-coin:hover .brand-logo {
+            animation: coinSpinOnce .9s ease-in-out;
+        }
+
+        @@keyframes coinFlip {
+            0% {
+                transform: rotateY(0deg);
+            }
+
+            16% {
+                transform: rotateY(360deg);
+            }
+
+            100% {
+                transform: rotateY(360deg);
+            }
+        }
+
+        @@keyframes coinSpinOnce {
+            from {
+                transform: rotateY(0deg);
+            }
+
+            to {
+                transform: rotateY(360deg);
+            }
+        }
+
+        .clock {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            padding: 9px 15px;
+            border-radius: 13px;
+            background: rgba(255,255,255,.06);
+            border: 1px solid rgba(255,255,255,.12);
+            backdrop-filter: blur(6px);
+        }
+
+        .clock-time {
+            font-family: var(--f-display);
+            font-size: 25px;
+            font-weight: 600;
+            line-height: 1;
+            letter-spacing: .01em;
+        }
+
+        .clock-ampm {
+            font-size: 12px;
+            opacity: .72;
+            margin-left: 5px;
+            font-family: var(--f-ui);
+        }
+
+        .clock-date {
+            margin-top: 3px;
+            font-size: 11px;
+            opacity: .72;
+            text-transform: capitalize;
+            letter-spacing: .01em;
+        }
+
+        /* Bloque central: el titular */
+        .headline {
+            max-width: none;
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 12.5px;
+            font-weight: 600;
+            letter-spacing: .02em;
+            color: var(--cobre-soft);
+            margin-bottom: 20px;
+        }
+
+            .eyebrow::before {
+                content: "";
+                width: 26px;
+                height: 2px;
+                background: var(--cobre);
+                border-radius: 2px;
+            }
+
+        .title {
+            margin: 0;
+            font-family: var(--f-display);
+            font-weight: 900;
+            font-size: clamp(3rem, 6.4vw, 6rem);
+            line-height: .88;
+            letter-spacing: -.025em;
+            color: #fff;
+        }
+
+            .title span {
+                display: block;
+                white-space: nowrap;
+            }
+
+            .title .sigo {
+                background: linear-gradient(100deg, var(--cobre-soft) 0%, var(--cobre) 48%, #b9793f 100%);
+                -webkit-background-clip: text;
+                background-clip: text;
+                -webkit-text-fill-color: transparent;
+            }
+
+        .lede {
+            margin: 26px 0 0;
+            max-width: 34ch;
+            font-size: 15px;
+            line-height: 1.65;
+            color: rgba(255,255,255,.78);
+        }
+
+        /* Flujo de la operación: las etapas se iluminan una tras otra */
+        .flow {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            margin-top: 26px;
+            max-width: 520px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: rgba(255,255,255,.55);
+        }
+
+        .flow-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            flex: none;
+        }
+
+            .flow-step i {
+                width: 34px;
+                height: 34px;
+                border-radius: 10px;
+                display: grid;
+                place-items: center;
+                font-size: 15px;
+                color: rgba(255,255,255,.75);
+                background: rgba(255,255,255,.05);
+                border: 1px solid rgba(255,255,255,.12);
+                animation: stepOn 7.5s ease-in-out infinite;
+                animation-delay: calc(var(--i) * 1.25s);
+            }
+
+        .flow-line {
+            flex: 1 1 auto;
+            height: 1px;
+            min-width: 14px;
+            margin: 0 6px 18px;
+            background: linear-gradient(90deg, rgba(255,255,255,.08), rgba(232,184,120,.55), rgba(255,255,255,.08));
+            background-size: 200% 100%;
+            animation: flowLine 2.6s linear infinite;
+        }
+
+        @@keyframes stepOn {
+            0%, 18%, 100% {
+                color: rgba(255,255,255,.75);
+                border-color: rgba(255,255,255,.12);
+                background: rgba(255,255,255,.05);
+                box-shadow: none;
+            }
+
+            6%, 12% {
+                color: #2a0f13;
+                border-color: var(--cobre-soft);
+                background: var(--cobre-soft);
+                box-shadow: 0 0 0 5px rgba(232,184,120,.14);
+            }
+        }
+
+        @@keyframes flowLine {
+            to {
+                background-position: -200% 0;
+            }
+        }
+
+        /* Sellos de confianza, al pie de la escena */
+        .seals {
+            display: flex;
+            gap: 10px;
+            margin-top: 26px;
+            flex-wrap: wrap;
+        }
+
+        .seal {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            padding: 9px 14px 9px 11px;
+            border-radius: 11px;
+            background: rgba(255,255,255,.05);
+            border: 1px solid rgba(255,255,255,.1);
+            backdrop-filter: blur(4px);
+        }
+
+            .seal i {
+                color: var(--cobre-soft);
+                font-size: 16px;
+            }
+
+            .seal b {
+                font-size: 12.5px;
+                font-weight: 600;
+                display: block;
+                line-height: 1.1;
+            }
+
+            .seal span {
+                font-size: 11px;
+                opacity: .66;
+            }
+
+        .stage-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+            font-size: 12px;
+            color: rgba(255,255,255,.6);
+            border-top: 1px solid rgba(255,255,255,.1);
+            padding-top: 18px;
+            margin-top: 4px;
+        }
+
+        .foot-geo {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+            .foot-geo i {
+                color: var(--cobre-soft);
+            }
+
+        .link-ghost {
+            color: #fff;
+            font: 600 12.5px var(--f-ui);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 15px;
+            border-radius: 999px;
+            border: 1px solid rgba(255,255,255,.26);
+            background: transparent;
+            transition: background .15s, border-color .15s;
+        }
+
+            .link-ghost:hover {
+                background: rgba(255,255,255,.1);
+                border-color: rgba(255,255,255,.45);
+            }
+
+        /* ---------- Panel de acceso ---------- */
+        .access {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: clamp(26px, 4vw, 52px);
+            background: var(--bg);
+            position: relative;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 416px;
+            padding: clamp(26px, 3vw, 40px);
+            border-radius: 20px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 24px 60px -20px rgba(42,15,19,.28);
+        }
+
+        .card-brand {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            margin-bottom: 26px;
+        }
+
+            .card-brand .dot {
+                width: 42px;
+                height: 42px;
+                border-radius: 12px;
+                flex: none;
+                display: grid;
+                place-items: center;
+                color: #fff;
+                font-size: 20px;
+                background: linear-gradient(145deg, var(--tinto-bright), var(--tinto));
+                box-shadow: 0 6px 16px -4px rgba(122,45,54,.5);
+            }
+
+            .card-brand .meta b {
+                font-family: var(--f-display);
+                font-size: 17px;
+                font-weight: 600;
+                letter-spacing: -.01em;
+                display: block;
+                line-height: 1;
+            }
+
+            .card-brand .meta span {
+                font-size: 11.5px;
+                color: var(--muted);
+            }
+
+        .card h1 {
+            margin: 0;
+            font-family: var(--f-display);
+            font-weight: 600;
+            font-size: 29px;
+            letter-spacing: -.015em;
+            line-height: 1.05;
+            color: var(--ink);
+        }
+
+        .card .sub {
+            margin: 7px 0 24px;
+            font-size: 13.5px;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        .field {
+            margin-bottom: 15px;
+        }
+
+            .field label {
+                display: block;
+                margin-bottom: 7px;
+                font-size: 12.5px;
+                font-weight: 600;
+                color: var(--ink);
+            }
+
+        .wrap {
+            position: relative;
+        }
+
+            .wrap > i.lead {
+                position: absolute;
+                left: 14px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: var(--muted);
+                font-size: 15px;
+                pointer-events: none;
+            }
+
+        .inp {
+            width: 100%;
+            height: 50px;
+            padding: 0 46px 0 42px;
+            border: 1px solid var(--line-strong);
+            border-radius: 12px;
+            background: var(--field);
+            color: var(--ink);
+            font: 500 14.5px/1 var(--f-ui);
+            transition: border-color .14s, box-shadow .14s;
+        }
+
+            .inp::placeholder {
+                color: var(--muted);
+                opacity: .75;
+            }
+
+            .inp:focus {
+                outline: none;
+                border-color: var(--tinto);
+                box-shadow: 0 0 0 4px rgba(122,45,54,.14);
+            }
+
+        [data-theme="dark"] .inp {
+            color-scheme: dark;
+        }
+
+        .eye {
+            position: absolute;
+            right: 7px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 36px;
+            height: 36px;
+            border: 0;
+            border-radius: 9px;  
+            background: transparent;
+            color: var(--muted);
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            transition: background .14s, color .14s;
+        }
+
+            .eye:hover {
+                background: var(--line);
+                color: var(--ink);
+            }
+
+        .caps {
+            display: none;
+            margin-top: 7px;
+            font-size: 12px;
+            color: var(--warn);
+            align-items: center;
+            gap: 6px;
+        }
+
+            .caps.show {
+                display: flex;
+            }
+
+        .alert {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            padding: 11px 13px;
+            margin: 2px 0 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+            .alert i {
+                margin-top: 1px;
+            }
+
+        .alert-warn {
+            background: var(--warn-bg);
+            color: var(--warn);
+        }
+
+        .alert-bad {
+            background: var(--bad-bg);
+            color: var(--bad);
+        }
+
+        .alert.d-none {
+            display: none !important;
+        }
+
+        #offlineAccessBox .offline-title {
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+
+        #btnEntrarOfflineBascula {
+            margin-top: 11px;
+            width: 100%;
+            height: 42px;
+            border-radius: 10px;
+            border: 1px solid var(--warn);
+            background: transparent;
+            color: var(--warn);
+            font: 600 13px var(--f-ui);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: background .14s, color .14s;
+        }
+
+            #btnEntrarOfflineBascula:hover {
+                background: var(--warn);
+                color: #fff;
+            }
+
+        .btn-go {
+            width: 100%;
+            height: 52px;
+            margin-top: 8px;
+            border: 0;
+            border-radius: 13px;
+            color: #fff;
+            font: 600 15px/1 var(--f-ui);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            background: linear-gradient(135deg, var(--tinto-bright) 0%, var(--tinto) 100%);
+            box-shadow: 0 12px 26px -8px rgba(122,45,54,.5);
+            transition: transform .12s, box-shadow .2s, filter .14s;
+        }
+
+            .btn-go::after {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: -140%;
+                width: 70%;
+                height: 100%;
+                background: linear-gradient(100deg, transparent, rgba(255,255,255,.28), transparent);
+                transform: skewX(-18deg);
+            }
+
+            .btn-go:hover {
+                filter: brightness(1.05);
+                box-shadow: 0 16px 32px -8px rgba(122,45,54,.6);
+            }
+
+                .btn-go:hover::after {
+                    animation: sheen .7s ease;
+                }
+
+            .btn-go:active {
+                transform: translateY(1px);
+            }
+
+            .btn-go:disabled {
+                opacity: .72;
+                cursor: progress;
+            }
+
+        @@keyframes sheen {
+            to {
+                left: 150%;
+            }
+        }
+
+        .spin {
+            width: 17px;
+            height: 17px;
+            border: 2px solid rgba(255,255,255,.4);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: rot .8s linear infinite;
+        }
+
+        @@keyframes rot {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .card-foot {
+            margin-top: 20px;
+            padding-top: 17px;
+            border-top: 1px solid var(--line);
+            text-align: center;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+            .card-foot a {
+                font-weight: 600;
+                text-decoration: none;
+                color: var(--tinto);
+            }
+
+                .card-foot a:hover {
+                    text-decoration: underline;
+                }
+
+        .social {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 22px;
+        }
+
+            .social a {
+                width: 38px;
+                height: 38px;
+                border-radius: 50%;
+                display: grid;
+                place-items: center;
+                color: var(--muted);
+                background: var(--surface);
+                border: 1px solid var(--line);
+                text-decoration: none;
+                transition: color .14s, border-color .14s, transform .14s;
+            }
+
+                .social a:hover {
+                    color: var(--tinto);
+                    border-color: var(--line-strong);
+                    transform: translateY(-2px);
+                }
+
+        .copy-foot {
+            margin-top: 15px;
+            font-size: 11.5px;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        /* ---------- Secuencia de entrada (una sola, orquestada) ---------- */
+        @@media (prefers-reduced-motion: no-preference) {
+            .anim {
+                opacity: 0;
+                transform: translateY(14px);
+                animation: rise .7s cubic-bezier(.22,.61,.36,1) forwards;
+            }
+
+            .d1 {
+                animation-delay: .05s;
+            }
+
+            .d2 {
+                animation-delay: .15s;
+            }
+
+            .d3 {
+                animation-delay: .25s;
+            }
+
+            .d4 {
+                animation-delay: .35s;
+            }
+
+            .d5 {
+                animation-delay: .45s;
+            }
+
+            .d6 {
+                animation-delay: .55s;
+            }
+
+            .card {
+                animation: cardIn .8s cubic-bezier(.22,.61,.36,1) both;
+            }
+        }
+
+        @@keyframes rise {
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        @@keyframes cardIn {
+            from {
+                opacity: 0;
+                transform: translateY(22px) scale(.985);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
 
         /* =============================== NOSOTROS =============================== */
-        #view-about { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); background: var(--es-paper); }
-        .cg-about-visual { position: relative; display: flex; align-items: center; justify-content: center; padding: 40px; background: linear-gradient(160deg, #5c2229 0%, #2c1013 100%); }
-        .cg-about-visual .carousel { width: 100%; max-width: 520px; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
-        .cg-about-visual .carousel-item img { width: 100%; height: clamp(260px, 52vh, 520px); object-fit: cover; background: #fff; }
-        .cg-about-back { position: absolute; top: 20px; left: 20px; z-index: 5; }
-        .cg-about-content { display: flex; flex-direction: column; justify-content: center; padding: clamp(28px, 5vw, 72px); }
-        .cg-kicker-red { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--es-tinto); }
-        .cg-title-about { margin: 6px 0 16px; font-size: clamp(2rem, 3.6vw, 3.2rem); font-weight: 800; letter-spacing: -.02em; }
-        .cg-desc-about { margin: 0 0 26px; max-width: 64ch; font-size: 14.5px; line-height: 1.7; color: var(--es-muted); }
-        .cards-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-        .mini-card { padding: 16px; border-radius: 12px; background: var(--es-surface); border: 1px solid var(--es-line); }
-        .mini-card-icon { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--es-tinto-soft); color: var(--es-tinto); font-size: 18px; margin-bottom: 10px; }
-        .mini-card h4 { margin: 0 0 4px; font-size: 14.5px; font-weight: 700; }
-        .mini-card p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--es-muted); }
-        .cg-about-cta { margin-top: 24px; }
-        .cg-about-cta .cg-login-btn { width: auto; padding: 0 22px; }
+        #view-about {
+            grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+            background: var(--bg);
+        }
+
+        .about-visual {
+            position: relative;
+            overflow: hidden;
+            isolation: isolate;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            background: radial-gradient(90% 70% at 50% 40%, rgba(217,154,91,.14) 0%, transparent 60%), linear-gradient(158deg, var(--night-2), var(--night-3));
+        }
+
+            .about-visual::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                z-index: -1;
+                pointer-events: none;
+                background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+                background-size: 48px 48px;
+                -webkit-mask-image: radial-gradient(70% 60% at 50% 45%, #000, transparent 75%);
+                mask-image: radial-gradient(70% 60% at 50% 45%, #000, transparent 75%);
+            }
+
+        .about-back {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 5;
+        }
+
+        /* ---------- Carrusel corporativo ---------- */
+        .showcase {
+            width: 100%;
+            max-width: 560px;
+            border-radius: 20px;
+            overflow: hidden;
+            background: var(--night-3);
+            border: 1px solid rgba(255,255,255,.1);
+            box-shadow: 0 30px 70px -20px rgba(0,0,0,.6), 0 0 0 1px rgba(232,184,120,.08);
+        }
+
+            .showcase .carousel-item {
+                position: relative;
+                height: clamp(340px, 64vh, 580px);
+                overflow: hidden;
+            }
+
+                .showcase .carousel-item > img.kb {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                    background: #fff;
+                    transform-origin: 60% 40%;
+                }
+
+                .showcase .carousel-item.active > img.kb {
+                    animation: kenburns 9s ease-out both;
+                }
+
+        @@keyframes kenburns {
+            from {
+                transform: scale(1.12) translate(1.5%, 1%);
+            }
+
+            to {
+                transform: scale(1) translate(0, 0);
+            }
+        }
+
+        /* Pie de cada diapositiva */
+        .slide-cap {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 2;
+            padding: 70px 26px 62px;
+            color: #fff;
+            background: linear-gradient(180deg, transparent 0%, rgba(24,6,8,.55) 40%, rgba(24,6,8,.92) 100%);
+        }
+
+            .slide-cap .k {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                margin-bottom: 6px;
+                font-size: 11.5px;
+                font-weight: 600;
+                letter-spacing: .06em;
+                text-transform: uppercase;
+                color: var(--cobre-soft);
+            }
+
+                .slide-cap .k::before {
+                    content: "";
+                    width: 18px;
+                    height: 2px;
+                    background: var(--cobre);
+                    border-radius: 2px;
+                }
+
+            .slide-cap h3 {
+                margin: 0;
+                font-family: var(--f-display);
+                font-size: clamp(22px, 2.4vw, 30px);
+                font-weight: 600;
+                letter-spacing: -.01em;
+                line-height: 1.1;
+            }
+
+            .slide-cap p {
+                margin: 6px 0 0;
+                max-width: 42ch;
+                font-size: 13px;
+                line-height: 1.5;
+                color: rgba(255,255,255,.75);
+            }
+
+        .carousel-item.active .slide-cap > * {
+            animation: capIn .7s cubic-bezier(.22,.61,.36,1) both;
+        }
+
+        .carousel-item.active .slide-cap > :nth-child(2) {
+            animation-delay: .1s;
+        }
+
+        .carousel-item.active .slide-cap > :nth-child(3) {
+            animation-delay: .2s;
+        }
+
+        @@keyframes capIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        /* Diapositiva 1: emblema de SIGO */
+        .slide-emblem {
+            background: radial-gradient(60% 50% at 50% 42%, rgba(217,154,91,.2) 0%, transparent 70%), linear-gradient(160deg, var(--night-2), var(--night-3)) !important;
+        }
+
+            .slide-emblem::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                pointer-events: none;
+                background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+                background-size: 32px 32px;
+                -webkit-mask-image: radial-gradient(55% 50% at 50% 42%, #000, transparent 80%);
+                mask-image: radial-gradient(55% 50% at 50% 42%, #000, transparent 80%);
+            }
+
+        .emblem {
+            --size: clamp(220px, 36vh, 320px);
+            --r: calc(var(--size) / 2 - 4px);
+            position: absolute;
+            left: 50%;
+            top: 42%;
+            width: var(--size);
+            height: var(--size);
+            transform: translate(-50%, -50%);
+        }
+
+        .em-ring {
+            position: absolute;
+            border-radius: 50%;
+        }
+        /* Anillo con destello de cobre que recorre el contorno */
+        .em-ring--glow {
+            inset: 0;
+            background: conic-gradient(from 0deg, transparent 0deg, rgba(232,184,120,.0) 40deg, var(--cobre-soft) 110deg, transparent 160deg, transparent 360deg);
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+            animation: spin 6s linear infinite;
+        }
+
+        .em-ring--base {
+            inset: 0;
+            border: 1px solid rgba(255,255,255,.1);
+        }
+        /* Escala de marcas, como un instrumento de medición */
+        .em-ring--ticks {
+            inset: 12%;
+            background: repeating-conic-gradient(rgba(255,255,255,.32) 0deg 1deg, transparent 1deg 7.5deg);
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+            animation: spin 60s linear infinite reverse;
+        }
+
+        .em-ring--inner {
+            inset: 24%;
+            border: 1px dashed rgba(232,184,120,.3);
+            animation: spin 28s linear infinite;
+        }
+
+        /* Etapas de la operación orbitando el logo */
+        .em-orbit {
+            position: absolute;
+            inset: 0;
+            animation: spin 40s linear infinite;
+        }
+
+        .em-node {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 38px;
+            height: 38px;
+            margin: -19px 0 0 -19px;
+            transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a)));
+        }
+
+            .em-node span {
+                width: 100%;
+                height: 100%;
+                border-radius: 11px;
+                display: grid;
+                place-items: center;
+                font-size: 16px;
+                color: var(--cobre-soft);
+                background: rgba(24,6,8,.85);
+                border: 1px solid rgba(232,184,120,.45);
+                box-shadow: 0 6px 16px rgba(0,0,0,.4);
+                animation: spin 40s linear infinite reverse; /* contrarresta el giro: el ícono queda derecho */
+            }
+
+        /* Núcleo con el logo de SIGO */
+        .em-core {
+            position: absolute;
+            inset: 31%;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            perspective: 700px;
+            background: radial-gradient(circle at 35% 30%, #5a1f27 0%, #2a0f13 70%);
+            border: 2px solid rgba(232,184,120,.55);
+            box-shadow: 0 0 0 6px rgba(232,184,120,.08), 0 18px 40px rgba(0,0,0,.55), inset 0 2px 10px rgba(255,255,255,.08);
+            animation: corePulse 4s ease-in-out infinite;
+        }
+
+            .em-core img {
+                width: 74%;
+                height: auto;
+                max-height: 60%;
+                object-fit: contain;
+                filter: drop-shadow(0 4px 10px rgba(0,0,0,.45));
+                transform-style: preserve-3d;
+                animation: coinFlip 6s ease-in-out infinite;
+            }
+
+        @@keyframes corePulse {
+            0%, 100% {
+                box-shadow: 0 0 0 6px rgba(232,184,120,.08), 0 18px 40px rgba(0,0,0,.55), inset 0 2px 10px rgba(255,255,255,.08);
+            }
+
+            50% {
+                box-shadow: 0 0 0 14px rgba(232,184,120,.05), 0 18px 46px rgba(0,0,0,.6), inset 0 2px 10px rgba(255,255,255,.08);
+            }
+        }
+
+        /* Indicadores con barra de avance + flechas */
+        .showcase .carousel-indicators {
+            position: absolute;
+            left: 26px;
+            right: 110px;
+            bottom: 22px;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            gap: 8px;
+            justify-content: flex-start;
+            z-index: 4;
+        }
+
+            .showcase .carousel-indicators [data-bs-target] {
+                position: relative;
+                flex: 1 1 0;
+                max-width: 90px;
+                height: 3px;
+                margin: 0;
+                padding: 0;
+                border: 0;
+                border-radius: 999px;
+                opacity: 1;
+                text-indent: 0;
+                background: rgba(255,255,255,.22);
+                overflow: hidden;
+            }
+
+                .showcase .carousel-indicators [data-bs-target]::after {
+                    content: "";
+                    position: absolute;
+                    inset: 0;
+                    width: 0;
+                    background: var(--cobre-soft);
+                    border-radius: inherit;
+                }
+
+            .showcase .carousel-indicators .active::after {
+                animation: fill 5.5s linear forwards;
+            }
+
+        .showcase:hover .carousel-indicators .active::after {
+            animation-play-state: paused;
+        }
+
+        @@keyframes fill {
+            to {
+                width: 100%;
+            }
+        }
+
+        .showcase .sc-arrows {
+            position: absolute;
+            right: 22px;
+            bottom: 12px;
+            z-index: 4;
+            display: flex;
+            gap: 6px;
+        }
+
+            .showcase .sc-arrows button {
+                width: 34px;
+                height: 34px;
+                border-radius: 50%;
+                display: grid;
+                place-items: center;
+                color: #fff;
+                background: rgba(255,255,255,.08);
+                border: 1px solid rgba(255,255,255,.2);
+                cursor: pointer;
+                transition: background .14s, border-color .14s;
+            }
+
+                .showcase .sc-arrows button:hover {
+                    background: rgba(255,255,255,.18);
+                    border-color: rgba(255,255,255,.4);
+                }
+
+        .about-content {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: clamp(28px, 5vw, 72px);
+        }
+
+        .kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--tinto);
+            margin-bottom: 8px;
+        }
+
+            .kicker::before {
+                content: "";
+                width: 22px;
+                height: 2px;
+                background: var(--cobre);
+                border-radius: 2px;
+            }
+
+        .title-about {
+            margin: 0 0 16px;
+            font-family: var(--f-display);
+            font-size: clamp(2.4rem, 4vw, 3.6rem);
+            font-weight: 900;
+            letter-spacing: -.02em;
+            color: var(--ink);
+        }
+
+        .desc-about {
+            margin: 0 0 26px;
+            max-width: 62ch;
+            font-size: 14.5px;
+            line-height: 1.72;
+            color: var(--muted);
+        }
+
+        .cards-row {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .mini {
+            padding: 17px;
+            border-radius: 14px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            transition: transform .16s, box-shadow .16s, border-color .16s;
+        }
+
+            .mini:hover {
+                transform: translateY(-3px);
+                border-color: var(--line-strong);
+                box-shadow: 0 14px 30px -18px rgba(42,15,19,.45);
+            }
+
+        .mini-ic {
+            width: 40px;
+            height: 40px;
+            border-radius: 11px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(145deg, var(--tinto-bright), var(--tinto));
+            color: #fff;
+            font-size: 18px;
+            margin-bottom: 11px;
+        }
+
+        .mini h4 {
+            margin: 0 0 4px;
+            font-family: var(--f-display);
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--ink);
+        }
+
+        .mini p {
+            margin: 0;
+            font-size: 12.5px;
+            line-height: 1.55;
+            color: var(--muted);
+        }
+
+        .about-cta {
+            margin-top: 26px;
+        }
+
+            .about-cta .btn-go {
+                width: auto;
+                padding: 0 26px;
+                height: 50px;
+            }
+
+        /* ---------- Menos animación si el usuario lo pidió en su sistema ---------- */
+        @@media (prefers-reduced-motion: reduce) {
+            .brand-logo, .brand-coin:hover .brand-logo, .stage::before, .stage::after,
+            .stage-orbit span, .flow-step i, .flow-line,
+            .em-ring--glow, .em-ring--ticks, .em-ring--inner, .em-orbit, .em-node span, .em-core, .em-core img,
+            .showcase .carousel-item.active > img.kb, .carousel-item.active .slide-cap > *,
+            .showcase .carousel-indicators .active::after {
+                animation: none !important;
+            }
+
+            .showcase .carousel-indicators .active::after {
+                width: 100%;
+            }
+        }
 
         /* =============================== RESPONSIVO =============================== */
-        @@media (max-width: 1200px) { .cg-features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @@media (max-width: 900px) {
-            #view-home, #view-about { grid-template-columns: 1fr; }
-            .cg-hero { gap: 18px; padding: 22px 20px 26px; }
-            .cg-hero-desc, .cg-features, .cg-trust-items { display: none; }
-            .cg-divider { margin: 12px 0 0; }
-            .cg-hero-title { font-size: clamp(2rem, 9vw, 2.8rem); }
-            .cg-access { justify-content: flex-start; padding: 22px 16px 32px; }
-            .cg-about-visual { padding: 70px 20px 24px; }
-            .cards-row { grid-template-columns: 1fr; }
+        @@media (max-width: 1000px) {
+            #view-home, #view-about {
+                grid-template-columns: 1fr;
+            }
+
+            .stage {
+                min-height: auto;
+                gap: 20px;
+                padding: 26px 22px 30px;
+            }
+
+            .lede, .seals, .foot-geo, .flow, .stage-orbit {
+                display: none;
+            }
+
+            .title {
+                font-size: clamp(2.8rem, 13vw, 4.4rem);
+            }
+
+            .access {
+                justify-content: flex-start;
+                padding: 26px 18px 36px;
+            }
+
+            .about-visual {
+                padding: 70px 20px 24px;
+            }
+
+            .showcase .carousel-item {
+                height: clamp(320px, 56vh, 460px);
+            }
+
+            .cards-row {
+                grid-template-columns: 1fr;
+            }
         }
-        @@media (max-height: 720px) and (min-width: 901px) {
-            .cg-features { margin-top: 18px; }
-            .cg-divider { margin: 12px 0; }
-            .cg-hero-title { font-size: clamp(2.2rem, 3.6vw, 3.4rem); }
+
+        @@media (max-height: 760px) and (min-width: 1001px) {
+            .lede {
+                margin-top: 18px;
+            }
+
+            .flow {
+                margin-top: 18px;
+            }
+
+            .seals {
+                margin-top: 18px;
+            }
+
+            .title {
+                font-size: clamp(2.8rem, 5.4vw, 5rem);
+            }
+        }
+
+        @@media (max-height: 680px) and (min-width: 1001px) {
+            .flow {
+                display: none;
+            }
         }
     </style>
 </head>
@@ -218,56 +1430,76 @@
 <body>
 
     <!-- ========== INICIO + ACCESO ========== -->
-    <section id="view-home" class="cg-view-section active-view">
+    <section id="view-home" class="view on">
 
-        <div class="cg-hero">
-            <div class="cg-hero-top">
-                <img src="~/images/logoCubo.png" alt="Carnes G" class="cg-hero-logo" />
-                <div class="cg-clock-card" aria-hidden="true">
-                    <div>
-                        <div><span class="cg-clock-time" id="clockTime">00:00</span><span class="cg-clock-ampm" id="clockAmpm">a. m.</span></div>
-                        <div class="cg-clock-date"><i class="bi bi-calendar3"></i><span id="clockDate">—</span></div>
-                    </div>
+        <!-- Escena de marca -->
+        <div class="stage">
+            <div class="stage-grid" aria-hidden="true"></div>
+            <div class="stage-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+
+            <div class="stage-top anim d1">
+                <div class="brand-coin">
+                    <img src="~/images/logoCubo.png" alt="Carnes G" class="brand-logo" />
+                </div>
+                <div class="clock" aria-hidden="true">
+                    <div><span class="clock-time" id="clockTime">00:00</span><span class="clock-ampm" id="clockAmpm">a. m.</span></div>
+                    <div class="clock-date" id="clockDate">—</div>
                 </div>
             </div>
 
-            <div class="cg-copy">
-                <div class="cg-tagline-sub">Bienvenido a</div>
-                <h2 class="cg-hero-title">Plataforma <span>SIGO</span></h2>
-                <div class="cg-divider"></div>
-                <p class="cg-hero-desc">
-                    Sistema integral para la gestión y control de la cadena productiva:
-                    sacrificio, deshuese, empaque, inventarios, ventas y trazabilidad.
+            <div class="headline">
+                <div class="eyebrow anim d2">Plataforma de operación · Carnes G</div>
+                <h2 class="title">
+                    <span class="anim d3">Del corte</span>
+                    <span class="sigo anim d4">a tu control</span>
+                </h2>
+                <p class="lede anim d5">
+                    SIGO conecta sacrificio, deshuese, empaque, inventario y entrega
+                    en un solo flujo. Cada kilo, trazable de la planta a la mesa.
                 </p>
-                <div class="cg-features">
-                    <div class="cg-feature"><span class="cg-feature-icon"><i class="bi bi-shield-check"></i></span><span><span class="cg-feature-label">Inocuidad</span><span class="cg-feature-sub">Garantizada</span></span></div>
-                    <div class="cg-feature"><span class="cg-feature-icon"><i class="bi bi-award"></i></span><span><span class="cg-feature-label">Calidad</span><span class="cg-feature-sub">Premium</span></span></div>
-                    <div class="cg-feature"><span class="cg-feature-icon"><i class="bi bi-truck"></i></span><span><span class="cg-feature-label">Trazabilidad</span><span class="cg-feature-sub">Completa</span></span></div>
-                    <div class="cg-feature"><span class="cg-feature-icon"><i class="bi bi-graph-up-arrow"></i></span><span><span class="cg-feature-label">Control</span><span class="cg-feature-sub">Total</span></span></div>
+
+                <!-- Flujo de la operación (las etapas se iluminan en secuencia) -->
+                <div class="flow anim d5" aria-label="Flujo de la operación: sacrificio, deshuese, empaque, inventario y entrega">
+                    <div class="flow-step" style="--i:0"><i class="bi bi-clipboard2-pulse" aria-hidden="true"></i><span>Sacrificio</span></div>
+                    <div class="flow-line" aria-hidden="true"></div>
+                    <div class="flow-step" style="--i:1"><i class="bi bi-scissors" aria-hidden="true"></i><span>Deshuese</span></div>
+                    <div class="flow-line" aria-hidden="true"></div>
+                    <div class="flow-step" style="--i:2"><i class="bi bi-box-seam" aria-hidden="true"></i><span>Empaque</span></div>
+                    <div class="flow-line" aria-hidden="true"></div>
+                    <div class="flow-step" style="--i:3"><i class="bi bi-upc-scan" aria-hidden="true"></i><span>Inventario</span></div>
+                    <div class="flow-line" aria-hidden="true"></div>
+                    <div class="flow-step" style="--i:4"><i class="bi bi-truck" aria-hidden="true"></i><span>Entrega</span></div>
+                </div>
+
+                <div class="seals anim d6">
+                    <div class="seal"><i class="bi bi-shield-check"></i><div><b>Inocuidad</b><span>Certificada</span></div></div>
+                    <div class="seal"><i class="bi bi-diagram-3"></i><div><b>Trazabilidad</b><span>De punta a punta</span></div></div>
+                    <div class="seal"><i class="bi bi-truck"></i><div><b>Entrega</b><span>Cobertura nacional</span></div></div>
                 </div>
             </div>
 
-            <div class="cg-hero-bottom">
-                <div class="cg-trust-items">
-                    <span class="cg-trust-item"><i class="bi bi-shield-check"></i> Inocuidad certificada</span>
-                    <span class="cg-trust-item"><i class="bi bi-geo-alt"></i> San Juan de los Lagos, Jal.</span>
-                    <span class="cg-trust-item"><i class="bi bi-box-seam"></i> Embalaje controlado</span>
-                </div>
-                <button type="button" class="cg-link-light" onclick="switchView('about');">
+            <div class="stage-foot anim d6">
+                <span class="foot-geo"><i class="bi bi-geo-alt-fill"></i> San Juan de los Lagos, Jalisco</span>
+                <button type="button" class="link-ghost" onclick="switchView('about');">
                     <i class="bi bi-info-circle"></i> Conoce Carnes G
                 </button>
             </div>
         </div>
 
-        <div class="cg-access">
-            <div class="cg-card" id="loginCard">
-                <div class="cg-card-icon"><i class="bi bi-person-lock"></i></div>
-                <h1 id="loginModalLabel">Acceso al sistema</h1>
-                <p class="cg-sub">Ingresa con tu usuario de SIGO para continuar.</p>
+        <!-- Acceso -->
+        <div class="access">
+            <div class="card" id="loginCard">
+                <div class="card-brand">
+                    <div class="dot"><i class="bi bi-hexagon-fill"></i></div>
+                    <div class="meta"><b>SIGO</b><span>Sistema Integral de Gestión Operativa</span></div>
+                </div>
+
+                <h1 id="loginModalLabel">Inicia tu turno</h1>
+                <p class="sub">Entra con tu usuario de SIGO para continuar donde lo dejaste.</p>
 
                 @if (sesionExpirada)
                 {
-                    <div class="cg-alert cg-alert-warn" role="alert">
+                    <div class="alert alert-warn" role="alert">
                         <i class="bi bi-clock-history"></i>
                         <span>Tu sesión expiró por inactividad. Inicia sesión de nuevo para continuar donde te quedaste.</span>
                     </div>
@@ -276,77 +1508,130 @@
                 <form id="loginForm" novalidate>
                     <input type="hidden" name="ReturnUrl" value="@(ViewBag.ReturnUrl ?? "")" />
 
-                    <div class="cg-field">
+                    <div class="field">
                         <label for="Usuario">Usuario o correo</label>
-                        <div class="cg-input-wrap">
-                            <i class="bi bi-person"></i>
-                            <input type="text" id="Usuario" name="Usuario" class="cg-input" placeholder="tu.usuario"
+                        <div class="wrap">
+                            <i class="bi bi-person lead"></i>
+                            <input type="text" id="Usuario" name="Usuario" class="inp" placeholder="tu.usuario"
                                    autocomplete="username" autocapitalize="none" spellcheck="false" required />
                         </div>
                     </div>
 
-                    <div class="cg-field">
+                    <div class="field">
                         <label for="Password">Contraseña</label>
-                        <div class="cg-input-wrap">
-                            <i class="bi bi-lock"></i>
-                            <input type="password" id="Password" name="Password" class="cg-input" placeholder="••••••••"
+                        <div class="wrap">
+                            <i class="bi bi-lock lead"></i>
+                            <input type="password" id="Password" name="Password" class="inp" placeholder="••••••••"
                                    autocomplete="current-password" required />
-                            <button type="button" class="cg-eye" id="btnVerPassword" aria-label="Mostrar contraseña" aria-pressed="false">
+                            <button type="button" class="eye" id="btnVerPassword" aria-label="Mostrar contraseña" aria-pressed="false">
                                 <i class="bi bi-eye"></i>
                             </button>
                         </div>
-                        <div class="cg-caps" id="capsAviso" role="status"><i class="bi bi-capslock-fill"></i> Bloq Mayús está activado</div>
+                        <div class="caps" id="capsAviso" role="status"><i class="bi bi-capslock-fill"></i> Bloq Mayús está activado</div>
                     </div>
 
-                    <div id="loginError" class="cg-alert cg-alert-bad d-none" role="alert"></div>
+                    <div id="loginError" class="alert alert-bad d-none" role="alert"></div>
 
-                    <div id="offlineAccessBox" class="cg-alert cg-alert-warn d-none" role="status">
+                    <div id="offlineAccessBox" class="alert alert-warn d-none" role="status">
                         <i class="bi bi-wifi-off"></i>
                         <div style="flex:1">
-                            <div class="cg-offline-title">Modo sin conexión disponible</div>
+                            <div class="offline-title">Modo sin conexión disponible</div>
                             <div>No hay comunicación con el servidor, pero esta terminal tiene autorización local vigente.</div>
                             <button type="button" id="btnEntrarOfflineBascula"><i class="bi bi-display"></i> Entrar en modo sin conexión</button>
                         </div>
                     </div>
 
-                    <button type="submit" class="cg-login-btn" id="btnLogin">
+                    <button type="submit" class="btn-go" id="btnLogin">
                         <i class="bi bi-box-arrow-in-right"></i> <span>Iniciar sesión</span>
                     </button>
                 </form>
 
-                <div class="cg-card-foot">
+                <div class="card-foot">
                     ¿No tienes cuenta? <a href="@Url.Action("Registrar", "Acceso")">Regístrate aquí</a>
                 </div>
             </div>
 
-            <div class="cg-social" aria-label="Redes sociales de Carnes G">
+            <div class="social" aria-label="Redes sociales de Carnes G">
                 <a href="https://www.youtube.com/watch?v=VTn435mJVw8" target="_blank" rel="noopener" aria-label="YouTube"><i class="bi bi-youtube"></i></a>
                 <a href="https://www.instagram.com/carnesg.mx/" target="_blank" rel="noopener" aria-label="Instagram"><i class="bi bi-instagram"></i></a>
                 <a href="https://www.facebook.com/Carnesg.mx" target="_blank" rel="noopener" aria-label="Facebook"><i class="bi bi-facebook"></i></a>
             </div>
-            <div class="cg-copy-foot">© @DateTime.Now.Year Carnes G. Todos los derechos reservados.</div>
+            <div class="copy-foot">© @DateTime.Now.Year Carnes G. Todos los derechos reservados.</div>
         </div>
     </section>
 
     <!-- ========== NOSOTROS ========== -->
-    <section id="view-about" class="cg-view-section">
-        <div class="cg-about-visual">
-            <button class="cg-link-light cg-about-back" type="button" onclick="switchView('home');">
+    <section id="view-about" class="view">
+        <div class="about-visual">
+            <button class="link-ghost about-back" type="button" onclick="switchView('home');">
                 <i class="bi bi-arrow-left"></i> Volver
             </button>
-            <div id="heroCarousel" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="3500">
+
+            <div id="heroCarousel" class="carousel slide carousel-fade showcase" data-bs-ride="carousel" data-bs-interval="5500" data-bs-pause="hover" aria-label="Carnes G y SIGO">
                 <div class="carousel-inner">
-                    <div class="carousel-item active"><img src="~/images/logoCubo.png" alt="Carnes G"></div>
-                    <div class="carousel-item"><img src="~/images/proceso2.png" alt="Proceso de producción"></div>
-                    <div class="carousel-item"><img src="~/images/Muu.jpeg" alt="Producto cárnico"></div>
+                    <!-- 1 · Emblema de SIGO con las etapas de la operación en órbita -->
+                    <div class="carousel-item active slide-emblem">
+                        <div class="emblem" aria-hidden="true">
+                            <div class="em-ring em-ring--base"></div>
+                            <div class="em-ring em-ring--glow"></div>
+                            <div class="em-ring em-ring--ticks"></div>
+                            <div class="em-ring em-ring--inner"></div>
+                            <div class="em-orbit">
+                                <div class="em-node" style="--a:-90deg" title="Sacrificio"><span><i class="bi bi-clipboard2-pulse"></i></span></div>
+                                <div class="em-node" style="--a:-18deg" title="Deshuese"><span><i class="bi bi-scissors"></i></span></div>
+                                <div class="em-node" style="--a:54deg" title="Empaque"><span><i class="bi bi-box-seam"></i></span></div>
+                                <div class="em-node" style="--a:126deg" title="Inventario"><span><i class="bi bi-upc-scan"></i></span></div>
+                                <div class="em-node" style="--a:198deg" title="Entrega"><span><i class="bi bi-truck"></i></span></div>
+                            </div>
+                            <div class="em-core">
+                                <img src="~/images/logSIGO.png" alt="" onerror="this.onerror=null;this.src='@Url.Content("~/images/logoCubo.png")';" />
+                            </div>
+                        </div>
+                        <div class="slide-cap">
+                            <span class="k">Plataforma SIGO</span>
+                            <h3>Toda la operación, en un solo sistema</h3>
+                            <p>Sacrificio, deshuese, empaque, inventario y entrega conectados y trazables.</p>
+                        </div>
+                    </div>
+
+                    <!-- 2 · Proceso -->
+                    <div class="carousel-item">
+                        <img class="kb" src="~/images/proceso2.png" alt="Proceso de producción en planta">
+                        <div class="slide-cap">
+                            <span class="k">Proceso</span>
+                            <h3>Control en cada etapa</h3>
+                            <p>Estrictos controles de calidad desde la selección de la materia prima.</p>
+                        </div>
+                    </div>
+
+                    <!-- 3 · Producto -->
+                    <div class="carousel-item">
+                        <img class="kb" src="~/images/Muu.jpeg" alt="Producto cárnico Carnes G">
+                        <div class="slide-cap">
+                            <span class="k">Producto</span>
+                            <h3>Frescura, sabor e inocuidad</h3>
+                            <p>Carne de res de la más alta calidad, de la planta a la mesa.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Indicadores con barra de avance -->
+                <div class="carousel-indicators">
+                    <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Plataforma SIGO"></button>
+                    <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="1" aria-label="Proceso"></button>
+                    <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="2" aria-label="Producto"></button>
+                </div>
+                <div class="sc-arrows">
+                    <button type="button" data-bs-target="#heroCarousel" data-bs-slide="prev" aria-label="Anterior"><i class="bi bi-chevron-left"></i></button>
+                    <button type="button" data-bs-target="#heroCarousel" data-bs-slide="next" aria-label="Siguiente"><i class="bi bi-chevron-right"></i></button>
                 </div>
             </div>
         </div>
 
-        <div class="cg-about-content">
-            <span class="cg-kicker-red">NOSOTROS</span>
-            <h2 class="cg-title-about">Carnes G</h2>
-            <p class="cg-desc-about">
+        <div class="about-content">
+            <span class="kicker">Nosotros</span>
+            <h2 class="title-about">Carnes G</h2>
+            <p class="desc-about">
                 Somos una empresa mexicana originaria de San Juan de los Lagos, Jal., dedicada a la producción,
                 procesamiento y comercialización de productos cárnicos, que a lo largo del tiempo ha logrado un
                 crecimiento sólido y sostenido gracias a su firme compromiso con la calidad, la innovación y la
@@ -358,24 +1643,24 @@
                 trabajamos bajo altos estándares que aseguran productos confiables y seguros.
             </p>
             <div class="cards-row">
-                <div class="mini-card">
-                    <div class="mini-card-icon"><i class="bi bi-award"></i></div>
+                <div class="mini">
+                    <div class="mini-ic"><i class="bi bi-award"></i></div>
                     <h4>Misión</h4>
                     <p>Llevar a tu mesa la mejor carne con inocuidad y frescura garantizada.</p>
                 </div>
-                <div class="mini-card">
-                    <div class="mini-card-icon"><i class="bi bi-pc-display"></i></div>
+                <div class="mini">
+                    <div class="mini-ic"><i class="bi bi-pc-display"></i></div>
                     <h4>Plataforma SIGO</h4>
                     <p>Integramos tecnología con nuestra plataforma SIGO para monitorear cada etapa.</p>
                 </div>
-                <div class="mini-card">
-                    <div class="mini-card-icon"><i class="bi bi-truck"></i></div>
+                <div class="mini">
+                    <div class="mini-ic"><i class="bi bi-truck"></i></div>
                     <h4>Cobertura</h4>
                     <p>Red logística eficiente para mantener una cadena de distribución nacional.</p>
                 </div>
             </div>
-            <div class="cg-about-cta">
-                <button type="button" class="cg-login-btn" id="btnOpenLogin"><i class="bi bi-box-arrow-in-right"></i> Ingresar al sistema</button>
+            <div class="about-cta">
+                <button type="button" class="btn-go" id="btnOpenLogin"><i class="bi bi-box-arrow-in-right"></i> Ingresar al sistema</button>
             </div>
         </div>
     </section>
@@ -403,10 +1688,19 @@
         function switchView(viewName) {
             const entering = document.getElementById(viewName === 'about' ? 'view-about' : 'view-home');
             const leaving = document.getElementById(viewName === 'about' ? 'view-home' : 'view-about');
-            if (!entering || !leaving || entering.classList.contains('active-view')) return;
-            leaving.classList.remove('active-view');
-            entering.classList.add('active-view');
+            if (!entering || !leaving || entering.classList.contains('on')) return;
+            leaving.classList.remove('on');
+            entering.classList.add('on');
             window.scrollTo({ top: 0, behavior: 'instant' });
+
+            // Al entrar a Nosotros el carrusel arranca desde el emblema de SIGO; al salir se pausa.
+            const carruselEl = document.getElementById('heroCarousel');
+            const carrusel = carruselEl && window.bootstrap?.Carousel ? bootstrap.Carousel.getOrCreateInstance(carruselEl) : null;
+            if (carrusel) {
+                if (viewName === 'about') { carrusel.to(0); carrusel.cycle(); }
+                else carrusel.pause();
+            }
+
             if (viewName === 'home') setTimeout(() => document.getElementById('Usuario')?.focus(), 50);
         }
 
@@ -464,8 +1758,7 @@
             return await sha256Texto(["SIGO_OFFLINE_LOGIN", terminalId || getTerminalIdOffline(), normalizarUsuario(usuario), String(password || "")].join("|"));
         }
 
-        // CORRECCIÓN DE SEGURIDAD — Versión 2: PBKDF2 con 150 000 iteraciones.
-        // La huella guardada en el navegador ya no se puede probar por fuerza bruta en segundos.
+        // Versión 2: PBKDF2 con 150 000 iteraciones.
         async function crearHashPasswordOfflineV2(usuario, password, terminalId) {
             const enc = new TextEncoder();
             const key = await crypto.subtle.importKey("raw", enc.encode(String(password || "")), "PBKDF2", false, ["deriveBits"]);
@@ -550,13 +1843,13 @@
         function estadoBoton(cargando, texto) {
             btnLogin.disabled = cargando;
             btnLogin.innerHTML = cargando
-                ? `<span class="cg-spin" aria-hidden="true"></span> <span>${texto || "Verificando…"}</span>`
+                ? `<span class="spin" aria-hidden="true"></span> <span>${texto || "Verificando…"}</span>`
                 : `<i class="bi bi-box-arrow-in-right"></i> <span>Iniciar sesión</span>`;
         }
 
         formEl?.addEventListener("submit", async function (e) {
             e.preventDefault();
-            if (enviando) return; // CORRECCIÓN: evita doble envío
+            if (enviando) return; // evita doble envío
             ocultarMensajesLogin();
 
             const data = {
@@ -590,8 +1883,7 @@
                 return;
             }
 
-            // CORRECCIÓN: antes, si el servidor respondía con un error (por ejemplo 500), se trataba
-            // como "sin conexión" y se ofrecía el modo offline. Ahora se informa el error real.
+            // Si el servidor responde con un error (por ejemplo 500) se informa el error real.
             let res = null;
             try { res = await response.json(); } catch { }
             if (!res) {
@@ -618,7 +1910,7 @@
         });
 
         // Foco inicial en el usuario (en celular no, para no abrir el teclado de golpe).
-        if (window.matchMedia('(min-width: 901px)').matches) document.getElementById('Usuario')?.focus();
+        if (window.matchMedia('(min-width: 1001px)').matches) document.getElementById('Usuario')?.focus();
 
         if ("serviceWorker" in navigator) {
             window.addEventListener("load", function () {

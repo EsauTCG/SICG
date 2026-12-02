@@ -447,13 +447,19 @@ namespace Plataforma_CG.Controllers
             return Ok(cantidad);
         }
         [HttpPost]
-        public IActionResult ExportarPlanDiarioExcel([FromBody] PlanDiarioExcelRequest? model)
+        [Microsoft.AspNetCore.Authorization.Authorize]
+        public async Task<IActionResult> ExportarPlanDiarioExcel([FromBody] PlanDiarioExcelRequest? model, CancellationToken ct)
         {
             if (!ModelState.IsValid || model == null)
                 return BadRequest(new { mensaje = "Los datos del plan diario no son válidos. Actualiza el plan y vuelve a exportar." });
             try
             {
-                var contenido = PlanDiarioExcelService.Generar(model);
+                PlanDiarioExcelService.Validar(model);
+                var destinos = await HttpContext.RequestServices.GetRequiredService<PlaneadorPlanDiarioDestinosService>().ListarAsync(ct);
+                var almacenes = destinos.AlmacenesInstalados
+                    ? destinos.Almacenes.ToDictionary(w => w.Id, w => w.Name, StringComparer.OrdinalIgnoreCase)
+                    : null;
+                var contenido = PlanDiarioExcelService.Generar(model, destinos.Registros, almacenes, destinos.Mapa);
                 var fecha = DateTime.ParseExact(model.Fecha, "yyyy-MM-dd", CultureInfo.InvariantCulture);
                 return File(contenido, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     $"PLAN {model.TipoPlan} {fecha:dd-MM-yyyy}.xlsx");
@@ -462,11 +468,15 @@ namespace Plataforma_CG.Controllers
             {
                 return BadRequest(new { mensaje = ex.Message });
             }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                return StatusCode(499);
+            }
             catch (Exception ex)
             {
                 HttpContext.RequestServices.GetRequiredService<ILogger<OperacionesController>>()
                     .LogError(ex, "No se pudo exportar el plan diario a Excel.");
-                return StatusCode(500, new { mensaje = "No se pudo generar el Excel del plan diario. Vuelve a intentarlo." });
+                return StatusCode(503, new { mensaje = "No se pudo generar el Excel con los destinos vigentes. Revisa la conexión SIGO y vuelve a intentarlo." });
             }
         }
         [HttpGet]

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Plataforma_CG.Models;
 using System.DirectoryServices.AccountManagement;
 using System.Security.Claims;
+using Plataforma_CG.Helpers;
 
 namespace Plataforma_CG.Controllers
 {
@@ -91,6 +92,43 @@ namespace Plataforma_CG.Controllers
             {
                 expirada = expirada == 1 ? 1 : 0
             });
+        }
+
+
+        [HttpGet]
+        public IActionResult Registrar() => View();
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Registrar(RegistroUsuarioViewModel model)
+        {
+            if (!ModelState.IsValid)
+                return View(model);
+
+            var usuarioNormalizado = model.Usuario.Trim();
+
+            bool existe = await _db.Usuarios.AnyAsync(u => u.Usuario == usuarioNormalizado);
+            if (existe)
+            {
+                ModelState.AddModelError(nameof(model.Usuario), "Ese nombre de usuario ya está registrado.");
+                return View(model);
+            }
+
+            var nuevo = new UsuarioSQL
+            {
+                Nombre = model.Nombre.Trim(),
+                Usuario = usuarioNormalizado,
+                Password = PasswordHelper.Hash(model.Password),   // hash seguro
+                Activo = false,                                    // pendiente de autorización
+                PerfilId = 0,                                      // sin perfil hasta que un admin lo asigne
+                FechaModificacion = DateTime.Now
+            };
+
+            _db.Usuarios.Add(nuevo);
+            await _db.SaveChangesAsync();
+
+            TempData["RegistroOk"] = "Tu cuenta se creó y quedó pendiente de autorización.";
+            return RedirectToAction("Index", "Home");
         }
 
         [HttpPost]
@@ -199,13 +237,16 @@ namespace Plataforma_CG.Controllers
                     if (user == null)
                         return Json(new { success = false, message = "Usuario no encontrado o inactivo." });
 
-                    using var sha = System.Security.Cryptography.SHA256.Create();
-                    var hash = Convert.ToBase64String(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(model.Password)));
+                if (!PasswordHelper.Verify(model.Password, user.Password, out bool necesitaRehash))
+                    return Json(new { success = false, message = "Contraseña incorrecta." });
 
-                    if (hash != user.Password)
-                        return Json(new { success = false, message = "Contraseña incorrecta." });
+                if (necesitaRehash)
+                {
+                    user.Password = PasswordHelper.Hash(model.Password);
+                    await _db.SaveChangesAsync();
+                }
 
-                    var perfilSQL = user.Perfil?.Nombre ?? "Usuario";
+                var perfilSQL = user.Perfil?.Nombre ?? "Usuario";
                     var perfilIdSQL = user.PerfilId.ToString();
 
                     var claimsSql = new List<Claim>
@@ -248,13 +289,16 @@ namespace Plataforma_CG.Controllers
                     if (user == null)
                         return Json(new { success = false, message = "Usuario no encontrado o inactivo." });
 
-                    using var sha = System.Security.Cryptography.SHA256.Create();
-                    var hash = Convert.ToBase64String(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(model.Password)));
+                if (!PasswordHelper.Verify(model.Password, user.Password, out bool necesitaRehash))
+                    return Json(new { success = false, message = "Contraseña incorrecta." });
 
-                    if (hash != user.Password)
-                        return Json(new { success = false, message = "Contraseña incorrecta." });
+                if (necesitaRehash)
+                {
+                    user.Password = PasswordHelper.Hash(model.Password);
+                    await _db.SaveChangesAsync();
+                }
 
-                    var perfilSQL = user.Perfil?.Nombre ?? "Usuario";
+                var perfilSQL = user.Perfil?.Nombre ?? "Usuario";
                     var perfilIdSQL = user.PerfilId.ToString();
 
                     var claimsSql = new List<Claim>

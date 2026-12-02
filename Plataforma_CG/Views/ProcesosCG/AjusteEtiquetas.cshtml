@@ -6,311 +6,1155 @@
 
 @Html.AntiForgeryToken()
 
-<link rel="stylesheet" href="~/css/ajuste-controlado-etiquetas-grid.css" asp-append-version="true" />
-<link rel="stylesheet" href="~/css/ajuste-controlado-etiquetas-erp-compacto.css" asp-append-version="true" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+@*
+    Esta vista ya no usa ajuste-controlado-etiquetas-grid.css ni
+    ajuste-controlado-etiquetas-erp-compacto.css: todos sus estilos están aquí,
+    acotados a .ae-page, a la ventana de auditoría y al aviso.
+*@
 
 <style>
-    /* =========================================================
-       MODAL GLOBAL DE AUDITORÍA
-       ========================================================= */
-    .ae-audit-open {
-        white-space: nowrap;
+    /* =====================================================================
+           AJUSTE CONTROLADO DE ETIQUETAS · SIGO — hoja de estilos única
+           Mismo sistema visual que el resto de módulos.
+           ===================================================================== */
+    :root {
+        --es-tinto: #8d3e46;
+        --es-tinto-deep: #5c2229;
+        --es-tinto-soft: #f7eced;
+        --es-tinto-line: #e8d3d6;
+        --es-paper: #f6f4f4;
+        --es-surface: #ffffff;
+        --es-field: #ffffff;
+        --es-field-ro: #f6f3f3;
+        --es-head: #faf7f7;
+        --es-hover: #fcf9f9;
+        --es-row-line: #f0eaeb;
+        --es-ink: #231a1c;
+        --es-muted: #76686b;
+        --es-line: #e6dfe0;
+        --es-line-strong: #cfc4c6;
+        --es-ok: #2f7a55;
+        --es-ok-bg: #e7f3ec;
+        --es-warn: #9a6410;
+        --es-warn-bg: #fbf1de;
+        --es-bad: #b42d2d;
+        --es-bad-bg: #fbe9e8;
+        --es-info: #2f5d86;
+        --es-info-bg: #e9f0f7;
+        --es-neutral-bg: #efecec;
+        --es-font: "Poppins", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+        --es-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+        --ae-muted: var(--es-muted);
     }
 
-    .ae-audit-modal {
-        position: fixed;
-        inset: 0;
-        z-index: 99990;
-        display: none;
-        align-items: center;
-        justify-content: center;
-        padding: 18px;
-        background: rgba(20, 20, 20, .58);
-        backdrop-filter: blur(1.5px);
+    body[data-theme="dark"] {
+        --es-tinto: #c56b74;
+        --es-tinto-deep: #7a2d36;
+        --es-tinto-soft: #3a2427;
+        --es-tinto-line: #5a3439;
+        --es-paper: #16181c;
+        --es-surface: #202328;
+        --es-field: #181a1e;
+        --es-field-ro: #262a30;
+        --es-head: #262a30;
+        --es-hover: #2a2e34;
+        --es-row-line: #30343b;
+        --es-ink: #edf0f3;
+        --es-muted: #a9b0b9;
+        --es-line: #363b43;
+        --es-line-strong: #4a5059;
+        --es-ok: #6cc596;
+        --es-ok-bg: #1d3328;
+        --es-warn: #e0b061;
+        --es-warn-bg: #3a2f1b;
+        --es-bad: #f08a83;
+        --es-bad-bg: #3d2223;
+        --es-info: #8bb8e0;
+        --es-info-bg: #1e2b38;
+        --es-neutral-bg: #2c3036;
     }
 
-    .ae-audit-modal.show {
-        display: flex;
+    .ae-page, .ae-audit-modal, .ae-toast {
+        font-family: var(--es-font) !important;
+        color: var(--es-ink);
+        font-size: 13px;
+        line-height: 1.4;
     }
 
-    .ae-audit-dialog {
-        width: min(1780px, 98vw);
-        height: min(900px, 94vh);
+        .ae-page *, .ae-audit-modal *, .ae-toast * {
+            box-sizing: border-box;
+        }
+
+    .ae-page {
+        background: var(--es-paper);
+        padding: 14px 16px 12px;
         min-width: 0;
+    }
+
+    .ae-shell {
         display: flex;
         flex-direction: column;
-        overflow: hidden;
-        background: #fff;
-        border: 1px solid #8b0000;
-        border-radius: 8px;
-        box-shadow: 0 24px 65px rgba(0,0,0,.28);
+        gap: 12px;
+        min-width: 0;
     }
 
-    .ae-audit-modal-head {
-        flex: 0 0 auto;
-        min-height: 48px;
-        padding: 8px 12px;
+    .ae-hidden {
+        display: none !important;
+    }
+
+    /* ---------- Encabezado ---------- */
+    .ae-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+    }
+
+    .ae-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .ae-title__icon {
+        width: 40px;
+        height: 40px;
+        flex: none;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: var(--es-tinto);
+        color: #fff;
+        font-size: 18px;
+    }
+
+    .ae-title h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -.01em;
+        line-height: 1.15;
+        color: var(--es-ink);
+    }
+
+    .ae-title p {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: var(--es-muted);
+    }
+
+    .ae-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .ae-permissions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    /* ---------- Chips y estados ---------- */
+    .ae-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 11px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        background: var(--es-neutral-bg);
+        color: var(--es-muted);
+        font-variant-numeric: tabular-nums;
+    }
+
+        .ae-chip.ok {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
+
+        .ae-chip.no {
+            background: var(--es-bad-bg);
+            color: var(--es-bad);
+        }
+
+        .ae-chip.warn {
+            background: var(--es-warn-bg);
+            color: var(--es-warn);
+        }
+
+        .ae-chip.info {
+            background: var(--es-info-bg);
+            color: var(--es-info);
+        }
+
+    .ae-mini-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        background: var(--es-neutral-bg);
+        color: var(--es-muted);
+    }
+
+        .ae-mini-status.ok {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
+
+        .ae-mini-status.no {
+            background: var(--es-bad-bg);
+            color: var(--es-bad);
+        }
+
+        .ae-mini-status.warn {
+            background: var(--es-warn-bg);
+            color: var(--es-warn);
+        }
+
+        .ae-mini-status.info {
+            background: var(--es-info-bg);
+            color: var(--es-info);
+        }
+
+    /* ---------- Botones ---------- */
+    .ae-btn, .ae-mode-btn, .ae-plant-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 7px;
+        background: var(--es-field);
+        color: var(--es-ink);
+        font: 600 12.5px/1 var(--es-font);
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background .12s, border-color .12s, color .12s;
+    }
+
+        .ae-btn:hover, .ae-plant-btn:hover {
+            background: var(--es-tinto-soft);
+            border-color: var(--es-tinto-line);
+        }
+
+        .ae-btn:focus-visible, .ae-mode-btn:focus-visible, .ae-plant-btn:focus-visible {
+            outline: 2px solid var(--es-tinto);
+            outline-offset: 2px;
+        }
+
+        .ae-btn:disabled, .ae-plant-btn:disabled, .ae-mode-btn:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        .ae-btn.primary {
+            background: var(--es-tinto);
+            border-color: var(--es-tinto);
+            color: #fff;
+        }
+
+            .ae-btn.primary:hover:not(:disabled) {
+                background: var(--es-tinto-deep);
+                border-color: var(--es-tinto-deep);
+            }
+
+        .ae-btn.success {
+            background: var(--es-ok);
+            border-color: var(--es-ok);
+            color: #fff;
+        }
+
+            .ae-btn.success:hover:not(:disabled) {
+                filter: brightness(.92);
+                background: var(--es-ok);
+            }
+
+        .ae-btn.danger {
+            background: var(--es-bad);
+            border-color: var(--es-bad);
+            color: #fff;
+        }
+
+            .ae-btn.danger:hover:not(:disabled) {
+                filter: brightness(.92);
+                background: var(--es-bad);
+            }
+
+    .ae-mode-switch, .ae-plant-toggle {
+        display: inline-flex;
+        gap: 2px;
+        padding: 3px;
+        border-radius: 9px;
+        background: var(--es-neutral-bg);
+    }
+
+    .ae-mode-btn, .ae-plant-btn {
+        height: 32px;
+        border: 0;
+        background: transparent;
+        color: var(--es-muted);
+    }
+
+        .ae-mode-btn.active, .ae-plant-btn.active {
+            background: var(--es-surface);
+            color: var(--es-ink);
+            box-shadow: 0 1px 3px rgba(0,0,0,.12);
+        }
+
+        .ae-plant-btn.active {
+            color: var(--es-tinto);
+        }
+
+    /* ---------- Tarjetas ---------- */
+    .ae-card {
+        background: var(--es-surface);
+        border: 1px solid var(--es-line);
+        border-radius: 10px;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .ae-search-card {
+        padding: 12px 14px;
+        overflow: visible;
+    }
+
+    .ae-card-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--es-line);
+    }
+
+        .ae-card-title strong {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 13.5px;
+            font-weight: 600;
+        }
+
+            .ae-card-title strong i {
+                color: var(--es-tinto);
+            }
+
+        .ae-card-title small {
+            font-size: 11.5px;
+            color: var(--es-muted);
+        }
+
+    /* ---------- Campos ---------- */
+    .ae-field label {
+        display: block;
+        margin: 0 0 5px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--es-muted);
+    }
+
+    .ae-input, .ae-textarea, .ae-audit-filters select {
+        width: 100%;
+        height: 36px;
+        padding: 0 10px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 7px;
+        background: var(--es-field);
+        color: var(--es-ink);
+        font: 500 13px/1.2 var(--es-font);
+        box-shadow: none;
+        outline: none;
+    }
+
+    .ae-textarea {
+        height: auto;
+        min-height: 78px;
+        padding: 8px 10px;
+        line-height: 1.45;
+        resize: vertical;
+    }
+
+        .ae-input:focus, .ae-textarea:focus, .ae-audit-filters select:focus {
+            border-color: var(--es-tinto);
+            box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+        }
+
+        .ae-input:disabled, .ae-textarea:disabled {
+            background: var(--es-field-ro);
+            color: var(--es-muted);
+            cursor: not-allowed;
+        }
+
+    body[data-theme="dark"] .ae-input, body[data-theme="dark"] .ae-textarea, body[data-theme="dark"] .ae-audit-filters select {
+        color-scheme: dark;
+    }
+
+    #aeSearchInput, .ae-bulk-input {
+        font-family: var(--es-mono);
+        font-size: 13.5px;
+    }
+
+    #aeConfirmDelete, #aeConfirmActivate, #aeHistoricalAuthorization {
+        font-family: var(--es-mono);
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+
+    .ae-search-grid {
+        display: grid;
+        grid-template-columns: auto minmax(260px, 1fr) auto;
+        gap: 12px;
+        align-items: end;
+    }
+
+    .ae-search-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    .ae-bulk-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 12px;
+        align-items: start;
+    }
+
+    .ae-bulk-input {
+        min-height: 130px;
+    }
+
+    .ae-bulk-hint {
+        display: block;
+        margin-top: 5px;
+        font-size: 11.5px;
+        color: var(--es-muted);
+    }
+
+    .ae-bulk-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-top: 22px;
+    }
+
+    .ae-bulk-summary {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--es-line);
+    }
+
+    /* ---------- Tablas ---------- */
+    .ae-table-wrap {
+        overflow: auto;
+        max-height: 340px;
+    }
+
+    .ae-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 12px;
+    }
+
+        .ae-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            padding: 8px 10px;
+            background: var(--es-head);
+            border-bottom: 1px solid var(--es-line);
+            color: var(--es-muted);
+            font-size: 11.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            text-align: left;
+        }
+
+        .ae-table tbody td {
+            padding: 7px 10px;
+            border-bottom: 1px solid var(--es-row-line);
+            white-space: nowrap;
+            vertical-align: middle;
+            font-variant-numeric: tabular-nums;
+        }
+
+            .ae-table tbody td[title] {
+                max-width: 280px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+        .ae-table tbody tr:hover > td {
+            background: var(--es-hover);
+        }
+
+        .ae-table input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--es-tinto);
+            cursor: pointer;
+        }
+
+    .ae-bulk-table {
+        min-width: 900px;
+    }
+
+    .ae-bulk-value {
+        font-family: var(--es-mono);
+        font-size: 12px;
+    }
+
+    .ae-row-ok > td {
+        background: var(--es-ok-bg) !important;
+    }
+
+    .ae-row-error > td {
+        color: var(--es-muted);
+    }
+
+        .ae-row-error > td:first-child {
+            box-shadow: inset 3px 0 0 var(--es-bad);
+        }
+
+    .ae-row-warn > td:first-child {
+        box-shadow: inset 3px 0 0 var(--es-warn);
+    }
+
+    .ae-loading {
+        padding: 26px 12px;
+        text-align: center;
+        color: var(--es-muted);
+        white-space: normal;
+    }
+
+    .ae-spinner {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: ae-spin .7s linear infinite;
+        vertical-align: -2px;
+    }
+
+    @@keyframes ae-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* ---------- Detalle + operación ---------- */
+    .ae-main-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr);
+        gap: 12px;
+        align-items: start;
+    }
+
+    .ae-empty {
+        display: grid;
+        place-items: center;
+        min-height: 230px;
+        padding: 24px;
+        text-align: center;
+        color: var(--es-muted);
+    }
+
+        .ae-empty i {
+            display: block;
+            margin: 0 auto 8px;
+            font-size: 28px;
+            color: var(--es-tinto-line);
+        }
+
+        .ae-empty strong {
+            display: block;
+            color: var(--es-ink);
+            font-weight: 600;
+        }
+
+    .ae-detail-body {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .ae-status-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        color: #fff;
-        background: linear-gradient(90deg, #8b0000, #b40000);
+        flex-wrap: wrap;
     }
 
-    .ae-audit-modal-title {
-        min-width: 0;
-        display: flex;
+    .ae-label-code span {
+        display: block;
+        font-size: 11.5px;
+        color: var(--es-muted);
+    }
+
+    .ae-label-code strong {
+        display: block;
+        font-family: var(--es-mono);
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: .02em;
+        word-break: break-all;
+    }
+
+    .ae-badge {
+        display: inline-flex;
         align-items: center;
+        height: 28px;
+        padding: 0 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+        .ae-badge.active {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
+
+        .ae-badge.inactive {
+            background: var(--es-bad-bg);
+            color: var(--es-bad);
+        }
+
+    .ae-detail-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 8px;
     }
 
-    .ae-audit-modal-title strong {
-        font-size: 14px;
-        line-height: 1.1;
+    .ae-data {
+        padding: 8px 10px;
+        border: 1px solid var(--es-line);
+        border-radius: 8px;
+        background: var(--es-head);
+        min-width: 0;
     }
 
-    .ae-audit-modal-title small {
-        display: block;
-        margin-top: 2px;
-        color: rgba(255,255,255,.82);
-        font-size: 10.5px;
+        .ae-data.wide {
+            grid-column: span 2;
+        }
+
+        .ae-data label {
+            display: block;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--es-muted);
+        }
+
+        .ae-data strong {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+    .ae-rule-banner {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 10px 12px;
+        border-radius: 8px;
+        font-size: 12.5px;
+        line-height: 1.45;
+        border-left: 4px solid currentColor;
     }
 
-    .ae-audit-close {
-        width: 34px;
-        height: 30px;
-        border: 1px solid rgba(255,255,255,.45);
-        border-radius: 5px;
-        color: #fff;
-        background: rgba(255,255,255,.08);
+        .ae-rule-banner.today {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
+
+        .ae-rule-banner.history-ok {
+            background: var(--es-warn-bg);
+            color: var(--es-warn);
+        }
+
+        .ae-rule-banner.history-block {
+            background: var(--es-bad-bg);
+            color: var(--es-bad);
+        }
+
+    .ae-operation-body {
+        padding: 14px;
+    }
+
+    .ae-action-switch {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .ae-action-option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 8px;
+        font-size: 12.5px;
+        font-weight: 600;
         cursor: pointer;
     }
 
-    .ae-audit-close:hover {
-        background: rgba(255,255,255,.2);
+        .ae-action-option input {
+            accent-color: var(--es-tinto);
+        }
+
+        .ae-action-option:has(input:checked) {
+            border-color: var(--es-tinto);
+            background: var(--es-tinto-soft);
+        }
+
+        .ae-action-option:has(input:disabled) {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+    .ae-form-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
     }
+
+    .ae-danger-box, .ae-activate-box {
+        display: none;
+        padding: 12px;
+        border-radius: 8px;
+    }
+
+        .ae-danger-box.show, .ae-activate-box.show {
+            display: block;
+        }
+
+    .ae-danger-box {
+        background: var(--es-bad-bg);
+        border: 1px solid rgba(180,45,45,.25);
+    }
+
+    .ae-activate-box {
+        background: var(--es-info-bg);
+        border: 1px solid rgba(47,93,134,.25);
+    }
+
+        .ae-danger-box p, .ae-activate-box p {
+            margin: 0 0 10px;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+    .ae-danger-box p {
+        color: var(--es-bad);
+    }
+
+    .ae-activate-box p {
+        color: var(--es-info);
+    }
+
+    .ae-history-auth {
+        display: none;
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px dashed rgba(180,45,45,.35);
+    }
+
+        .ae-history-auth.show {
+            display: block;
+        }
+
+    .ae-weight-ref {
+        display: block;
+        margin-top: 4px;
+        font-size: 11.5px;
+        color: var(--es-info);
+    }
+
+    #btnAeApply {
+        height: 40px;
+        width: 100%;
+    }
+
+    .ae-audit-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    /* ---------- Aviso ---------- */
+    .ae-toast {
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        transform: translate(-50%, -12px);
+        z-index: 2100;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        width: min(620px, 92vw);
+        padding: 11px 14px;
+        border-radius: 10px;
+        background: var(--es-surface);
+        border: 1px solid var(--es-line);
+        border-left: 4px solid var(--es-ok);
+        box-shadow: 0 12px 30px rgba(0,0,0,.18);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .16s, transform .16s;
+        white-space: pre-line;
+    }
+
+        .ae-toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+            pointer-events: auto;
+        }
+
+        .ae-toast i {
+            margin-top: 2px;
+            color: var(--es-ok);
+        }
+
+        .ae-toast.error {
+            border-left-color: var(--es-bad);
+        }
+
+            .ae-toast.error i {
+                color: var(--es-bad);
+            }
+
+    /* ---------- Auditoría global ---------- */
+    .ae-audit-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(22,24,28,.5);
+    }
+
+        .ae-audit-modal.show {
+            display: flex;
+        }
+
+    .ae-audit-dialog {
+        width: min(1700px, 98vw);
+        height: min(900px, 94vh);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border-radius: 12px;
+        background: var(--es-surface);
+        box-shadow: 0 18px 50px rgba(35,26,28,.3);
+    }
+
+    .ae-audit-modal-head {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 13px 18px;
+        background: var(--es-tinto-deep);
+        color: #fff;
+    }
+
+    .ae-audit-modal-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+        .ae-audit-modal-title strong {
+            display: block;
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .ae-audit-modal-title small {
+            display: block;
+            font-size: 12px;
+            color: rgba(255,255,255,.75);
+        }
+
+    .ae-audit-close {
+        width: 34px;
+        height: 34px;
+        border: 1px solid rgba(255,255,255,.35);
+        border-radius: 7px;
+        background: transparent;
+        color: #fff;
+        cursor: pointer;
+    }
+
+        .ae-audit-close:hover {
+            background: rgba(255,255,255,.12);
+        }
 
     .ae-audit-modal-body {
         flex: 1 1 auto;
         min-height: 0;
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        padding: 10px;
-        background: #f7f3f3;
+        gap: 10px;
+        padding: 14px 16px;
+        background: var(--es-paper);
     }
 
     .ae-audit-filters {
-        flex: 0 0 auto;
+        flex: none;
         display: grid;
-        grid-template-columns: 130px 130px 110px minmax(150px, 1fr) 130px 130px minmax(180px, 1.3fr) auto;
-        gap: 7px;
+        grid-template-columns: 140px 140px 120px minmax(150px,1fr) 120px 120px minmax(180px,1.3fr) auto;
+        gap: 10px;
         align-items: end;
-        padding: 8px;
-        background: #fff;
-        border: 1px solid #dbcaca;
-        border-radius: 6px;
-    }
-
-    .ae-audit-filters .ae-field label {
-        font-size: 9.5px;
-    }
-
-    .ae-audit-filters .ae-input,
-    .ae-audit-filters select {
-        width: 100%;
-        height: 31px;
-        min-width: 0;
-        border: 1px solid #ccb9b9;
-        border-radius: 4px;
-        padding: 4px 7px;
-        font-size: 11px;
-        background: #fff;
+        padding: 12px 14px;
+        border: 1px solid var(--es-line);
+        border-radius: 10px;
+        background: var(--es-surface);
     }
 
     .ae-audit-filter-actions {
         display: flex;
-        gap: 5px;
+        gap: 6px;
         white-space: nowrap;
     }
 
     .ae-audit-summary {
-        flex: 0 0 auto;
+        flex: none;
         display: grid;
-        grid-template-columns: repeat(5, minmax(120px, 1fr));
-        gap: 6px;
+        grid-template-columns: repeat(5, minmax(120px,1fr));
+        gap: 10px;
     }
 
     .ae-audit-kpi {
-        min-width: 0;
-        padding: 7px 9px;
-        border: 1px solid #dbcaca;
-        border-radius: 5px;
-        background: #fff;
+        padding: 10px 14px;
+        border: 1px solid var(--es-line);
+        border-radius: 10px;
+        background: var(--es-surface);
     }
 
-    .ae-audit-kpi span {
-        display: block;
-        color: #796a6a;
-        font-size: 9px;
-        font-weight: 800;
-        text-transform: uppercase;
-    }
+        .ae-audit-kpi span {
+            display: block;
+            font-size: 11.5px;
+            color: var(--es-muted);
+        }
 
-    .ae-audit-kpi strong {
-        display: block;
-        margin-top: 2px;
-        font-size: 16px;
-        line-height: 1;
-        color: #531010;
-    }
+        .ae-audit-kpi strong {
+            display: block;
+            font-size: 20px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
 
     .ae-audit-grid-wrap {
         flex: 1 1 auto;
-        min-height: 220px;
+        min-height: 200px;
         overflow: auto;
-        background: #fff;
-        border: 1px solid #d8c6c6;
-        border-radius: 6px;
+        border: 1px solid var(--es-line);
+        border-radius: 10px;
+        background: var(--es-surface);
     }
 
     .ae-audit-global-table {
         width: 100%;
         min-width: 1650px;
-        border-collapse: collapse;
-        font-size: 10px;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 12px;
     }
 
-    .ae-audit-global-table th {
-        position: sticky;
-        top: 0;
-        z-index: 3;
-        padding: 6px 7px;
-        color: #fff;
-        background: #8b0000;
-        border-right: 1px solid rgba(255,255,255,.2);
-        text-align: left;
-        white-space: nowrap;
-    }
+        .ae-audit-global-table th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            padding: 9px 10px;
+            background: var(--es-head);
+            border-bottom: 1px solid var(--es-line);
+            color: var(--es-muted);
+            font-size: 11.5px;
+            font-weight: 600;
+            text-align: left;
+            white-space: nowrap;
+        }
 
-    .ae-audit-global-table td {
-        padding: 5px 7px;
-        border-right: 1px solid #eadede;
-        border-bottom: 1px solid #eadede;
-        vertical-align: top;
-        white-space: nowrap;
-    }
+        .ae-audit-global-table td {
+            padding: 7px 10px;
+            border-bottom: 1px solid var(--es-row-line);
+            white-space: nowrap;
+            vertical-align: middle;
+            font-variant-numeric: tabular-nums;
+        }
 
-    .ae-audit-global-table tbody tr:hover {
-        background: #fff5d7;
-    }
+        .ae-audit-global-table tbody tr:hover td {
+            background: var(--es-hover);
+        }
 
-    .ae-audit-global-table .ae-audit-motivo {
-        max-width: 350px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
+        .ae-audit-global-table tbody tr.is-selected td {
+            background: var(--es-tinto-soft);
+        }
+
+        .ae-audit-global-table .ae-audit-motivo {
+            max-width: 340px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
 
     .ae-audit-detail-btn {
-        border: 1px solid #8b0000;
-        border-radius: 4px;
-        padding: 3px 7px;
-        color: #8b0000;
-        background: #fff;
-        font-size: 10px;
-        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 28px;
+        padding: 0 10px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 6px;
+        background: var(--es-field);
+        color: var(--es-ink);
+        font: 600 11.5px/1 var(--es-font);
         cursor: pointer;
     }
 
-    .ae-audit-detail-btn:hover {
-        color: #fff;
-        background: #8b0000;
-    }
+        .ae-audit-detail-btn:hover {
+            background: var(--es-tinto-soft);
+            border-color: var(--es-tinto-line);
+        }
 
     .ae-audit-detail {
-        flex: 0 0 235px;
+        flex: 0 0 230px;
         min-height: 0;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        gap: 8px;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
     }
 
     .ae-audit-json-card {
-        min-width: 0;
         min-height: 0;
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        border: 1px solid #d8c6c6;
-        border-radius: 6px;
-        background: #fff;
+        border: 1px solid var(--es-line);
+        border-radius: 10px;
+        background: var(--es-surface);
     }
 
-    .ae-audit-json-card header {
-        flex: 0 0 auto;
-        padding: 5px 8px;
-        color: #fff;
-        background: #6f1313;
-        font-size: 10px;
-        font-weight: 900;
-        text-transform: uppercase;
-    }
+        .ae-audit-json-card header {
+            flex: none;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--es-line);
+            background: var(--es-head);
+            color: var(--es-muted);
+            font-size: 11.5px;
+            font-weight: 600;
+        }
 
-    .ae-audit-json-card pre {
-        flex: 1 1 auto;
-        min-height: 0;
-        margin: 0;
-        padding: 8px;
-        overflow: auto;
-        color: #2a2525;
-        background: #fff;
-        font: 10px/1.35 Consolas, "Courier New", monospace;
-        white-space: pre-wrap;
-        word-break: break-word;
-    }
+        .ae-audit-json-card pre {
+            flex: 1 1 auto;
+            min-height: 0;
+            margin: 0;
+            padding: 10px 12px;
+            overflow: auto;
+            color: var(--es-ink);
+            font: 11.5px/1.45 var(--es-mono);
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
 
     .ae-audit-empty {
-        padding: 18px;
-        color: #7b6d6d;
+        padding: 30px 12px;
         text-align: center;
-        font-size: 11px;
+        color: var(--es-muted);
+        white-space: normal;
     }
 
-    @@media (max-width: 1250px) {
+    @@media (prefers-reduced-motion: reduce) {
+        .ae-spinner {
+            animation: none;
+        }
+
+        .ae-toast {
+            transition: none;
+        }
+    }
+
+    /* ---------- Adaptación ---------- */
+    @@media (max-width: 1200px) {
+        .ae-main-grid, .ae-audit-grid {
+            grid-template-columns: 1fr;
+        }
+
         .ae-audit-filters {
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(4, minmax(0,1fr));
         }
 
         .ae-audit-filter-actions {
-            grid-column: span 4;
+            grid-column: 1 / -1;
         }
 
         .ae-audit-summary {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0,1fr));
         }
     }
 
     @@media (max-width: 760px) {
-        .ae-audit-modal {
-            padding: 4px;
+        .ae-page {
+            padding: 10px;
         }
 
-        .ae-audit-dialog {
-            width: 100vw;
-            height: 98vh;
+        .ae-search-grid, .ae-bulk-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .ae-bulk-actions {
+            flex-direction: row;
+            padding-top: 0;
+        }
+
+        .ae-detail-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .ae-action-switch {
+            grid-template-columns: 1fr;
         }
 
         .ae-audit-filters {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .ae-audit-filter-actions {
-            grid-column: span 2;
+            grid-template-columns: 1fr 1fr;
         }
 
         .ae-audit-summary {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(2, minmax(0,1fr));
         }
 
         .ae-audit-detail {
@@ -320,92 +1164,79 @@
     }
 </style>
 
-
 <div class="ae-page" id="aePage" data-source="@sourceInicial">
     <div class="ae-shell">
         <header class="ae-header">
             <div class="ae-title">
-                <h1><i class="fa-solid fa-tags me-1"></i> Ajuste controlado de etiquetas</h1>
-
+                <span class="ae-title__icon"><i class="fa-solid fa-tags"></i></span>
+                <div>
+                    <h1>Ajuste controlado de etiquetas</h1>
+                    <p>Elimina o reactiva etiquetas de producción con motivo, confirmación y auditoría de cada movimiento.</p>
+                </div>
             </div>
 
             <div class="ae-header-actions">
                 <div class="ae-permissions" id="aePermissions">
                     <span class="ae-chip info">Consultando permisos…</span>
                 </div>
-                <button type="button"
-                        class="ae-btn secondary ae-audit-open"
-                        id="btnAeAuditGlobal"
-                        title="Histórico global de modificaciones por usuario">
+                <button type="button" class="ae-btn ae-audit-open" id="btnAeAuditGlobal" title="Histórico global de modificaciones por usuario">
                     <i class="fa-solid fa-shield-halved"></i> Auditoría
                 </button>
-
-                <div class="ae-mode-switch" aria-label="Modo de operación">
-                    <button type="button" class="ae-mode-btn active" id="btnAeModeSingle">
+                <div class="ae-mode-switch" role="tablist" aria-label="Modo de operación">
+                    <button type="button" class="ae-mode-btn active" id="btnAeModeSingle" role="tab">
                         <i class="fa-solid fa-tag"></i> Individual
                     </button>
-                    <button type="button" class="ae-mode-btn" id="btnAeModeBulk">
+                    <button type="button" class="ae-mode-btn" id="btnAeModeBulk" role="tab">
                         <i class="fa-solid fa-layer-group"></i> Masiva
                     </button>
                 </div>
             </div>
         </header>
 
+        <!-- Búsqueda individual -->
         <section class="ae-card ae-search-card" id="aeSingleSearchCard">
             <div class="ae-search-grid">
                 <div class="ae-field">
-                    <label>Planta / fuente</label>
-                    <div class="ae-plant-toggle">
-                        <button type="button" class="ae-plant-btn" data-source="P1">PLANTA 1</button>
+                    <label>Planta</label>
+                    <div class="ae-plant-toggle" role="group" aria-label="Planta">
+                        <button type="button" class="ae-plant-btn" data-source="P1">Planta 1</button>
                         <button type="button" class="ae-plant-btn" data-source="TIF">TIF 776</button>
                     </div>
                 </div>
 
                 <div class="ae-field">
                     <label for="aeSearchInput">ProduccionId o código de etiqueta</label>
-                    <input id="aeSearchInput"
-                           class="ae-input"
-                           type="search"
-                           autocomplete="off"
-                           placeholder="Ej. 3594180 o DEST00002474053301" />
+                    <input id="aeSearchInput" class="ae-input" type="search" autocomplete="off" placeholder="Ej. 3594180 o DEST00002474053301" />
                 </div>
 
-                <div class="ae-search-actions" style="display:flex;gap:7px">
+                <div class="ae-search-actions">
                     <button type="button" class="ae-btn primary" id="btnAeSearch">
                         <i class="fa-solid fa-magnifying-glass"></i> Consultar
                     </button>
-                    <button type="button" class="ae-btn secondary" id="btnAeClear">
+                    <button type="button" class="ae-btn" id="btnAeClear">
                         <i class="fa-solid fa-eraser"></i> Limpiar
                     </button>
                 </div>
             </div>
         </section>
 
-
-
+        <!-- Búsqueda masiva -->
         <section class="ae-card ae-search-card ae-hidden" id="aeBulkSearchCard">
             <div class="ae-bulk-grid">
                 <div class="ae-field">
-                    <label for="aeBulkInput">ProduccionId o códigos de etiqueta</label>
+                    <label for="aeBulkInput">ProduccionId o códigos de etiqueta (planta <span id="aeBulkPlantName">@(sourceInicial == "TIF" ? "TIF 776" : "Planta 1")</span>)</label>
                     <textarea id="aeBulkInput"
                               class="ae-textarea ae-bulk-input"
                               autocomplete="off"
                               spellcheck="false"
-                              placeholder="Pega un valor por línea. También acepta comas, punto y coma o tabulaciones.
-
-                    Ejemplo:
-                    3594180
-                    DEST00002474053301
-                    3594182"></textarea>
-                    <small style="display:block;margin-top:5px;color:var(--ae-muted);font-size:10.5px;font-weight:750">
-                        Máximo 100 valores por operación. Los duplicados se eliminan automáticamente.
-                    </small>
+                              placeholder="Un valor por línea. También acepta comas, punto y coma o tabulaciones.&#10;&#10;3594180&#10;DEST00002474053301&#10;3594182"></textarea>
+                    <small class="ae-bulk-hint">Máximo 100 valores por operación. Los duplicados se eliminan automáticamente. La planta se elige en modo Individual.</small>
                 </div>
                 <div class="ae-bulk-actions">
                     <button type="button" class="ae-btn primary" id="btnAeBulkLoad">
                         <i class="fa-solid fa-list-check"></i> Validar lista
                     </button>
-                    <button type="button" class="ae-btn secondary" id="btnAeBulkClear">
+                    <button type="button" class="ae-btn" id="btnAeBulkClear">
                         <i class="fa-solid fa-eraser"></i> Limpiar lista
                     </button>
                 </div>
@@ -414,7 +1245,7 @@
 
         <section class="ae-card ae-hidden" id="aeBulkResultsCard">
             <div class="ae-card-title">
-                <strong><i class="fa-solid fa-clipboard-check me-1"></i> Validación de etiquetas</strong>
+                <strong><i class="fa-solid fa-clipboard-check"></i> Validación de etiquetas</strong>
                 <small id="aeBulkTitleState">Sin lista</small>
             </div>
             <div class="ae-bulk-summary" id="aeBulkSummary">
@@ -424,8 +1255,8 @@
                 <table class="ae-table ae-bulk-table">
                     <thead>
                         <tr>
-                            <th style="width:42px;text-align:center">
-                                <input type="checkbox" id="aeBulkSelectAll" title="Seleccionar elegibles" />
+                            <th style="width:44px;text-align:center">
+                                <input type="checkbox" id="aeBulkSelectAll" title="Seleccionar todas las elegibles" aria-label="Seleccionar todas las elegibles" />
                             </th>
                             <th>Valor capturado</th>
                             <th>ProduccionId</th>
@@ -443,27 +1274,25 @@
             </div>
         </section>
 
+        <!-- Detalle y operación -->
         <section class="ae-main-grid">
             <article class="ae-card">
                 <div class="ae-card-title">
-                    <strong><i class="fa-solid fa-box-open me-1"></i> Información actual de la etiqueta</strong>
+                    <strong><i class="fa-solid fa-box-open"></i> Información actual de la etiqueta</strong>
                     <small id="aePlantLabel">Planta @sourceInicial</small>
                 </div>
-
                 <div id="aeDetailContent" class="ae-empty">
                     <div>
                         <i class="fa-solid fa-barcode"></i>
                         <strong>Consulta una etiqueta para comenzar</strong>
-                        <div style="margin-top:6px;font-size:11.5px">
-                            Puedes buscar por ProduccionId o por CódigoEtiqueta.
-                        </div>
+                        <div style="margin-top:6px;font-size:12px">Puedes buscar por ProduccionId o por código de etiqueta.</div>
                     </div>
                 </div>
             </article>
 
             <article class="ae-card">
                 <div class="ae-card-title">
-                    <strong><i class="fa-solid fa-screwdriver-wrench me-1"></i> Operación autorizada</strong>
+                    <strong><i class="fa-solid fa-screwdriver-wrench"></i> Operación autorizada</strong>
                     <small id="aeOperationState">Sin etiqueta</small>
                 </div>
 
@@ -471,30 +1300,24 @@
                     <div class="ae-action-switch">
                         <label class="ae-action-option" id="aeDeleteOption">
                             <input type="radio" name="aeAction" value="ELIMINAR" checked />
-                            <i class="fa-solid fa-trash-can"></i>
-                            Eliminar etiqueta
+                            <i class="fa-solid fa-trash-can"></i> Eliminar etiqueta
                         </label>
                         <label class="ae-action-option" id="aeActivateOption">
                             <input type="radio" name="aeAction" value="ACTIVAR" />
-                            <i class="fa-solid fa-rotate-left"></i>
-                            Activar etiqueta
+                            <i class="fa-solid fa-rotate-left"></i> Activar etiqueta
                         </label>
                     </div>
 
                     <div class="ae-form-stack">
                         <div class="ae-field">
-                            <label for="aeReason">Motivo obligatorio</label>
-                            <textarea id="aeReason"
-                                      class="ae-textarea"
-                                      maxlength="1000"
-                                      placeholder="Describe claramente por qué se realiza el ajuste…"
-                                      disabled></textarea>
+                            <label for="aeReason">Motivo obligatorio (mínimo 10 caracteres)</label>
+                            <textarea id="aeReason" class="ae-textarea" maxlength="1000" placeholder="Describe claramente por qué se realiza el ajuste…" disabled></textarea>
                         </div>
 
                         <div class="ae-danger-box" id="aeDeleteBox">
                             <p>
-                                La eliminación lógica cambia <b>Estatus a 0</b>, <b>UltimoProcesoId a 29</b> y
-                                <b>PesoNeto a 0.01</b>. En ProduccionLog se conserva el peso y estatus anteriores.
+                                La eliminación lógica cambia <b>Estatus a 0</b>, <b>UltimoProcesoId a 29</b> y <b>PesoNeto a 0.01</b>.
+                                En ProduccionLog se conserva el peso y el estatus anteriores.
                             </p>
                             <div class="ae-field">
                                 <label for="aeConfirmDelete">Escribe ELIMINAR para confirmar</label>
@@ -503,11 +1326,7 @@
                             <div class="ae-history-auth" id="aeHistoryAuthBox">
                                 <div class="ae-field">
                                     <label for="aeHistoricalAuthorization">Etiqueta de otro día: escribe AUTORIZAR</label>
-                                    <input id="aeHistoricalAuthorization"
-                                           class="ae-input"
-                                           autocomplete="off"
-                                           placeholder="AUTORIZAR"
-                                           disabled />
+                                    <input id="aeHistoricalAuthorization" class="ae-input" autocomplete="off" placeholder="AUTORIZAR" disabled />
                                 </div>
                             </div>
                         </div>
@@ -519,16 +1338,10 @@
                             </p>
                             <div class="ae-field">
                                 <label for="aeNewWeight">Peso neto correcto (kg)</label>
-                                <input id="aeNewWeight"
-                                       class="ae-input"
-                                       type="number"
-                                       min="0.001"
-                                       step="0.001"
-                                       inputmode="decimal"
-                                       placeholder="Ej. 20.688"
-                                       disabled />
+                                <input id="aeNewWeight" class="ae-input" type="number" min="0.001" step="0.001" inputmode="decimal" placeholder="Ej. 20.688" disabled />
+                                <small class="ae-weight-ref" id="aeWeightRef"></small>
                             </div>
-                            <div class="ae-field" style="margin-top:9px">
+                            <div class="ae-field" style="margin-top:10px">
                                 <label for="aeConfirmActivate">Escribe ACTIVAR para confirmar</label>
                                 <input id="aeConfirmActivate" class="ae-input" autocomplete="off" disabled />
                             </div>
@@ -542,10 +1355,11 @@
             </article>
         </section>
 
+        <!-- Historiales de la etiqueta -->
         <section class="ae-audit-grid">
             <article class="ae-card">
                 <div class="ae-card-title">
-                    <strong><i class="fa-solid fa-clock-rotate-left me-1"></i> ProduccionLog</strong>
+                    <strong><i class="fa-solid fa-clock-rotate-left"></i> ProduccionLog</strong>
                     <small>Bitácora operativa Meat</small>
                 </div>
                 <div class="ae-table-wrap">
@@ -556,7 +1370,7 @@
                                 <th>Log ID</th>
                                 <th>Proceso</th>
                                 <th>Estatus</th>
-                                <th>Peso</th>
+                                <th style="text-align:right">Peso</th>
                                 <th>Almacén</th>
                                 <th>Artículo</th>
                                 <th>DeviceId</th>
@@ -572,7 +1386,7 @@
 
             <article class="ae-card">
                 <div class="ae-card-title">
-                    <strong><i class="fa-solid fa-user-shield me-1"></i> Auditoría de ajustes SIGO</strong>
+                    <strong><i class="fa-solid fa-user-shield"></i> Auditoría de ajustes SIGO</strong>
                     <small>Antes, después, usuario y autorización</small>
                 </div>
                 <div class="ae-table-wrap">
@@ -599,7 +1413,7 @@
     </div>
 </div>
 
-
+<!-- ══════════ AUDITORÍA GLOBAL ══════════ -->
 <div class="ae-audit-modal" id="aeAuditModal" aria-hidden="true">
     <div class="ae-audit-dialog" role="dialog" aria-modal="true" aria-labelledby="aeAuditModalTitle">
         <div class="ae-audit-modal-head">
@@ -607,10 +1421,10 @@
                 <i class="fa-solid fa-user-shield"></i>
                 <div>
                     <strong id="aeAuditModalTitle">Histórico global de modificaciones</strong>
-                    <small>Auditoría por usuario, planta, acción, etiqueta y fecha. Incluye estado antes y después.</small>
+                    <small>Por usuario, planta, acción, etiqueta y fecha. Incluye el estado antes y después.</small>
                 </div>
             </div>
-            <button type="button" class="ae-audit-close" id="btnAeAuditClose" title="Cerrar">
+            <button type="button" class="ae-audit-close" id="btnAeAuditClose" title="Cerrar" aria-label="Cerrar">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
@@ -621,26 +1435,22 @@
                     <label for="aeAuditDesde">Desde</label>
                     <input class="ae-input" id="aeAuditDesde" type="date" />
                 </div>
-
                 <div class="ae-field">
                     <label for="aeAuditHasta">Hasta</label>
                     <input class="ae-input" id="aeAuditHasta" type="date" />
                 </div>
-
                 <div class="ae-field">
                     <label for="aeAuditPlanta">Planta</label>
                     <select id="aeAuditPlanta">
                         <option value="TODOS">Todas</option>
-                        <option value="P1">PLANTA 1</option>
+                        <option value="P1">Planta 1</option>
                         <option value="TIF">TIF 776</option>
                     </select>
                 </div>
-
                 <div class="ae-field">
                     <label for="aeAuditUsuario">Usuario</label>
-                    <input class="ae-input" id="aeAuditUsuario" placeholder="Usuario que solicitó/autorizó" />
+                    <input class="ae-input" id="aeAuditUsuario" placeholder="Usuario que solicitó o autorizó" />
                 </div>
-
                 <div class="ae-field">
                     <label for="aeAuditAccion">Acción</label>
                     <select id="aeAuditAccion">
@@ -649,7 +1459,6 @@
                         <option value="ACTIVAR">Activar</option>
                     </select>
                 </div>
-
                 <div class="ae-field">
                     <label for="aeAuditHistorico">Tipo</label>
                     <select id="aeAuditHistorico">
@@ -658,48 +1467,23 @@
                         <option value="NO">Del día</option>
                     </select>
                 </div>
-
                 <div class="ae-field">
                     <label for="aeAuditTexto">Buscar</label>
-                    <input class="ae-input"
-                           id="aeAuditTexto"
-                           placeholder="ProduccionId, etiqueta, motivo u operación" />
+                    <input class="ae-input" id="aeAuditTexto" placeholder="ProduccionId, etiqueta, motivo u operación" />
                 </div>
-
                 <div class="ae-audit-filter-actions">
-                    <button type="button" class="ae-btn primary" id="btnAeAuditSearch">
-                        <i class="fa-solid fa-magnifying-glass"></i> Consultar
-                    </button>
-                    <button type="button" class="ae-btn secondary" id="btnAeAuditReset">
-                        <i class="fa-solid fa-eraser"></i> Limpiar
-                    </button>
-                    <button type="button" class="ae-btn success" id="btnAeAuditExcel">
-                        <i class="fa-solid fa-file-excel"></i> Excel
-                    </button>
+                    <button type="button" class="ae-btn primary" id="btnAeAuditSearch"><i class="fa-solid fa-magnifying-glass"></i> Consultar</button>
+                    <button type="button" class="ae-btn" id="btnAeAuditReset"><i class="fa-solid fa-eraser"></i> Limpiar</button>
+                    <button type="button" class="ae-btn success" id="btnAeAuditExcel"><i class="fa-solid fa-file-excel"></i> Excel</button>
                 </div>
             </div>
 
             <div class="ae-audit-summary">
-                <div class="ae-audit-kpi">
-                    <span>Total filtrado</span>
-                    <strong id="aeAuditKpiTotal">0</strong>
-                </div>
-                <div class="ae-audit-kpi">
-                    <span>Eliminaciones</span>
-                    <strong id="aeAuditKpiDelete">0</strong>
-                </div>
-                <div class="ae-audit-kpi">
-                    <span>Activaciones</span>
-                    <strong id="aeAuditKpiActivate">0</strong>
-                </div>
-                <div class="ae-audit-kpi">
-                    <span>Históricas</span>
-                    <strong id="aeAuditKpiHistorical">0</strong>
-                </div>
-                <div class="ae-audit-kpi">
-                    <span>Usuarios</span>
-                    <strong id="aeAuditKpiUsers">0</strong>
-                </div>
+                <div class="ae-audit-kpi"><span>Total filtrado</span><strong id="aeAuditKpiTotal">0</strong></div>
+                <div class="ae-audit-kpi"><span>Eliminaciones</span><strong id="aeAuditKpiDelete">0</strong></div>
+                <div class="ae-audit-kpi"><span>Activaciones</span><strong id="aeAuditKpiActivate">0</strong></div>
+                <div class="ae-audit-kpi"><span>Históricas</span><strong id="aeAuditKpiHistorical">0</strong></div>
+                <div class="ae-audit-kpi"><span>Usuarios</span><strong id="aeAuditKpiUsers">0</strong></div>
             </div>
 
             <div class="ae-audit-grid-wrap">
@@ -724,11 +1508,7 @@
                         </tr>
                     </thead>
                     <tbody id="aeAuditGlobalBody">
-                        <tr>
-                            <td colspan="15">
-                                <div class="ae-audit-empty">Abre la auditoría y consulta los movimientos.</div>
-                            </td>
-                        </tr>
+                        <tr><td colspan="15"><div class="ae-audit-empty">Abre la auditoría y consulta los movimientos.</div></td></tr>
                     </tbody>
                 </table>
             </div>
@@ -747,7 +1527,7 @@
     </div>
 </div>
 
-<div class="ae-toast" id="aeToast"></div>
+<div class="ae-toast" id="aeToast" role="status" aria-live="polite"></div>
 
 <script>
     (() => {
@@ -767,6 +1547,8 @@
             permisos: { puedeLeer: false, puedeEscribir: false, puedeEliminar: false },
             etiqueta: null,
             consulta: null,
+            etiquetaSource: null,   // planta en la que se consultó la etiqueta individual
+            pesoReferencia: 0,      // último peso real (> 0.01) en ProduccionLog
             busy: false,
             mode: "single",
             bulkRows: [],
@@ -803,9 +1585,11 @@
             if (!value) return "-";
             const d = new Date(value);
             if (Number.isNaN(d.getTime())) return String(value);
-            return d.toLocaleString("es-MX", withTime
-                ? { dateStyle: "short", timeStyle: "medium" }
-                : { dateStyle: "short" });
+            return d.toLocaleString("es-MX", withTime ? { dateStyle: "short", timeStyle: "medium" } : { dateStyle: "short" });
+        }
+
+        function plantName(source) {
+            return source === "TIF" ? "TIF 776" : "Planta 1";
         }
 
         function loteDesdeEtiqueta(codigoEtiqueta) {
@@ -828,24 +1612,17 @@
             try { json = raw ? JSON.parse(raw) : null; } catch { json = null; }
 
             if (!response.ok || json?.ok === false) {
-                const message = [json?.msg, json?.error, json?.inner]
-                    .filter(Boolean)
-                    .join("\n") || raw || `HTTP ${response.status}`;
+                const message = [json?.msg, json?.error, json?.inner].filter(Boolean).join("\n") || raw || `HTTP ${response.status}`;
                 const error = new Error(message);
                 error.status = response.status;
                 error.payload = json;
                 throw error;
             }
-
             return json || {};
         }
 
         async function getJson(url) {
-            const response = await fetch(url, {
-                method: "GET",
-                cache: "no-store",
-                headers: { "Accept": "application/json" }
-            });
+            const response = await fetch(url, { method: "GET", cache: "no-store", headers: { "Accept": "application/json" } });
             return readJson(response);
         }
 
@@ -853,11 +1630,7 @@
             const response = await fetch(url, {
                 method: "POST",
                 cache: "no-store",
-                headers: {
-                    "Accept": "application/json",
-                    "Content-Type": "application/json",
-                    "RequestVerificationToken": token
-                },
+                headers: { "Accept": "application/json", "Content-Type": "application/json", "RequestVerificationToken": token },
                 body: JSON.stringify(body)
             });
             return readJson(response);
@@ -866,26 +1639,35 @@
         function toast(message, type = "ok") {
             const el = $("aeToast");
             el.className = `ae-toast show ${type}`;
+            el.setAttribute("role", type === "ok" ? "status" : "alert");
             el.innerHTML = `<i class="fa-solid ${type === "ok" ? "fa-circle-check" : "fa-triangle-exclamation"}"></i><div>${esc(message)}</div>`;
             clearTimeout(toast.timer);
-            toast.timer = setTimeout(() => el.classList.remove("show"), 5200);
+            toast.timer = setTimeout(() => el.classList.remove("show"), type === "ok" ? 5200 : 8000);
+        }
+
+        // CORRECCIÓN: mientras hay una operación en curso no se puede cambiar de planta
+        // ni de modo (antes sí se podía y la eliminación masiva continuaba con la otra planta).
+        function lockControls() {
+            document.querySelectorAll(".ae-plant-btn").forEach(b => b.disabled = state.busy);
+            $("btnAeModeSingle").disabled = state.busy;
+            $("btnAeModeBulk").disabled = state.busy;
+            $("btnAeBulkClear").disabled = state.busy;
+            $("btnAeClear").disabled = state.busy;
         }
 
         function setBusy(value, text = "Procesando…") {
             state.busy = value;
             const search = $("btnAeSearch");
-            const apply = $("btnAeApply");
-
             search.disabled = value;
             search.innerHTML = value
                 ? `<span class="ae-spinner"></span> ${esc(text)}`
                 : `<i class="fa-solid fa-magnifying-glass"></i> Consultar`;
-
+            lockControls();
             updateOperationAvailability();
-            if (value) apply.disabled = true;
+            if (value) $("btnAeApply").disabled = true;
         }
 
-
+        /* ===== Modo masivo ===== */
         function parseBulkValues(raw) {
             const seen = new Set();
             return String(raw || "")
@@ -902,7 +1684,6 @@
 
         function bulkRowStatus(row) {
             if (!row.ok) return { text: "NO ENCONTRADA", cls: "no", eligible: false };
-
             const e = row.etiqueta;
             const active = Number(val(e, "estatus", "Estatus") ?? 0) === 1;
             const historical = Boolean(row.consulta?.esHistorico ?? row.consulta?.EsHistorico);
@@ -953,49 +1734,60 @@
                     ? `<span class="ae-mini-status ok"><i class="fa-solid fa-check"></i> Eliminada</span>`
                     : row.processedError
                         ? `<span class="ae-mini-status no" title="${esc(row.processedError)}"><i class="fa-solid fa-xmark"></i> Error</span>`
-                        : `<span class="ae-mini-status info"><i class="fa-solid fa-hourglass-half"></i> Pendiente</span>`;
+                        : !row.ok
+                            ? `<span class="ae-mini-status no" title="${esc(row.error || "")}"><i class="fa-solid fa-circle-info"></i> Ver motivo</span>`
+                            : `<span class="ae-mini-status info"><i class="fa-solid fa-hourglass-half"></i> Pendiente</span>`;
 
-                return `<tr class="${row.processedOk ? "ae-row-ok" : row.processedError || !status.eligible ? "ae-row-error" : isHistorical ? "ae-row-warn" : "ae-row-ok"}">
-                    <td style="text-align:center">
-                        <input type="checkbox"
-                               class="ae-bulk-check"
-                               data-index="${index}"
-                               ${row.selected && status.eligible && !row.processedOk ? "checked" : ""}
-                               ${!status.eligible || row.processedOk || state.busy ? "disabled" : ""} />
-                    </td>
-                    <td class="ae-bulk-value">${esc(row.input)}</td>
-                    <td>${esc(val(e, "produccionId", "ProduccionId") ?? "-")}</td>
-                    <td class="ae-bulk-value">${esc(val(e, "codigoEtiqueta", "CodigoEtiqueta") ?? "-")}</td>
-                    <td>${esc(e ? fmtDate(val(e, "fechaProduccion", "FechaProduccion"), false) : "-")}</td>
-                    <td>${esc(val(e, "almacenNombre", "AlmacenNombre") || val(e, "almacen", "Almacen") || "-")}</td>
-                    <td><span class="ae-mini-status ${status.cls}">${esc(status.text)}</span></td>
-                    <td title="${esc(row.processedError || row.error || "")}">${resultText}</td>
-                </tr>`;
+                // CORRECCIÓN: las pendientes ya no se pintan en verde (antes se veían igual que las eliminadas).
+                const rowClass = row.processedOk ? "ae-row-ok"
+                    : (row.processedError || !status.eligible) ? "ae-row-error"
+                        : isHistorical ? "ae-row-warn" : "";
+
+                return `<tr class="${rowClass}">
+                        <td style="text-align:center">
+                            <input type="checkbox" class="ae-bulk-check" data-index="${index}"
+                                   aria-label="Seleccionar ${esc(row.input)}"
+                                   ${row.selected && status.eligible && !row.processedOk ? "checked" : ""}
+                                   ${!status.eligible || row.processedOk || state.busy ? "disabled" : ""} />
+                        </td>
+                        <td class="ae-bulk-value">${esc(row.input)}</td>
+                        <td>${esc(val(e, "produccionId", "ProduccionId") ?? "-")}</td>
+                        <td class="ae-bulk-value">${esc(val(e, "codigoEtiqueta", "CodigoEtiqueta") ?? "-")}</td>
+                        <td>${esc(e ? fmtDate(val(e, "fechaProduccion", "FechaProduccion"), false) : "-")}</td>
+                        <td>${esc(val(e, "almacenNombre", "AlmacenNombre") || val(e, "almacen", "Almacen") || "-")}</td>
+                        <td><span class="ae-mini-status ${status.cls}">${esc(status.text)}</span></td>
+                        <td title="${esc(row.processedError || row.error || "")}">${resultText}</td>
+                    </tr>`;
             }).join("");
 
+            const srcRow = state.bulkRows.find(r => r.source);
             $("aeBulkSummary").innerHTML = `
-                <span class="ae-chip info"><i class="fa-solid fa-list"></i> Total ${total}</span>
-                <span class="ae-chip ok"><i class="fa-solid fa-check"></i> Elegibles ${eligible}</span>
-                <span class="ae-chip warn"><i class="fa-solid fa-clock"></i> Históricas ${historical}</span>
-                <span class="ae-chip no"><i class="fa-solid fa-lock"></i> Bloqueadas ${blocked}</span>
-                <span class="ae-chip no"><i class="fa-solid fa-circle-xmark"></i> No encontradas ${invalid}</span>
-                ${success ? `<span class="ae-chip ok"><i class="fa-solid fa-trash-can"></i> Eliminadas ${success}</span>` : ""}
-                ${failed ? `<span class="ae-chip no"><i class="fa-solid fa-triangle-exclamation"></i> Fallidas ${failed}</span>` : ""}`;
+                    <span class="ae-chip info"><i class="fa-solid fa-industry"></i> ${esc(plantName(srcRow?.source || state.source))}</span>
+                    <span class="ae-chip info"><i class="fa-solid fa-list"></i> Total ${total}</span>
+                    <span class="ae-chip ok"><i class="fa-solid fa-check"></i> Elegibles ${eligible}</span>
+                    <span class="ae-chip warn"><i class="fa-solid fa-clock"></i> Históricas ${historical}</span>
+                    <span class="ae-chip no"><i class="fa-solid fa-lock"></i> Bloqueadas ${blocked}</span>
+                    <span class="ae-chip no"><i class="fa-solid fa-circle-xmark"></i> No encontradas ${invalid}</span>
+                    ${success ? `<span class="ae-chip ok"><i class="fa-solid fa-trash-can"></i> Eliminadas ${success}</span>` : ""}
+                    ${failed ? `<span class="ae-chip no"><i class="fa-solid fa-triangle-exclamation"></i> Fallidas ${failed}</span>` : ""}`;
 
             $("aeBulkTitleState").textContent = `${selected} seleccionada${selected === 1 ? "" : "s"}`;
             const selectable = state.bulkRows.filter(r => bulkRowStatus(r).eligible && !r.processedOk);
             $("aeBulkSelectAll").checked = selectable.length > 0 && selectable.every(r => r.selected);
-
-            document.querySelectorAll(".ae-bulk-check").forEach(chk => {
-                chk.addEventListener("change", () => {
-                    const row = state.bulkRows[Number(chk.dataset.index)];
-                    if (row) row.selected = chk.checked;
-                    renderBulkRows();
-                });
-            });
+            $("aeBulkSelectAll").disabled = state.busy || !selectable.length;
 
             updateOperationAvailability();
         }
+
+        // Un solo manejador para las casillas de la lista (antes se volvían a enlazar en cada pintado).
+        $("aeBulkBody").addEventListener("change", e => {
+            const chk = e.target.closest(".ae-bulk-check");
+            if (!chk) return;
+            const row = state.bulkRows[Number(chk.dataset.index)];
+            if (row) row.selected = chk.checked;
+            renderBulkRows();
+            renderActionMode();
+        });
 
         async function mapWithConcurrency(items, limit, worker) {
             const results = new Array(items.length);
@@ -1025,10 +1817,12 @@
                 return;
             }
 
+            const source = state.source; // la lista queda ligada a la planta con la que se validó
             state.busy = true;
-            state.bulkRows = values.map(input => ({ input, ok: false, selected: false }));
+            lockControls();
+            state.bulkRows = values.map(input => ({ input, ok: false, selected: false, source }));
             $("aeBulkResultsCard").classList.remove("ae-hidden");
-            $("aeBulkBody").innerHTML = `<tr><td colspan="8"><div class="ae-loading"><span class="ae-spinner" style="color:#8b0000"></span> Validando ${values.length} valores…</div></td></tr>`;
+            $("aeBulkBody").innerHTML = `<tr><td colspan="8"><div class="ae-loading"><span class="ae-spinner" style="color:var(--es-tinto)"></span> Validando ${values.length} valores en ${esc(plantName(source))}…</div></td></tr>`;
             const button = $("btnAeBulkLoad");
             button.disabled = true;
             button.innerHTML = `<span class="ae-spinner"></span> Validando…`;
@@ -1037,22 +1831,25 @@
             try {
                 state.bulkRows = await mapWithConcurrency(values, 5, async input => {
                     try {
-                        const json = await getJson(`${URLS.buscar}?source=${encodeURIComponent(state.source)}&valor=${encodeURIComponent(input)}&_=${Date.now()}`);
-                        const row = {
-                            input,
-                            ok: true,
-                            etiqueta: json.etiqueta || json.Etiqueta,
-                            consulta: json,
-                            selected: false,
-                            processedOk: false,
-                            processedError: ""
-                        };
+                        const json = await getJson(`${URLS.buscar}?source=${encodeURIComponent(source)}&valor=${encodeURIComponent(input)}&_=${Date.now()}`);
+                        const row = { input, source, ok: true, etiqueta: json.etiqueta || json.Etiqueta, consulta: json, selected: false, processedOk: false, processedError: "" };
                         row.selected = bulkRowStatus(row).eligible;
                         return row;
                     } catch (error) {
-                        return { input, ok: false, error: error.message, selected: false, processedOk: false, processedError: "" };
+                        return { input, source, ok: false, error: error.message, selected: false, processedOk: false, processedError: "" };
                     }
                 });
+
+                // CORRECCIÓN: si dos valores apuntan a la misma etiqueta (ProduccionId y su código),
+                // solo se deja seleccionada una para no intentar eliminarla dos veces.
+                const vistos = new Set();
+                state.bulkRows.forEach(r => {
+                    const id = Number(val(r.etiqueta, "produccionId", "ProduccionId") || 0);
+                    if (!id) return;
+                    if (vistos.has(id)) { r.selected = false; r.duplicada = true; }
+                    vistos.add(id);
+                });
+
                 renderBulkRows();
                 const count = selectedBulkRows().length;
                 toast(count ? `${count} etiqueta(s) quedaron listas para eliminar.` : "No hay etiquetas elegibles para eliminar.", count ? "ok" : "error");
@@ -1060,12 +1857,14 @@
                 state.busy = false;
                 button.disabled = false;
                 button.innerHTML = `<i class="fa-solid fa-list-check"></i> Validar lista`;
+                lockControls();
                 renderBulkRows();
                 renderActionMode();
             }
         }
 
         function clearBulk() {
+            if (state.busy) return;
             state.bulkRows = [];
             $("aeBulkInput").value = "";
             $("aeBulkResultsCard").classList.add("ae-hidden");
@@ -1076,21 +1875,25 @@
         }
 
         function setMode(mode) {
+            if (state.busy) return;
             state.mode = mode === "bulk" ? "bulk" : "single";
             const bulk = state.mode === "bulk";
 
             $("btnAeModeSingle").classList.toggle("active", !bulk);
             $("btnAeModeBulk").classList.toggle("active", bulk);
+            $("btnAeModeSingle").setAttribute("aria-selected", String(!bulk));
+            $("btnAeModeBulk").setAttribute("aria-selected", String(bulk));
             $("aeSingleSearchCard").classList.toggle("ae-hidden", bulk);
             $("aeBulkSearchCard").classList.toggle("ae-hidden", !bulk);
             $("aeBulkResultsCard").classList.toggle("ae-hidden", !bulk || state.bulkRows.length === 0);
             $("aeActivateOption").classList.toggle("ae-hidden", bulk);
+            $("aeBulkPlantName").textContent = plantName(state.source);
 
             if (bulk) {
                 const deleteInput = document.querySelector('input[name="aeAction"][value="ELIMINAR"]');
                 if (deleteInput) deleteInput.checked = true;
                 $("aeDetailContent").className = "ae-empty";
-                $("aeDetailContent").innerHTML = `<div><i class="fa-solid fa-layer-group"></i><strong>Eliminación masiva</strong><div style="margin-top:6px;font-size:11.5px">Valida la lista, revisa los estados y selecciona únicamente las etiquetas correctas.</div></div>`;
+                $("aeDetailContent").innerHTML = `<div><i class="fa-solid fa-layer-group"></i><strong>Eliminación masiva</strong><div style="margin-top:6px;font-size:12px">Valida la lista, revisa los estados y deja seleccionadas únicamente las etiquetas correctas.</div></div>`;
                 $("aeProductionLogBody").innerHTML = `<tr><td colspan="9"><div class="ae-loading">El historial individual no se muestra en modo masivo.</div></td></tr>`;
                 $("aeAuditBody").innerHTML = `<tr><td colspan="8"><div class="ae-loading">Cada etiqueta eliminada conservará su auditoría individual.</div></td></tr>`;
                 $("aeBulkInput").focus();
@@ -1104,22 +1907,16 @@
                 }
                 $("aeSearchInput").focus();
             }
-
             renderActionMode();
         }
 
+        /* ===== Permisos y planta ===== */
         function renderPermissions() {
             const p = state.permisos;
             $("aePermissions").innerHTML = `
-                <span class="ae-chip ${p.puedeLeer ? "ok" : "no"}">
-                    <i class="fa-solid ${p.puedeLeer ? "fa-eye" : "fa-eye-slash"}"></i> Leer
-                </span>
-                <span class="ae-chip ${p.puedeEscribir ? "ok" : "no"}">
-                    <i class="fa-solid ${p.puedeEscribir ? "fa-pen" : "fa-ban"}"></i> Ajustar día
-                </span>
-                <span class="ae-chip ${p.puedeEliminar ? "warn" : "no"}">
-                    <i class="fa-solid ${p.puedeEliminar ? "fa-user-shield" : "fa-lock"}"></i> Histórico
-                </span>`;
+                    <span class="ae-chip ${p.puedeLeer ? "ok" : "no"}" title="Consultar etiquetas"><i class="fa-solid ${p.puedeLeer ? "fa-eye" : "fa-eye-slash"}"></i> Leer</span>
+                    <span class="ae-chip ${p.puedeEscribir ? "ok" : "no"}" title="Ajustar etiquetas del día"><i class="fa-solid ${p.puedeEscribir ? "fa-pen" : "fa-ban"}"></i> Ajustar día</span>
+                    <span class="ae-chip ${p.puedeEliminar ? "warn" : "no"}" title="Ajustar etiquetas de días anteriores y activar"><i class="fa-solid ${p.puedeEliminar ? "fa-user-shield" : "fa-lock"}"></i> Histórico</span>`;
         }
 
         async function loadPermissions() {
@@ -1141,213 +1938,134 @@
 
         function renderPlants() {
             document.querySelectorAll(".ae-plant-btn").forEach(btn => {
-                btn.classList.toggle("active", btn.dataset.source === state.source);
+                const on = btn.dataset.source === state.source;
+                btn.classList.toggle("active", on);
+                btn.setAttribute("aria-pressed", String(on));
             });
-            $("aePlantLabel").textContent = state.source === "TIF" ? "TIF 776" : "Planta 1";
+            $("aePlantLabel").textContent = plantName(state.source);
+            $("aeBulkPlantName").textContent = plantName(state.source);
         }
 
-        // =========================================================
-        // AUDITORÍA GLOBAL
-        // =========================================================
+        async function setSource(source) {
+            if (state.busy) return;
+            state.source = String(source).toUpperCase() === "TIF" ? "TIF" : "P1";
+            renderPlants();
+            clearAll(false);
+            clearBulk();
+            setMode(state.mode);
+        }
 
+        /* ===== Auditoría global ===== */
         function auditIsoDate(date) {
-            const y = date.getFullYear();
-            const m = String(date.getMonth() + 1).padStart(2, "0");
-            const d = String(date.getDate()).padStart(2, "0");
-            return `${y}-${m}-${d}`;
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
         }
 
         function initAuditDates() {
             if ($("aeAuditDesde").value || $("aeAuditHasta").value) return;
-
             const now = new Date();
-            $("aeAuditDesde").value = auditIsoDate(
-                new Date(now.getFullYear(), now.getMonth(), 1)
-            );
+            $("aeAuditDesde").value = auditIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
             $("aeAuditHasta").value = auditIsoDate(now);
         }
 
         function auditQueryString() {
             const params = new URLSearchParams();
-
-            const desde = $("aeAuditDesde").value;
-            const hasta = $("aeAuditHasta").value;
-            const planta = $("aeAuditPlanta").value;
-            const usuario = $("aeAuditUsuario").value.trim();
-            const accion = $("aeAuditAccion").value;
-            const historico = $("aeAuditHistorico").value;
-            const texto = $("aeAuditTexto").value.trim();
-
-            if (desde) params.set("desde", desde);
-            if (hasta) params.set("hasta", hasta);
-            if (planta) params.set("planta", planta);
-            if (usuario) params.set("usuario", usuario);
-            if (accion) params.set("accion", accion);
-            if (historico) params.set("historico", historico);
-            if (texto) params.set("texto", texto);
-
+            const map = {
+                desde: $("aeAuditDesde").value,
+                hasta: $("aeAuditHasta").value,
+                planta: $("aeAuditPlanta").value,
+                usuario: $("aeAuditUsuario").value.trim(),
+                accion: $("aeAuditAccion").value,
+                historico: $("aeAuditHistorico").value,
+                texto: $("aeAuditTexto").value.trim()
+            };
+            Object.entries(map).forEach(([k, v]) => { if (v) params.set(k, v); });
             return params.toString();
         }
 
         function prettyJson(value) {
             if (!value) return "{}";
-
             try {
-                const parsed = typeof value === "string"
-                    ? JSON.parse(value)
-                    : value;
-
+                const parsed = typeof value === "string" ? JSON.parse(value) : value;
                 return JSON.stringify(parsed, null, 2);
             } catch {
                 return String(value);
             }
         }
 
-        function renderAuditGlobalDetail(row) {
-            $("aeAuditBefore").textContent =
-                prettyJson(val(row, "datosAntes", "DatosAntes"));
-
-            $("aeAuditAfter").textContent =
-                prettyJson(val(row, "datosDespues", "DatosDespues"));
+        function renderAuditGlobalDetail(row, index) {
+            $("aeAuditBefore").textContent = prettyJson(val(row, "datosAntes", "DatosAntes"));
+            $("aeAuditAfter").textContent = prettyJson(val(row, "datosDespues", "DatosDespues"));
+            document.querySelectorAll("#aeAuditGlobalBody tr").forEach((tr, i) => tr.classList.toggle("is-selected", i === index));
         }
 
         function renderAuditGlobal(rows, json) {
             state.auditRows = rows;
-
-            $("aeAuditKpiTotal").textContent =
-                Number(json.total ?? rows.length).toLocaleString("es-MX");
-
             const resumen = json.resumen || json.Resumen || {};
+            const n = v => Number(v ?? 0).toLocaleString("es-MX");
 
-            $("aeAuditKpiDelete").textContent =
-                Number(resumen.eliminaciones ?? resumen.Eliminaciones ?? 0)
-                    .toLocaleString("es-MX");
-
-            $("aeAuditKpiActivate").textContent =
-                Number(resumen.activaciones ?? resumen.Activaciones ?? 0)
-                    .toLocaleString("es-MX");
-
-            $("aeAuditKpiHistorical").textContent =
-                Number(resumen.historicas ?? resumen.Historicas ?? 0)
-                    .toLocaleString("es-MX");
-
-            $("aeAuditKpiUsers").textContent =
-                Number(resumen.usuarios ?? resumen.Usuarios ?? 0)
-                    .toLocaleString("es-MX");
+            $("aeAuditKpiTotal").textContent = n(json.total ?? rows.length);
+            $("aeAuditKpiDelete").textContent = n(resumen.eliminaciones ?? resumen.Eliminaciones);
+            $("aeAuditKpiActivate").textContent = n(resumen.activaciones ?? resumen.Activaciones);
+            $("aeAuditKpiHistorical").textContent = n(resumen.historicas ?? resumen.Historicas);
+            $("aeAuditKpiUsers").textContent = n(resumen.usuarios ?? resumen.Usuarios);
 
             const body = $("aeAuditGlobalBody");
-
             if (!rows.length) {
-                body.innerHTML = `
-                    <tr>
-                        <td colspan="15">
-                            <div class="ae-audit-empty">
-                                No hay movimientos para los filtros seleccionados.
-                            </div>
-                        </td>
-                    </tr>`;
-
+                body.innerHTML = `<tr><td colspan="15"><div class="ae-audit-empty">No hay movimientos para los filtros seleccionados.</div></td></tr>`;
                 $("aeAuditBefore").textContent = "{}";
                 $("aeAuditAfter").textContent = "{}";
                 return;
             }
 
             body.innerHTML = rows.map((r, index) => {
-                const historico =
-                    Boolean(val(r, "esHistorico", "EsHistorico"));
-
-                const pa = val(r, "procesoAnterior", "ProcesoAnterior");
-                const pn = val(r, "procesoNuevo", "ProcesoNuevo");
-                const ea = val(r, "estatusAnterior", "EstatusAnterior");
-                const en = val(r, "estatusNuevo", "EstatusNuevo");
-                const pesoA = val(r, "pesoAnterior", "PesoAnterior");
-                const pesoN = val(r, "pesoNuevo", "PesoNuevo");
-
+                const historico = Boolean(val(r, "esHistorico", "EsHistorico"));
+                const motivo = val(r, "motivo", "Motivo") || "";
                 return `
-                    <tr>
-                        <td>${esc(fmtDate(val(r, "fechaHora", "FechaHora")))}</td>
-                        <td>${esc(val(r, "planta", "Planta") || "-")}</td>
-                        <td>${esc(val(r, "usuarioSolicita", "UsuarioSolicita") || "-")}</td>
-                        <td>${esc(val(r, "usuarioAutoriza", "UsuarioAutoriza") || "-")}</td>
-                        <td><strong>${esc(val(r, "accion", "Accion") || "-")}</strong></td>
-                        <td>${esc(val(r, "produccionId", "ProduccionId") ?? "-")}</td>
-                        <td>${esc(val(r, "codigoEtiqueta", "CodigoEtiqueta") || "-")}</td>
-                        <td>${historico ? "SÍ" : "NO"}</td>
-                        <td>${esc(val(r, "autorizacionTipo", "AutorizacionTipo") || "-")}</td>
-                        <td>${esc(pa ?? "-")} → ${esc(pn ?? "-")}</td>
-                        <td>${esc(ea ?? "-")} → ${esc(en ?? "-")}</td>
-                        <td>${esc(fmtNumber(pesoA, 3))} → ${esc(fmtNumber(pesoN, 3))}</td>
-                        <td class="ae-audit-motivo"
-                            title="${esc(val(r, "motivo", "Motivo") || "")}">
-                            ${esc(val(r, "motivo", "Motivo") || "-")}
-                        </td>
-                        <td>${esc(val(r, "operacionId", "OperacionId") || "-")}</td>
-                        <td>
-                            <button type="button"
-                                    class="ae-audit-detail-btn"
-                                    data-audit-index="${index}">
-                                <i class="fa-solid fa-code-compare"></i> Antes / después
-                            </button>
-                        </td>
-                    </tr>`;
+                        <tr>
+                            <td>${esc(fmtDate(val(r, "fechaHora", "FechaHora")))}</td>
+                            <td>${esc(val(r, "planta", "Planta") || "-")}</td>
+                            <td>${esc(val(r, "usuarioSolicita", "UsuarioSolicita") || "-")}</td>
+                            <td>${esc(val(r, "usuarioAutoriza", "UsuarioAutoriza") || "-")}</td>
+                            <td><strong>${esc(val(r, "accion", "Accion") || "-")}</strong></td>
+                            <td>${esc(val(r, "produccionId", "ProduccionId") ?? "-")}</td>
+                            <td>${esc(val(r, "codigoEtiqueta", "CodigoEtiqueta") || "-")}</td>
+                            <td>${historico ? "Sí" : "No"}</td>
+                            <td>${esc(val(r, "autorizacionTipo", "AutorizacionTipo") || "-")}</td>
+                            <td>${esc(val(r, "procesoAnterior", "ProcesoAnterior") ?? "-")} → ${esc(val(r, "procesoNuevo", "ProcesoNuevo") ?? "-")}</td>
+                            <td>${esc(val(r, "estatusAnterior", "EstatusAnterior") ?? "-")} → ${esc(val(r, "estatusNuevo", "EstatusNuevo") ?? "-")}</td>
+                            <td>${esc(fmtNumber(val(r, "pesoAnterior", "PesoAnterior"), 3))} → ${esc(fmtNumber(val(r, "pesoNuevo", "PesoNuevo"), 3))}</td>
+                            <td class="ae-audit-motivo" title="${esc(motivo)}">${esc(motivo || "-")}</td>
+                            <td>${esc(val(r, "operacionId", "OperacionId") || "-")}</td>
+                            <td><button type="button" class="ae-audit-detail-btn" data-audit-index="${index}"><i class="fa-solid fa-code-compare"></i> Antes / después</button></td>
+                        </tr>`;
             }).join("");
 
-            body.querySelectorAll("[data-audit-index]").forEach(button => {
-                button.addEventListener("click", () => {
-                    const row =
-                        state.auditRows[Number(button.dataset.auditIndex)];
-
-                    if (row) renderAuditGlobalDetail(row);
-                });
-            });
-
-            renderAuditGlobalDetail(rows[0]);
+            renderAuditGlobalDetail(rows[0], 0);
 
             if (json.truncado || json.Truncado) {
-                toast(
-                    `Hay ${Number(json.total).toLocaleString("es-MX")} registros filtrados. ` +
-                    `Se muestran los ${Number(json.mostrados).toLocaleString("es-MX")} más recientes.`,
-                    "error"
-                );
+                toast(`Hay ${Number(json.total).toLocaleString("es-MX")} registros filtrados. Se muestran los ${Number(json.mostrados).toLocaleString("es-MX")} más recientes.`, "error");
             }
         }
 
+        $("aeAuditGlobalBody").addEventListener("click", e => {
+            const button = e.target.closest("[data-audit-index]");
+            if (!button) return;
+            const index = Number(button.dataset.auditIndex);
+            const row = state.auditRows[index];
+            if (row) renderAuditGlobalDetail(row, index);
+        });
+
         async function loadAuditGlobal() {
             const body = $("aeAuditGlobalBody");
-
-            body.innerHTML = `
-                <tr>
-                    <td colspan="15">
-                        <div class="ae-audit-empty">
-                            <span class="ae-spinner" style="color:#8b0000"></span>
-                            Consultando auditoría…
-                        </div>
-                    </td>
-                </tr>`;
-
+            body.innerHTML = `<tr><td colspan="15"><div class="ae-audit-empty"><span class="ae-spinner" style="color:var(--es-tinto)"></span> Consultando auditoría…</div></td></tr>`;
             $("btnAeAuditSearch").disabled = true;
-
             try {
                 const qs = auditQueryString();
-
-                const json = await getJson(
-                    `${URLS.auditoriaGlobal}?${qs}${qs ? "&" : ""}top=5000&_=${Date.now()}`
-                );
-
-                renderAuditGlobal(
-                    json.data || json.Data || [],
-                    json
-                );
+                const json = await getJson(`${URLS.auditoriaGlobal}?${qs}${qs ? "&" : ""}top=5000&_=${Date.now()}`);
+                renderAuditGlobal(json.data || json.Data || [], json);
             } catch (error) {
                 console.error(error);
-
-                body.innerHTML = `
-                    <tr>
-                        <td colspan="15">
-                            <div class="ae-audit-empty">${esc(error.message)}</div>
-                        </td>
-                    </tr>`;
-
+                body.innerHTML = `<tr><td colspan="15"><div class="ae-audit-empty">${esc(error.message)}</div></td></tr>`;
                 toast(error.message, "error");
             } finally {
                 $("btnAeAuditSearch").disabled = false;
@@ -1376,51 +2094,44 @@
             $("aeAuditAccion").value = "";
             $("aeAuditHistorico").value = "";
             $("aeAuditTexto").value = "";
+            initAuditDates();
             loadAuditGlobal();
         }
 
         function downloadAuditExcel() {
             const qs = auditQueryString();
-
-            const url =
-                `${URLS.auditoriaExcel}?${qs}${qs ? "&" : ""}_=${Date.now()}`;
-
-            window.location.href = url;
+            window.location.href = `${URLS.auditoriaExcel}?${qs}${qs ? "&" : ""}_=${Date.now()}`;
         }
 
-
-
-        async function setSource(source) {
-            state.source = String(source).toUpperCase() === "TIF" ? "TIF" : "P1";
-            renderPlants();
-            clearAll(false);
-            clearBulk();
-            setMode(state.mode);
-        }
-
+        /* ===== Modo individual ===== */
         function clearAll(clearSearch = true) {
+            if (state.busy) return;
             state.etiqueta = null;
             state.consulta = null;
+            state.etiquetaSource = null;
+            state.pesoReferencia = 0;
             if (clearSearch) $("aeSearchInput").value = "";
             $("aeReason").value = "";
             $("aeConfirmDelete").value = "";
             $("aeHistoricalAuthorization").value = "";
             $("aeNewWeight").value = "";
             $("aeConfirmActivate").value = "";
+            $("aeWeightRef").textContent = "";
             $("aeDetailContent").className = "ae-empty";
             $("aeDetailContent").innerHTML = `
-                <div>
-                    <i class="fa-solid fa-barcode"></i>
-                    <strong>Consulta una etiqueta para comenzar</strong>
-                    <div style="margin-top:6px;font-size:11.5px">Puedes buscar por ProduccionId o por CódigoEtiqueta.</div>
-                </div>`;
+                    <div>
+                        <i class="fa-solid fa-barcode"></i>
+                        <strong>Consulta una etiqueta para comenzar</strong>
+                        <div style="margin-top:6px;font-size:12px">Puedes buscar por ProduccionId o por código de etiqueta.</div>
+                    </div>`;
             $("aeProductionLogBody").innerHTML = `<tr><td colspan="9"><div class="ae-loading">Sin etiqueta consultada.</div></td></tr>`;
             $("aeAuditBody").innerHTML = `<tr><td colspan="8"><div class="ae-loading">Sin etiqueta consultada.</div></td></tr>`;
             $("aeOperationState").textContent = "Sin etiqueta";
-            updateOperationAvailability();
+            renderActionMode();
         }
 
         async function searchLabel() {
+            if (state.busy) return;
             const input = $("aeSearchInput").value.trim();
             if (!input) {
                 toast("Captura un ProduccionId o código de etiqueta.", "error");
@@ -1428,32 +2139,47 @@
                 return;
             }
 
+            const source = state.source;
             setBusy(true, "Consultando…");
             $("aeDetailContent").className = "ae-loading";
-            $("aeDetailContent").innerHTML = `<div><span class="ae-spinner" style="color:#8b0000"></span><div style="margin-top:8px">Consultando etiqueta…</div></div>`;
+            $("aeDetailContent").innerHTML = `<div><span class="ae-spinner" style="color:var(--es-tinto)"></span><div style="margin-top:8px">Consultando etiqueta en ${esc(plantName(source))}…</div></div>`;
 
             try {
-                const json = await getJson(`${URLS.buscar}?source=${encodeURIComponent(state.source)}&valor=${encodeURIComponent(input)}&_=${Date.now()}`);
+                const json = await getJson(`${URLS.buscar}?source=${encodeURIComponent(source)}&valor=${encodeURIComponent(input)}&_=${Date.now()}`);
                 state.etiqueta = json.etiqueta || json.Etiqueta;
                 state.consulta = json;
+                state.etiquetaSource = source;
+                state.pesoReferencia = 0;
+                $("aeNewWeight").value = "";
+                $("aeConfirmActivate").value = "";
+                $("aeConfirmDelete").value = "";
+                $("aeHistoricalAuthorization").value = "";
                 renderDetail();
                 await loadHistory();
             } catch (error) {
                 console.error(error);
                 state.etiqueta = null;
                 state.consulta = null;
+                state.etiquetaSource = null;
                 $("aeDetailContent").className = "ae-empty";
                 $("aeDetailContent").innerHTML = `
-                    <div>
-                        <i class="fa-solid fa-circle-exclamation" style="color:#b42318"></i>
-                        <strong>No se encontró o no se pudo consultar</strong>
-                        <div style="margin-top:7px;font-size:11.5px;white-space:pre-line">${esc(error.message)}</div>
-                    </div>`;
+                        <div>
+                            <i class="fa-solid fa-circle-exclamation" style="color:var(--es-bad)"></i>
+                            <strong>No se encontró o no se pudo consultar</strong>
+                            <div style="margin-top:7px;font-size:12px;white-space:pre-line">${esc(error.message)}</div>
+                        </div>`;
                 toast(error.message, "error");
-                updateOperationAvailability();
             } finally {
                 setBusy(false);
             }
+        }
+
+        function dataCell(label, value, wide = false, escapeValue = true) {
+            const v = escapeValue ? esc(value ?? "-") : (value ?? "-");
+            return `<div class="ae-data ${wide ? "wide" : ""}">
+                    <label>${esc(label)}</label>
+                    <strong title="${escapeValue ? v : ""}">${v}</strong>
+                </div>`;
         }
 
         function renderDetail() {
@@ -1467,58 +2193,44 @@
             const activationBlockedProcess = Boolean(state.consulta?.activacionBloqueadaProceso ?? state.consulta?.ActivacionBloqueadaProceso);
             const rule = state.consulta?.regla ?? state.consulta?.Regla ?? "";
 
-            let bannerClass = "today";
-            let bannerIcon = "fa-circle-check";
-            if (blockedWarehouse) {
-                bannerClass = "history-block";
-                bannerIcon = "fa-warehouse";
-            } else if (activationBlockedProcess) {
-                bannerClass = "history-block";
-                bannerIcon = "fa-ban";
-            } else if (historical && canAuthorize) {
-                bannerClass = "history-ok";
-                bannerIcon = "fa-user-shield";
-            } else if (historical) {
-                bannerClass = "history-block";
-                bannerIcon = "fa-lock";
-            }
+            let bannerClass = "today", bannerIcon = "fa-circle-check";
+            if (blockedWarehouse) { bannerClass = "history-block"; bannerIcon = "fa-warehouse"; }
+            else if (activationBlockedProcess) { bannerClass = "history-block"; bannerIcon = "fa-ban"; }
+            else if (historical && canAuthorize) { bannerClass = "history-ok"; bannerIcon = "fa-user-shield"; }
+            else if (historical) { bannerClass = "history-block"; bannerIcon = "fa-lock"; }
 
             $("aeDetailContent").className = "ae-detail-body";
             $("aeDetailContent").innerHTML = `
-                <div class="ae-status-row">
-                    <div class="ae-label-code">
-                        <span>Código de etiqueta</span>
-                        <strong>${esc(val(e, "codigoEtiqueta", "CodigoEtiqueta") || "-")}</strong>
+                    <div class="ae-status-row">
+                        <div class="ae-label-code">
+                            <span>Código de etiqueta · ${esc(plantName(state.etiquetaSource || state.source))}</span>
+                            <strong>${esc(val(e, "codigoEtiqueta", "CodigoEtiqueta") || "-")}</strong>
+                        </div>
+                        <span class="ae-badge ${status === 1 ? "active" : "inactive"}">
+                            <i class="fa-solid ${status === 1 ? "fa-circle-check" : "fa-circle-xmark"}"></i>&nbsp;${status === 1 ? "ACTIVA" : "INACTIVA"}
+                        </span>
                     </div>
-                    <span class="ae-badge ${status === 1 ? "active" : "inactive"}">
-                        <i class="fa-solid ${status === 1 ? "fa-circle-check" : "fa-circle-xmark"}"></i>&nbsp;
-                        ${status === 1 ? "ACTIVA" : "INACTIVA"}
-                    </span>
-                </div>
 
-                <div class="ae-detail-grid">
-                    ${dataCell("ProduccionId", val(e, "produccionId", "ProduccionId"))}
-                    ${dataCell("Fecha de producción", fmtDate(val(e, "fechaProduccion", "FechaProduccion"), false))}
-                    ${dataCell("Fecha servidor Meat", fmtDate(val(e, "fechaServidor", "FechaServidor"), false))}
-                    ${dataCell("Peso neto", `${fmtNumber(val(e, "pesoNeto", "PesoNeto"), 3)} kg`)}
-                    ${dataCell("SKU / artículo", val(e, "articulo", "Articulo") || "-")}
-                    ${dataCell("Producto", val(e, "producto", "Producto") || "-", true)}
-                    ${dataCell("Almacén", val(e, "almacenNombre", "AlmacenNombre") || val(e, "almacen", "Almacen") || "-")}
-                    ${dataCell("Lote", loteDesdeEtiqueta(val(e, "codigoEtiqueta", "CodigoEtiqueta")))}
-                    ${dataCell("Proceso actual", `${esc(val(e, "ultimoProcesoId", "UltimoProcesoId") ?? "-")} - ${esc(val(e, "procesoActual", "ProcesoActual") || "")}`, true, false)}
-                </div>
+                    <div class="ae-detail-grid">
+                        ${dataCell("ProduccionId", val(e, "produccionId", "ProduccionId"))}
+                        ${dataCell("Fecha de producción", fmtDate(val(e, "fechaProduccion", "FechaProduccion"), false))}
+                        ${dataCell("Fecha servidor Meat", fmtDate(val(e, "fechaServidor", "FechaServidor"), false))}
+                        ${dataCell("Peso neto", `${fmtNumber(val(e, "pesoNeto", "PesoNeto"), 3)} kg`)}
+                        ${dataCell("SKU / artículo", val(e, "articulo", "Articulo") || "-")}
+                        ${dataCell("Lote", loteDesdeEtiqueta(val(e, "codigoEtiqueta", "CodigoEtiqueta")))}
+                        ${dataCell("Producto", val(e, "producto", "Producto") || "-", true)}
+                        ${dataCell("Almacén", val(e, "almacenNombre", "AlmacenNombre") || val(e, "almacen", "Almacen") || "-")}
+                        ${dataCell("Proceso actual", `${esc(val(e, "ultimoProcesoId", "UltimoProcesoId") ?? "-")} - ${esc(val(e, "procesoActual", "ProcesoActual") || "")}`, true, false)}
+                    </div>
 
-                <div class="ae-rule-banner ${bannerClass}">
-                    <i class="fa-solid ${bannerIcon}"></i>
-                    <div>${esc(rule)}</div>
-                </div>`;
+                    ${rule ? `<div class="ae-rule-banner ${bannerClass}"><i class="fa-solid ${bannerIcon}"></i><div>${esc(rule)}</div></div>` : ""}`;
 
             $("aeOperationState").textContent = blockedWarehouse
                 ? "Almacén protegido"
                 : activationBlockedProcess
                     ? "Activación bloqueada por proceso"
                     : status === 1
-                        ? (historical ? "Activa / histórica" : "Activa / del día")
+                        ? (historical ? "Activa · histórica" : "Activa · del día")
                         : "Etiqueta inactiva";
 
             const actionToSelect = status === 1 ? "ELIMINAR" : "ACTIVAR";
@@ -1527,22 +2239,16 @@
             renderActionMode();
         }
 
-        function dataCell(label, value, wide = false, escapeValue = true) {
-            return `<div class="ae-data ${wide ? "wide" : ""}">
-                <label>${esc(label)}</label>
-                <strong>${escapeValue ? esc(value ?? "-") : (value ?? "-")}</strong>
-            </div>`;
-        }
-
         async function loadHistory() {
             const id = Number(val(state.etiqueta, "produccionId", "ProduccionId") || 0);
             if (!id) return;
+            const source = state.etiquetaSource || state.source;
 
             $("aeProductionLogBody").innerHTML = `<tr><td colspan="9"><div class="ae-loading">Consultando ProduccionLog…</div></td></tr>`;
             $("aeAuditBody").innerHTML = `<tr><td colspan="8"><div class="ae-loading">Consultando auditoría…</div></td></tr>`;
 
             try {
-                const json = await getJson(`${URLS.historial}?source=${encodeURIComponent(state.source)}&produccionId=${id}&_=${Date.now()}`);
+                const json = await getJson(`${URLS.historial}?source=${encodeURIComponent(source)}&produccionId=${id}&_=${Date.now()}`);
                 renderProductionLog(json.produccionLog || json.ProduccionLog || []);
                 renderAudit(json.auditoria || json.Auditoria || [], Boolean(json.auditoriaDisponible ?? json.AuditoriaDisponible));
             } catch (error) {
@@ -1555,21 +2261,39 @@
         function renderProductionLog(rows) {
             if (!rows.length) {
                 $("aeProductionLogBody").innerHTML = `<tr><td colspan="9"><div class="ae-loading">Sin movimientos en ProduccionLog.</div></td></tr>`;
+                state.pesoReferencia = 0;
+                renderWeightRef();
                 return;
             }
 
+            // Peso de referencia para validar una reactivación: el último peso real
+            // registrado (las eliminaciones dejan 0.01 kg).
+            const conPeso = rows
+                .map(r => ({ f: new Date(val(r, "fechaHora", "FechaHora") || 0).getTime(), p: Number(val(r, "pesoNeto", "PesoNeto") || 0) }))
+                .filter(x => Number.isFinite(x.p) && x.p > 0.011)
+                .sort((a, b) => b.f - a.f);
+            state.pesoReferencia = conPeso.length ? conPeso[0].p : 0;
+            renderWeightRef();
+
             $("aeProductionLogBody").innerHTML = rows.map(r => `
-                <tr>
-                    <td>${esc(fmtDate(val(r, "fechaHora", "FechaHora")))}</td>
-                    <td>${esc(val(r, "produccionLogId", "ProduccionLogId") ?? "-")}</td>
-                    <td>${esc(val(r, "procesoId", "ProcesoId") ?? "-")}</td>
-                    <td>${esc(val(r, "estatus", "Estatus") ?? "-")}</td>
-                    <td>${esc(fmtNumber(val(r, "pesoNeto", "PesoNeto"), 3))}</td>
-                    <td>${esc(val(r, "almacen", "Almacen") ?? "-")}</td>
-                    <td>${esc(val(r, "articulo", "Articulo") ?? "-")}</td>
-                    <td>${esc(val(r, "deviceId", "DeviceId") ?? "-")}</td>
-                    <td title="${esc(val(r, "motivo", "Motivo") ?? "")}">${esc(val(r, "motivo", "Motivo") || val(r, "usuario", "Usuario") || "-")}</td>
-                </tr>`).join("");
+                    <tr>
+                        <td>${esc(fmtDate(val(r, "fechaHora", "FechaHora")))}</td>
+                        <td>${esc(val(r, "produccionLogId", "ProduccionLogId") ?? "-")}</td>
+                        <td>${esc(val(r, "procesoId", "ProcesoId") ?? "-")}</td>
+                        <td>${esc(val(r, "estatus", "Estatus") ?? "-")}</td>
+                        <td style="text-align:right">${esc(fmtNumber(val(r, "pesoNeto", "PesoNeto"), 3))}</td>
+                        <td>${esc(val(r, "almacen", "Almacen") ?? "-")}</td>
+                        <td>${esc(val(r, "articulo", "Articulo") ?? "-")}</td>
+                        <td>${esc(val(r, "deviceId", "DeviceId") ?? "-")}</td>
+                        <td title="${esc(val(r, "motivo", "Motivo") ?? "")}">${esc(val(r, "motivo", "Motivo") || val(r, "usuario", "Usuario") || "-")}</td>
+                    </tr>`).join("");
+        }
+
+        function renderWeightRef() {
+            const el = $("aeWeightRef");
+            el.textContent = state.pesoReferencia > 0
+                ? `Último peso real registrado en ProduccionLog: ${fmtNumber(state.pesoReferencia, 3)} kg`
+                : "";
         }
 
         function renderAudit(rows, available) {
@@ -1577,25 +2301,24 @@
                 $("aeAuditBody").innerHTML = `<tr><td colspan="8"><div class="ae-loading">Falta ejecutar el SQL de instalación de auditoría.</div></td></tr>`;
                 return;
             }
-
             if (!rows.length) {
                 $("aeAuditBody").innerHTML = `<tr><td colspan="8"><div class="ae-loading">Sin ajustes registrados por SIGO.</div></td></tr>`;
                 return;
             }
-
             $("aeAuditBody").innerHTML = rows.map(r => `
-                <tr>
-                    <td>${esc(fmtDate(val(r, "fechaHora", "FechaHora")))}</td>
-                    <td>${esc(val(r, "accion", "Accion") ?? "-")}</td>
-                    <td>${esc(val(r, "usuarioSolicita", "UsuarioSolicita") ?? "-")}</td>
-                    <td>${esc(val(r, "usuarioAutoriza", "UsuarioAutoriza") ?? "-")}</td>
-                    <td>${esc(val(r, "procesoAnterior", "ProcesoAnterior") ?? "-")} → ${esc(val(r, "procesoNuevo", "ProcesoNuevo") ?? "-")}</td>
-                    <td>${esc(val(r, "estatusAnterior", "EstatusAnterior") ?? "-")} → ${esc(val(r, "estatusNuevo", "EstatusNuevo") ?? "-")}</td>
-                    <td>${esc(fmtNumber(val(r, "pesoAnterior", "PesoAnterior"), 3))} → ${esc(fmtNumber(val(r, "pesoNuevo", "PesoNuevo"), 3))}</td>
-                    <td title="${esc(val(r, "motivo", "Motivo") ?? "")}">${esc(val(r, "motivo", "Motivo") ?? "-")}</td>
-                </tr>`).join("");
+                    <tr>
+                        <td>${esc(fmtDate(val(r, "fechaHora", "FechaHora")))}</td>
+                        <td><strong>${esc(val(r, "accion", "Accion") ?? "-")}</strong></td>
+                        <td>${esc(val(r, "usuarioSolicita", "UsuarioSolicita") ?? "-")}</td>
+                        <td>${esc(val(r, "usuarioAutoriza", "UsuarioAutoriza") ?? "-")}</td>
+                        <td>${esc(val(r, "procesoAnterior", "ProcesoAnterior") ?? "-")} → ${esc(val(r, "procesoNuevo", "ProcesoNuevo") ?? "-")}</td>
+                        <td>${esc(val(r, "estatusAnterior", "EstatusAnterior") ?? "-")} → ${esc(val(r, "estatusNuevo", "EstatusNuevo") ?? "-")}</td>
+                        <td>${esc(fmtNumber(val(r, "pesoAnterior", "PesoAnterior"), 3))} → ${esc(fmtNumber(val(r, "pesoNuevo", "PesoNuevo"), 3))}</td>
+                        <td title="${esc(val(r, "motivo", "Motivo") ?? "")}">${esc(val(r, "motivo", "Motivo") ?? "-")}</td>
+                    </tr>`).join("");
         }
 
+        /* ===== Operación ===== */
         function currentAction() {
             return document.querySelector('input[name="aeAction"]:checked')?.value || "ELIMINAR";
         }
@@ -1609,16 +2332,16 @@
                 ? selectedBulkRows().some(r => Boolean(r.consulta?.esHistorico ?? r.consulta?.EsHistorico))
                 : Boolean(state.consulta?.esHistorico ?? state.consulta?.EsHistorico);
 
-            $("aeDeleteBox").classList.toggle("show", deleting);
-            $("aeActivateBox").classList.toggle("show", activating);
+            $("aeDeleteBox").classList.toggle("show", deleting && (bulk || !!state.etiqueta));
+            $("aeActivateBox").classList.toggle("show", activating && !!state.etiqueta);
             $("aeHistoryAuthBox").classList.toggle("show", deleting && historical);
-            $("aeOperationState").textContent = bulk
-                ? `${selectedBulkRows().length} seleccionada(s)`
-                : $("aeOperationState").textContent;
+            if (bulk) $("aeOperationState").textContent = `${selectedBulkRows().length} seleccionada(s)`;
             updateOperationAvailability();
         }
 
         function updateOperationAvailability() {
+            const apply = $("btnAeApply");
+
             if (state.mode === "bulk") {
                 const selected = selectedBulkRows();
                 const historical = selected.some(r => Boolean(r.consulta?.esHistorico ?? r.consulta?.EsHistorico));
@@ -1634,8 +2357,9 @@
                 $("aeHistoricalAuthorization").disabled = !can || !historical;
                 $("aeNewWeight").disabled = true;
                 $("aeConfirmActivate").disabled = true;
-                $("btnAeApply").disabled = !can;
-                $("btnAeApply").innerHTML = state.busy
+                apply.disabled = !can;
+                apply.className = "ae-btn danger";
+                apply.innerHTML = state.busy
                     ? `<span class="ae-spinner"></span> Procesando…`
                     : `<i class="fa-solid fa-trash-can"></i> Eliminar ${selected.length} etiqueta${selected.length === 1 ? "" : "s"}`;
                 return;
@@ -1652,31 +2376,14 @@
 
             const deleteRadio = document.querySelector('input[name="aeAction"][value="ELIMINAR"]');
             const activateRadio = document.querySelector('input[name="aeAction"][value="ACTIVAR"]');
-
             if (deleteRadio) deleteRadio.disabled = !hasLabel || !active || blockedWarehouse || state.busy;
-            if (activateRadio) {
-                activateRadio.disabled =
-                    !hasLabel
-                    || active
-                    || !serverCanActivate
-                    || activationBlockedProcess
-                    || state.busy;
-            }
+            if (activateRadio) activateRadio.disabled = !hasLabel || active || !serverCanActivate || activationBlockedProcess || state.busy;
 
-            const canDelete = hasLabel
-                && active
-                && !blockedWarehouse
-                && state.permisos.puedeEscribir
-                && (!historical || state.permisos.puedeEliminar)
-                && !state.busy;
+            const canDelete = hasLabel && active && !blockedWarehouse && state.permisos.puedeEscribir
+                && (!historical || state.permisos.puedeEliminar) && !state.busy;
 
-            const canActivate = hasLabel
-                && !active
-                && serverCanActivate
-                && !activationBlockedProcess
-                && state.permisos.puedeEscribir
-                && state.permisos.puedeEliminar
-                && !state.busy;
+            const canActivate = hasLabel && !active && serverCanActivate && !activationBlockedProcess
+                && state.permisos.puedeEscribir && state.permisos.puedeEliminar && !state.busy;
 
             const can = action === "ELIMINAR" ? canDelete : canActivate;
 
@@ -1685,8 +2392,14 @@
             $("aeHistoricalAuthorization").disabled = !can || action !== "ELIMINAR" || !historical;
             $("aeNewWeight").disabled = !can || action !== "ACTIVAR";
             $("aeConfirmActivate").disabled = !can || action !== "ACTIVAR";
-            $("btnAeApply").disabled = !can;
-            if (!state.busy) $("btnAeApply").innerHTML = `<i class="fa-solid fa-shield-halved"></i> Aplicar ajuste controlado`;
+            apply.disabled = !can;
+
+            if (!state.busy) {
+                apply.className = action === "ELIMINAR" ? "ae-btn danger" : "ae-btn success";
+                apply.innerHTML = action === "ELIMINAR"
+                    ? `<i class="fa-solid fa-trash-can"></i> Eliminar etiqueta`
+                    : `<i class="fa-solid fa-rotate-left"></i> Activar etiqueta`;
+            }
         }
 
         async function applyBulkDeletion() {
@@ -1697,25 +2410,19 @@
             const confirmation = $("aeConfirmDelete").value.trim().toUpperCase();
             const historicalAuthorization = $("aeHistoricalAuthorization").value.trim().toUpperCase();
             const hasHistorical = rows.some(r => Boolean(r.consulta?.esHistorico ?? r.consulta?.EsHistorico));
+            const source = rows[0].source || state.source;
 
-            if (reason.length < 10) {
-                toast("Captura un motivo de al menos 10 caracteres.", "error");
-                $("aeReason").focus();
-                return;
-            }
-            if (confirmation !== "ELIMINAR") {
-                toast("Escribe ELIMINAR para confirmar.", "error");
-                $("aeConfirmDelete").focus();
-                return;
-            }
+            if (reason.length < 10) { toast("Captura un motivo de al menos 10 caracteres.", "error"); $("aeReason").focus(); return; }
+            if (confirmation !== "ELIMINAR") { toast("Escribe ELIMINAR para confirmar.", "error"); $("aeConfirmDelete").focus(); return; }
             if (hasHistorical && historicalAuthorization !== "AUTORIZAR") {
                 toast("La selección incluye etiquetas históricas. Escribe AUTORIZAR para continuar.", "error");
                 $("aeHistoricalAuthorization").focus();
                 return;
             }
-            if (!globalThis.confirm(`¿Confirmas eliminar lógicamente ${rows.length} etiqueta(s)?\n\nEl proceso continuará con las demás aunque alguna falle.`)) return;
+            if (!globalThis.confirm(`¿Confirmas eliminar lógicamente ${rows.length} etiqueta(s) de ${plantName(source)}?\n\nEl proceso continuará con las demás aunque alguna falle.`)) return;
 
             state.busy = true;
+            lockControls();
             renderBulkRows();
             updateOperationAvailability();
 
@@ -1726,15 +2433,15 @@
                     try {
                         const json = await postJson(URLS.aplicar, {
                             operacionId: newOperationId(),
-                            source: state.source,
+                            // CORRECCIÓN: se usa la planta con la que se validó cada renglón,
+                            // nunca la planta seleccionada en ese momento en pantalla.
+                            source: row.source || source,
                             produccionId: productionId,
                             accion: "ELIMINAR",
                             pesoNuevo: null,
                             motivo: reason,
                             confirmacion: "ELIMINAR",
-                            autorizacionHistorica: Boolean(row.consulta?.esHistorico ?? row.consulta?.EsHistorico)
-                                ? historicalAuthorization
-                                : ""
+                            autorizacionHistorica: Boolean(row.consulta?.esHistorico ?? row.consulta?.EsHistorico) ? historicalAuthorization : ""
                         });
                         row.processedOk = true;
                         row.processedError = "";
@@ -1747,33 +2454,29 @@
                     }
                     renderBulkRows();
                 }
-
-                toast(`Proceso terminado. Eliminadas: ${ok}. Fallidas: ${failed}.`, failed ? "error" : "ok");
+                toast(`Proceso terminado.\nEliminadas: ${ok}. Fallidas: ${failed}.`, failed ? "error" : "ok");
                 $("aeConfirmDelete").value = "";
                 $("aeHistoricalAuthorization").value = "";
             } finally {
                 state.busy = false;
+                lockControls();
                 renderBulkRows();
                 renderActionMode();
             }
         }
 
         async function applyAdjustment() {
-            if (state.mode === "bulk") {
-                await applyBulkDeletion();
-                return;
-            }
+            if (state.mode === "bulk") { await applyBulkDeletion(); return; }
             if (!state.etiqueta || state.busy) return;
 
             const action = currentAction();
             const reason = $("aeReason").value.trim();
-            const confirmation = action === "ELIMINAR"
-                ? $("aeConfirmDelete").value.trim()
-                : $("aeConfirmActivate").value.trim();
+            const confirmation = action === "ELIMINAR" ? $("aeConfirmDelete").value.trim() : $("aeConfirmActivate").value.trim();
             const historicalAuthorization = $("aeHistoricalAuthorization").value.trim();
             const newWeight = Number($("aeNewWeight").value || 0);
             const historical = Boolean(state.consulta?.esHistorico ?? state.consulta?.EsHistorico);
             const productionId = Number(val(state.etiqueta, "produccionId", "ProduccionId") || 0);
+            const source = state.etiquetaSource || state.source;
 
             const blockedWarehouse = Boolean(state.consulta?.eliminacionBloqueadaAlmacen ?? state.consulta?.EliminacionBloqueadaAlmacen);
             if (action === "ELIMINAR" && blockedWarehouse) {
@@ -1781,19 +2484,10 @@
                 return;
             }
 
-            if (reason.length < 10) {
-                toast("Captura un motivo de al menos 10 caracteres.", "error");
-                $("aeReason").focus();
-                return;
-            }
+            if (reason.length < 10) { toast("Captura un motivo de al menos 10 caracteres.", "error"); $("aeReason").focus(); return; }
 
             if (action === "ELIMINAR") {
-                if (confirmation.toUpperCase() !== "ELIMINAR") {
-                    toast("Escribe ELIMINAR para confirmar.", "error");
-                    $("aeConfirmDelete").focus();
-                    return;
-                }
-
+                if (confirmation.toUpperCase() !== "ELIMINAR") { toast("Escribe ELIMINAR para confirmar.", "error"); $("aeConfirmDelete").focus(); return; }
                 if (historical && historicalAuthorization.toUpperCase() !== "AUTORIZAR") {
                     toast("La etiqueta es de otro día. Escribe AUTORIZAR para continuar.", "error");
                     $("aeHistoricalAuthorization").focus();
@@ -1802,69 +2496,69 @@
             }
 
             if (action === "ACTIVAR") {
-                if (!Number.isFinite(newWeight) || newWeight <= 0) {
-                    toast("Captura un peso neto válido mayor que cero.", "error");
-                    $("aeNewWeight").focus();
-                    return;
-                }
+                if (!Number.isFinite(newWeight) || newWeight <= 0) { toast("Captura un peso neto válido mayor que cero.", "error"); $("aeNewWeight").focus(); return; }
+                if (confirmation.toUpperCase() !== "ACTIVAR") { toast("Escribe ACTIVAR para confirmar.", "error"); $("aeConfirmActivate").focus(); return; }
 
-                if (confirmation.toUpperCase() !== "ACTIVAR") {
-                    toast("Escribe ACTIVAR para confirmar.", "error");
-                    $("aeConfirmActivate").focus();
-                    return;
+                // CORRECCIÓN: se compara el peso capturado contra el último peso real de la
+                // etiqueta. Un error de dedo (2068 en lugar de 20.688) inflaba el inventario.
+                if (state.pesoReferencia > 0) {
+                    const diff = Math.abs(newWeight - state.pesoReferencia) / state.pesoReferencia;
+                    if (diff > 0.2 && !globalThis.confirm(
+                        `El peso capturado (${fmtNumber(newWeight, 3)} kg) difiere ${Math.round(diff * 100)}% del último peso real ` +
+                        `registrado (${fmtNumber(state.pesoReferencia, 3)} kg).\n\n¿Es correcto?`)) {
+                        $("aeNewWeight").focus();
+                        return;
+                    }
                 }
             }
 
             const code = val(state.etiqueta, "codigoEtiqueta", "CodigoEtiqueta");
             const question = action === "ELIMINAR"
-                ? `¿Confirmas eliminar lógicamente la etiqueta ${code}?`
-                : `¿Confirmas activar la etiqueta ${code} con ${newWeight.toFixed(3)} kg?`;
-
+                ? `¿Confirmas eliminar lógicamente la etiqueta ${code} de ${plantName(source)}?`
+                : `¿Confirmas activar la etiqueta ${code} de ${plantName(source)} con ${fmtNumber(newWeight, 3)} kg?`;
             if (!globalThis.confirm(question)) return;
 
             state.busy = true;
+            lockControls();
             updateOperationAvailability();
             const button = $("btnAeApply");
-            button.innerHTML = `<span class="ae-spinner"></span> Aplicando transacción…`;
+            button.innerHTML = `<span class="ae-spinner"></span> Aplicando…`;
 
+            let aplicado = false;
             try {
                 const json = await postJson(URLS.aplicar, {
                     operacionId: newOperationId(),
-                    source: state.source,
+                    source,
                     produccionId: productionId,
                     accion: action,
                     pesoNuevo: action === "ACTIVAR" ? newWeight : null,
                     motivo: reason,
                     confirmacion: confirmation,
-                    autorizacionHistorica: action === "ELIMINAR" && historical
-                        ? historicalAuthorization
-                        : ""
+                    autorizacionHistorica: action === "ELIMINAR" && historical ? historicalAuthorization : ""
                 });
-
                 toast(json.msg || "Ajuste aplicado correctamente.", "ok");
                 $("aeReason").value = "";
                 $("aeConfirmDelete").value = "";
                 $("aeHistoricalAuthorization").value = "";
                 $("aeNewWeight").value = "";
                 $("aeConfirmActivate").value = "";
-                await searchLabel();
+                aplicado = true;
             } catch (error) {
                 console.error(error);
-                toast(error.message, "error");
+                toast(error.message + "\nRevisa la auditoría antes de reintentar.", "error");
             } finally {
                 state.busy = false;
-                button.innerHTML = `<i class="fa-solid fa-shield-halved"></i> Aplicar ajuste controlado`;
+                lockControls();
                 updateOperationAvailability();
             }
+
+            // Se vuelve a consultar la etiqueta para mostrar su estado actualizado.
+            if (aplicado) await searchLabel();
         }
 
-        document.querySelectorAll(".ae-plant-btn").forEach(btn => {
-            btn.addEventListener("click", () => setSource(btn.dataset.source));
-        });
-
-        document.querySelectorAll('input[name="aeAction"]').forEach(input => {
-            input.addEventListener("change", renderActionMode);
-        });
+        /* ===== Eventos ===== */
+        document.querySelectorAll(".ae-plant-btn").forEach(btn => btn.addEventListener("click", () => setSource(btn.dataset.source)));
+        document.querySelectorAll('input[name="aeAction"]').forEach(input => input.addEventListener("change", renderActionMode));
 
         $("btnAeModeSingle").addEventListener("click", () => setMode("single"));
         $("btnAeModeBulk").addEventListener("click", () => setMode("bulk"));
@@ -1872,9 +2566,10 @@
         $("btnAeBulkClear").addEventListener("click", clearBulk);
         $("aeBulkSelectAll").addEventListener("change", e => {
             state.bulkRows.forEach(row => {
-                if (bulkRowStatus(row).eligible && !row.processedOk) row.selected = e.target.checked;
+                if (bulkRowStatus(row).eligible && !row.processedOk && !row.duplicada) row.selected = e.target.checked;
             });
             renderBulkRows();
+            renderActionMode();
         });
 
         $("btnAeAuditGlobal").addEventListener("click", openAuditGlobal);
@@ -1882,82 +2577,25 @@
         $("btnAeAuditSearch").addEventListener("click", loadAuditGlobal);
         $("btnAeAuditReset").addEventListener("click", resetAuditGlobal);
         $("btnAeAuditExcel").addEventListener("click", downloadAuditExcel);
-
-        $("aeAuditTexto").addEventListener("keydown", e => {
-            if (e.key === "Enter") loadAuditGlobal();
-        });
-
-        $("aeAuditUsuario").addEventListener("keydown", e => {
-            if (e.key === "Enter") loadAuditGlobal();
-        });
-
-        $("aeAuditModal").addEventListener("click", e => {
-            if (e.target === $("aeAuditModal")) closeAuditGlobal();
-        });
-
+        ["aeAuditTexto", "aeAuditUsuario"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") loadAuditGlobal(); }));
+        $("aeAuditModal").addEventListener("click", e => { if (e.target === $("aeAuditModal")) closeAuditGlobal(); });
         document.addEventListener("keydown", e => {
-            if (e.key === "Escape" && $("aeAuditModal").classList.contains("show")) {
-                closeAuditGlobal();
-            }
+            if (e.key === "Escape" && $("aeAuditModal").classList.contains("show")) closeAuditGlobal();
         });
 
         $("btnAeSearch").addEventListener("click", searchLabel);
         $("btnAeClear").addEventListener("click", () => clearAll(true));
         $("btnAeApply").addEventListener("click", applyAdjustment);
-        $("aeSearchInput").addEventListener("keydown", e => {
-            if (e.key === "Enter") searchLabel();
-        });
+        $("aeSearchInput").addEventListener("keydown", e => { if (e.key === "Enter") searchLabel(); });
 
-        function fitViewInsideLayout2() {
-            const page = $("aePage");
-            if (!page) return;
-
-            /*
-              Marcamos solamente los ancestros estructurales de esta vista.
-              No se modifica el sidebar, navbar ni el resto de _Layout2.
-            */
-            const layoutSelectors = [
-                "main",
-                ".main",
-                ".body-content",
-                ".container",
-                ".container-fluid",
-                ".container-sm",
-                ".container-md",
-                ".container-lg",
-                ".container-xl",
-                ".container-xxl",
-                ".pb-3"
-            ].join(",");
-
-            let parent = page.parentElement;
-            while (parent && parent !== document.body) {
-                if (parent.matches(layoutSelectors)) {
-                    parent.classList.add("ae-layout-host");
-                }
-                parent = parent.parentElement;
-            }
-
-            /*
-              Calculamos el espacio que ya ocupa el encabezado real de _Layout2.
-              La vista llena el resto del alto visible, pero conserva scroll cuando
-              el contenido sea mayor que la pantalla.
-            */
-            const top = Math.max(0, Math.round(page.getBoundingClientRect().top));
-            page.style.setProperty("--ae-layout-top", `${top}px`);
-        }
-
-        window.addEventListener("resize", fitViewInsideLayout2, { passive: true });
-        window.addEventListener("orientationchange", fitViewInsideLayout2, { passive: true });
-
+        /* ===== Inicio =====
+           CORRECCIÓN: ya no se agregan clases a los contenedores del layout para forzar
+           la altura; la vista fluye dentro de _Layout2 como las demás pantallas. */
         (async function init() {
-            fitViewInsideLayout2();
-            requestAnimationFrame(fitViewInsideLayout2);
             renderPlants();
             setMode("single");
             renderActionMode();
             await loadPermissions();
-            fitViewInsideLayout2();
             $("aeSearchInput").focus();
         })();
     })();

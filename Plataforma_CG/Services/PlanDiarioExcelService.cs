@@ -1,4 +1,5 @@
 using ClosedXML.Excel;
+using Plataforma_CG.Models.Operaciones.Planeacion.Catalogos;
 using Plataforma_CG.Models.Operaciones.Planeacion.Diaria;
 using System.Globalization;
 
@@ -11,7 +12,8 @@ public static class PlanDiarioExcelService
     private const string DestinosResource = "Plataforma_CG.Plantillas.PlanDiarioDestinosReferencia.xlsx";
     private const string SinDato = "Sin dato";
 
-    public static byte[] Generar(PlanDiarioExcelRequest plan)
+    public static byte[] Generar(PlanDiarioExcelRequest plan, IReadOnlyList<PlanDiarioDestino>? destinos = null,
+        IReadOnlyDictionary<string, string>? almacenes = null, PlanDiarioMapaAlmacenes? mapa = null)
     {
         Validar(plan);
         using var templateStream = typeof(PlanDiarioExcelService).Assembly.GetManifestResourceStream(TemplateResource)
@@ -35,8 +37,8 @@ public static class PlanDiarioExcelService
         var sheet = workbook.AddWorksheet(plan.TipoPlan);
         var catalogSheet = workbook.AddWorksheet("CONCENTRADO");
         var destinosSheet = destinosTemplate.Worksheet("Destino por SKU").CopyTo(workbook, "Destino por SKU");
-        var destinosLastRow = destinosSheet.LastRowUsed()!.RowNumber();
-        destinosSheet.Range(5, 1, destinosLastRow, 8).SetAutoFilter();
+        var destinosLastRow = destinos is null ? destinosSheet.LastRowUsed()!.RowNumber() : EscribirDestinos(destinosSheet, destinos, almacenes, mapa);
+        destinosSheet.Range(5, 1, destinosLastRow, destinos is not null && almacenes is not null ? 9 : 8).SetAutoFilter();
         destinosSheet.SheetView.Freeze(5, 1);
         var destinosLookup = $"'Destino por SKU'!$A$6:$A${destinosLastRow}";
         var destinosNombres = $"'Destino por SKU'!$E$6:$E${destinosLastRow}";
@@ -186,8 +188,6 @@ public static class PlanDiarioExcelService
                     ? $"SUMIFS({destinosValores},{destinosLookup},${selected},{destinosNombres},{Col(col)}$5)"
                     : $"1-{Col(destinoCol)}{row}-{Col(destinoCol + 2)}{row}-{Col(destinoCol + 4)}{row}";
                 sheet.Cell(row, col + 1).FormulaA1 = $"{Col(col)}{row}*${Col(kgInyCol)}{row}";
-                sheet.Cell(row, col).Style.NumberFormat.Format = "0%";
-                sheet.Cell(row, col + 1).Style.NumberFormat.Format = "#,##0.0";
             }
             sheet.Cell(row, lastCol).FormulaA1 = $"IF(VLOOKUP({selected},{lookup},9,FALSE)=0,\"\",VLOOKUP({selected},{lookup},9,FALSE))";
             foreach (var col in new[] { porcentajeCol, porcentajeInyCol }) sheet.Cell(row, col).Style.NumberFormat.Format = "0.00%";
@@ -200,16 +200,46 @@ public static class PlanDiarioExcelService
             sheet.Cell(row, lastCol).Style.Alignment.WrapText = true;
         }
 
-        // Conservar los colores de cada destino por encima del sombreado alterno de las filas.
-        for (var col = destinoCol; col < lastCol; col++)
+        // Los destinos sin asignación se ven vacíos. El formato conserva sus valores
+        // numéricos para que las fórmulas y el reparto sigan recalculándose en Excel.
+        var coloresDestinos = new (string Datos, string Total)[]
         {
-            var originalCol = 20 + col - destinoCol;
-            sheet.Range(6, col, lastRow, col).Style.Fill.BackgroundColor = destinosFormato.Cell(6, originalCol).Style.Fill.BackgroundColor;
-            if ((col - destinoCol) % 2 == 1)
-            {
-                sheet.Cell(4, col).Style.Fill.BackgroundColor = destinosFormato.Cell(4, originalCol).Style.Fill.BackgroundColor;
-                sheet.Cell(4, col).Style.Font.FontColor = destinosFormato.Cell(4, originalCol).Style.Font.FontColor;
-            }
+            ("#ABCBEA", "#81AED6"), // Ráfaga P1: azul
+            ("#FFE39D", "#F7CE68"), // Fresco: amarillo
+            ("#F3ADAA", "#E98A85"), // Abatimiento TIF: rojo
+            ("#B4D7A4", "#8DBD78")  // Ráfaga TIF: verde
+        };
+        // Excluir ambos SKU y las subclasificaciones. El bloque CEDIS se pinta por destino.
+        var segmentosRenglon = new[]
+        {
+            sheet.Range(6, 1, lastRow, 1),
+            sheet.Range(6, 3, lastRow, 3),
+            sheet.Range(6, porcentajeCol, lastRow, skuInyCol - 1),
+            sheet.Range(6, skuInyCol + 1, lastRow, destinoCol - 1),
+            sheet.Range(6, lastCol, lastRow, lastCol)
+        };
+        var proporciones = Enumerable.Range(0, coloresDestinos.Length)
+            .Select(destino => $"${Col(destinoCol + destino * 2)}6").ToArray();
+
+        for (var destino = 0; destino < coloresDestinos.Length; destino++)
+        {
+            var col = destinoCol + destino * 2;
+            var (datos, total) = coloresDestinos[destino];
+            var color = XLColor.FromHtml(datos);
+            sheet.Range(6, col, lastRow, col).Style.NumberFormat.Format = "General;General;\"\";@";
+            sheet.Range(6, col + 1, lastRow, col + 1).Style.NumberFormat.Format = "#,##0.0;-#,##0.0;\"\";@";
+            var parDestino = sheet.Range(6, col, lastRow, col + 1);
+            parDestino.Style.Fill.BackgroundColor = XLColor.White;
+            parDestino.AddConditionalFormat().WhenIsTrue($"{proporciones[destino]}<>0").Fill.SetBackgroundColor(color);
+
+            var criterios = proporciones.Select((proporcion, i) => $"{proporcion}={(i == destino ? 1 : 0)}");
+            var formatoRenglon = segmentosRenglon[0].AddConditionalFormat();
+            foreach (var segmento in segmentosRenglon.Skip(1)) formatoRenglon.Ranges.Add(segmento);
+            formatoRenglon.WhenIsTrue($"AND({string.Join(",", criterios)})").Fill.SetBackgroundColor(color);
+
+            var celdaTotal = sheet.Cell(4, col + 1);
+            celdaTotal.Style.Fill.BackgroundColor = XLColor.FromHtml(total);
+            celdaTotal.Style.Font.FontColor = XLColor.Black;
         }
 
         var participaciones = sheet.Range(6, 4, lastRow, porcentajeCol - 1);
@@ -237,6 +267,62 @@ public static class PlanDiarioExcelService
         using var stream = new MemoryStream();
         workbook.SaveAs(stream, new SaveOptions { EvaluateFormulasBeforeSaving = true, ValidatePackage = true });
         return stream.ToArray();
+    }
+
+    private static int EscribirDestinos(IXLWorksheet sheet, IReadOnlyList<PlanDiarioDestino> destinos,
+        IReadOnlyDictionary<string, string>? almacenes, PlanDiarioMapaAlmacenes? mapa)
+    {
+        var activos = destinos.Where(d => d.Activo).ToList();
+        var permitidos = mapa?.Lugares.ToDictionary(l => l.Lugar, l => l.AlmacenIds.ToHashSet(StringComparer.OrdinalIgnoreCase));
+        var lastRow = Math.Max(6, 5 + activos.Sum(r => PlanDiarioDestinosConfiguracion.LugaresDe(r).Count));
+        var anterior = sheet.LastRowUsed()!.RowNumber();
+        sheet.AutoFilter.Clear();
+        sheet.Range(6, 1, Math.Max(lastRow, anterior), 8).Clear(XLClearOptions.Contents);
+        sheet.Rows(6, Math.Max(lastRow, anterior)).Unhide();
+        var row = 6;
+        foreach (var d in activos)
+        {
+            var primera = true;
+            foreach (var lugar in PlanDiarioDestinosConfiguracion.LugaresDe(d))
+            {
+                for (var col = 1; col <= 8; col++) sheet.Cell(row, col).Style = sheet.Cell(6, col).Style;
+                sheet.Cell(row, 1).Value = d.Sku;
+                sheet.Cell(row, 2).Value = d.Nombre;
+                sheet.Cell(row, 3).Value = d.Master;
+                sheet.Cell(row, 4).Value = d.SeMandaP1;
+                sheet.Cell(row, 5).Value = lugar.Lugar;
+                if (primera && d.ProduccionKgSemana.HasValue) sheet.Cell(row, 6).Value = d.ProduccionKgSemana.Value;
+                if (primera && d.VentaKgSemana.HasValue) sheet.Cell(row, 7).Value = d.VentaKgSemana.Value;
+                sheet.Cell(row, 8).Value = lugar.Valor ?? 0;
+                sheet.Row(row).Height = sheet.Row(6).Height;
+                if (almacenes is not null)
+                {
+                    var ids = permitidos is null ? lugar.AlmacenIds
+                        : PlanDiarioDestinosConfiguracion.AlmacenesAplicables(lugar, permitidos[lugar.Lugar]).Where(almacenes.ContainsKey);
+                    sheet.Cell(row, 9).Style = sheet.Cell(row, 5).Style;
+                    sheet.Cell(row, 9).Value = string.Join(" · ", ids.Select(id =>
+                        almacenes.TryGetValue(id, out var nombre) ? $"{nombre} ({id})" : $"{id} (no disponible)"));
+                }
+                primera = false;
+                row++;
+            }
+        }
+        if (lastRow < anterior) sheet.Rows(lastRow + 1, anterior).Delete();
+        sheet.Cell(2, 1).Value = $"{activos.Count} SKU · Catálogo global vigente al descargar · NOV y VG";
+        sheet.Cell(4, 6).FormulaA1 = $"SUM(F6:F{lastRow})";
+        sheet.Cell(4, 7).FormulaA1 = $"SUM(G6:G{lastRow})";
+        sheet.PageSetup.PrintAreas.Clear();
+        if (almacenes is not null)
+        {
+            sheet.Cell(5, 9).Style = sheet.Cell(5, 5).Style;
+            sheet.Cell(5, 9).Value = "Almacenes reales";
+            sheet.Column(9).Width = 62;
+            sheet.Range(6, 9, lastRow, 9).Style.Alignment.WrapText = true;
+            foreach (var fila in sheet.Rows(6, lastRow).Where(f => !f.Cell(9).IsEmpty()))
+                fila.AdjustToContents(9, 9);
+        }
+        sheet.PageSetup.PrintAreas.Add(1, 1, lastRow, almacenes is null ? 8 : 9);
+        return lastRow;
     }
 
     public static void Validar(PlanDiarioExcelRequest plan)

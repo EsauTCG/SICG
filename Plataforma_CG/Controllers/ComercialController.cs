@@ -16466,7 +16466,7 @@ OPTION (RECOMPILE);";
             var json = await BuildSapOvJsonAsync(subpedidoId);
 
             string baseUrlRoot = "https://172.120.80.3:50000/b1s/v1";
-            string company = "PROD_CARNESG";
+            string company = "SBO_CARNESG";
             string user = "manager";
             string pass = "Sap.2023";
 
@@ -16641,7 +16641,15 @@ OPTION (RECOMPILE);";
 
                     // Mantengo tu lógica actual:
                     // Si para SAP Quantity debe ser cajas, cambia esto por: Quantity = (double)p.Cajas
-                    Quantity = (double)p.KilosCaja,
+                    //Quantity = (double)p.KilosCaja,
+
+
+                    //ajuste de alejandro espinoza
+                    Quantity = Math.Round(
+                     (decimal)p.KilosCaja,
+                     2,
+                     MidpointRounding.AwayFromZero
+),
 
                     U_Cajas = (int)p.Cajas,
                     UnitPrice = (decimal)p.Precio,
@@ -16962,7 +16970,7 @@ OPTION (RECOMPILE);";
             try
             {
                 string baseUrlRoot = "https://172.120.80.3:50000/b1s/v1";
-                string company = "PROD_CARNESG";
+                string company = "SBO_CARNESG";
                 string user = "manager";
                 string pass = "Sap.2023";
 
@@ -30672,764 +30680,469 @@ WHERE rn = 1;";
                 model);
         }
 
-        private byte[] CrearPdfOrdenVenta(
-    OrdenVentaDocumentoViewModel model)
+
+        // ============================================================================
+        // PDF DE ORDEN DE VENTA · DISEÑO CORPORATIVO (PdfSharp)
+        //
+        // INSTRUCCIONES:
+        // 1) En ComercialController, REEMPLAZA el método CrearPdfOrdenVenta completo
+        //    por el de abajo.
+        // 2) AGREGA también los métodos auxiliares que siguen (Envolver, Recortar,
+        //    FormatearHora, ImporteConLetraMxn, NumeroALetras, Apocopar).
+        // 3) No cambia nada más: OrdenVentaPdf, ObtenerDocumentoOrdenAsync y el
+        //    modelo OrdenVentaDocumentoViewModel se quedan igual.
+        //
+        // Usings que ya existen en el controlador y se usan aquí:
+        //   PdfSharp.Pdf, PdfSharp.Drawing, System.Globalization
+        // ============================================================================
+
+        private byte[] CrearPdfOrdenVenta(OrdenVentaDocumentoViewModel model)
         {
+            var mx = CultureInfo.GetCultureInfo("es-MX");
+            var impreso = DateTime.Now;
+
             using var documento = new PdfSharp.Pdf.PdfDocument();
+            documento.Info.Title = $"Orden de venta {model.Consecutivo}";
+            documento.Info.Author = "Carnes G S.A. de C.V.";
+            documento.Info.Subject = "Orden de venta · documento interno, no es comprobante fiscal";
 
-            documento.Info.Title =
-                $"Orden de venta {model.Consecutivo}";
+            // ---------------- Paleta corporativa ----------------
+            var cTinto = XColor.FromArgb(0x8d, 0x3e, 0x46);
+            var cTintoOsc = XColor.FromArgb(0x4e, 0x0f, 0x15);
+            var cTintoSuave = XColor.FromArgb(0xf7, 0xec, 0xed);
+            var cTinta = XColor.FromArgb(0x23, 0x1a, 0x1c);
+            var cGris = XColor.FromArgb(0x76, 0x68, 0x6b);
+            var cLinea = XColor.FromArgb(0xe6, 0xdf, 0xe0);
+            var cCebra = XColor.FromArgb(0xfa, 0xf7, 0xf7);
 
-            documento.Info.Author =
-                "Carnes G S.A. de C.V.";
+            var bTinto = new XSolidBrush(cTinto);
+            var bTintoOsc = new XSolidBrush(cTintoOsc);
+            var bTintoSuave = new XSolidBrush(cTintoSuave);
+            var bTinta = new XSolidBrush(cTinta);
+            var bGris = new XSolidBrush(cGris);
+            var bCebra = new XSolidBrush(cCebra);
+            var bBlanco = XBrushes.White;
 
-            var colorVino =
-                XColor.FromArgb(139, 0, 0);
+            var penLinea = new XPen(cLinea, 0.7);
+            var penTinto = new XPen(cTinto, 0.9);
+            var penBlanco = new XPen(XColors.White, 0.8);
+            var penFirma = new XPen(cTinta, 0.7);
 
-            var colorVinoOscuro =
-                XColor.FromArgb(80, 0, 0);
+            // ---------------- Tipografía ----------------
+            var fTitulo = new XFont("Arial", 18, XFontStyleEx.Bold);
+            var fEmpresa = new XFont("Arial", 9, XFontStyleEx.Bold);
+            var fDomic = new XFont("Arial", 7.5, XFontStyleEx.Regular);
+            var fFolio = new XFont("Arial", 13, XFontStyleEx.Bold);
+            var fEtiqueta = new XFont("Arial", 6.5, XFontStyleEx.Bold);
+            var fValor = new XFont("Arial", 8.5, XFontStyleEx.Regular);
+            var fTh = new XFont("Arial", 7.5, XFontStyleEx.Bold);
+            var fTd = new XFont("Arial", 8, XFontStyleEx.Regular);
+            var fTdB = new XFont("Arial", 8, XFontStyleEx.Bold);
+            var fTotal = new XFont("Arial", 9, XFontStyleEx.Bold);
+            var fLetra = new XFont("Arial", 8.5, XFontStyleEx.Bold);
+            var fPie = new XFont("Arial", 7, XFontStyleEx.Regular);
 
-            var colorGris =
-                XColor.FromArgb(242, 242, 242);
+            // ---------------- Logo (sin deformar) ----------------
+            string logoPath = Path.Combine(_environment.WebRootPath ?? "", "images", "logoCubo.png");
+            XImage? logo = System.IO.File.Exists(logoPath) ? XImage.FromFile(logoPath) : null;
 
-            var colorLinea =
-                XColor.FromArgb(205, 205, 205);
+            // ---------------- Geometría (A4 horizontal: 842 x 595 pt) ----------------
+            const double M = 32;          // margen
+            const double altoBanda = 70;  // franja tinto
+            const double reservaPie = 36; // espacio del pie de página
 
-            var brushVino =
-                new XSolidBrush(colorVino);
+            double[] col = { 26, 76, 336, 60, 90, 90, 100 };   // suma 778 = ancho útil
+            string[] tit = { "#", "SKU", "DESCRIPCIÓN", "CAJAS", "PESO (KG)", "PRECIO / KG", "IMPORTE" };
+            bool[] der = { false, false, false, true, true, true, true };
+            double W = col.Sum();
+            double ColX(int i) { double x = M; for (int k = 0; k < i; k++) x += col[k]; return x; }
 
-            var brushVinoOscuro =
-                new XSolidBrush(colorVinoOscuro);
+            PdfSharp.Pdf.PdfPage pagina = null!;
+            XGraphics gfx = null!;
+            double anchoPag = 0, altoPag = 0, y = 0;
 
-            var brushGris =
-                new XSolidBrush(colorGris);
-
-            var penLinea =
-                new XPen(colorLinea, 0.7);
-
-            var penVino =
-                new XPen(colorVino, 0.8);
-
-            var fontTitulo =
-                new XFont(
-                    "Arial",
-                    19,
-                    XFontStyleEx.Bold);
-
-            var fontSubtitulo =
-                new XFont(
-                    "Arial",
-                    10,
-                    XFontStyleEx.Regular);
-
-            var fontSeccion =
-                new XFont(
-                    "Arial",
-                    9,
-                    XFontStyleEx.Bold);
-
-            var fontNormal =
-                new XFont(
-                    "Arial",
-                    8.5,
-                    XFontStyleEx.Regular);
-
-            var fontNormalBold =
-                new XFont(
-                    "Arial",
-                    8.5,
-                    XFontStyleEx.Bold);
-
-            var fontTabla =
-                new XFont(
-                    "Arial",
-                    8,
-                    XFontStyleEx.Regular);
-
-            var fontTablaBold =
-                new XFont(
-                    "Arial",
-                    8,
-                    XFontStyleEx.Bold);
-
-            string logoPath = Path.Combine(
-                _environment.WebRootPath,
-                "images",
-                "logoCubo.png");
-
-            XImage? logo = null;
-
-            if (System.IO.File.Exists(logoPath))
+            // ======================================================================
+            // Encabezado corporativo (se repite en cada hoja)
+            // ======================================================================
+            void Encabezado(bool continuacion)
             {
-                logo = XImage.FromFile(logoPath);
+                gfx.DrawRectangle(bTintoOsc, 0, 0, anchoPag, altoBanda);
+
+                double xTexto = M;
+                if (logo != null && logo.PixelWidth > 0 && logo.PixelHeight > 0)
+                {
+                    // Escala proporcional dentro de una caja de 120 x 46 pt.
+                    // (El código anterior fijaba el ancho y recortaba la altura,
+                    //  por eso el logo salía estirado.)
+                    double esc = Math.Min(120.0 / logo.PixelWidth, 46.0 / logo.PixelHeight);
+                    double lw = logo.PixelWidth * esc, lh = logo.PixelHeight * esc;
+                    gfx.DrawImage(logo, M, 12 + (46 - lh) / 2, lw, lh);
+                    xTexto = M + lw + 16;
+                }
+
+                gfx.DrawString(continuacion ? "ORDEN DE VENTA · CONTINUACIÓN" : "ORDEN DE VENTA",
+                    fTitulo, bBlanco, new XRect(xTexto, 12, 420, 22), XStringFormats.CenterLeft);
+                gfx.DrawString("Carnes G S.A. de C.V.",
+                    fEmpresa, bBlanco, new XRect(xTexto, 36, 420, 12), XStringFormats.CenterLeft);
+                gfx.DrawString("Camino Alcalá · San Juan de los Lagos, Jal. · C.P. 47000",
+                    fDomic, bBlanco, new XRect(xTexto, 49, 420, 11), XStringFormats.CenterLeft);
+
+                // Recuadro de folio y fecha
+                var caja = new XRect(anchoPag - M - 200, 12, 200, 46);
+                gfx.DrawRoundedRectangle(penBlanco, caja, new XSize(8, 8));
+                gfx.DrawString("NO. DE ORDEN", fEtiqueta, bBlanco,
+                    new XRect(caja.X + 10, caja.Y + 5, caja.Width - 20, 9), XStringFormats.TopLeft);
+                gfx.DrawString(string.IsNullOrWhiteSpace(model.Consecutivo) ? "—" : model.Consecutivo,
+                    fFolio, bBlanco, new XRect(caja.X + 10, caja.Y + 14, caja.Width - 20, 16), XStringFormats.CenterLeft);
+                gfx.DrawString($"Registro: {model.FechaRegistro.ToString("dd/MM/yyyy HH:mm", mx)}",
+                    fDomic, bBlanco, new XRect(caja.X + 10, caja.Y + 32, caja.Width - 20, 10), XStringFormats.CenterLeft);
+
+                y = altoBanda + 14;
             }
 
-            PdfPage? pagina = null;
-            XGraphics? gfx = null;
-
-            double y = 0;
-            int numeroPagina = 0;
-
-            const double margen = 36;
-            const double altoPie = 28;
-
-            double[] anchos =
-            {
-        28,   // #
-        78,   // SKU
-        322,  // Descripción
-        60,   // Cajas
-        80,   // Peso
-        90,   // Precio
-        112   // Importe
-    };
-
-            void DibujarPie()
-            {
-                if (gfx == null || pagina == null)
-                {
-                    return;
-                }
-
-                double altoPagina =
-                    pagina.Height.Point;
-
-                gfx.DrawLine(
-                    penLinea,
-                    margen,
-                    altoPagina - altoPie,
-                    pagina.Width.Point - margen,
-                    altoPagina - altoPie);
-
-                gfx.DrawString(
-                    "Carnes G S.A. de C.V. · Documento generado por Plataforma SIGO",
-                    fontNormal,
-                    XBrushes.Gray,
-                    new XRect(
-                        margen,
-                        altoPagina - 23,
-                        600,
-                        15),
-                    XStringFormats.CenterLeft);
-
-                gfx.DrawString(
-                    $"Página {numeroPagina}",
-                    fontNormal,
-                    XBrushes.Gray,
-                    new XRect(
-                        pagina.Width.Point - 130,
-                        altoPagina - 23,
-                        94,
-                        15),
-                    XStringFormats.CenterRight);
-            }
-
-            void DibujarEncabezado()
-            {
-                if (gfx == null || pagina == null)
-                {
-                    return;
-                }
-
-                double anchoPagina =
-                    pagina.Width.Point;
-
-                gfx.DrawRectangle(
-                    brushVinoOscuro,
-                    0,
-                    0,
-                    anchoPagina,
-                    72);
-
-                if (logo != null)
-                {
-                    double proporcion =
-                        logo.PixelWidth > 0
-                            ? (double)logo.PixelHeight /
-                              logo.PixelWidth
-                            : 0.5;
-
-                    double anchoLogo = 92;
-                    double altoLogo = anchoLogo * proporcion;
-
-                    if (altoLogo > 52)
-                    {
-                        altoLogo = 52;
-                    }
-
-                    gfx.DrawImage(
-                        logo,
-                        margen,
-                        10,
-                        anchoLogo,
-                        altoLogo);
-                }
-
-                double inicioTitulo =
-                    logo != null
-                        ? 145
-                        : margen;
-
-                gfx.DrawString(
-                    "ORDEN DE VENTA",
-                    fontTitulo,
-                    XBrushes.White,
-                    new XRect(
-                        inicioTitulo,
-                        12,
-                        370,
-                        26),
-                    XStringFormats.CenterLeft);
-
-                gfx.DrawString(
-                    "Carnes G S.A. de C.V.",
-                    fontSubtitulo,
-                    XBrushes.White,
-                    new XRect(
-                        inicioTitulo,
-                        40,
-                        370,
-                        18),
-                    XStringFormats.CenterLeft);
-
-                gfx.DrawString(
-                    model.Consecutivo,
-                    fontTitulo,
-                    XBrushes.White,
-                    new XRect(
-                        anchoPagina - 310,
-                        16,
-                        270,
-                        28),
-                    XStringFormats.CenterRight);
-
-                gfx.DrawString(
-                    $"Registro: {model.FechaRegistro:dd/MM/yyyy HH:mm}",
-                    fontSubtitulo,
-                    XBrushes.White,
-                    new XRect(
-                        anchoPagina - 310,
-                        44,
-                        270,
-                        16),
-                    XStringFormats.CenterRight);
-
-                y = 84;
-            }
-
-            void DibujarCampo(
-                double x,
-                double posicionY,
-                double ancho,
-                string etiqueta,
-                string valor)
-            {
-                if (gfx == null)
-                {
-                    return;
-                }
-
-                const double alto = 42;
-
-                gfx.DrawRectangle(
-                    penLinea,
-                    XBrushes.White,
-                    x,
-                    posicionY,
-                    ancho,
-                    alto);
-
-                gfx.DrawString(
-                    etiqueta.ToUpperInvariant(),
-                    fontSeccion,
-                    brushVino,
-                    new XRect(
-                        x + 6,
-                        posicionY + 4,
-                        ancho - 12,
-                        12),
-                    XStringFormats.TopLeft);
-
-                var formatter =
-                    new XTextFormatter(gfx)
-                    {
-                        Alignment =
-                            XParagraphAlignment.Left
-                    };
-
-                formatter.DrawString(
-                    string.IsNullOrWhiteSpace(valor)
-                        ? "—"
-                        : valor,
-                    fontNormal,
-                    XBrushes.Black,
-                    new XRect(
-                        x + 6,
-                        posicionY + 18,
-                        ancho - 12,
-                        20));
-            }
-
-            void DibujarDatosOrden()
-            {
-                if (pagina == null)
-                {
-                    return;
-                }
-
-                double anchoDisponible =
-                    pagina.Width.Point -
-                    (margen * 2);
-
-                double separacion = 6;
-
-                double anchoColumna =
-                    (anchoDisponible -
-                     (separacion * 3)) / 4;
-
-                double x1 = margen;
-                double x2 = x1 + anchoColumna + separacion;
-                double x3 = x2 + anchoColumna + separacion;
-                double x4 = x3 + anchoColumna + separacion;
-
-                DibujarCampo(
-                    x1,
-                    y,
-                    anchoColumna,
-                    "Cliente",
-                    $"{model.Cliente} - {model.ClienteNombre}");
-
-                DibujarCampo(
-                    x2,
-                    y,
-                    anchoColumna,
-                    "Vendedor",
-                    model.Vendedor);
-
-                DibujarCampo(
-                    x3,
-                    y,
-                    anchoColumna,
-                    "Serie",
-                    model.Serie);
-
-                DibujarCampo(
-                    x4,
-                    y,
-                    anchoColumna,
-                    "Fecha de entrega",
-                    model.FechaEntrega?
-                        .ToString("dd/MM/yyyy")
-                    ?? "—");
-
-                y += 48;
-
-                DibujarCampo(
-                    x1,
-                    y,
-                    anchoColumna,
-                    "Fecha de embarque",
-                    model.FechaEmbarque?
-                        .ToString("dd/MM/yyyy")
-                    ?? "—");
-
-                DibujarCampo(
-                    x2,
-                    y,
-                    anchoColumna,
-                    "Hora de embarque",
-                    model.HoraEmbarque);
-
-                DibujarCampo(
-                    x3,
-                    y,
-                    anchoColumna,
-                    "Presentación",
-                    model.Presentacion);
-
-                DibujarCampo(
-                    x4,
-                    y,
-                    anchoColumna,
-                    "Estatus",
-                    model.EstatusTexto);
-
-                y += 53;
-            }
-
-            void DibujarEncabezadoTabla()
-            {
-                if (gfx == null)
-                {
-                    return;
-                }
-
-                string[] titulos =
-                {
-            "#",
-            "SKU",
-            "DESCRIPCIÓN",
-            "CAJAS",
-            "PESO KG",
-            "PRECIO",
-            "IMPORTE"
-        };
-
-                double x = margen;
-                const double alto = 25;
-
-                for (int i = 0;
-                     i < titulos.Length;
-                     i++)
-                {
-                    gfx.DrawRectangle(
-                        penVino,
-                        brushVino,
-                        x,
-                        y,
-                        anchos[i],
-                        alto);
-
-                    gfx.DrawString(
-                        titulos[i],
-                        fontTablaBold,
-                        XBrushes.White,
-                        new XRect(
-                            x + 3,
-                            y,
-                            anchos[i] - 6,
-                            alto),
-                        i >= 3
-                            ? XStringFormats.CenterRight
-                            : XStringFormats.CenterLeft);
-
-                    x += anchos[i];
-                }
-
-                y += alto;
-            }
-
-            void NuevaPagina(
-                bool incluirDatos,
-                bool incluirTabla)
+            void NuevaPagina(bool continuacion)
             {
                 gfx?.Dispose();
-
                 pagina = documento.AddPage();
                 pagina.Size = PdfSharp.PageSize.A4;
                 pagina.Orientation = PdfSharp.PageOrientation.Landscape;
-
-                gfx =
-                    XGraphics.FromPdfPage(pagina);
-
-                numeroPagina++;
-
-                DibujarEncabezado();
-
-                if (incluirDatos)
-                {
-                    DibujarDatosOrden();
-                }
-
-                if (incluirTabla)
-                {
-                    DibujarEncabezadoTabla();
-                }
-
-                DibujarPie();
+                anchoPag = pagina.Width.Point;
+                altoPag = pagina.Height.Point;
+                gfx = XGraphics.FromPdfPage(pagina);
+                Encabezado(continuacion);
             }
 
-            NuevaPagina(
-                incluirDatos: true,
-                incluirTabla: true);
-
-            foreach (var producto in model.Productos)
+            // ======================================================================
+            // Datos generales
+            // ======================================================================
+            void Campo(double x, double yy, double w, double h, string etiqueta, string valor, int maxLineas = 1)
             {
-                if (pagina == null || gfx == null)
+                gfx.DrawRectangle(penLinea, bBlanco, x, yy, w, h);
+                gfx.DrawString(etiqueta.ToUpperInvariant(), fEtiqueta, bGris,
+                    new XRect(x + 7, yy + 5, w - 14, 9), XStringFormats.TopLeft);
+
+                var texto = string.IsNullOrWhiteSpace(valor) ? "—" : valor.Trim();
+                var lineas = Envolver(gfx, texto, fValor, w - 14, maxLineas);
+                double ly = yy + 16;
+                foreach (var l in lineas)
                 {
-                    break;
+                    gfx.DrawString(l, fValor, bTinta, new XRect(x + 7, ly, w - 14, 11), XStringFormats.TopLeft);
+                    ly += 11;
+                }
+            }
+
+            void DatosOrden()
+            {
+                const double gap = 6, h = 34;
+                double cw = (W - gap * 3) / 4;
+                double x1 = M, x2 = x1 + cw + gap, x3 = x2 + cw + gap, x4 = x3 + cw + gap;
+
+                string cliente = string.Join(" · ",
+                    new[] { model.Cliente, model.ClienteNombre }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+                Campo(x1, y, cw * 2 + gap, h, "Cliente", cliente);
+                Campo(x3, y, cw, h, "Vendedor", model.Vendedor);
+                Campo(x4, y, cw, h, "Serie", model.Serie);
+                y += h + gap;
+
+                string embarque = model.FechaEmbarque?.ToString("dd/MM/yyyy", mx) ?? "";
+                string hora = FormatearHora(model.HoraEmbarque);
+                if (!string.IsNullOrEmpty(hora)) embarque = string.IsNullOrEmpty(embarque) ? hora : $"{embarque} · {hora}";
+
+                Campo(x1, y, cw, h, "Fecha de entrega", model.FechaEntrega?.ToString("dd/MM/yyyy", mx) ?? "");
+                Campo(x2, y, cw, h, "Embarque", embarque);
+                Campo(x3, y, cw, h, "Presentación", model.Presentacion);
+                Campo(x4, y, cw, h, "Estatus", model.EstatusTexto);
+                y += h + gap;
+
+                // Ruta / destino a todo lo ancho, hasta 2 renglones
+                var ruta = string.IsNullOrWhiteSpace(model.Ruta) ? "Sin dirección registrada." : model.Ruta;
+                int nRuta = Envolver(gfx, ruta, fValor, W - 14, 2).Count;
+                double hRuta = nRuta > 1 ? 45 : h;
+                Campo(M, y, W, hRuta, "Ruta / destino", ruta, 2);
+                y += hRuta + 12;
+            }
+
+            // ======================================================================
+            // Tabla de partidas
+            // ======================================================================
+            void EncabezadoTabla()
+            {
+                gfx.DrawRectangle(bTinto, M, y, W, 22);
+                for (int i = 0; i < col.Length; i++)
+                {
+                    gfx.DrawString(tit[i], fTh, bBlanco,
+                        new XRect(ColX(i) + 5, y, col[i] - 10, 22),
+                        der[i] ? XStringFormats.CenterRight : XStringFormats.CenterLeft);
+                }
+                y += 22;
+            }
+
+            double LimiteInferior() => altoPag - reservaPie - 6;
+
+            NuevaPagina(false);
+            DatosOrden();
+            EncabezadoTabla();
+
+            int fila = 0;
+            foreach (var p in model.Productos)
+            {
+                var desc = Envolver(gfx, p.ProductoNombre ?? "", fTd, col[2] - 10, 2);
+                double altoFila = desc.Count > 1 ? 30 : 20;
+
+                if (y + altoFila > LimiteInferior())
+                {
+                    NuevaPagina(true);
+                    EncabezadoTabla();
                 }
 
-                const double altoFila = 31;
+                if (fila % 2 == 1) gfx.DrawRectangle(bCebra, M, y, W, altoFila);
+                gfx.DrawLine(penLinea, M, y + altoFila, M + W, y + altoFila);
 
-                if (y + altoFila >
-                    pagina.Height.Point -
-                    altoPie -
-                    12)
+                XRect Celda(int i) => new XRect(ColX(i) + 5, y, col[i] - 10, altoFila);
+
+                gfx.DrawString(p.Numero.ToString(mx), fTd, bGris, Celda(0), XStringFormats.CenterLeft);
+                gfx.DrawString(Recortar(gfx, p.ProductoCodigo ?? "", fTdB, col[1] - 10), fTdB, bTinta, Celda(1), XStringFormats.CenterLeft);
+
+                double dy = y + (altoFila - desc.Count * 10) / 2;
+                foreach (var l in desc)
                 {
-                    NuevaPagina(
-                        incluirDatos: false,
-                        incluirTabla: true);
+                    gfx.DrawString(l, fTd, bTinta, new XRect(ColX(2) + 5, dy, col[2] - 10, 10), XStringFormats.TopLeft);
+                    dy += 10;
                 }
 
-                double x = margen;
-
-                for (int i = 0;
-                     i < anchos.Length;
-                     i++)
-                {
-                    gfx.DrawRectangle(
-                        penLinea,
-                        XBrushes.White,
-                        x,
-                        y,
-                        anchos[i],
-                        altoFila);
-
-                    x += anchos[i];
-                }
-
-                x = margen;
-
-                gfx.DrawString(
-                    producto.Numero.ToString(),
-                    fontTabla,
-                    XBrushes.Black,
-                    new XRect(
-                        x + 4,
-                        y,
-                        anchos[0] - 8,
-                        altoFila),
-                    XStringFormats.CenterLeft);
-
-                x += anchos[0];
-
-                gfx.DrawString(
-                    producto.ProductoCodigo,
-                    fontTablaBold,
-                    XBrushes.Black,
-                    new XRect(
-                        x + 4,
-                        y,
-                        anchos[1] - 8,
-                        altoFila),
-                    XStringFormats.CenterLeft);
-
-                x += anchos[1];
-
-                var formatter =
-                    new XTextFormatter(gfx)
-                    {
-                        Alignment =
-                            XParagraphAlignment.Left
-                    };
-
-                formatter.DrawString(
-                    producto.ProductoNombre,
-                    fontTabla,
-                    XBrushes.Black,
-                    new XRect(
-                        x + 4,
-                        y + 4,
-                        anchos[2] - 8,
-                        altoFila - 7));
-
-                x += anchos[2];
-
-                gfx.DrawString(
-                    producto.Cajas.ToString("N0"),
-                    fontTabla,
-                    XBrushes.Black,
-                    new XRect(
-                        x + 4,
-                        y,
-                        anchos[3] - 8,
-                        altoFila),
-                    XStringFormats.CenterRight);
-
-                x += anchos[3];
-
-                gfx.DrawString(
-                    producto.Peso.ToString("N2"),
-                    fontTabla,
-                    XBrushes.Black,
-                    new XRect(
-                        x + 4,
-                        y,
-                        anchos[4] - 8,
-                        altoFila),
-                    XStringFormats.CenterRight);
-
-                x += anchos[4];
-
-                gfx.DrawString(
-                    producto.Precio.ToString("C2"),
-                    fontTabla,
-                    XBrushes.Black,
-                    new XRect(
-                        x + 4,
-                        y,
-                        anchos[5] - 8,
-                        altoFila),
-                    XStringFormats.CenterRight);
-
-                x += anchos[5];
-
-                gfx.DrawString(
-                    producto.Importe.ToString("C2"),
-                    fontTablaBold,
-                    XBrushes.Black,
-                    new XRect(
-                        x + 4,
-                        y,
-                        anchos[6] - 8,
-                        altoFila),
-                    XStringFormats.CenterRight);
+                gfx.DrawString(p.Cajas.ToString("N0", mx), fTd, bTinta, Celda(3), XStringFormats.CenterRight);
+                gfx.DrawString(p.Peso.ToString("N2", mx), fTd, bTinta, Celda(4), XStringFormats.CenterRight);
+                gfx.DrawString(p.Precio.ToString("C2", mx), fTd, bTinta, Celda(5), XStringFormats.CenterRight);
+                gfx.DrawString(p.Importe.ToString("C2", mx), fTdB, bTinta, Celda(6), XStringFormats.CenterRight);
 
                 y += altoFila;
+                fila++;
             }
 
-            if (pagina != null &&
-                y + 100 >
-                pagina.Height.Point -
-                altoPie)
+            if (fila == 0)
             {
-                NuevaPagina(
-                    incluirDatos: false,
-                    incluirTabla: false);
+                gfx.DrawString("La orden no tiene partidas activas.", fTd, bGris,
+                    new XRect(M, y, W, 24), XStringFormats.Center);
+                y += 24;
             }
 
-            if (gfx != null && pagina != null)
+            // Totales alineados a sus columnas (se mantienen pegados a la tabla)
+            if (y + 26 > LimiteInferior())
             {
-                double anchoTabla =
-                    anchos.Sum();
+                NuevaPagina(true);
+                EncabezadoTabla();
+            }
+            gfx.DrawRectangle(penTinto, bTintoSuave, M, y, W, 26);
+            gfx.DrawString($"TOTALES · {fila} partida{(fila == 1 ? "" : "s")}", fTotal, bTintoOsc,
+                new XRect(M + 8, y, ColX(3) - M - 16, 26), XStringFormats.CenterLeft);
+            gfx.DrawString(model.TotalCajas.ToString("N0", mx), fTotal, bTinta,
+                new XRect(ColX(3) + 5, y, col[3] - 10, 26), XStringFormats.CenterRight);
+            gfx.DrawString(model.TotalPeso.ToString("N2", mx), fTotal, bTinta,
+                new XRect(ColX(4) + 5, y, col[4] - 10, 26), XStringFormats.CenterRight);
+            gfx.DrawString(model.TotalImporte.ToString("C2", mx), fTotal, bTintoOsc,
+                new XRect(ColX(6) + 5, y, col[6] - 10, 26), XStringFormats.CenterRight);
+            y += 26 + 10;
 
-                const double altoTotal = 29;
+            // ======================================================================
+            // Bloque final: importe con letra, observaciones, firmas
+            // ======================================================================
+            var obsTexto = string.IsNullOrWhiteSpace(model.Observacion) ? "Sin observaciones." : model.Observacion;
+            var obsLineas = Envolver(gfx, obsTexto, fValor, W - 14, 6);
+            double altoObs = 18 + obsLineas.Count * 11 + 6;
+            double altoBloque = 34 + 8 + altoObs + 16 + 64 + 12;
 
-                gfx.DrawRectangle(
-                    penVino,
-                    brushGris,
-                    margen,
-                    y,
-                    anchoTabla,
-                    altoTotal);
-
-                gfx.DrawString(
-                    "TOTALES",
-                    fontNormalBold,
-                    brushVinoOscuro,
-                    new XRect(
-                        margen + 6,
-                        y,
-                        350,
-                        altoTotal),
-                    XStringFormats.CenterLeft);
-
-                gfx.DrawString(
-                    $"Cajas: {model.TotalCajas:N0}",
-                    fontNormalBold,
-                    XBrushes.Black,
-                    new XRect(
-                        margen + 350,
-                        y,
-                        100,
-                        altoTotal),
-                    XStringFormats.CenterRight);
-
-                gfx.DrawString(
-                    $"Peso: {model.TotalPeso:N2} kg",
-                    fontNormalBold,
-                    XBrushes.Black,
-                    new XRect(
-                        margen + 455,
-                        y,
-                        135,
-                        altoTotal),
-                    XStringFormats.CenterRight);
-
-                gfx.DrawString(
-                    model.TotalImporte.ToString("C2"),
-                    fontSeccion,
-                    brushVinoOscuro,
-                    new XRect(
-                        margen + 595,
-                        y,
-                        anchoTabla - 595,
-                        altoTotal),
-                    XStringFormats.CenterRight);
-
-                y += altoTotal + 12;
-
-                gfx.DrawString(
-                    "RUTA / DESTINO",
-                    fontSeccion,
-                    brushVino,
-                    new XRect(
-                        margen,
-                        y,
-                        180,
-                        14),
-                    XStringFormats.TopLeft);
-
-                y += 15;
-
-                gfx.DrawString(
-                    string.IsNullOrWhiteSpace(model.Ruta)
-                        ? "Sin dirección registrada."
-                        : model.Ruta,
-                    fontNormal,
-                    XBrushes.Black,
-                    new XRect(
-                        margen,
-                        y,
-                        anchoTabla,
-                        18),
-                    XStringFormats.TopLeft);
-
-                y += 25;
-
-                gfx.DrawString(
-                    "OBSERVACIONES",
-                    fontSeccion,
-                    brushVino,
-                    new XRect(
-                        margen,
-                        y,
-                        180,
-                        14),
-                    XStringFormats.TopLeft);
-
-                y += 15;
-
-                gfx.DrawRectangle(
-                    penLinea,
-                    XBrushes.White,
-                    margen,
-                    y,
-                    anchoTabla,
-                    44);
-
-                var formatterObservacion =
-                    new XTextFormatter(gfx)
-                    {
-                        Alignment =
-                            XParagraphAlignment.Left
-                    };
-
-                formatterObservacion.DrawString(
-                    string.IsNullOrWhiteSpace(
-                        model.Observacion)
-                        ? "Sin observaciones."
-                        : model.Observacion,
-                    fontNormal,
-                    XBrushes.Black,
-                    new XRect(
-                        margen + 6,
-                        y + 6,
-                        anchoTabla - 12,
-                        32));
+            if (y + altoBloque > LimiteInferior())
+            {
+                NuevaPagina(true);
             }
 
-            gfx?.Dispose();
+            // Importe con letra
+            gfx.DrawRectangle(penLinea, bBlanco, M, y, W, 34);
+            gfx.DrawString("IMPORTE CON LETRA", fEtiqueta, bGris,
+                new XRect(M + 7, y + 5, W - 14, 9), XStringFormats.TopLeft);
+            gfx.DrawString(Recortar(gfx, ImporteConLetraMxn(model.TotalImporte), fLetra, W - 14), fLetra, bTinta,
+                new XRect(M + 7, y + 16, W - 14, 13), XStringFormats.TopLeft);
+            y += 34 + 8;
+
+            // Observaciones
+            gfx.DrawRectangle(penLinea, bBlanco, M, y, W, altoObs);
+            gfx.DrawString("OBSERVACIONES", fEtiqueta, bGris,
+                new XRect(M + 7, y + 5, W - 14, 9), XStringFormats.TopLeft);
+            double oy = y + 17;
+            foreach (var l in obsLineas)
+            {
+                gfx.DrawString(l, fValor, bTinta, new XRect(M + 7, oy, W - 14, 11), XStringFormats.TopLeft);
+                oy += 11;
+            }
+            y += altoObs + 16;
+
+            // Firmas
+            double anchoFirma = 230;
+            double yFirma = y + 40;
+            double xEntrego = M + W * 0.25 - anchoFirma / 2;
+            double xRecibio = M + W * 0.75 - anchoFirma / 2;
+            foreach (var (x, etiqueta) in new[] { (xEntrego, "ENTREGÓ"), (xRecibio, "RECIBIÓ") })
+            {
+                gfx.DrawLine(penFirma, x, yFirma, x + anchoFirma, yFirma);
+                gfx.DrawString(etiqueta, fTh, bTinta, new XRect(x, yFirma + 4, anchoFirma, 10), XStringFormats.TopCenter);
+                gfx.DrawString("Nombre y firma", fPie, bGris, new XRect(x, yFirma + 15, anchoFirma, 9), XStringFormats.TopCenter);
+            }
+            y = yFirma + 30;
+
+            gfx.DrawString("", fPie, bGris,
+                new XRect(M, y, W, 10), XStringFormats.TopCenter);
+
+            gfx.Dispose();
+
+            // ======================================================================
+            // Pie en todas las hojas con "Página X de Y"
+            // ======================================================================
+            int total = documento.PageCount;
+            for (int i = 0; i < total; i++)
+            {
+                var pg = documento.Pages[i];
+                using var g = XGraphics.FromPdfPage(pg, XGraphicsPdfPageOptions.Append);
+                double h = pg.Height.Point, w = pg.Width.Point;
+
+                g.DrawLine(penLinea, M, h - reservaPie + 8, w - M, h - reservaPie + 8);
+                g.DrawString(
+                    $"Carnes G S.A. de C.V. · Orden {model.Consecutivo} · Impreso {impreso.ToString("dd/MM/yyyy HH:mm", mx)}",
+                    fPie, bGris, new XRect(M, h - reservaPie + 12, w - 2 * M - 120, 12), XStringFormats.CenterLeft);
+                g.DrawString($"Página {i + 1} de {total}",
+                    fPie, bGris, new XRect(w - M - 120, h - reservaPie + 12, 120, 12), XStringFormats.CenterRight);
+            }
+
             logo?.Dispose();
 
-            using var stream =
-                new MemoryStream();
-
+            using var stream = new MemoryStream();
             documento.Save(stream);
-
             return stream.ToArray();
         }
+
+        // ============================================================================
+        // AUXILIARES DEL PDF
+        // ============================================================================
+
+        // Parte un texto en renglones que caben en el ancho; si sobran, el último
+        // termina en "…". Respeta los saltos de línea del texto original.
+        private static List<string> Envolver(XGraphics g, string texto, XFont font, double ancho, int maxLineas)
+        {
+            var lineas = new List<string>();
+            foreach (var parrafo in (texto ?? "").Replace("\r", "").Split('\n'))
+            {
+                var actual = "";
+                foreach (var palabra in parrafo.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var prueba = actual.Length == 0 ? palabra : actual + " " + palabra;
+                    if (g.MeasureString(prueba, font).Width <= ancho)
+                    {
+                        actual = prueba;
+                    }
+                    else
+                    {
+                        if (actual.Length > 0) lineas.Add(actual);
+                        actual = palabra;
+                    }
+                }
+                if (actual.Length > 0) lineas.Add(actual);
+            }
+
+            if (lineas.Count == 0) lineas.Add("");
+
+            bool sobra = lineas.Count > maxLineas;
+            if (sobra) lineas = lineas.Take(maxLineas).ToList();
+
+            for (int i = 0; i < lineas.Count; i++)
+            {
+                bool ultimaConSobra = sobra && i == lineas.Count - 1;
+                lineas[i] = Recortar(g, lineas[i], font, ancho, ultimaConSobra);
+            }
+            return lineas;
+        }
+
+        // Recorta con "…" si el texto no cabe (o si se fuerza la elipsis).
+        private static string Recortar(XGraphics g, string texto, XFont font, double ancho, bool forzarElipsis = false)
+        {
+            texto ??= "";
+            if (!forzarElipsis && g.MeasureString(texto, font).Width <= ancho) return texto;
+            while (texto.Length > 0 && g.MeasureString(texto + "…", font).Width > ancho)
+                texto = texto[..^1];
+            return texto.TrimEnd() + "…";
+        }
+
+        // "07:30:00" → "07:30"; deja el texto tal cual si no es una hora reconocible.
+        private static string FormatearHora(string? hora)
+        {
+            if (string.IsNullOrWhiteSpace(hora)) return "";
+            if (TimeSpan.TryParse(hora, CultureInfo.InvariantCulture, out var ts))
+                return ts.ToString(@"hh\:mm");
+            if (DateTime.TryParse(hora, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+                return dt.ToString("HH:mm");
+            return hora.Trim();
+        }
+
+        // 1534287.50 → "UN MILLÓN QUINIENTOS TREINTA Y CUATRO MIL DOSCIENTOS OCHENTA Y SIETE PESOS 50/100 M.N."
+        private static string ImporteConLetraMxn(decimal importe)
+        {
+            if (importe < 0) importe = -importe;
+            var redondeado = decimal.Round(importe, 2, MidpointRounding.AwayFromZero);
+            long pesos = (long)decimal.Truncate(redondeado);
+            int centavos = (int)((redondeado - pesos) * 100);
+
+            string letras = Apocopar(NumeroALetras(pesos));
+            if (pesos > 0 && pesos % 1_000_000 == 0) letras += " DE";
+
+            return $"{letras} {(pesos == 1 ? "PESO" : "PESOS")} {centavos:00}/100 M.N.";
+        }
+
+        private static string NumeroALetras(long n)
+        {
+            if (n == 0) return "CERO";
+
+            string[] unidades = { "", "UNO", "DOS", "TRES", "CUATRO", "CINCO", "SEIS", "SIETE", "OCHO", "NUEVE" };
+            string[] diez = { "DIEZ", "ONCE", "DOCE", "TRECE", "CATORCE", "QUINCE", "DIECISÉIS", "DIECISIETE", "DIECIOCHO", "DIECINUEVE" };
+            string[] veinte = { "VEINTE", "VEINTIUNO", "VEINTIDÓS", "VEINTITRÉS", "VEINTICUATRO", "VEINTICINCO", "VEINTISÉIS", "VEINTISIETE", "VEINTIOCHO", "VEINTINUEVE" };
+            string[] decenas = { "", "", "", "TREINTA", "CUARENTA", "CINCUENTA", "SESENTA", "SETENTA", "OCHENTA", "NOVENTA" };
+            string[] centenas = { "", "CIENTO", "DOSCIENTOS", "TRESCIENTOS", "CUATROCIENTOS", "QUINIENTOS", "SEISCIENTOS", "SETECIENTOS", "OCHOCIENTOS", "NOVECIENTOS" };
+
+            string Menor1000(int x)
+            {
+                if (x == 0) return "";
+                if (x == 100) return "CIEN";
+                int c = x / 100, r = x % 100;
+                string d =
+                    r == 0 ? "" :
+                    r < 10 ? unidades[r] :
+                    r < 20 ? diez[r - 10] :
+                    r < 30 ? veinte[r - 20] :
+                    decenas[r / 10] + (r % 10 > 0 ? " Y " + unidades[r % 10] : "");
+                return (centenas[c] + " " + d).Trim();
+            }
+
+            var partes = new List<string>();
+            long millones = n / 1_000_000;
+            int miles = (int)(n / 1000 % 1000);
+            int resto = (int)(n % 1000);
+
+            if (millones > 0)
+                partes.Add(millones == 1 ? "UN MILLÓN" : Apocopar(NumeroALetras(millones)) + " MILLONES");
+            if (miles > 0)
+                partes.Add(miles == 1 ? "MIL" : Apocopar(Menor1000(miles)) + " MIL");
+            if (resto > 0)
+                partes.Add(Menor1000(resto));
+
+            return string.Join(" ", partes);
+        }
+
+        // "VEINTIUNO" → "VEINTIÚN", "...UNO" → "...UN" (delante de MIL, MILLONES o PESOS).
+        private static string Apocopar(string s)
+        {
+            if (s.EndsWith("VEINTIUNO")) return s[..^"VEINTIUNO".Length] + "VEINTIÚN";
+            if (s.EndsWith("UNO")) return s[..^3] + "UN";
+            return s;
+        }
+
 
         [HttpGet]
         public async Task<IActionResult> OrdenVentaPdf(
@@ -35215,10 +34928,6 @@ ORDER BY
 
             return Json(lista);
         }
-
-
-
-
 
 
 

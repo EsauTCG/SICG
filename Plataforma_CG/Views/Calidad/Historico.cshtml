@@ -3,146 +3,583 @@
 @{
     Layout = "~/Views/Shared/_Layout2.cshtml";
     ViewData["Title"] = "Histórico PCC1B";
+
+    var canales = Model ?? new List<Plataforma_CG.Models.CanalViewModel>();
+    string fechaSel = ViewBag.FechaSeleccionada?.ToString() ?? "";
+    // CORRECCIÓN: si el controlador no mandaba la página, la comparación con un valor vacío podía tronar la vista
+    int pagina = 1;
+    try { if (ViewBag.PaginaActual != null) pagina = Convert.ToInt32(ViewBag.PaginaActual); } catch { pagina = 1; }
+    bool hayMas = ViewBag.TieneMasPaginas == true;
+    string fechaEnc = Uri.EscapeDataString(fechaSel);
+
+    int total = canales.Count;
+    int conformes = canales.Count(c => c.Status == "Conforme");
+    int noConformes = canales.Count(c => c.Status == "No conforme");
+    int auditadas = canales.Count(c => c.RevisionRealizada);
+    int auditOk = canales.Count(c => c.RevisionRealizada && c.RevisionCorrecta == true);
+    int conHallazgos = canales.Count(c => c.Records != null && c.Records.Any(r => r.Findings != null && r.Findings.Any()));
+    string fechaTexto = DateTime.TryParse(fechaSel, out var fParsed) ? fParsed.ToString("dddd d 'de' MMMM yyyy", new System.Globalization.CultureInfo("es-MX")) : "";
 }
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
 <style>
-    :root {
-        --bg: #fdf5f5;
-        --surface: #fffafa;
-        --surface-2: #fce8e8;
-        --text: #212529;
-        --muted: #856464;
-        --line: #f5dcdc;
-        --primary: #8B0000;
-        --primary-dark: #660000;
-        --primary-soft: #fde8e8;
-        --success: #198754;
-        --warning: #ffc107;
-        --danger: #dc3545;
-        --info: #0dcaf0;
-        --success-soft: #d1e7dd;
-        --warning-soft: #fff3cd;
-        --danger-soft: #f8d7da;
+    /* =====================================================================
+           HISTÓRICO PCC1B · SIGO — hoja de estilos única
+           CORRECCIÓN: la versión anterior cambiaba el fondo de toda la página y
+           redefinía table, th, td, .badge y .bg-success/.bg-danger de Bootstrap con
+           !important, afectando a otros elementos del layout. Ahora todo vive en .hp.
+           ===================================================================== */
+    .hp {
+        --es-tinto: #8d3e46;
+        --es-tinto-deep: #5c2229;
+        --es-tinto-soft: #f7eced;
+        --es-tinto-line: #e8d3d6;
+        --es-paper: #f6f4f4;
+        --es-surface: #ffffff;
+        --es-field: #ffffff;
+        --es-head: #faf7f7;
+        --es-hover: #fcf9f9;
+        --es-row-line: #f0eaeb;
+        --es-ink: #231a1c;
+        --es-muted: #76686b;
+        --es-line: #e6dfe0;
+        --es-line-strong: #cfc4c6;
+        --es-ok: #2f7a55;
+        --es-ok-bg: #e7f3ec;
+        --es-warn: #9a6410;
+        --es-warn-bg: #fbf1de;
+        --es-bad: #b42d2d;
+        --es-bad-bg: #fbe9e8;
+        --es-info: #2f5d86;
+        --es-info-bg: #e9f0f7;
+        --es-neutral: #6b6466;
+        --es-neutral-bg: #efecec;
+        --es-font: "Poppins", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px 16px 16px;
+        background: var(--es-paper);
+        font-family: var(--es-font);
+        color: var(--es-ink);
+        font-size: 13px;
+        line-height: 1.4;
+        min-width: 0;
     }
 
-    * {
+    body[data-theme="dark"] .hp {
+        --es-tinto: #c56b74;
+        --es-tinto-deep: #e7a3aa;
+        --es-tinto-soft: #3a2427;
+        --es-tinto-line: #5a3439;
+        --es-paper: #16181c;
+        --es-surface: #202328;
+        --es-field: #181a1e;
+        --es-head: #262a30;
+        --es-hover: #2a2e34;
+        --es-row-line: #30343b;
+        --es-ink: #edf0f3;
+        --es-muted: #a9b0b9;
+        --es-line: #363b43;
+        --es-line-strong: #4a5059;
+        --es-ok: #6cc596;
+        --es-ok-bg: #1d3328;
+        --es-warn: #e0b061;
+        --es-warn-bg: #3a2f1b;
+        --es-bad: #f08a83;
+        --es-bad-bg: #3d2223;
+        --es-info: #8bb8e0;
+        --es-info-bg: #1e2b38;
+        --es-neutral: #b6bcc4;
+        --es-neutral-bg: #2c3036;
+    }
+
+    .hp *, .hp *::before, .hp *::after {
         box-sizing: border-box;
     }
 
-    html {
-        scroll-behavior: smooth;
+    .hp .bi {
+        font-family: "bootstrap-icons" !important;
     }
 
-    .topbar {
-        background: var(--primary);
-        color: #fff;
-        padding: 15px 24px;
+    .hp .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .hp-header {
         display: flex;
-        justify-content: space-between;
         align-items: center;
-        box-shadow: 0 4px 15px rgba(0,0,0,.15);
-    }
-
-    .btn-light {
-        background: #fff;
-        color: var(--primary);
-        padding: 8px 15px;
-        border-radius: 6px;
-        font-weight: bold;
-        text-decoration: none;
-        border: none;
-        cursor: pointer;
-    }
-
-    .main {
-        padding: 20px 24px;
-    }
-
-    .filter-card {
-        background: var(--surface);
-        padding: 15px;
-        border-radius: 8px;
-        border: 1px solid var(--line);
-        display: flex;
-        gap: 15px;
-        align-items: flex-end;
-        margin-bottom: 20px;
+        justify-content: space-between;
+        gap: 14px;
         flex-wrap: wrap;
     }
 
-    .input-ctrl {
-        padding: 8px 12px;
-        border: 1px solid var(--line);
+    .hp-header__title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .hp-header__icon {
+        width: 40px;
+        height: 40px;
+        flex: none;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: var(--es-tinto);
+        color: #fff;
+        font-size: 19px;
+    }
+
+    .hp-header h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -.01em;
+        line-height: 1.15;
+        color: var(--es-ink);
+    }
+
+    .hp-header p {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: var(--es-muted);
+    }
+
+        .hp-header p b {
+            color: var(--es-ink);
+            text-transform: capitalize;
+        }
+
+    .hp-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 7px;
+        background: var(--es-field);
+        color: var(--es-ink);
+        font: 600 12.5px/1 var(--es-font);
+        white-space: nowrap;
+        cursor: pointer;
+        text-decoration: none;
+        transition: background .12s, border-color .12s;
+    }
+
+        .hp-btn:hover {
+            background: var(--es-tinto-soft);
+            border-color: var(--es-tinto-line);
+            color: var(--es-ink);
+            text-decoration: none;
+        }
+
+        .hp-btn.primary {
+            background: var(--es-tinto);
+            border-color: var(--es-tinto);
+            color: #fff;
+        }
+
+            .hp-btn.primary:hover {
+                background: var(--es-tinto-deep);
+                border-color: var(--es-tinto-deep);
+                color: #fff;
+            }
+
+    body[data-theme="dark"] .hp-btn.primary:hover {
+        color: #231a1c;
+    }
+
+    .hp-btn.sm {
+        min-height: 30px;
+        padding: 0 10px;
+        font-size: 12px;
         border-radius: 6px;
+    }
+
+    .hp-btn:focus-visible {
+        outline: 2px solid var(--es-tinto);
+        outline-offset: 2px;
+    }
+
+    .hp-btn i.ok {
+        color: var(--es-ok);
+    }
+
+    /* Filtros */
+    .hp-card {
+        background: var(--es-surface);
+        border: 1px solid var(--es-line);
+        border-radius: 12px;
+        min-width: 0;
+    }
+
+    .hp-filtros {
+        display: flex;
+        gap: 12px;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+    }
+
+        .hp-filtros form {
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            margin: 0;
+        }
+
+    .hp-field label {
+        display: block;
+        margin: 0 0 5px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--es-muted);
+    }
+
+    .hp-input {
+        height: 36px;
+        padding: 0 10px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 7px;
+        background: var(--es-field);
+        color: var(--es-ink);
+        font: 500 13px var(--es-font);
         outline: none;
     }
 
-        .input-ctrl:focus {
-            border-color: var(--primary);
+        .hp-input:focus {
+            border-color: var(--es-tinto);
+            box-shadow: 0 0 0 3px rgba(141,62,70,.16);
         }
 
-    .table-card {
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        overflow: hidden;
+    body[data-theme="dark"] .hp-input {
+        color-scheme: dark;
     }
 
-    table {
-        width: 100%;
-        border-collapse: collapse;
+    .hp-rapidas {
+        display: flex;
+        gap: 4px;
+    }
+
+    .hp-buscar {
+        position: relative;
+        margin-left: auto;
+        width: min(340px, 100%);
+    }
+
+        .hp-buscar i {
+            position: absolute;
+            left: 11px;
+            bottom: 11px;
+            color: var(--es-muted);
+        }
+
+        .hp-buscar .hp-input {
+            width: 100%;
+            padding-left: 32px;
+            border-radius: 999px;
+        }
+
+    /* Indicadores */
+    .hp-kpis {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .hp-kpi {
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: var(--es-surface);
+        border: 1px solid var(--es-line);
+        border-top: 3px solid var(--k);
+        min-width: 0;
+    }
+
+    button.hp-kpi {
         text-align: left;
+        font-family: var(--es-font);
+        color: var(--es-ink);
+        cursor: pointer;
+        transition: box-shadow .12s;
     }
 
-    th, td {
-        padding: 12px;
-        border-bottom: 1px solid var(--line);
+        button.hp-kpi:hover {
+            box-shadow: 0 4px 14px rgba(35,26,28,.08);
+        }
+
+        button.hp-kpi.is-on {
+            border-color: var(--k);
+            box-shadow: inset 0 0 0 1px var(--k);
+        }
+
+    .hp-kpi .lbl {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--es-muted);
+    }
+
+        .hp-kpi .lbl i {
+            color: var(--k);
+        }
+
+    .hp-kpi .val {
+        margin-top: 2px;
+        font-size: clamp(19px, 1.6vw, 25px);
+        font-weight: 700;
+        line-height: 1.2;
+        color: var(--k-txt, var(--es-ink));
+        font-variant-numeric: tabular-nums;
+    }
+
+    .hp-kpi .sub {
+        font-size: 11px;
+        color: var(--es-muted);
+    }
+
+    .k1 {
+        --k: var(--es-tinto);
+    }
+
+    .k2 {
+        --k: var(--es-ok);
+        --k-txt: var(--es-ok);
+    }
+
+    .k3 {
+        --k: var(--es-bad);
+        --k-txt: var(--es-bad);
+    }
+
+    .k4 {
+        --k: var(--es-warn);
+        --k-txt: var(--es-warn);
+    }
+
+    .k5 {
+        --k: var(--es-info);
+    }
+
+    .hp-barra {
+        display: flex;
+        height: 6px;
+        margin-top: 6px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: var(--es-neutral-bg);
+    }
+
+        .hp-barra span {
+            height: 100%;
+        }
+
+    /* Tabla principal */
+    .hp-tabla-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--es-line);
+    }
+
+        .hp-tabla-head h2 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+            .hp-tabla-head h2 i {
+                color: var(--es-tinto);
+            }
+
+        .hp-tabla-head small {
+            font-size: 12px;
+            color: var(--es-muted);
+            font-weight: 500;
+        }
+
+    .hp-wrap {
+        max-height: calc(100dvh - 360px);
+        min-height: 240px;
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+
+    .hp-table {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 12.5px;
+        margin: 0;
+    }
+
+        .hp-table > thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            padding: 9px 10px;
+            background: var(--es-head);
+            border-bottom: 1px solid var(--es-line);
+            color: var(--es-muted);
+            font-size: 11.5px;
+            font-weight: 600;
+            text-align: left;
+        }
+
+        .hp-table > tbody > tr > td {
+            padding: 9px 10px;
+            border-bottom: 1px solid var(--es-row-line);
+            vertical-align: middle;
+            overflow-wrap: anywhere;
+        }
+
+    .main-row {
+        cursor: pointer;
+    }
+
+        .main-row:hover > td {
+            background: var(--es-hover);
+        }
+
+        .main-row.is-open > td {
+            background: var(--es-tinto-soft);
+            border-bottom-color: transparent;
+        }
+
+        .main-row.is-nc > td:first-child {
+            box-shadow: inset 3px 0 0 var(--es-bad);
+        }
+
+        .main-row .canal b {
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .main-row .canal small {
+            display: block;
+            font-size: 11.5px;
+            color: var(--es-muted);
+        }
+
+    .hp-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+        .hp-badge::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .hp-badge.ok {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
+
+        .hp-badge.bad {
+            background: var(--es-bad-bg);
+            color: var(--es-bad);
+        }
+
+        .hp-badge.warn {
+            background: var(--es-warn-bg);
+            color: var(--es-warn);
+        }
+
+        .hp-badge.neutral {
+            background: var(--es-neutral-bg);
+            color: var(--es-neutral);
+        }
+
+        .hp-badge.info {
+            background: var(--es-info-bg);
+            color: var(--es-info);
+        }
+
+    .hp-muted {
+        color: var(--es-muted);
         font-size: 12px;
     }
 
-    th {
-        background: var(--surface-2);
-        font-weight: 700;
-        color: var(--muted);
-        text-transform: uppercase;
+    .hp-vistas {
+        display: flex;
+        gap: 4px;
+    }
+
+    .hp-vista {
+        padding: 2px 8px;
+        border-radius: 6px;
         font-size: 11px;
+        font-weight: 600;
+        background: var(--es-neutral-bg);
+        color: var(--es-muted);
     }
 
-    .badge {
-        padding: 4px 8px;
-        border-radius: 4px;
-        font-size: 10px;
-        font-weight: bold;
+        .hp-vista.ok {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
+
+        .hp-vista.bad {
+            background: var(--es-bad-bg);
+            color: var(--es-bad);
+        }
+
+        .hp-vista.warn {
+            background: var(--es-warn-bg);
+            color: var(--es-warn);
+        }
+
+    .toggle-btn {
+        display: inline-grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 7px;
+        background: var(--es-field);
+        color: var(--es-ink);
+        cursor: pointer;
+        transition: transform .2s;
     }
 
-    .bg-success {
-        background: #d1e7dd;
-        color: #0f5132;
+    .main-row.is-open .toggle-btn {
+        transform: rotate(180deg);
+        background: var(--es-tinto);
+        border-color: var(--es-tinto);
+        color: #fff;
     }
 
-    .bg-warning {
-        background: #fff3cd;
-        color: #664d03;
-    }
-
-    .bg-danger {
-        background: #f8d7da;
-        color: #842029;
-    }
-
-    .bg-secondary {
-        background: #e2e3e5;
-        color: #41464b;
-    }
-
-    .bg-info {
-        background: #cff4fc;
-        color: #055160;
-        border: 1px solid #b6effb;
-    }
-
+    /* Detalle */
     .details-row {
-        background: #fafafa;
         display: none;
     }
 
@@ -150,869 +587,585 @@
             display: table-row;
         }
 
-    /* ESTILOS VISUALES IDÉNTICOS A CAPTURA (Pastillas y chips) */
-    .tag-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 5px;
-    }
-
-    .finding-tag {
-        display: inline-flex;
-        align-items: center;
-        border-radius: 4px;
-        padding: 4px 6px;
-        background: var(--danger-soft);
-        color: #842029;
-        font-size: 11px;
-        font-weight: 700;
-    }
-
-        .finding-tag.clean {
-            background: var(--success-soft);
-            color: #0f5132;
+        .details-row > td {
+            padding: 0 14px 14px !important;
+            background: var(--es-tinto-soft);
+            border-bottom: 1px solid var(--es-line-strong) !important;
         }
 
-    .quadrant-list {
+    .hp-det {
+        display: grid;
+        gap: 10px;
+    }
+
+    .revision-card {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: var(--es-surface);
+        border: 1px solid var(--es-line);
+        border-left: 4px solid var(--c);
+    }
+
+        .revision-card.rev-ok {
+            --c: var(--es-ok);
+        }
+
+        .revision-card.rev-bad {
+            --c: var(--es-bad);
+        }
+
+    .rev-title {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 600;
+        font-size: 13px;
+        color: var(--c);
+    }
+
+    .rev-label {
+        display: block;
+        margin-bottom: 2px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--es-muted);
+    }
+
+    .rev-val {
+        font-size: 12.5px;
+        font-weight: 500;
+    }
+
+    .hp-sub {
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid var(--es-line);
+        background: var(--es-surface);
+    }
+
+        .hp-sub table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 12px;
+        }
+
+        .hp-sub th {
+            padding: 8px 10px;
+            background: var(--es-head);
+            border-bottom: 1px solid var(--es-line);
+            color: var(--es-muted);
+            font-size: 11px;
+            font-weight: 600;
+            text-align: left;
+        }
+
+        .hp-sub td {
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--es-row-line);
+            vertical-align: middle;
+            overflow-wrap: anywhere;
+        }
+
+        .hp-sub tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .hp-sub tr.is-bad td {
+            background: color-mix(in srgb, var(--es-bad-bg) 60%, var(--es-surface));
+        }
+
+            .hp-sub tr.is-bad td:first-child {
+                box-shadow: inset 3px 0 0 var(--es-bad);
+            }
+
+        .hp-sub .lado {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--es-tinto);
+        }
+
+    .tag-list, .quadrant-list {
         display: flex;
         flex-wrap: wrap;
         gap: 4px;
     }
+
+    .finding-tag {
+        display: inline-flex;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--es-bad-bg);
+        color: var(--es-bad);
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+        .finding-tag.clean {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
 
     .quadrant-pill {
         display: inline-grid;
         place-items: center;
         min-width: 24px;
         height: 24px;
-        border-radius: 4px;
-        font-weight: 700;
-        font-size: 11px;
+        border-radius: 6px;
         border: 1px solid transparent;
+        font-weight: 700;
+        font-size: 11.5px;
     }
 
         .quadrant-pill.q-green {
-            background: var(--success-soft);
-            color: var(--success);
-            border-color: var(--success);
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+            border-color: var(--es-ok);
         }
 
         .quadrant-pill.q-yellow {
-            background: var(--warning-soft);
-            color: #856404;
-            border-color: var(--warning);
+            background: var(--es-warn-bg);
+            color: var(--es-warn);
+            border-color: #d39e00;
         }
 
         .quadrant-pill.q-red {
-            background: var(--danger-soft);
-            color: var(--danger);
-            border-color: var(--danger);
+            background: var(--es-bad-bg);
+            color: var(--es-bad);
+            border-color: var(--es-bad);
         }
 
         .quadrant-pill.q-gray {
-            background: #e9ecef;
-            color: #495057;
-            border-color: #ced4da;
+            background: var(--es-neutral-bg);
+            color: var(--es-neutral);
+            border-color: var(--es-line-strong);
         }
 
     .result-chip {
         display: inline-flex;
-        min-width: 34px;
         justify-content: center;
-        border-radius: 4px;
-        padding: 4px 6px;
-        font-size: 11px;
+        min-width: 32px;
+        padding: 2px 7px;
+        border-radius: 6px;
+        font-size: 11.5px;
         font-weight: 700;
     }
 
         .result-chip.ok {
-            color: #0f5132;
-            background: var(--success-soft);
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
         }
 
         .result-chip.bad {
-            color: #842029;
-            background: var(--danger-soft);
+            background: var(--es-bad-bg);
+            color: var(--es-bad);
         }
 
-    /* Nueva tarjeta para la revision aleatoria */
-    .revision-card {
-        margin: 10px 15px 20px;
-        padding: 16px;
-        border-radius: 8px;
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 15px;
+    .hp-empty {
+        padding: 44px 12px !important;
+        text-align: center;
+        color: var(--es-muted);
     }
 
-        .revision-card.rev-ok {
-            background: #f0fdf4;
-            border-left: 4px solid #16a34a;
+        .hp-empty i {
+            display: block;
+            font-size: 28px;
+            margin-bottom: 6px;
+            color: var(--es-line-strong);
         }
 
-        .revision-card.rev-bad {
-            background: #fef2f2;
-            border-left: 4px solid #dc2626;
+    .hp-pie {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 14px;
+        border-top: 1px solid var(--es-line);
+        font-size: 12px;
+        color: var(--es-muted);
+    }
+
+        .hp-pie b {
+            color: var(--es-ink);
         }
 
-    .rev-title {
-        grid-column: 1 / -1;
-        font-weight: 800;
-        font-size: 13px;
-        margin-bottom: 5px;
-    }
-
-    .rev-ok .rev-title {
-        color: #16a34a;
-    }
-
-    .rev-bad .rev-title {
-        color: #dc2626;
-    }
-
-    .rev-label {
-        display: block;
-        font-size: 10px;
-        color: #6c757d;
-        text-transform: uppercase;
-        font-weight: 700;
-        margin-bottom: 4px;
-    }
-
-    .rev-val {
-        font-size: 13px;
-        font-weight: 600;
-        color: #212529;
-    }
-
-    /* ================================================================
-       SIGO ERP COMPACTO - HISTÓRICO PCC1B
-       Mismo lenguaje visual usado en las demás vistas:
-       vino corporativo, gris-azul en paneles, controles compactos,
-       tablas densas y bordes discretos.
-       ================================================================ */
-
-    :root {
-        --sigo-wine: #65131A;
-        --sigo-wine-dark: #4D0E14;
-        --sigo-wine-soft: #F6E9EA;
-        --sigo-panel: #DCE5EA;
-        --sigo-panel-2: #EEF3F5;
-        --sigo-border: #B8C5CC;
-        --sigo-border-soft: #D6E0E5;
-        --sigo-text: #1F2933;
-        --sigo-muted: #667680;
-        --sigo-green: #198754;
-        --sigo-yellow: #D39E00;
-        --sigo-red: #B4232C;
-    }
-
-    body {
-        background: #EEF3F5 !important;
-    }
-
-    .topbar {
-        min-height: 44px !important;
-        padding: 0 12px !important;
-        background: linear-gradient(180deg, var(--sigo-wine) 0%, var(--sigo-wine-dark) 100%) !important;
-        border-bottom: 2px solid #3D0B10 !important;
-        box-shadow: none !important;
-    }
-
-    .topbar h1 {
-        margin: 0 !important;
-        font-size: 14px !important;
-        line-height: 1 !important;
-        font-weight: 800 !important;
-        letter-spacing: 0 !important;
-        color: #fff !important;
-    }
-
-    .main {
-        padding: 7px 8px 14px !important;
-    }
-
-    /* ================================================================
-       BOTONES
-       ================================================================ */
-    .btn-light {
-        min-height: 29px !important;
-        padding: 4px 9px !important;
-        border-radius: 2px !important;
-        border: 1px solid #B8C5CC !important;
-        background: #F8FAFB !important;
-        color: #34434C !important;
-        font-size: 9.5px !important;
-        font-weight: 750 !important;
-        box-shadow: none !important;
-        text-decoration: none !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 5px !important;
-        transition: .12s ease !important;
-    }
-
-    .btn-light:hover {
-        background: #EEF3F5 !important;
-        border-color: #8FA2AC !important;
-        color: #1F2933 !important;
-        transform: none !important;
-    }
-
-    .topbar .btn-light {
-        background: rgba(255,255,255,.08) !important;
-        color: #fff !important;
-        border-color: rgba(255,255,255,.45) !important;
-    }
-
-    .topbar .btn-light:hover {
-        background: rgba(255,255,255,.16) !important;
-        color: #fff !important;
-    }
-
-    .filter-card .btn-light[type="submit"] {
-        background: var(--sigo-wine) !important;
-        color: #fff !important;
-        border-color: var(--sigo-wine) !important;
-    }
-
-    .filter-card .btn-light[type="submit"]:hover {
-        background: var(--sigo-wine-dark) !important;
-        border-color: var(--sigo-wine-dark) !important;
-    }
-
-    .toggle-btn {
-        min-height: 27px !important;
-        padding: 3px 7px !important;
-        background: #F7F9FA !important;
-        color: #34434C !important;
-        border: 1px solid #B8C5CC !important;
-        font-size: 9px !important;
-        border-radius: 2px !important;
-    }
-
-    /* ================================================================
-       FILTROS
-       ================================================================ */
-    .filter-card {
-        min-height: 54px !important;
-        padding: 6px 7px !important;
-        gap: 6px !important;
-        margin-bottom: 6px !important;
-        border: 1px solid var(--sigo-border) !important;
-        border-left: 3px solid var(--sigo-wine) !important;
-        border-radius: 2px !important;
-        background: #fff !important;
-        box-shadow: none !important;
-        align-items: flex-end !important;
-    }
-
-    .filter-card form {
-        gap: 6px !important;
-        align-items: flex-end !important;
-    }
-
-    .filter-card > div[style*="margin-left: auto"] {
-        margin-left: auto !important;
-    }
-
-    .filter-card label {
-        margin-bottom: 3px !important;
-        color: #50616B !important;
-        font-size: 8.5px !important;
-        line-height: 1 !important;
-        font-weight: 800 !important;
-        text-transform: uppercase !important;
-        letter-spacing: .2px !important;
-    }
-
-    .input-ctrl {
-        min-height: 30px !important;
-        height: 30px !important;
-        padding: 4px 7px !important;
-        border: 1px solid #AEBEC6 !important;
-        border-radius: 2px !important;
-        background: #fff !important;
-        color: #26343C !important;
-        font-size: 10px !important;
-        box-shadow: none !important;
-    }
-
-    .input-ctrl:focus {
-        border-color: var(--sigo-wine) !important;
-        box-shadow: 0 0 0 2px rgba(101,19,26,.10) !important;
-    }
-
-    #searchInput {
-        min-width: 280px !important;
-    }
-
-    /* ================================================================
-       TABLA PRINCIPAL
-       ================================================================ */
-    .table-card {
-        border: 1px solid var(--sigo-border) !important;
-        border-radius: 2px !important;
-        background: #fff !important;
-        box-shadow: none !important;
-        overflow: auto !important;
-    }
-
-    .table-card > table {
-        min-width: 900px !important;
-    }
-
-    table {
-        width: 100% !important;
-        border-collapse: collapse !important;
-    }
-
-    th,
-    td {
-        padding: 5px 6px !important;
-        border-bottom: 1px solid #D8E1E5 !important;
-        vertical-align: middle !important;
-    }
-
-    th {
-        position: sticky !important;
-        top: 0 !important;
-        z-index: 2 !important;
-        background: #D6E0E5 !important;
-        color: #2F3E47 !important;
-        font-size: 8px !important;
-        line-height: 1.05 !important;
-        font-weight: 800 !important;
-        letter-spacing: .2px !important;
-        text-transform: uppercase !important;
-    }
-
-    td {
-        font-size: 9px !important;
-        line-height: 1.2 !important;
-        color: #26343C !important;
-    }
-
-    tbody tr.main-row:hover > td {
-        background: #F4F7F8 !important;
-    }
-
-    .main-row td:first-child b {
-        font-size: 10.5px !important;
-        color: #1F2933 !important;
-    }
-
-    .main-row td:first-child div {
-        margin-top: 1px !important;
-        font-size: 8px !important;
-        color: #697A84 !important;
-    }
-
-    /* ================================================================
-       ESTATUS / BADGES
-       ================================================================ */
-    .badge {
-        padding: 3px 5px !important;
-        border-radius: 2px !important;
-        font-size: 8px !important;
-        line-height: 1 !important;
-        font-weight: 800 !important;
-        white-space: nowrap !important;
-    }
-
-    .bg-success {
-        background: #D9EFE3 !important;
-        color: #12613C !important;
-        border: 1px solid #A7D5B8 !important;
-    }
-
-    .bg-warning {
-        background: #FFF1C7 !important;
-        color: #765706 !important;
-        border: 1px solid #E7CF86 !important;
-    }
-
-    .bg-danger {
-        background: #F8DDDF !important;
-        color: #92212A !important;
-        border: 1px solid #E4AFB3 !important;
-    }
-
-    .bg-secondary {
-        background: #E8EDF0 !important;
-        color: #4B5A63 !important;
-        border: 1px solid #C7D1D7 !important;
-    }
-
-    .bg-info {
-        background: #E4F2F6 !important;
-        color: #236072 !important;
-        border: 1px solid #B9D7E1 !important;
-    }
-
-    /* ================================================================
-       DETALLE DESPLEGABLE
-       ================================================================ */
-    .details-row {
-        background: #F7F9FA !important;
-    }
-
-    .details-row > td {
-        padding: 6px !important;
-        background: #F7F9FA !important;
-        border-bottom: 1px solid #BFCBD1 !important;
-    }
-
-    .details-row > td > div[style*="padding: 0 15px 15px"] {
-        padding: 0 !important;
-    }
-
-    .details-row table {
-        border: 1px solid #C7D2D8 !important;
-        background: #fff !important;
-    }
-
-    .details-row table th {
-        padding: 5px 6px !important;
-        background: #DCE5EA !important;
-        font-size: 7.5px !important;
-    }
-
-    .details-row table td {
-        padding: 5px 6px !important;
-        font-size: 8.5px !important;
-    }
-
-    .details-row table td b {
-        font-size: 9.5px !important;
-        color: var(--sigo-wine) !important;
-    }
-
-    .finding-tag {
-        padding: 3px 5px !important;
-        border-radius: 2px !important;
-        font-size: 8px !important;
-        line-height: 1 !important;
-    }
-
-    .tag-list {
-        gap: 3px !important;
-    }
-
-    .quadrant-list {
-        gap: 3px !important;
-    }
-
-    .quadrant-pill {
-        min-width: 20px !important;
-        height: 20px !important;
-        padding: 0 4px !important;
-        border-radius: 2px !important;
-        font-size: 8px !important;
-    }
-
-    .result-chip {
-        min-width: 28px !important;
-        padding: 3px 5px !important;
-        border-radius: 2px !important;
-        font-size: 8px !important;
-    }
-
-    /* ================================================================
-       AUDITORÍA ALEATORIA
-       ================================================================ */
-    .revision-card {
-        margin: 0 0 6px !important;
-        padding: 7px 8px !important;
-        grid-template-columns: repeat(4, minmax(0,1fr)) !important;
-        gap: 5px !important;
-        border-radius: 2px !important;
-        box-shadow: none !important;
-    }
-
-    .revision-card.rev-ok {
-        background: #F3FAF6 !important;
-        border: 1px solid #B8DCC6 !important;
-        border-left: 3px solid var(--sigo-green) !important;
-    }
-
-    .revision-card.rev-bad {
-        background: #FFF5F5 !important;
-        border: 1px solid #E5BDC0 !important;
-        border-left: 3px solid var(--sigo-red) !important;
-    }
-
-    .rev-title {
-        margin-bottom: 2px !important;
-        font-size: 9.5px !important;
-        line-height: 1.1 !important;
-    }
-
-    .rev-label {
-        margin-bottom: 2px !important;
-        font-size: 7.5px !important;
-        color: #65757F !important;
-    }
-
-    .rev-val {
-        font-size: 8.5px !important;
-        line-height: 1.2 !important;
-    }
-
-    /* ================================================================
-       PAGINACIÓN
-       ================================================================ */
-    .table-card > div[style*="justify-content:space-between"] {
-        min-height: 34px !important;
-        padding: 5px 7px !important;
-        background: #EEF3F5 !important;
-        border-top: 1px solid #C5D0D6 !important;
-    }
-
-    .table-card > div[style*="justify-content:space-between"] > span {
-        font-size: 8.5px !important;
-        color: #5A6C76 !important;
-    }
-
-    .table-card > div[style*="justify-content:space-between"] .btn-light {
-        min-height: 25px !important;
-        padding: 3px 7px !important;
-        font-size: 8.5px !important;
-    }
-
-    /* ================================================================
-       RESPONSIVO
-       ================================================================ */
-    @@media (max-width: 900px) {
-        .filter-card {
-            align-items: stretch !important;
-        }
-
-        .filter-card form {
-            width: 100% !important;
-            flex-wrap: wrap !important;
-        }
-
-        .filter-card > div[style*="margin-left: auto"] {
-            width: 100% !important;
-            margin-left: 0 !important;
-        }
-
-        .filter-card > div[style*="margin-left: auto"] > div {
-            width: 100% !important;
-        }
-
-        #searchInput {
-            min-width: 0 !important;
-            width: 100% !important;
-        }
-    }
-
-    @@media (max-width: 600px) {
-        .topbar {
-            min-height: 42px !important;
-            padding: 5px 7px !important;
-            gap: 6px !important;
-            flex-wrap: wrap !important;
-        }
-
-        .topbar h1 {
-            font-size: 12px !important;
-        }
-
-        .main {
-            padding: 5px !important;
+    @@media (max-width: 1100px) {
+        .hp-kpis {
+            grid-template-columns: repeat(3, 1fr);
         }
 
         .revision-card {
-            grid-template-columns: repeat(2, minmax(0,1fr)) !important;
+            grid-template-columns: 1fr 1fr;
         }
     }
 
+    @@media (max-width: 760px) {
+        .hp {
+            padding: 10px 8px;
+        }
+
+        .hp-kpis {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .hp-wrap {
+            overflow-x: auto;
+        }
+
+        .hp-table, .hp-sub table {
+            min-width: 720px;
+        }
+
+        .hp-buscar {
+            margin-left: 0;
+            width: 100%;
+        }
+    }
 </style>
 
-<div class="topbar">
-    <h1 style="margin:0; font-size: 20px;">Log Histórico · Inspección de Canal</h1>
-    <a href="/Calidad/Cuadrantes" class="btn-light">Volver a Captura</a>
-</div>
-
-<div class="main">
-    <div class="filter-card">
-        <form method="get" action="/Calidad/Historico" style="display: flex; gap: 15px; align-items: flex-end;">
+<div class="hp">
+    <header class="hp-header">
+        <div class="hp-header__title">
+            <span class="hp-header__icon"><i class="bi bi-journal-check"></i></span>
             <div>
-                <label style="display:block; font-size: 11px; font-weight: bold; color: var(--muted); margin-bottom: 5px;">Seleccionar Fecha</label>
-                <input type="date" name="fecha" class="input-ctrl" value="@ViewBag.FechaSeleccionada" />
-            </div>
-            <button type="submit" class="btn-light" style="background: var(--primary); color: #fff;">Buscar Registros</button>
-        </form>
-
-        <div style="margin-left: auto; display: flex; align-items: flex-end;">
-            <div style="width: 300px;">
-                <label style="display:block; font-size: 11px; font-weight: bold; color: var(--muted); margin-bottom: 5px;">Búsqueda Rápida en esta página</label>
-                <input type="text" id="searchInput" class="input-ctrl" style="width: 100%;" placeholder="Filtrar registros visibles..." />
+                <h1>Histórico de inspección de canal · PCC1B</h1>
+                <p>@if (!string.IsNullOrEmpty(fechaTexto)) {
+                    <text>Registros del <b>@fechaTexto</b> · </text>
+                }
+                monitoreos por vista y auditorías aleatorias.</p>
             </div>
         </div>
-    </div>
+        <a href="/Calidad/Cuadrantes" class="hp-btn"><i class="bi bi-arrow-left"></i> Volver a captura</a>
+    </header>
 
-    <div class="table-card">
-        <table>
-            <thead>
-                <tr>
-                    <th>Canal</th>
-                    <th>Proveedor</th>
-                    <th>Lote</th>
-                    <th>Estatus</th>
-                    <th>Auditoría</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody id="tableBody">
-                @if (!Model.Any())
+    <section class="hp-card hp-filtros">
+        <form method="get" action="/Calidad/Historico" id="frmFecha">
+            <div class="hp-field">
+                <label for="fFecha">Fecha</label>
+                <input type="date" id="fFecha" name="fecha" class="hp-input" value="@fechaSel" />
+            </div>
+            <div class="hp-rapidas">
+                <button type="button" class="hp-btn sm" data-dias="0" style="height:36px">Hoy</button>
+                <button type="button" class="hp-btn sm" data-dias="1" style="height:36px">Ayer</button>
+            </div>
+            <button type="submit" class="hp-btn primary"><i class="bi bi-search"></i> Buscar</button>
+        </form>
+        <div class="hp-buscar hp-field">
+            <label for="searchInput">Filtrar esta página</label>
+            <i class="bi bi-funnel"></i>
+            <input type="search" id="searchInput" class="hp-input" placeholder="Canal, arete, proveedor, lote o estatus…" autocomplete="off" />
+        </div>
+    </section>
+
+    <section class="hp-kpis" aria-label="Resumen de la página">
+        <button type="button" class="hp-kpi k1" data-filtro="">
+            <div class="lbl"><i class="bi bi-list-ul"></i> Canales en esta página</div>
+            <div class="val">@total.ToString("N0")</div>
+            <div class="hp-barra" aria-hidden="true">
+                @if (total > 0)
                 {
-                    <tr id="emptyRow"><td colspan="6" style="text-align:center; padding: 20px; color: var(--muted);">No hay canales registradas en esta fecha.</td></tr>
+                    <span style="width:@((conformes * 100.0 / total).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%;background:var(--es-ok)"></span>
+                    <span style="width:@((noConformes * 100.0 / total).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%;background:var(--es-bad)"></span>
                 }
-                @foreach (var c in Model)
-                {
-                    string badgeClass = c.Status == "Conforme" ? "bg-success" : c.Status == "No conforme" ? "bg-danger" : c.Status == "Revisión" ? "bg-secondary" : "bg-warning";
+            </div>
+        </button>
+        <button type="button" class="hp-kpi k2" data-filtro="Conforme">
+            <div class="lbl"><i class="bi bi-patch-check"></i> Conformes</div>
+            <div class="val">@conformes.ToString("N0")</div>
+            <div class="sub">@(total > 0 ? (conformes * 100.0 / total).ToString("0") + "% del total" : "—")</div>
+        </button>
+        <button type="button" class="hp-kpi k3" data-filtro="No conforme">
+            <div class="lbl"><i class="bi bi-x-octagon"></i> No conformes</div>
+            <div class="val">@noConformes.ToString("N0")</div>
+            <div class="sub">Acción X o reinspección NC</div>
+        </button>
+        <button type="button" class="hp-kpi k4" data-filtro="hallazgos">
+            <div class="lbl"><i class="bi bi-exclamation-triangle"></i> Con hallazgos</div>
+            <div class="val">@conHallazgos.ToString("N0")</div>
+            <div class="sub">Al menos un contaminante</div>
+        </button>
+        <button type="button" class="hp-kpi k5" data-filtro="auditada">
+            <div class="lbl"><i class="bi bi-search-heart"></i> Auditadas</div>
+            <div class="val">@auditadas.ToString("N0")</div>
+            <div class="sub">@(auditadas > 0 ? $"{auditOk} correctas · {auditadas - auditOk} con omisiones" : "Sin auditorías en esta página")</div>
+        </button>
+    </section>
 
-                    <tr class="main-row">
-                        <td>
-                            <b style="font-size: 14px; color: var(--text);">@c.Id</b>
-                            <div style="font-size: 11px; color: var(--muted); margin-top: 3px;">
-                                Arete: @(string.IsNullOrEmpty(c.Arete) ? "—" : c.Arete)
-                            </div>
-                        </td>
-                        <td>@c.Provider</td>
-                        <td>@c.Lot</td>
-                        <td><span class="badge @badgeClass">@c.Status</span></td>
-                        <td>
-                            @if (c.RevisionRealizada)
-                            {
-                                <span class="badge bg-info">Revisión Aleatoria</span>
-                            }
-                            else
-                            {
-                                <span style="color:var(--muted); font-size: 10px;">Sin auditar</span>
-                            }
-                        </td>
-                        <td>
-                            @if (c.Records.Any() || c.RevisionRealizada)
-                            {
-                                <button type="button" class="btn-light toggle-btn" data-target="det-@c.Id" style="background: var(--surface-2); color: var(--text); padding: 5px 10px;">Ver detalles ↓</button>
-                            }
-                            else
-                            {
-                                <span style="color:var(--muted); font-size:11px;">Sin capturas</span>
-                            }
-                        </td>
-                    </tr>
-                    @if (c.Records.Any() || c.RevisionRealizada)
+    <section class="hp-card" style="overflow:hidden">
+        <div class="hp-tabla-head">
+            <h2><i class="bi bi-table"></i> Canales <small id="hpConteo">· @total registro(s)</small></h2>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="hp-btn sm" id="btnAbrirTodos"><i class="bi bi-arrows-expand"></i> Abrir todos</button>
+                <button type="button" class="hp-btn sm" id="btnCerrarTodos"><i class="bi bi-arrows-collapse"></i> Cerrar todos</button>
+                <button type="button" class="hp-btn sm" id="btnCsv"><i class="bi bi-filetype-csv ok"></i> CSV de esta página</button>
+            </div>
+        </div>
+        <div class="hp-wrap">
+            <table class="hp-table">
+                <colgroup><col style="width:17%"><col style="width:24%"><col style="width:12%"><col style="width:13%"><col style="width:13%"><col style="width:15%"><col style="width:6%"></colgroup>
+                <thead>
+                    <tr><th>Canal</th><th>Proveedor</th><th>Lote</th><th>Estatus</th><th>Vistas</th><th>Auditoría</th><th class="no-copy"></th></tr>
+                </thead>
+                <tbody id="tableBody">
+                    @if (!canales.Any())
                     {
-                        <tr class="details-row" id="det-@c.Id">
-                            <td colspan="6" style="padding: 15px 0;">
+                        <tr id="emptyRow"><td colspan="7" class="hp-empty"><i class="bi bi-inbox"></i>No hay canales registradas en esta fecha.</td></tr>
+                    }
+                    @{
+                        var idx = 0;
+                    }
+                    @foreach (var c in canales)
+                    {
+                        idx++;
+                        var detId = "det-" + idx;
+                        var registros = c.Records;   // sin nombrar el tipo del modelo de registro
+                        bool hayRegistros = registros != null && registros.Any();
+                        var tieneDetalle = hayRegistros || c.RevisionRealizada;
+                        string badgeClass = c.Status == "Conforme" ? "ok" : c.Status == "No conforme" ? "bad" : c.Status == "Revisión" ? "neutral" : "warn";
+                        bool conHall = hayRegistros && registros.Any(r => r.Findings != null && r.Findings.Any());
+                        string VistaClase(string lado)
+                        {
+                            if (!hayRegistros) return "";
+                            var r = registros.FirstOrDefault(x => x.Side == lado);
+                            if (r == null) return "";
+                            if (r.CorrectiveAction == "X" || r.Reinspection == "NC") return "bad";
+                            if (r.Findings != null && r.Findings.Any()) return "warn";
+                            return "ok";
+                        }
+                        var extCls = VistaClase("EXT");
+                        var intCls = VistaClase("INT");
 
-                                <!-- Caja de Revision Aleatoria Mejorada -->
+                        <tr class="main-row @(c.Status == "No conforme" ? "is-nc" : "")" data-target="@(tieneDetalle ? detId : "")" data-estatus="@c.Status" data-hallazgos="@(conHall ? "1" : "0")" data-auditada="@(c.RevisionRealizada ? "1" : "0")"
+                            data-buscar="@($"{c.Id} {c.Arete} {c.Provider} {c.Lot} {c.Status} {(c.RevisionRealizada ? "auditada revision" : "")}".ToLowerInvariant())">
+                            <td class="canal" data-copy="@c.Id"><b>@c.Id</b><small>Arete: @(string.IsNullOrEmpty(c.Arete) ? "—" : c.Arete)</small></td>
+                            <td>@c.Provider</td>
+                            <td>@(string.IsNullOrEmpty(c.Lot) ? "—" : c.Lot)</td>
+                            <td><span class="hp-badge @badgeClass">@c.Status</span></td>
+                            <td data-copy="EXT:@(extCls == "" ? "no" : "si") INT:@(intCls == "" ? "no" : "si")">
+                                <div class="hp-vistas">
+                                    <span class="hp-vista @extCls" title="Vista externa">@(extCls == "" ? "○" : "✓") EXT</span>
+                                    <span class="hp-vista @intCls" title="Vista interna">@(intCls == "" ? "○" : "✓") INT</span>
+                                </div>
+                            </td>
+                            <td>
                                 @if (c.RevisionRealizada)
                                 {
-                                    <div class="revision-card @(c.RevisionCorrecta == true ? "rev-ok" : "rev-bad")">
-                                        <div class="rev-title">
-                                            Auditoría Aleatoria - Evaluado por: @c.RevisionInspector
-                                        </div>
-                                        <div>
-                                            <span class="rev-label">Dictamen</span>
-                                            <span class="rev-val">
-                                                @if (c.RevisionCorrecta == true)
-                                                {
-                                                    <span>✓ Inspección Correcta</span>
-                                                }
-                                                else
-                                                {
-
-                                                    <span>X Hallazgos Omitidos</span>
-                                                }
-                                            </span>
-                                        </div>
-                                        <div>
-                                            <span class="rev-label">Hallazgos omitidos</span>
-                                            <span class="rev-val">@(string.IsNullOrEmpty(c.RevisionHallazgos) ? "—" : c.RevisionHallazgos)</span>
-                                        </div>
-                                        <div>
-                                            <span class="rev-label">Cuadrantes omitidos</span>
-                                            <span class="rev-val">@(string.IsNullOrEmpty(c.RevisionCuadrantes) ? "—" : c.RevisionCuadrantes)</span>
-                                        </div>
-                                        <div>
-                                            <span class="rev-label">Observaciones</span>
-                                            <span class="rev-val">@(string.IsNullOrEmpty(c.RevisionObservaciones) ? "—" : c.RevisionObservaciones)</span>
-                                        </div>
-                                    </div>
+                                    <span class="hp-badge @(c.RevisionCorrecta == true ? "info" : "bad")">@(c.RevisionCorrecta == true ? "Auditada · correcta" : "Auditada · omisiones")</span>
                                 }
-
-                                <!-- Tabla con diseño de captura -->
-                                @if (c.Records.Any())
+                                else
                                 {
-                                    <div style="padding: 0 15px 15px;">
-                                        <table style="width: 100%; border-collapse: collapse;">
-                                            <thead>
-                                                <tr style="background: var(--surface-2); text-align: left; font-size: 10px; color: var(--muted);">
-                                                    <th style="padding: 10px;">VISTA</th>
-                                                    <th style="padding: 10px;">HALLAZGOS</th>
-                                                    <th style="padding: 10px;">CUADRANTES</th>
-                                                    <th style="padding: 10px;">ACCIÓN CORRECTIVA</th>
-                                                    <th style="padding: 10px;">REINSPECCIÓN</th>
-                                                    <th style="padding: 10px;">INSPECTOR</th>
-                                                    <th style="padding: 10px;">HORA</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach (var reg in c.Records)
-                                                {
-                                                    var isBad = reg.CorrectiveAction == "X" || reg.Reinspection == "NC";
-                                                    <tr style="border-bottom: 1px solid var(--line); @(isBad ? "background-color: var(--danger-soft);" : "")">
-                                                        <td style="padding: 10px;">
-                                                            <b style="font-size: 14px; color: var(--primary-dark);">@reg.Side</b>
-                                                        </td>
-
-                                                        <!-- Etiquetas de hallazgos -->
-                                                        <td style="padding: 10px;">
-                                                            <div class="tag-list">
-                                                                @if (reg.Findings == null || !reg.Findings.Any())
-                                                                {
-                                                                    <span class="finding-tag clean">Sin hallazgos</span>
-                                                                }
-                                                                else
-                                                                {
-                                                                    foreach (var f in reg.Findings)
-                                                                    {
-                                                                        <span class="finding-tag">@f</span>
-                                                                    }
-                                                                }
-                                                            </div>
-                                                        </td>
-
-                                                        <!-- Pastillas de Cuadrantes con color -->
-                                                        <td style="padding: 10px;">
-                                                            <div class="quadrant-list">
-                                                                @if ((reg.CuadrantesVerdes != null && reg.CuadrantesVerdes.Any()) ||
-                                                                                                                (reg.CuadrantesAmarillos != null && reg.CuadrantesAmarillos.Any()) ||
-                                                                                                                (reg.CuadrantesRojos != null && reg.CuadrantesRojos.Any()))
-                                                                {
-                                                                    if (reg.CuadrantesVerdes != null)
-                                                                    {
-                                                                        foreach (var q in reg.CuadrantesVerdes)
-                                                                        {
-                                                                            <span class="quadrant-pill q-green">@q</span>
-                                                                        }
-                                                                    }
-                                                                    if (reg.CuadrantesAmarillos != null)
-                                                                    {
-                                                                        foreach (var q in reg.CuadrantesAmarillos)
-                                                                        {
-
-                                                                            <span class="quadrant-pill q-yellow">@q</span>
-                                                                        }
-                                                                    }
-                                                                    if (reg.CuadrantesRojos != null)
-                                                                    {
-                                                                        foreach (var q in reg.CuadrantesRojos)
-                                                                        {
-
-                                                                            <span class="quadrant-pill q-red">@q</span>
-                                                                        }
-                                                                    }
-                                                                }
-                                                                else if (reg.Quadrants != null && reg.Quadrants.Any())
-                                                                {
-                                                                    // Fallback por si son registros viejos sin color
-                                                                    foreach (var q in reg.Quadrants)
-                                                                    {
-
-                                                                        <span class="quadrant-pill q-gray">@q</span>
-                                                                    }
-                                                                }
-                                                                else
-                                                                {
-                                                                    <span>—</span>
-                                                                }
-                                                            </div>
-                                                        </td>
-
-                                                        <!-- Chips de Estatus -->
-                                                        <td style="padding: 10px;">
-                                                            <span class="result-chip @(reg.CorrectiveAction == "X" ? "bad" : "ok")">@reg.CorrectiveAction</span>
-                                                        </td>
-                                                        <td style="padding: 10px;">
-                                                            <span class="result-chip @(reg.Reinspection == "NC" ? "bad" : "ok")">@reg.Reinspection</span>
-                                                        </td>
-
-                                                        <td style="padding: 10px; font-size: 12px;">@reg.Inspector</td>
-                                                        <td style="padding: 10px; font-size: 12px; color: var(--muted);">@reg.Datetime</td>
-                                                    </tr>
-                                                }
-                                            </tbody>
-                                        </table>
-                                    </div>
+                                    <span class="hp-muted">Sin auditar</span>
+                                }
+                            </td>
+                            <td class="no-copy" style="text-align:center">
+                                @if (tieneDetalle)
+                                {
+                                    <button type="button" class="toggle-btn" aria-expanded="false" aria-controls="@detId" title="Ver detalle" aria-label="Ver detalle de @c.Id"><i class="bi bi-chevron-down"></i></button>
+                                }
+                                else
+                                {
+                                    <span class="hp-muted" title="Sin capturas">—</span>
                                 }
                             </td>
                         </tr>
-                    }
-                }
-            </tbody>
-        </table>
+                        @if (tieneDetalle)
+                        {
+                            <tr class="details-row" id="@detId">
+                                <td colspan="7">
+                                    <div class="hp-det">
+                                        @if (c.RevisionRealizada)
+                                        {
+                                            <div class="revision-card @(c.RevisionCorrecta == true ? "rev-ok" : "rev-bad")">
+                                                <div class="rev-title"><i class="bi bi-search-heart"></i> Auditoría aleatoria · evaluó @c.RevisionInspector</div>
+                                                <div><span class="rev-label">Dictamen</span><span class="rev-val">@(c.RevisionCorrecta == true ? "✓ Inspección correcta" : "✕ Hallazgos omitidos")</span></div>
+                                                <div><span class="rev-label">Hallazgos omitidos</span><span class="rev-val">@(string.IsNullOrEmpty(c.RevisionHallazgos) ? "—" : c.RevisionHallazgos)</span></div>
+                                                <div><span class="rev-label">Cuadrantes omitidos</span><span class="rev-val">@(string.IsNullOrEmpty(c.RevisionCuadrantes) ? "—" : c.RevisionCuadrantes)</span></div>
+                                                <div><span class="rev-label">Observaciones</span><span class="rev-val">@(string.IsNullOrEmpty(c.RevisionObservaciones) ? "—" : c.RevisionObservaciones)</span></div>
+                                            </div>
+                                        }
+                                        @if (hayRegistros)
+                                        {
+                                            <div class="hp-sub">
+                                                <table>
+                                                    <colgroup><col style="width:8%"><col style="width:24%"><col style="width:22%"><col style="width:10%"><col style="width:10%"><col style="width:13%"><col style="width:13%"></colgroup>
+                                                    <thead><tr><th>Vista</th><th>Hallazgos</th><th>Cuadrantes</th><th>Acción correctiva</th><th>Reinspección</th><th>Inspector</th><th>Fecha / hora</th></tr></thead>
+                                                    <tbody>
+                                                        @foreach (var reg in registros)
+                                                        {
+                                                            var isBad = reg.CorrectiveAction == "X" || reg.Reinspection == "NC";
+                                                            bool hayColores = (reg.CuadrantesVerdes?.Any() ?? false) || (reg.CuadrantesAmarillos?.Any() ?? false) || (reg.CuadrantesRojos?.Any() ?? false);
+                                                            <tr class="@(isBad ? "is-bad" : "")">
+                                                                <td><span class="lado">@reg.Side</span></td>
+                                                                <td>
+                                                                    <div class="tag-list">
+                                                                        @if (reg.Findings == null || !reg.Findings.Any())
+                                                                        {
+                                                                            <span class="finding-tag clean">Sin hallazgos</span>
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            foreach (var f in reg.Findings)
+                                                                            {
 
-        <!-- Controles de Paginación Rápida -->
-        <div style="display:flex; justify-content:space-between; align-items:center; padding: 15px; border-top: 1px solid var(--line); background: var(--surface-2);">
-            <span style="font-size:12px; color:var(--muted); font-weight: bold;">
-                Página @ViewBag.PaginaActual
-            </span>
-            <div style="display:flex; gap: 8px;">
-                @if (ViewBag.PaginaActual > 1)
+                                                                                <span class="finding-tag">@f</span>
+                                                                            }
+                                                                        }
+                                                                    </div>
+                                                                </td>
+                                                                <td>
+                                                                    <div class="quadrant-list">
+                                                                        @if (hayColores)
+                                                                        {
+                                                                            foreach (var q in reg.CuadrantesVerdes ?? Enumerable.Empty<int>())
+                                                                            {
+                                                                                <span class="quadrant-pill q-green" title="Sin hallazgo">@q</span>
+                                                                            }
+                                                                            foreach (var q in reg.CuadrantesAmarillos ?? Enumerable.Empty<int>())
+                                                                            {
+
+                                                                                <span class="quadrant-pill q-yellow" title="Hallazgo con acción aplicada">@q</span>
+                                                                            }
+                                                                            foreach (var q in reg.CuadrantesRojos ?? Enumerable.Empty<int>())
+                                                                            {
+
+                                                                                <span class="quadrant-pill q-red" title="Hallazgo sin corregir">@q</span>
+                                                                            }
+                                                                        }
+                                                                        else if (reg.Quadrants != null && reg.Quadrants.Any())
+                                                                        {
+                                                                            foreach (var q in reg.Quadrants)
+                                                                            {
+
+                                                                                <span class="quadrant-pill q-gray">@q</span>
+                                                                            }
+                                                                        }
+                                                                        else
+                                                                        {
+
+                                                                            <span class="hp-muted">—</span>
+                                                                        }
+                                                                    </div>
+                                                                </td>
+                                                                <td><span class="result-chip @(reg.CorrectiveAction == "X" ? "bad" : "ok")">@reg.CorrectiveAction</span></td>
+                                                                <td><span class="result-chip @(reg.Reinspection == "NC" ? "bad" : "ok")">@reg.Reinspection</span></td>
+                                                                <td>@reg.Inspector</td>
+                                                                <td class="hp-muted">@reg.Datetime</td>
+                                                            </tr>
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    <tr id="sinCoincidencias" style="display:none"><td colspan="7" class="hp-empty"><i class="bi bi-search"></i>Ningún canal de esta página coincide con el filtro.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="hp-pie">
+            <span>Página <b>@pagina</b> · los indicadores y el filtro aplican a esta página</span>
+            <div style="display:flex;gap:6px">
+                @if (pagina > 1)
                 {
-                    <a href="/Calidad/Historico?fecha=@ViewBag.FechaSeleccionada&pagina=@(ViewBag.PaginaActual - 1)" class="btn-light" style="padding: 6px 12px; font-size:11px; border:1px solid var(--line); color: var(--text);">← Anterior</a>
+                    <a href="/Calidad/Historico?fecha=@fechaEnc&pagina=@(pagina - 1)" class="hp-btn sm"><i class="bi bi-chevron-left"></i> Anterior</a>
                 }
-                @if (ViewBag.TieneMasPaginas == true)
+                @if (hayMas)
                 {
-                    <a href="/Calidad/Historico?fecha=@ViewBag.FechaSeleccionada&pagina=@(ViewBag.PaginaActual + 1)" class="btn-light" style="padding: 6px 12px; font-size:11px; border:1px solid var(--line); color: var(--text);">Siguiente →</a>
+                    <a href="/Calidad/Historico?fecha=@fechaEnc&pagina=@(pagina + 1)" class="hp-btn sm">Siguiente <i class="bi bi-chevron-right"></i></a>
                 }
             </div>
         </div>
-    </div>
+    </section>
 </div>
 
 @section Scripts {
     <script>
-        document.querySelectorAll('.toggle-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const target = document.getElementById(btn.dataset.target);
-                target.classList.toggle('open');
-                btn.textContent = target.classList.contains('open') ? 'Ocultar detalles ↑' : 'Ver detalles ↓';
+        (() => {
+            const $ = id => document.getElementById(id);
+            const filas = [...document.querySelectorAll('#tableBody .main-row')];
+            let filtroKpi = '';
+
+            function abrir(row, abierto) {
+                const id = row.dataset.target; if (!id) return;
+                const det = $(id); if (!det) return;
+                det.classList.toggle('open', abierto);
+                row.classList.toggle('is-open', abierto);
+                row.querySelector('.toggle-btn')?.setAttribute('aria-expanded', String(abierto));
+            }
+
+            // Clic en el renglón (o en la flecha) abre y cierra el detalle
+            $('tableBody').addEventListener('click', e => {
+                const row = e.target.closest('.main-row'); if (!row || !row.dataset.target) return;
+                if (e.target.closest('a')) return;
+                abrir(row, !row.classList.contains('is-open'));
             });
-        });
 
-        const searchInput = document.getElementById('searchInput');
-        if (searchInput) {
-            searchInput.addEventListener('input', function(e) {
-                const term = e.target.value.toLowerCase();
-                const rows = document.querySelectorAll('tbody#tableBody .main-row');
-
-                rows.forEach(row => {
-                    const id = row.cells[0].textContent.toLowerCase();
-                    const prov = row.cells[1].textContent.toLowerCase();
-                    const lote = row.cells[2].textContent.toLowerCase();
-                    const status = row.cells[3].textContent.toLowerCase();
-                    const isAudit = row.cells[4].textContent.toLowerCase();
-
-                    if (id.includes(term) || prov.includes(term) || lote.includes(term) || status.includes(term) || isAudit.includes(term)) {
-                        row.style.display = '';
-                    } else {
-                        row.style.display = 'none';
-                        const btn = row.querySelector('.toggle-btn');
-                        if(btn) {
-                            document.getElementById(btn.dataset.target).classList.remove('open');
-                            btn.textContent = 'Ver detalles ↓';
-                        }
+            function aplicarFiltros() {
+                const q = ($('searchInput').value || '').trim().toLowerCase();
+                let vis = 0;
+                filas.forEach(row => {
+                    let ok = !q || row.dataset.buscar.includes(q);
+                    if (ok && filtroKpi) {
+                        if (filtroKpi === 'hallazgos') ok = row.dataset.hallazgos === '1';
+                        else if (filtroKpi === 'auditada') ok = row.dataset.auditada === '1';
+                        else ok = row.dataset.estatus === filtroKpi;
                     }
+                    row.style.display = ok ? '' : 'none';
+                    if (!ok) abrir(row, false);
+                    if (ok) vis++;
                 });
+                $('hpConteo').textContent = `· ${vis} de ${filas.length} registro(s)`;
+                // CORRECCIÓN: antes, si nada coincidía, la tabla quedaba en blanco sin explicación
+                $('sinCoincidencias').style.display = filas.length && !vis ? '' : 'none';
+                document.querySelectorAll('.hp-kpi[data-filtro]').forEach(k => k.classList.toggle('is-on', !!filtroKpi && k.dataset.filtro === filtroKpi));
+            }
+            let t; $('searchInput').addEventListener('input', () => { clearTimeout(t); t = setTimeout(aplicarFiltros, 120); });
+            document.querySelectorAll('.hp-kpi[data-filtro]').forEach(k => k.addEventListener('click', () => {
+                filtroKpi = filtroKpi === k.dataset.filtro || !k.dataset.filtro ? '' : k.dataset.filtro;
+                aplicarFiltros();
+            }));
+
+            $('btnAbrirTodos').addEventListener('click', () => filas.filter(r => r.style.display !== 'none').forEach(r => abrir(r, true)));
+            $('btnCerrarTodos').addEventListener('click', () => filas.forEach(r => abrir(r, false)));
+
+            // Botones Hoy / Ayer
+            document.querySelectorAll('[data-dias]').forEach(b => b.addEventListener('click', () => {
+                const d = new Date(); d.setDate(d.getDate() - Number(b.dataset.dias));
+                $('fFecha').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                $('frmFecha').submit();
+            }));
+
+            // CSV de los canales visibles, con un renglón por vista
+            $('btnCsv').addEventListener('click', () => {
+                const limpiar = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+                const rows = [['Canal', 'Arete', 'Proveedor', 'Lote', 'Estatus', 'Auditoría', 'Vista', 'Hallazgos', 'Cuadrantes verdes', 'Cuadrantes amarillos', 'Cuadrantes rojos', 'Acción', 'Reinspección', 'Inspector', 'Fecha/hora']];
+                filas.filter(r => r.style.display !== 'none').forEach(r => {
+                    const c = r.cells;
+                    const base = [c[0].querySelector('b')?.textContent, (c[0].querySelector('small')?.textContent || '').replace('Arete:', ''), c[1].textContent, c[2].textContent, c[3].textContent, c[5].textContent].map(limpiar);
+                    const det = r.dataset.target ? $(r.dataset.target) : null;
+                    const regs = det ? [...det.querySelectorAll('.hp-sub tbody tr')] : [];
+                    if (!regs.length) { rows.push([...base, '', '', '', '', '', '', '', '', '']); return; }
+                    regs.forEach(tr => {
+                        const td = tr.cells;
+                        const pills = cls => [...td[2].querySelectorAll('.' + cls)].map(p => p.textContent.trim()).join(' ');
+                        rows.push([...base, limpiar(td[0].textContent), [...td[1].querySelectorAll('.finding-tag:not(.clean)')].map(x => x.textContent.trim()).join(' | ') || 'Sin hallazgos', pills('q-green'), pills('q-yellow'), pills('q-red'), limpiar(td[3].textContent), limpiar(td[4].textContent), limpiar(td[5].textContent), limpiar(td[6].textContent)]);
+                    });
+                });
+                const csv = '\ufeff' + rows.map(r => r.map(v => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\r\n');
+                const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+                const a = document.createElement('a'); a.href = url; a.download = `PCC1B_@(fechaSel)_pag@(pagina).csv`; a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
             });
-        }
+
+            aplicarFiltros();
+        })();
     </script>
 }

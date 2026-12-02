@@ -13,580 +13,360 @@
     <title>@ViewData["Title"] - SIGO</title>
     <link rel="icon" type="image/png" href="~/images/ico_sigo.ico" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.css" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/fonts/bootstrap-icons.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,900;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        try { var __t = localStorage.getItem('sigoTheme'); if (__t === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) { }
+    </script>
 
     <style>
+        /* =====================================================================
+           REGISTRO · SIGO — Carnes G
+           Mismo sistema visual que el acceso: Fraunces + Inter, tinto/cobre,
+           escena oscura con foto de carne. Conserva tag helpers y validación.
+           ===================================================================== */
+        :root {
+            --tinto: #7a2d36;
+            --tinto-bright: #a23c48;
+            --cobre: #d99a5b;
+            --cobre-soft: #e8b878;
+
+            --bg: #ece7e1;
+            --surface: #fbf8f5;
+            --field: #ffffff;
+            --ink: #2a2023;
+            --muted: #8a7a7d;
+            --line: #e3d9d6;
+            --line-strong: #cdbfbc;
+
+            --ok: #2f7a55;
+            --bad: #b42d2d;
+            --bad-bg: #f8e6e4;
+            --bad-line: #e4bdbd;
+
+            --f-display: "Fraunces", Georgia, serif;
+            --f-ui: "Inter", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+
+            --night-1: #2a0f13;
+            --night-2: #45171d;
+            --night-3: #180608;
+        }
+        [data-theme="dark"] {
+            --tinto: #c56b74;
+            --tinto-bright: #d98089;
+            --cobre: #e3a968;
+            --cobre-soft: #f0c48a;
+
+            --bg: #14100f;
+            --surface: #1e1a19;
+            --field: #141110;
+            --ink: #f0eae6;
+            --muted: #a99a9c;
+            --line: #332b2a;
+            --line-strong: #473d3c;
+
+            --bad: #f08a83;
+            --bad-bg: #38201f;
+            --bad-line: #5a3634;
+        }
+
         * { box-sizing: border-box; }
-
-        html, body {
-            margin: 0;
-            width: 100%;
-            min-height: 100%;
-            font-family: "Segoe UI", Arial, sans-serif;
-        }
-
+        html, body { margin: 0; width: 100%; min-height: 100%; }
         body {
-            min-height: 100vh;
-            background: #08080a;
-            color: #20242a;
+            min-height: 100vh; background: var(--bg); color: var(--ink);
+            font-family: var(--f-ui); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+        }
+        :focus-visible { outline: 2px solid var(--cobre); outline-offset: 2px; }
+
+        .page {
+            width: 100%; min-height: 100vh; min-height: 100dvh;
+            display: flex; align-items: center; justify-content: center; padding: 30px;
         }
 
-        .registro-page {
-            width: 100%;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 30px;
-            background: linear-gradient(
-                105deg,
-                #5c000d 0%,
-                #47000b 15%,
-                #320008 30%,
-                #210007 44%,
-                #150307 57%,
-                #0d080a 70%,
-                #09090b 84%,
-                #08080a 100%
-            );
+        .shell {
+            width: 100%; max-width: 1080px; min-height: 640px;
+            display: grid; grid-template-columns: minmax(340px, .9fr) minmax(440px, 1.1fr);
+            overflow: hidden; border-radius: 24px; background: var(--surface);
+            border: 1px solid var(--line);
+            box-shadow: 0 34px 90px -28px rgba(42,15,19,.55);
+            animation: shellIn .8s cubic-bezier(.22,.61,.36,1) both;
         }
+        @@keyframes shellIn { from { opacity: 0; transform: translateY(24px) scale(.99); } to { opacity: 1; transform: none; } }
 
-        .registro-container {
-            width: 100%;
-            max-width: 1080px;
-            min-height: 620px;
-            display: grid;
-            grid-template-columns: minmax(340px, .92fr) minmax(440px, 1.08fr);
-            overflow: hidden;
-            background: #fff;
-            border: 1px solid rgba(255,255,255,.10);
-            border-radius: 22px;
-            box-shadow: 0 30px 85px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.03);
+        /* ---------- Escena de marca ---------- */
+        .stage {
+            position: relative; min-height: 640px; overflow: hidden; color: #fff;
+            display: flex; flex-direction: column; justify-content: flex-end;
+            padding: clamp(30px, 3.4vw, 46px);
+            background: linear-gradient(158deg, var(--night-2) 0%, var(--night-1) 54%, var(--night-3) 100%);
+            isolation: isolate;
         }
-
-        .registro-imagen-panel {
-            position: relative;
-            min-height: 620px;
-            overflow: hidden;
-            background: linear-gradient(145deg, #000 0%, #080808 38%, #151515 68%, #000 100%);
+        .stage-img {
+            position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%;
+            object-fit: cover; object-position: center;
+            opacity: .5; filter: contrast(1.05) saturate(.9) brightness(.72);
         }
-
-        .registro-imagen {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            object-position: center;
-            opacity: .84;
-            filter: contrast(1.08) saturate(.88) brightness(.76);
-            transform: scale(1.01);
-        }
-
-        .registro-imagen-panel::after {
-            content: "";
-            position: absolute;
-            inset: 0;
-            z-index: 1;
-            pointer-events: none;
+        .stage::after {
+            content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
             background:
-                linear-gradient(90deg,
-                    rgba(0,0,0,.88) 0%,
-                    rgba(0,0,0,.58) 35%,
-                    rgba(0,0,0,.24) 68%,
-                    rgba(0,0,0,.38) 100%),
-                linear-gradient(180deg,
-                    rgba(0,0,0,.12) 0%,
-                    rgba(0,0,0,.16) 42%,
-                    rgba(0,0,0,.90) 100%);
+                radial-gradient(120% 90% at 80% 10%, rgba(217,154,91,.14), transparent 46%),
+                linear-gradient(180deg, rgba(24,6,8,.2) 0%, rgba(24,6,8,.35) 45%, rgba(24,6,8,.92) 100%);
         }
 
-        .registro-imagen-panel::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            z-index: 1;
-            pointer-events: none;
-            background: radial-gradient(circle at 78% 18%, rgba(255,255,255,.10), transparent 28%);
+        .stage-logo {
+            width: 118px; max-height: 74px; object-fit: contain; object-position: left center;
+            margin-bottom: 22px; filter: drop-shadow(0 10px 22px rgba(0,0,0,.45));
         }
 
-        .registro-imagen-overlay {
-            position: absolute;
-            z-index: 2;
-            left: 38px;
-            right: 38px;
-            bottom: 42px;
-            color: #fff;
+        /* Logo que se voltea tipo moneda (sutil), igual que en el acceso */
+        .brand-coin { perspective: 600px; width: max-content; margin-bottom: 22px; }
+        .brand-coin .stage-logo {
+            margin-bottom: 0;
+            transform-style: preserve-3d; backface-visibility: visible;
+            animation: coinFlip 5s ease-in-out infinite;
+        }
+        .brand-coin:hover .stage-logo { animation: coinSpinOnce .9s ease-in-out; }
+        @@keyframes coinFlip {
+            0%   { transform: rotateY(0deg); }
+            16%  { transform: rotateY(360deg); }
+            100% { transform: rotateY(360deg); }
+        }
+        @@keyframes coinSpinOnce {
+            from { transform: rotateY(0deg); }
+            to   { transform: rotateY(360deg); }
+        }
+        @@media (prefers-reduced-motion: reduce) {
+            .brand-coin .stage-logo { animation: none; }
+            .brand-coin:hover .stage-logo { animation: none; }
+        }
+        .eyebrow {
+            display: inline-flex; align-items: center; gap: 9px; margin-bottom: 14px;
+            font-size: 12px; font-weight: 600; color: var(--cobre-soft);
+        }
+        .eyebrow::before { content: ""; width: 24px; height: 2px; background: var(--cobre); border-radius: 2px; }
+        .stage h2 {
+            margin: 0 0 12px; font-family: var(--f-display); font-weight: 900;
+            font-size: clamp(2.2rem, 3.4vw, 3rem); line-height: 1; letter-spacing: -.02em;
+        }
+        .stage p { margin: 0; max-width: 42ch; font-size: 14px; line-height: 1.65; color: rgba(255,255,255,.8); }
+
+        .steps { display: flex; flex-direction: column; gap: 11px; margin-top: 26px; }
+        .step { display: flex; align-items: center; gap: 12px; font-size: 12.5px; font-weight: 500; color: rgba(255,255,255,.88); }
+        .step i {
+            width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 10px;
+            background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12);
+            color: var(--cobre-soft); font-size: 13px;
         }
 
-        .registro-logo {
-            display: block;
-            width: 126px;
-            max-height: 80px;
-            object-fit: contain;
-            object-position: left center;
-            margin-bottom: 24px;
-            filter: drop-shadow(0 10px 20px rgba(0,0,0,.35));
+        /* ---------- Formulario ---------- */
+        .form-panel {
+            padding: clamp(36px, 3.6vw, 54px); display: flex; flex-direction: column; justify-content: center;
+            background: var(--surface);
         }
-
-        .registro-imagen-overlay h2 {
-            margin: 0 0 10px;
-            font-size: 30px;
-            line-height: 1.12;
-            font-weight: 800;
-            letter-spacing: -.02em;
+        .head { margin-bottom: 26px; }
+        .kicker {
+            display: inline-flex; align-items: center; gap: 8px; margin-bottom: 9px;
+            font-size: 11.5px; font-weight: 600; color: var(--tinto);
         }
+        .kicker::before { content: ""; width: 20px; height: 2px; background: var(--cobre); border-radius: 2px; }
+        .head h1 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 30px; letter-spacing: -.015em; line-height: 1.08; color: var(--ink); }
+        .head .sub { margin: 8px 0 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
 
-        .registro-imagen-overlay p {
-            margin: 0;
-            max-width: 360px;
-            color: rgba(255,255,255,.80);
-            font-size: 13.5px;
-            line-height: 1.65;
-        }
-
-        .registro-info-list {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            margin-top: 24px;
-        }
-
-        .registro-info-item {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            color: rgba(255,255,255,.86);
-            font-size: 12px;
-            font-weight: 600;
-        }
-
-        .registro-info-item i {
-            width: 28px;
-            height: 28px;
-            display: grid;
-            place-items: center;
-            flex-shrink: 0;
-            border-radius: 50%;
-            background: rgba(255,255,255,.09);
-            border: 1px solid rgba(255,255,255,.10);
-            font-size: 11px;
-        }
-
-        .registro-form-panel {
-            padding: 52px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            background: linear-gradient(180deg, #fff 0%, #fbfbfc 100%);
-        }
-
-        .registro-header { margin-bottom: 28px; }
-
-        .registro-kicker {
-            margin-bottom: 7px;
-            color: #8b0000;
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: .14em;
-            text-transform: uppercase;
-        }
-
-        .registro-header h1 {
-            margin: 0;
-            color: #20242a;
-            font-size: 30px;
-            font-weight: 800;
-            line-height: 1.15;
-            letter-spacing: -.02em;
-        }
-
-        .registro-header p {
-            margin: 8px 0 0;
-            color: #777e87;
-            font-size: 13px;
-            line-height: 1.55;
-        }
-
+        /* Resumen de validación de ASP.NET */
         .validation-summary-errors {
-            margin-bottom: 18px;
-            padding: 11px 13px;
-            border: 1px solid #efc4c0;
-            border-radius: 9px;
-            background: #fff3f2;
-            color: #a52a20;
-            font-size: 12px;
+            margin-bottom: 18px; padding: 12px 14px; border: 1px solid var(--bad-line);
+            border-radius: 12px; background: var(--bad-bg); color: var(--bad); font-size: 12.5px;
         }
-
         .validation-summary-errors ul { margin: 0; padding-left: 18px; }
         .validation-summary-valid { display: none; }
+        .field-validation-error, .text-danger { display: block; margin-top: 5px; color: var(--bad); font-size: 11.5px; }
+        .input-validation-error { border-color: var(--bad) !important; box-shadow: 0 0 0 3px rgba(180,45,45,.1) !important; }
 
-        .field-validation-error,
-        .text-danger {
-            display: block;
-            margin-top: 5px;
-            color: #b42318;
-            font-size: 11px;
+        .grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+        .field { min-width: 0; }
+        .field.full { grid-column: 1 / -1; }
+        .field label { display: block; margin-bottom: 7px; color: var(--ink); font-size: 12.5px; font-weight: 600; }
+
+        .wrap { position: relative; }
+        .wrap > i.lead {
+            position: absolute; left: 14px; top: 50%; transform: translateY(-50%); z-index: 1;
+            color: var(--muted); font-size: 14px; pointer-events: none;
         }
-
-        .input-validation-error {
-            border-color: #c0392b !important;
-            box-shadow: 0 0 0 3px rgba(192,57,43,.08) !important;
+        .inp {
+            width: 100%; min-height: 48px; padding: 10px 44px 10px 42px;
+            border: 1px solid var(--line-strong); border-radius: 12px; background: var(--field); color: var(--ink);
+            outline: none; font: 500 14px/1 var(--f-ui); transition: border-color .15s, box-shadow .15s;
         }
+        .inp::placeholder { color: var(--muted); opacity: .75; }
+        .inp:hover { border-color: var(--muted); }
+        .inp:focus { border-color: var(--tinto); box-shadow: 0 0 0 4px rgba(122,45,54,.14); }
+        [data-theme="dark"] .inp { color-scheme: dark; }
 
-        .registro-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0,1fr));
-            gap: 18px;
+        .eye {
+            position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+            width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 9px;
+            background: transparent; color: var(--muted); cursor: pointer; transition: color .14s, background .14s;
         }
+        .eye:hover { color: var(--tinto); background: var(--line); }
+        .help { margin-top: 7px; color: var(--muted); font-size: 11px; line-height: 1.45; }
 
-        .registro-field { min-width: 0; }
-        .registro-field.full { grid-column: 1 / -1; }
-
-        .registro-field label {
-            display: block;
-            margin-bottom: 6px;
-            color: #414750;
-            font-size: 12px;
-            font-weight: 700;
+        .actions {
+            margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line);
+            display: flex; align-items: center; justify-content: space-between; gap: 15px;
         }
-
-        .registro-input-wrap { position: relative; }
-
-        .registro-input-wrap > i:first-child {
-            position: absolute;
-            left: 14px;
-            top: 50%;
-            transform: translateY(-50%);
-            z-index: 1;
-            color: #9298a1;
-            font-size: 13px;
-            pointer-events: none;
+        .back {
+            display: inline-flex; align-items: center; gap: 7px; color: var(--muted);
+            font-size: 12.5px; font-weight: 600; text-decoration: none; transition: color .15s;
         }
+        .back:hover { color: var(--tinto); }
 
-        .registro-input {
-            width: 100%;
-            min-height: 47px;
-            padding: 10px 43px 10px 40px;
-            border: 1px solid #d8dce2;
-            border-radius: 10px;
-            background: #fff;
-            color: #252a31;
-            outline: none;
-            font-size: 13px;
-            transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+        .btn-go {
+            min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+            padding: 12px 28px; border: 0; border-radius: 13px; color: #fff; cursor: pointer;
+            font: 600 14px var(--f-ui); position: relative; overflow: hidden;
+            background: linear-gradient(135deg, var(--tinto-bright), var(--tinto));
+            box-shadow: 0 12px 26px -8px rgba(122,45,54,.5);
+            transition: transform .12s, box-shadow .2s, filter .14s;
         }
-
-        .registro-input::placeholder { color: #adb2ba; }
-        .registro-input:hover { border-color: #c9cdd3; }
-
-        .registro-input:focus {
-            border-color: #8b0000;
-            background: #fff;
-            box-shadow: 0 0 0 3px rgba(139,0,0,.08);
+        .btn-go::after {
+            content: ""; position: absolute; top: 0; left: -140%; width: 70%; height: 100%;
+            background: linear-gradient(100deg, transparent, rgba(255,255,255,.28), transparent); transform: skewX(-18deg);
         }
+        .btn-go:hover { filter: brightness(1.05); box-shadow: 0 16px 32px -8px rgba(122,45,54,.6); }
+        .btn-go:hover::after { animation: sheen .7s ease; }
+        .btn-go:active { transform: translateY(1px); }
+        @@keyframes sheen { to { left: 150%; } }
 
-        .password-toggle {
-            position: absolute;
-            right: 8px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 32px;
-            height: 32px;
-            display: grid;
-            place-items: center;
-            border: 0;
-            border-radius: 7px;
-            background: transparent;
-            color: #858b94;
-            cursor: pointer;
-            transition: color .15s ease, background .15s ease;
+        .security {
+            margin-top: 18px; display: flex; align-items: center; justify-content: center; gap: 7px;
+            color: var(--muted); font-size: 11px;
         }
+        .security i { color: var(--ok); }
 
-        .password-toggle:hover {
-            color: #8b0000;
-            background: #f3f4f5;
+        @@media (max-width: 860px) {
+            .page { padding: 18px; }
+            .shell { grid-template-columns: 1fr; max-width: 620px; min-height: auto; }
+            .stage { min-height: 260px; justify-content: flex-end; }
+            .steps { display: none; }
+            .stage p { max-width: none; }
+            .form-panel { padding: 36px 30px; }
         }
-
-        .password-help {
-            margin-top: 6px;
-            color: #91969e;
-            font-size: 10.5px;
-            line-height: 1.45;
-        }
-
-        .registro-actions {
-            margin-top: 29px;
-            padding-top: 22px;
-            border-top: 1px solid #eceef1;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 15px;
-        }
-
-        .volver-login {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            color: #717780;
-            font-size: 12px;
-            font-weight: 600;
-            text-decoration: none;
-            transition: color .15s ease;
-        }
-
-        .volver-login:hover { color: #8b0000; }
-
-        .btn-registro {
-            min-height: 44px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 11px 25px;
-            border: 0;
-            border-radius: 9px;
-            background: linear-gradient(135deg, #8b0000 0%, #600000 100%);
-            color: #fff;
-            font-size: 13px;
-            font-weight: 700;
-            cursor: pointer;
-            box-shadow: 0 9px 22px rgba(139,0,0,.23);
-            transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
-        }
-
-        .btn-registro:hover {
-            transform: translateY(-1px);
-            filter: brightness(1.06);
-            box-shadow: 0 12px 28px rgba(139,0,0,.30);
-        }
-
-        .btn-registro:active { transform: translateY(0); }
-
-        .registro-security {
-            margin-top: 17px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            color: #9398a0;
-            font-size: 10.5px;
-        }
-
-        .registro-security i { color: #568c6d; }
-
-        @@media (max-width: 850px) {
-            .registro-page { padding: 18px; }
-
-            .registro-container {
-                grid-template-columns: 1fr;
-                max-width: 620px;
-                min-height: auto;
-            }
-
-            .registro-imagen-panel { min-height: 280px; }
-            .registro-imagen { object-position: center 30%; }
-
-            .registro-imagen-overlay {
-                left: 28px;
-                right: 28px;
-                bottom: 28px;
-            }
-
-            .registro-info-list { display: none; }
-            .registro-logo { width: 105px; margin-bottom: 16px; }
-            .registro-imagen-overlay h2 { font-size: 24px; }
-            .registro-form-panel { padding: 36px 30px; }
-        }
-
         @@media (max-width: 540px) {
-            .registro-page { padding: 0; }
-
-            .registro-container {
-                min-height: 100vh;
-                border-radius: 0;
-                border: 0;
-            }
-
-            .registro-imagen-panel { min-height: 220px; }
-
-            .registro-imagen-overlay {
-                left: 22px;
-                right: 22px;
-                bottom: 22px;
-            }
-
-            .registro-imagen-overlay p { font-size: 12px; }
-            .registro-form-panel { padding: 30px 20px; }
-            .registro-header h1 { font-size: 26px; }
-            .registro-grid { grid-template-columns: 1fr; }
-            .registro-field.full { grid-column: auto; }
-
-            .registro-actions {
-                flex-direction: column-reverse;
-                align-items: stretch;
-            }
-
-            .btn-registro { width: 100%; }
-            .volver-login { justify-content: center; }
+            .page { padding: 0; }
+            .shell { min-height: 100vh; border-radius: 0; border: 0; }
+            .stage { min-height: 210px; }
+            .grid { grid-template-columns: 1fr; }
+            .field.full { grid-column: auto; }
+            .actions { flex-direction: column-reverse; align-items: stretch; }
+            .btn-go { width: 100%; }
+            .back { justify-content: center; }
         }
     </style>
 
-<link rel="stylesheet" href="~/css/registro-usuario-tinto-poppins.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/registro-usuario-tinto-poppins.css" asp-append-version="true" />
 </head>
 
 <body>
-    <div class="registro-page">
-        <div class="registro-container">
+    <div class="page">
+        <div class="shell">
 
-            <section class="registro-imagen-panel">
-                <img src="@Url.Content("~/images/corte2.png")"
-                     alt="SIGO - Registro de usuario"
-                     class="registro-imagen" />
+            <section class="stage">
+                <img src="@Url.Content("~/images/corte2.png")" alt="" class="stage-img" />
 
-                <div class="registro-imagen-overlay">
-                    <img src="@Url.Content("~/images/logoCubo.png")"
-                         alt="Carnes G"
-                         class="registro-logo" />
+                <div class="brand-coin">
+                    <img src="@Url.Content("~/images/logoCubo.png")" alt="Carnes G" class="stage-logo" />
+                </div>
+                <div class="eyebrow">Plataforma SIGO · Carnes G</div>
+                <h2>Súmate al equipo</h2>
+                <p>
+                    Solicita tu acceso a la plataforma. Tu cuenta la revisa y
+                    autoriza un administrador antes de activarse.
+                </p>
 
-                    <h2>Bienvenido a SIGO</h2>
-
-                    <p>
-                        Solicita tu acceso a nuestra plataforma.
-                        Tu cuenta será revisada y autorizada por un administrador.
-                    </p>
-
-                    <div class="registro-info-list">
-                        <div class="registro-info-item">
-                            <i class="fa-solid fa-shield-halved"></i>
-                            <span>Acceso seguro y controlado</span>
-                        </div>
-
-                        <div class="registro-info-item">
-                            <i class="fa-solid fa-user-check"></i>
-                            <span>Autorización por administrador</span>
-                        </div>
-
-                        <div class="registro-info-item">
-                            <i class="fa-solid fa-lock"></i>
-                            <span>Permisos según tu perfil</span>
-                        </div>
-                    </div>
+                <div class="steps">
+                    <div class="step"><i class="bi bi-pencil-square"></i> Completas tus datos</div>
+                    <div class="step"><i class="bi bi-person-check"></i> Un administrador te autoriza</div>
+                    <div class="step"><i class="bi bi-unlock"></i> Entras con los permisos de tu perfil</div>
                 </div>
             </section>
 
-            <main class="registro-form-panel">
-                <div class="registro-header">
-                    <div class="registro-kicker">Registro de usuario</div>
+            <main class="form-panel">
+                <div class="head">
+                    <div class="kicker">Registro de usuario</div>
                     <h1>Crea tu cuenta</h1>
-                    <p>Completa la información para solicitar acceso al sistema.</p>
+                    <p class="sub">Completa la información para solicitar acceso al sistema.</p>
                 </div>
 
-                <form method="post"
-                      action="/Acceso/Registrar"
-                      autocomplete="off">
+                <form method="post" action="/Acceso/Registrar" autocomplete="off">
 
                     @Html.AntiForgeryToken()
 
                     <div asp-validation-summary="ModelOnly"></div>
 
-                    <div class="registro-grid">
+                    <div class="grid">
 
-                        <div class="registro-field full">
+                        <div class="field full">
                             <label asp-for="Nombre"></label>
-
-                            <div class="registro-input-wrap">
-                                <i class="fa-solid fa-user"></i>
-                                <input asp-for="Nombre"
-                                       class="registro-input"
-                                       autocomplete="name"
-                                       placeholder="Nombre completo" />
+                            <div class="wrap">
+                                <i class="bi bi-person lead"></i>
+                                <input asp-for="Nombre" class="inp" autocomplete="name" placeholder="Nombre completo" />
                             </div>
-
                             <span asp-validation-for="Nombre"></span>
                         </div>
 
-                        <div class="registro-field full">
+                        <div class="field full">
                             <label asp-for="Usuario"></label>
-
-                            <div class="registro-input-wrap">
-                                <i class="fa-solid fa-id-badge"></i>
-                                <input asp-for="Usuario"
-                                       class="registro-input"
-                                       autocomplete="username"
-                                       placeholder="Nombre de usuario" />
+                            <div class="wrap">
+                                <i class="bi bi-person-badge lead"></i>
+                                <input asp-for="Usuario" class="inp" autocomplete="username" placeholder="Nombre de usuario" />
                             </div>
-
                             <span asp-validation-for="Usuario"></span>
                         </div>
 
-                        <div class="registro-field">
+                        <div class="field">
                             <label asp-for="Password"></label>
-
-                            <div class="registro-input-wrap">
-                                <i class="fa-solid fa-lock"></i>
-
-                                <input asp-for="Password"
-                                       type="password"
-                                       id="Password"
-                                       class="registro-input"
-                                       autocomplete="new-password"
-                                       placeholder="Contraseña" />
-
-                                <button type="button"
-                                        class="password-toggle"
-                                        onclick="togglePassword('Password', this)"
-                                        aria-label="Mostrar u ocultar contraseña"
-                                        title="Mostrar contraseña">
-                                    <i class="fa-solid fa-eye"></i>
+                            <div class="wrap">
+                                <i class="bi bi-lock lead"></i>
+                                <input asp-for="Password" type="password" id="Password" class="inp"
+                                       autocomplete="new-password" placeholder="Contraseña" />
+                                <button type="button" class="eye" onclick="togglePassword('Password', this)"
+                                        aria-label="Mostrar u ocultar contraseña" title="Mostrar contraseña">
+                                    <i class="bi bi-eye"></i>
                                 </button>
                             </div>
-
                             <span asp-validation-for="Password"></span>
-                            <div class="password-help">Utiliza al menos 8 caracteres.</div>
+                            <div class="help">Utiliza al menos 8 caracteres.</div>
                         </div>
 
-                        <div class="registro-field">
+                        <div class="field">
                             <label asp-for="ConfirmarPassword"></label>
-
-                            <div class="registro-input-wrap">
-                                <i class="fa-solid fa-lock"></i>
-
-                                <input asp-for="ConfirmarPassword"
-                                       type="password"
-                                       id="ConfirmarPassword"
-                                       class="registro-input"
-                                       autocomplete="new-password"
-                                       placeholder="Repite la contraseña" />
-
-                                <button type="button"
-                                        class="password-toggle"
-                                        onclick="togglePassword('ConfirmarPassword', this)"
-                                        aria-label="Mostrar u ocultar contraseña"
-                                        title="Mostrar contraseña">
-                                    <i class="fa-solid fa-eye"></i>
+                            <div class="wrap">
+                                <i class="bi bi-lock lead"></i>
+                                <input asp-for="ConfirmarPassword" type="password" id="ConfirmarPassword" class="inp"
+                                       autocomplete="new-password" placeholder="Repite la contraseña" />
+                                <button type="button" class="eye" onclick="togglePassword('ConfirmarPassword', this)"
+                                        aria-label="Mostrar u ocultar contraseña" title="Mostrar contraseña">
+                                    <i class="bi bi-eye"></i>
                                 </button>
                             </div>
-
                             <span asp-validation-for="ConfirmarPassword"></span>
                         </div>
                     </div>
 
-                    <div class="registro-actions">
-                        <a href="/" class="volver-login">
-                            <i class="fa-solid fa-arrow-left"></i>
-                            Ya tengo una cuenta
+                    <div class="actions">
+                        <a href="/" class="back">
+                            <i class="bi bi-arrow-left"></i> Ya tengo una cuenta
                         </a>
-
-                        <button type="submit" class="btn-registro">
-                            <i class="fa-solid fa-user-plus"></i>
-                            Crear cuenta
+                        <button type="submit" class="btn-go">
+                            <i class="bi bi-person-plus"></i> Crear cuenta
                         </button>
                     </div>
 
-                    <div class="registro-security">
-                        <i class="fa-solid fa-shield-halved"></i>
+                    <div class="security">
+                        <i class="bi bi-shield-check"></i>
                         <span>La cuenta quedará pendiente de autorización.</span>
                     </div>
                 </form>
@@ -603,18 +383,17 @@
         function togglePassword(inputId, button) {
             const input = document.getElementById(inputId);
             const icon = button.querySelector("i");
-
             if (!input || !icon) return;
 
             if (input.type === "password") {
                 input.type = "text";
-                icon.classList.remove("fa-eye");
-                icon.classList.add("fa-eye-slash");
+                icon.classList.remove("bi-eye");
+                icon.classList.add("bi-eye-slash");
                 button.title = "Ocultar contraseña";
             } else {
                 input.type = "password";
-                icon.classList.remove("fa-eye-slash");
-                icon.classList.add("fa-eye");
+                icon.classList.remove("bi-eye-slash");
+                icon.classList.add("bi-eye");
                 button.title = "Mostrar contraseña";
             }
         }

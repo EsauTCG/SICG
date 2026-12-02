@@ -177,14 +177,15 @@ namespace Plataforma_CG.Controllers
         {
             try
             {
-                var r = await _sap.SincronizarAlmacenesConsumiblesSapAsync();
+                var r = await _sap.SincronizarAlmacenesConsumiblesSapAsync(User.Identity?.Name);
                 return Json(new
                 {
                     ok = true,
-                    mensaje = $"Existencias por almacén sincronizadas para {r.total} artículos: {r.insertados} registros nuevos, {r.actualizados} actualizados y {r.eliminados} retirados.",
+                    mensaje = $"Existencias SAP sincronizadas para {r.total} artículos: {r.insertados} almacenes nuevos, {r.actualizados} almacenes actualizados, {r.eliminados} almacenes retirados y {r.refaccionesActualizadas} stocks SIGO actualizados.",
                     insertados = r.insertados,
                     actualizados = r.actualizados,
                     eliminados = r.eliminados,
+                    refaccionesActualizadas = r.refaccionesActualizadas,
                     totalArticulos = r.total
                 });
             }

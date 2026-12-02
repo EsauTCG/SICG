@@ -19,9 +19,9 @@
     @@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 
     /* =====================================================================
-           COSTEO · SIGO  —  hoja de estilos única (mismo sistema visual que
-           Entregas SAP). Sustituye las capas anteriores y costeo-erp-final.css.
-           ===================================================================== */
+               COSTEO · SIGO  —  hoja de estilos única (mismo sistema visual que
+               Entregas SAP). Sustituye las capas anteriores y costeo-erp-final.css.
+               ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -49,7 +49,7 @@
     }
 
     /* ---------- Ajustes de layout heredados (solo mientras Costeo está cargado):
-           un solo scroll vertical y footer compacto. ---------- */
+               un solo scroll vertical y footer compacto. ---------- */
     body {
         display: flex !important;
         flex-direction: column !important;
@@ -332,7 +332,7 @@
     .mode-dia .mode-rango-only, .mode-dia .mode-lote-only,
     .mode-mes .mode-rango-only, .mode-mes .mode-lote-only,
     .mode-rango .mode-lote-only,
-    .mode-lote .mode-date-only, .mode-lote .mode-rango-only {
+    .mode-lote:not(.canales-lote) .mode-date-only, .mode-lote .mode-rango-only {
         display: none;
     }
 
@@ -1272,7 +1272,7 @@
 
 <!-- Respaldo integrado del monitor: evita que el ajuste falle si el JS externo no se publicó o quedó en caché. -->
 <script>
-    (function() {
+    (function () {
         'use strict';
         if (window.CosteoAjusteMonitor) return;
 
@@ -1329,15 +1329,15 @@
             close.textContent = '×';
             close.style.cssText = 'position:absolute;right:10px;top:7px;border:0;background:transparent;font-size:24px;line-height:1;cursor:pointer;color:inherit';
 
-            const remove = function() {
+            const remove = function () {
                 item.style.opacity = '0';
                 item.style.transform = 'translateY(-8px)';
-                setTimeout(function() { item.remove(); }, 220);
+                setTimeout(function () { item.remove(); }, 220);
             };
             close.addEventListener('click', remove);
             item.append(title, body, close);
             host.appendChild(item);
-            requestAnimationFrame(function() { item.style.opacity = '1'; item.style.transform = 'translateY(0)'; });
+            requestAnimationFrame(function () { item.style.opacity = '1'; item.style.transform = 'translateY(0)'; });
 
             const tiempo = Number.isFinite(duracionMs) ? duracionMs : 12000;
             if (tiempo > 0) setTimeout(remove, tiempo);
@@ -1361,7 +1361,7 @@
                     tag: 'cg-costeo-ajuste-' + job.jobId,
                     requireInteraction: !job.exito
                 });
-                n.onclick = function() {
+                n.onclick = function () {
                     window.focus();
                     const url = getConfig().costeoUrl;
                     if (url && !String(location.pathname).toLowerCase().includes('/procesoscg/costeo')) location.href = url;
@@ -1455,12 +1455,12 @@
         }
 
         if (channel) {
-            channel.onmessage = function(event) {
+            channel.onmessage = function (event) {
                 const msg = event?.data;
                 if (msg?.type === 'completed' && msg.job) { eliminar(ACTIVE_KEY); stopTimer(); showCompletion(msg.job); }
             };
         }
-        window.addEventListener('storage', function(event) { if (event.key === ACTIVE_KEY) resume(); });
+        window.addEventListener('storage', function (event) { if (event.key === ACTIVE_KEY) resume(); });
 
         window.CosteoAjusteMonitor = { track, resume, pollNow, getActive, toast, requestNotificationPermission };
 
@@ -1562,7 +1562,7 @@
             TipoProceso: $('TipoProceso')?.value || 'CAJAS',
             Modo: modo,
             FechaInicial: $('FechaInicial')?.value || null,
-            FechaFinal: (modo === 'DIA' || modo === 'MES') ? ($('FechaInicial')?.value || null) : ($('FechaFinal')?.value || null),
+            FechaFinal: (modo === 'DIA' || modo === 'MES' || (modo === 'LOTE' && $('TipoProceso')?.value === 'CANALES')) ? ($('FechaInicial')?.value || null) : ($('FechaFinal')?.value || null),
             TipoCosteoId: parseInt($('TipoCosteoId')?.value || '1'),
             LoteId: (modo === 'LOTE' && $('LoteId')?.value) ? parseInt($('LoteId').value) : null,
             BrincarSinCosto: $('BrincarSinCosto')?.checked === true,
@@ -1578,13 +1578,15 @@
         const modo = ($('Modo')?.value || 'DIA').toUpperCase();
         panel.classList.remove('mode-dia', 'mode-rango', 'mode-mes', 'mode-lote');
         panel.classList.add({ RANGO: 'mode-rango', MES: 'mode-mes', LOTE: 'mode-lote' }[modo] || 'mode-dia');
+        const canalesLote = modo === 'LOTE' && $('TipoProceso')?.value === 'CANALES';
+        panel.classList.toggle('canales-lote', canalesLote);
         const lbl = $('lblFechaInicial');
-        if (lbl) lbl.textContent = modo === 'MES' ? 'Mes a costear (cualquier día)' : 'Fecha inicial';
+        if (lbl) lbl.textContent = canalesLote ? 'Fecha del lote' : modo === 'MES' ? 'Mes a costear (cualquier día)' : 'Fecha inicial';
     }
 
     function confirmarPeriodoCosteo(payload) {
-        // En costeo por lote la fecha visible no controla el periodo de ejecución.
-        if (!payload || payload.Modo === 'LOTE') return true;
+        // Para canales por lote, confirmar también la fecha seleccionada.
+        if (!payload || (payload.Modo === 'LOTE' && payload.TipoProceso !== 'CANALES')) return true;
 
         const hoy = getFechaLocalISO();
         const mesActual = hoy.substring(0, 7);
@@ -1616,17 +1618,18 @@
         const mensaje =
             `${nivel} DE COSTEO
 
-    ${motivo}
+        ${motivo}
 
-    Fecha actual: ${formatearFechaISO(hoy)}
-    ${periodo}
-    Origen: ${payload.Source}
-    Proceso: ${payload.TipoProceso}
-    Programación automática: ${payload.Automatico ? `ACTIVA a las ${payload.HoraProgramada || '--:--'}` : `INACTIVA · hora configurada ${payload.HoraProgramada || '--:--'}`}
+        Fecha actual: ${formatearFechaISO(hoy)}
+        ${periodo}
+        ${payload.Modo === 'LOTE' ? `LoteId: ${payload.LoteId}` : ''}
+        Origen: ${payload.Source}
+        Proceso: ${payload.TipoProceso}
+        Programación automática: ${payload.Automatico ? `ACTIVA a las ${payload.HoraProgramada || '--:--'}` : `INACTIVA · hora configurada ${payload.HoraProgramada || '--:--'}`}
 
-    Ejecutar este proceso puede recalcular y afectar costos previamente registrados.
+        Ejecutar este proceso puede recalcular y afectar costos previamente registrados.
 
-    ¿Está seguro de que desea continuar con el costeo?`;
+        ¿Está seguro de que desea continuar con el costeo?`;
 
         const ok = window.confirm(mensaje);
         if (!ok) showLog('warning', 'Ejecución cancelada. No se realizó ningún costeo.');
@@ -1653,11 +1656,11 @@
         content.innerHTML = rows.map(row => {
             const activo = val(row, 'Activo') === true;
             return `
-                    <div class="es-auto-item">
-                        <span class="es-pill ${activo ? 'es-pill--ok' : ''}">${activo ? 'Activa' : 'Inactiva'}</span>
-                        <span class="es-auto-item__name">${safe(nombreOrigenAuto(val(row, 'Source')))} · ${safe(nombreProceso(val(row, 'TipoProceso')))}</span>
-                        <span class="es-auto-item__time"><i class="bi bi-clock"></i> ${safe(val(row, 'HoraProgramada') || '--:--')}</span>
-                    </div>`;
+                        <div class="es-auto-item">
+                            <span class="es-pill ${activo ? 'es-pill--ok' : ''}">${activo ? 'Activa' : 'Inactiva'}</span>
+                            <span class="es-auto-item__name">${safe(nombreOrigenAuto(val(row, 'Source')))} · ${safe(nombreProceso(val(row, 'TipoProceso')))}</span>
+                            <span class="es-auto-item__time"><i class="bi bi-clock"></i> ${safe(val(row, 'HoraProgramada') || '--:--')}</span>
+                        </div>`;
         }).join('');
     }
 
@@ -1806,23 +1809,23 @@
                 const ok = val(x, 'Ok') === true;
                 const mensajeCombo = [val(x, 'Mensaje') || '', val(x, 'Parametros') || ''].filter(Boolean).join(' | ');
                 return `
-                        <tr class="${ok ? '' : 'is-error'}">
-                            <td class="text-center es-num">${safe(val(x, 'Id'))}</td>
-                            <td class="es-num" title="${safeAttr(val(x, 'FechaEjecucion'))}">${formatDateTime(val(x, 'FechaEjecucion'))}</td>
-                            <td>${safe(nombreOrigenAuto(val(x, 'Source')))}</td>
-                            <td>${safe(nombreProceso(val(x, 'TipoProceso')))}</td>
-                            <td title="${safeAttr(val(x, 'SpEjecutado'))}">${safe(val(x, 'SpEjecutado'))}</td>
-                            <td class="es-num">${formatDate(val(x, 'FechaInicial'))}</td>
-                            <td class="es-num">${formatDate(val(x, 'FechaFinal'))}</td>
-                            <td class="text-center">${safe(val(x, 'LoteId'))}</td>
-                            <td class="text-center">${siNo(val(x, 'BrincarSinCosto'))}</td>
-                            <td class="text-center">${siNo(val(x, 'ContinuarConError'))}</td>
-                            <td class="text-center"><span class="es-pill ${ok ? 'es-pill--ok' : 'es-pill--bad'}">${ok ? 'Correcto' : 'Error'}</span></td>
-                            <td class="text-center">${siNo(val(x, 'EsAutomatico'))}</td>
-                            <td>${safe(val(x, 'Usuario'))}</td>
-                            <td class="es-num">${safe(val(x, 'HoraProgramada'))}</td>
-                            <td class="col-msg" title="${safeAttr(mensajeCombo)}">${safe(mensajeCombo)}</td>
-                        </tr>`;
+                            <tr class="${ok ? '' : 'is-error'}">
+                                <td class="text-center es-num">${safe(val(x, 'Id'))}</td>
+                                <td class="es-num" title="${safeAttr(val(x, 'FechaEjecucion'))}">${formatDateTime(val(x, 'FechaEjecucion'))}</td>
+                                <td>${safe(nombreOrigenAuto(val(x, 'Source')))}</td>
+                                <td>${safe(nombreProceso(val(x, 'TipoProceso')))}</td>
+                                <td title="${safeAttr(val(x, 'SpEjecutado'))}">${safe(val(x, 'SpEjecutado'))}</td>
+                                <td class="es-num">${formatDate(val(x, 'FechaInicial'))}</td>
+                                <td class="es-num">${formatDate(val(x, 'FechaFinal'))}</td>
+                                <td class="text-center">${safe(val(x, 'LoteId'))}</td>
+                                <td class="text-center">${siNo(val(x, 'BrincarSinCosto'))}</td>
+                                <td class="text-center">${siNo(val(x, 'ContinuarConError'))}</td>
+                                <td class="text-center"><span class="es-pill ${ok ? 'es-pill--ok' : 'es-pill--bad'}">${ok ? 'Correcto' : 'Error'}</span></td>
+                                <td class="text-center">${siNo(val(x, 'EsAutomatico'))}</td>
+                                <td>${safe(val(x, 'Usuario'))}</td>
+                                <td class="es-num">${safe(val(x, 'HoraProgramada'))}</td>
+                                <td class="col-msg" title="${safeAttr(mensajeCombo)}">${safe(mensajeCombo)}</td>
+                            </tr>`;
             }).join('');
         } catch (e) {
             tbody.innerHTML = '<tr><td colspan="15" class="es-empty-cell">Error de red al consultar el histórico.</td></tr>';
@@ -1843,14 +1846,13 @@
         if (!payload.FechaInicial) { showLog('warning', 'Captura la fecha inicial.'); return; }
         if (payload.Modo === 'RANGO' && !payload.FechaFinal) { showLog('warning', 'Captura la fecha final.'); return; }
         if (payload.Modo === 'RANGO' && payload.FechaFinal < payload.FechaInicial) { showLog('warning', 'La fecha final no puede ser menor que la inicial.'); return; }
-        if (payload.Modo === 'LOTE' && !payload.LoteId) { showLog('warning', 'Captura el número de lote.'); return; }
+        if (payload.Modo === 'LOTE' && (!Number.isSafeInteger(payload.LoteId) || payload.LoteId <= 0)) { showLog('warning', 'Captura el número de lote.'); return; }
         if (!confirmarPeriodoCosteo(payload)) return;
 
-        const descripcion = payload.Modo === 'MES'
-            ? 'Ejecutando el mes por bloques diarios: Canales → Cajas → Retrabajo…'
-            : payload.Modo === 'LOTE'
-                ? 'Ejecutando costeo por lote (en este modo no se ejecuta Canales)…'
-                : 'Ejecutando costeo: Canales → Cajas → Retrabajo…';
+        const descripcion = `Solicitando costeo: ${payload.Source} · ${payload.TipoProceso} · ${payload.Modo}` +
+            (payload.Modo === 'LOTE' ? ` · LoteId ${payload.LoteId}` : '') +
+            (payload.TipoProceso === 'CANALES' || payload.Modo !== 'LOTE' ? ` · Fecha ${payload.FechaInicial}` : '') +
+            (payload.Modo === 'RANGO' ? ` al ${payload.FechaFinal}` : '');
 
         const btn = $('btnEjecutarCosteo');
         const textoBtn = btn?.innerHTML;
@@ -1881,7 +1883,7 @@
                 return;
             }
             if (res.ok && resultados.length === 0) { showLog('warning', 'La ejecución no generó etapas de costeo. Revisa los parámetros.'); return; }
-            showLog('danger', data?.msg || data?.mensaje || 'No se pudo ejecutar el costeo.');
+            showLog('danger', `HTTP ${res.status}: ` + (data?.msg || data?.mensaje || data?.message || data?.detail || 'No se pudo ejecutar el costeo.'));
         } catch (e) {
             showLog('danger', 'Error de red: ' + (e?.message || e) + '\nConsulta el histórico antes de volver a ejecutar.');
         } finally {
@@ -2253,13 +2255,13 @@
         }
     }
 
-    window.addEventListener('costeo-ajuste-estado', function(event) {
+    window.addEventListener('costeo-ajuste-estado', function (event) {
         const job = event?.detail || {};
         if (!$('btnCuadrarComparativa')) return;
         if (job.estado === 'PENDIENTE' || job.estado === 'EJECUTANDO') pintarAjusteEnCurso(job);
     });
 
-    window.addEventListener('costeo-ajuste-finalizado', async function(event) {
+    window.addEventListener('costeo-ajuste-finalizado', async function (event) {
         const job = event?.detail || {};
         showLog(job.exito ? 'success' : 'danger', job.exito
             ? `Ajuste de comparativa terminado: ${fmtInt(job.codigosSolicitados)} etiqueta(s).`
@@ -2347,15 +2349,15 @@
         const r = resultado?.resumen || {};
         const item = (cls, label, v) => `<div class="es-sum ${cls}"><span>${label}</span><strong>${fmtInt(v)}</strong></div>`;
         cont.innerHTML = `
-                <div class="es-summary">
-                    ${item('es-sum--ink', 'Total del periodo', r.totalGeneral)}
-                    ${item('es-sum--neutral', 'Según filtro', r.totalFiltrado ?? resultado?.total)}
-                    ${item('es-sum--ok', 'Mismo costo', r.mismoCosto)}
-                    ${item('es-sum--bad', 'Costo diferente', r.costoDiferente)}
-                    ${item('es-sum--warn', 'Sin costo en TIF', r.sinCostoTIF)}
-                    ${item('es-sum--orange', 'Sin costo en P1', r.sinCostoP1)}
-                    ${item('es-sum--neutral', 'Sin costo en ambas', r.sinCostoAmbos)}
-                </div>`;
+                    <div class="es-summary">
+                        ${item('es-sum--ink', 'Total del periodo', r.totalGeneral)}
+                        ${item('es-sum--neutral', 'Según filtro', r.totalFiltrado ?? resultado?.total)}
+                        ${item('es-sum--ok', 'Mismo costo', r.mismoCosto)}
+                        ${item('es-sum--bad', 'Costo diferente', r.costoDiferente)}
+                        ${item('es-sum--warn', 'Sin costo en TIF', r.sinCostoTIF)}
+                        ${item('es-sum--orange', 'Sin costo en P1', r.sinCostoP1)}
+                        ${item('es-sum--neutral', 'Sin costo en ambas', r.sinCostoAmbos)}
+                    </div>`;
     }
 
     /* =====================================================================
@@ -2363,6 +2365,7 @@
        ===================================================================== */
     function initCosteo() {
         $('Modo')?.addEventListener('change', syncModeUI);
+        $('TipoProceso')?.addEventListener('change', syncModeUI);
         $('Source')?.addEventListener('change', loadAutoStatus);
         $('TipoProceso')?.addEventListener('change', loadAutoStatus);
         $('HoraProgramada')?.addEventListener('change', () => guardarAuto(true));

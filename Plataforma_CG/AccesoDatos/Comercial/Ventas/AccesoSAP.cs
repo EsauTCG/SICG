@@ -16,7 +16,7 @@ namespace Plataforma_CG.AccesoDatos.Comercial.Ventas
             {
                 conn.Open();
 
-                var sql = @"SELECT * FROM ""PROD_CARNESG"".""OCRD""";
+                var sql = @"SELECT * FROM ""SBO_CARNESG"".""OCRD""";
 
 
                 using (var cmd = new OdbcCommand(sql, conn))
@@ -37,7 +37,7 @@ namespace Plataforma_CG.AccesoDatos.Comercial.Ventas
             {
                 conn.Open();
 
-                //var sql = @"SELECT ""CardName"" FROM ""PROD_CARNESG"".""OCRD""";
+                //var sql = @"SELECT ""CardName"" FROM ""SBO_CARNESG"".""OCRD""";
                 var sql = @" SELECT 
                     ""CardCode"",
                     ""CardName"",
@@ -51,7 +51,7 @@ namespace Plataforma_CG.AccesoDatos.Comercial.Ventas
                     ELSE ""U_MT_Clasificacion"" 
                     END AS ""Clasificacion"",
                     CASE WHEN ""validFor"" = 'Y' THEN 1 ELSE 0 END AS ""Estatus""
-                    FROM ""PROD_CARNESG"".""OCRD"" 
+                    FROM ""SBO_CARNESG"".""OCRD"" 
                     WHERE ""CardType"" = 'C'";
 
 

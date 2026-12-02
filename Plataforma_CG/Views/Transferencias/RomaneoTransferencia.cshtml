@@ -56,10 +56,10 @@
 
 <style>
     /* =====================================================================
-           EMBARQUE CONCENTRADO POR TARIMA · SIGO — hoja de estilos única
-           Sustituye las capas anteriores y romaneo-transferencias-erp-compacto.css.
-           Conserva el formato de impresión carta y la regla de impresión.
-           ===================================================================== */
+               EMBARQUE CONCENTRADO POR TARIMA · SIGO — hoja de estilos única
+               Sustituye las capas anteriores y romaneo-transferencias-erp-compacto.css.
+               Conserva el formato de impresión carta y la regla de impresión.
+               ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -1411,13 +1411,13 @@
         #excelOverlay, .rm-toast {
             display: none !important;
         }
-        /* Regla sin cambios: solo se imprime si todas las transferencias están en estatus 5 (Surtido) */
+        /* Regla sin cambios: solo se imprime si están surtidas o registradas en una cola válida */
         body:not(.romaneo-print-autorizado) .romaneo-transferencias-app {
             display: none !important;
         }
 
         body:not(.romaneo-print-autorizado)::before {
-            content: "Este documento solo se puede imprimir cuando todas las transferencias están surtidas.";
+            content: "Este documento solo se puede imprimir cuando todas las transferencias fueron enviadas a sincronización o surtidas.";
             display: block !important;
             margin: 30mm auto !important;
             width: 80% !important;
@@ -1461,6 +1461,7 @@
                 <div><b>Impreso:</b> @DateTime.Now.ToString("dd/MM/yyyy HH:mm") · @(User?.Identity?.Name ?? "")</div>
             </div>
         </div>
+        <div id="rmPrintSyncNotice" style="display:none; padding:6px; border:1px solid #999; margin-bottom:8px;"></div>
         <div class="print-kpis">
             <div class="kpi-box"><b>@totalTransferencias</b><span>Transferencias</span></div>
             <div class="kpi-box"><b>@totalTarimas</b><span>Tarimas</span></div>
@@ -1480,7 +1481,7 @@
         </div>
         <div class="rm-header__acciones">
             <a id="btnExcelAviso" class="rm-btn excel pm-btn-excel" href="javascript:void(0);"><i class="bi bi-file-earmark-spreadsheet"></i> <span>Aviso de movilización</span></a>
-            <button type="button" class="rm-btn primary" id="btnImprimirRomaneo" title="Solo si todas las transferencias están surtidas"><i class="bi bi-printer"></i> Imprimir</button>
+            <button type="button" class="rm-btn primary" id="btnImprimirRomaneo" title="Solo si todas las transferencias fueron enviadas a sincronización o surtidas"><i class="bi bi-printer"></i> Imprimir</button>
         </div>
     </header>
 
@@ -1773,12 +1774,12 @@
 
 <div id="printStatusToast" class="rm-toast print-status-toast no-print" role="status" aria-live="polite" aria-hidden="true">
     <div class="print-status-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
-    <div class="print-status-text">Solo se puede imprimir cuando todas las transferencias están surtidas.</div>
+    <div class="print-status-text">Solo se puede imprimir cuando todas las transferencias fueron enviadas a sincronización o surtidas.</div>
 </div>
 
 @section Scripts {
     <script>
-        (function() {
+        (function () {
             const $ = id => document.getElementById(id);
 
             // ================= Filtros de selección múltiple =================
@@ -1884,11 +1885,11 @@
             // Misma consulta que usa la validación de impresión; aquí solo informa en pantalla.
             const TEXTO_EST = { 0: 'Cancelada', 1: 'Pendiente', 2: 'Autorización', 3: 'Pendiente', 4: 'Validada', 5: 'Surtida' };
             async function obtenerEstatusTransferenciaImpresion(id) {
-                const resp = await fetch(`/Transferencias/DetalleApi?id=${encodeURIComponent(id)}`, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const resp = await fetch(`/Transferencias/EstadoImpresionRomaneo?id=${encodeURIComponent(id)}`, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
                 if (!resp.ok) throw new Error(`No se pudo validar la transferencia ${id}.`);
                 const data = await resp.json();
                 const header = data?.header ?? data?.Header ?? {};
-                return { id: Number(id), consecutivo: String(header?.consecutivo ?? header?.Consecutivo ?? `ID ${id}`), estatus: Number(header?.estatus ?? header?.Estatus) };
+                return { id: Number(id), consecutivo: String(header?.consecutivo ?? header?.Consecutivo ?? `ID ${id}`), estatus: Number(header?.estatus ?? header?.Estatus), permitido: header?.permitido === true, sincronizando: header?.sincronizando === true };
             }
             async function consultarEnLotes(ids, fn, conc = 5) {
                 const out = []; let i = 0;
@@ -1903,27 +1904,27 @@
                     const badges = cards.filter(c => c.dataset.transferenciaId === id).map(c => c.querySelector('[data-estatus-badge]'));
                     try {
                         const r = await obtenerEstatusTransferenciaImpresion(id);
-                        const ok = r.estatus === 5, cancel = r.estatus === 0;
-                        badges.forEach(b => { b.className = 'rm-estatus ' + (ok ? 'ok' : cancel ? 'bad' : 'warn'); b.innerHTML = `<i class="bi ${ok ? 'bi-check-circle-fill' : cancel ? 'bi-x-circle-fill' : 'bi-clock'}"></i> ${TEXTO_EST[r.estatus] || 'Estatus ' + r.estatus}`; b.title = ok ? 'Lista para imprimir' : 'No se puede imprimir hasta que esté surtida'; });
+                        const ok = r.permitido, cancel = r.estatus === 0;
+                        badges.forEach(b => { b.className = 'rm-estatus ' + (ok ? 'ok' : cancel ? 'bad' : 'warn'); b.innerHTML = `<i class="bi ${ok ? 'bi-check-circle-fill' : cancel ? 'bi-x-circle-fill' : 'bi-clock'}"></i> ${r.sincronizando ? 'En sincronización' : (TEXTO_EST[r.estatus] || 'Estatus ' + r.estatus)}`; b.title = ok ? 'Lista para imprimir' : 'No se puede imprimir hasta registrar el envío o resolver el error'; });
                         ok ? conteo.ok++ : conteo.pend++;
                     } catch { badges.forEach(b => { b.className = 'rm-estatus'; b.innerHTML = '<i class="bi bi-question-circle"></i> Sin estatus'; }); conteo.err++; }
                     return null;
                 }, 4);
                 const res = $('rmEstadoResumen');
-                if (res) res.innerHTML = `<span class="rm-estatus ok"><i class="bi bi-check-circle-fill"></i> ${conteo.ok} surtida(s)</span>` + (conteo.pend ? `<span class="rm-estatus warn"><i class="bi bi-clock"></i> ${conteo.pend} sin surtir</span>` : '') + (conteo.err ? `<span class="rm-estatus"><i class="bi bi-question-circle"></i> ${conteo.err} sin consultar</span>` : '');
+                if (res) res.innerHTML = `<span class="rm-estatus ok"><i class="bi bi-check-circle-fill"></i> ${conteo.ok} lista(s) para imprimir</span>` + (conteo.pend ? `<span class="rm-estatus warn"><i class="bi bi-clock"></i> ${conteo.pend} bloqueada(s)</span>` : '') + (conteo.err ? `<span class="rm-estatus"><i class="bi bi-question-circle"></i> ${conteo.err} sin consultar</span>` : '');
                 const btn = $('btnImprimirRomaneo');
-                if (btn && conteo.pend) btn.title = `Hay ${conteo.pend} transferencia(s) sin surtir; la impresión se bloqueará.`;
+                if (btn && conteo.pend) btn.title = `Hay ${conteo.pend} transferencia(s) sin autorización de impresión; la impresión se bloqueará.`;
             }
 
-            // ================= Validar estatus 5 antes de imprimir (regla sin cambios) =================
+            // ================= Validar envío registrado o surtido antes de imprimir =================
             const btnImprimirRomaneo = $('btnImprimirRomaneo'), printStatusToast = $('printStatusToast');
             const transferenciaIdsImpresion = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(rows.Select(x => x.TransferenciaId).Distinct().ToList()));
             let printToastTimer = null, validandoImpresion = false;
 
             function mostrarAvisoImpresion(mensaje) {
                 if (!printStatusToast) return;
-                // CORRECCIÓN: el aviso decía "validado", pero la regla exige estatus 5 (Surtido)
-                printStatusToast.querySelector('.print-status-text').textContent = mensaje || 'Solo se puede imprimir cuando todas las transferencias están surtidas.';
+                // Validar en el servidor antes de autorizar la impresión.
+                printStatusToast.querySelector('.print-status-text').textContent = mensaje || 'Solo se puede imprimir cuando todas las transferencias fueron enviadas a sincronización o surtidas.';
                 printStatusToast.classList.add('show');
                 printStatusToast.setAttribute('aria-hidden', 'false');
                 clearTimeout(printToastTimer);
@@ -1939,12 +1940,18 @@
                 try {
                     // Se consulta el estatus real al momento del clic (no se confía en el que ya está en pantalla)
                     const estados = await consultarEnLotes(transferenciaIdsImpresion, obtenerEstatusTransferenciaImpresion, 6);
-                    const noSurtidas = estados.filter(x => x.estatus !== 5);
+                    const noSurtidas = estados.filter(x => !x.permitido);
                     if (noSurtidas.length) {
                         document.body.classList.remove('romaneo-print-autorizado');
                         const folios = noSurtidas.map(x => x.consecutivo).filter(Boolean);
-                        mostrarAvisoImpresion(`Solo se puede imprimir cuando todas las transferencias están surtidas. Pendiente(s): ${folios.slice(0, 4).join(', ')}${folios.length > 4 ? ` y ${folios.length - 4} más` : ''}.`);
+                        mostrarAvisoImpresion(`Solo se puede imprimir cuando todas las transferencias fueron enviadas a sincronización o surtidas. Pendiente(s): ${folios.slice(0, 4).join(', ')}${folios.length > 4 ? ` y ${folios.length - 4} más` : ''}.`);
                         return;
+                    }
+                    const aviso = $('rmPrintSyncNotice');
+                    const enCola = estados.filter(x => x.sincronizando);
+                    if (aviso) {
+                        aviso.textContent = enCola.length ? 'Sincronización MEAT pendiente o en proceso: ' + enCola.map(x => x.consecutivo).join(', ') + '. Documento de embarque; no confirma la actualización de inventario.' : '';
+                        aviso.style.display = enCola.length ? 'block' : 'none';
                     }
                     document.body.classList.add('romaneo-print-autorizado');
                     window.print();

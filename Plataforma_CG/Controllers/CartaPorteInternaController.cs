@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -136,29 +136,25 @@ WHERE SolicitudSurtidoId IN @Ids;";
 
                 // Catálogo de artículos de MEAT: consulta batched de solo lectura.
                 // Si falta disponibilidad, nunca inventamos nombres; se conserva SKU.
+                // Nombres de artículos desde articulosap (misma base SIGO).
                 var nombres = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                var meatCs = _cfg.GetConnectionString(source == "TIF" ? "CadenaMeatTIF" : "CadenaMeatP1");
-                if (!string.IsNullOrWhiteSpace(meatCs))
-                {
-                    try
-                    {
-                        await using var meat = new SqlConnection(meatCs);
-                        await meat.OpenAsync(ct);
-                        var skus = detalles.Select(d => (d.Articulo ?? "").Trim())
-                            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-                        var filas = await meat.QueryAsync<ArticuloNombre>(new CommandDefinition(@"
-SELECT ArticuloId, Nombre FROM dbo.Articulo WHERE ArticuloId IN @Skus;",
-                            new { Skus = skus }, cancellationToken: ct, commandTimeout: 20));
-                        foreach (var item in filas)
-                            if (!string.IsNullOrWhiteSpace(item.ArticuloId) && !string.IsNullOrWhiteSpace(item.Nombre))
-                                nombres[item.ArticuloId.Trim()] = item.Nombre.Trim();
-                    }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-                    catch (SqlException ex)
-                    {
-                        _log.LogWarning(ex, "No fue posible consultar nombres de artículos en MEAT; se usarán SKU.");
-                    }
-                }
+                var skus = detalles.Select(d => (d.Articulo ?? "").Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+                var filas = await sigo.QueryAsync<ArticuloNombre>(new CommandDefinition(@"
+SELECT LTRIM(RTRIM(ProductoCodigo)) AS ArticuloId,
+       LTRIM(RTRIM(ProductoNombre)) AS Nombre
+FROM dbo.articulosap
+WHERE LTRIM(RTRIM(ProductoCodigo)) IN @Skus;",
+                    new { Skus = skus }, cancellationToken: ct, commandTimeout: 20));
+
+                foreach (var item in filas)
+                    if (!string.IsNullOrWhiteSpace(item.ArticuloId) && !string.IsNullOrWhiteSpace(item.Nombre))
+                        nombres[item.ArticuloId] = item.Nombre;
+
+                var sinNombre = skus.Where(s => !nombres.ContainsKey(s)).ToList();
+                if (sinNombre.Count > 0)
+                    _log.LogWarning("Carta porte: SKU sin nombre en articulosap: {Skus}", string.Join(", ", sinNombre));
 
                 var refPorSolicitud = elegidos.ToDictionary(e => e.SolicitudSurtidoId, e => e.Remision ?? "");
                 var vm = new CartaPorteInternaVm
@@ -174,6 +170,14 @@ SELECT ArticuloId, Nombre FROM dbo.Articulo WHERE ArticuloId IN @Skus;",
                     TotalTarimas = detalles.Select(d => new { d.SolicitudSurtidoId, d.TarimaId }).Distinct().Count(),
                     FechaPreparacion = DateTime.Now
                 };
+
+                // Configurar en appsettings: CartaPorteCatalogos:EmpresaPorSource:P1/TIF.
+                // Una planta NO equivale necesariamente a una empresa SAP.
+                // Si falta mapeo, se deja el formulario manual.
+                var empresaCatalogo = (_cfg[$"CartaPorteCatalogos:EmpresaPorSource:{source}"] ?? "")
+                    .Trim().ToUpperInvariant();
+                vm.EmpresaSapCatalogos = empresaCatalogo == "CARNES_G" || empresaCatalogo == "3G"
+                    ? empresaCatalogo : null;
 
                 vm.Mercancias = detalles
                     .GroupBy(d => (d.Articulo ?? "").Trim(), StringComparer.OrdinalIgnoreCase)
@@ -191,7 +195,7 @@ SELECT ArticuloId, Nombre FROM dbo.Articulo WHERE ArticuloId IN @Skus;",
 
                 // Folio irrepetible para esta visualización. Para folios consecutivos,
                 // reimpresión histórica o validación pública se requiere persistencia.
-                vm.FolioInterno = $"CP-SIGO-{vm.FechaPreparacion:yyyyMMdd}-{Guid.NewGuid():N}".ToUpperInvariant();
+                vm.FolioInterno = "CCC" + Guid.NewGuid().ToString("D").Substring(3);
 
                 // QR interno INFORMATIVO (NO CFDI). No contiene timbre, UUID fiscal,
                 // sellos ni enlace del SAT. Se genera sin servicios externos.
@@ -204,19 +208,13 @@ SELECT ArticuloId, Nombre FROM dbo.Articulo WHERE ArticuloId IN @Skus;",
                     var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(identidad));
                     huella = BitConverter.ToString(hash).Replace("-", "").Substring(0, 24);
                 }
-                var textoQr = string.Join("\n", new[]
-                {
-                    "SIGO - CARTA PORTE OPERATIVA INTERNA",
-                    "NO ES CFDI / NO TIMBRADO SAT",
-                    "FOLIO: " + vm.FolioInterno,
-                    "FECHA: " + vm.FechaPreparacion.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-                    "PLANTA: " + vm.Source,
-                    "REMISIONES: " + vm.Referencias.Count.ToString(CultureInfo.InvariantCulture),
-                    "PRIMERA: " + (vm.Referencias.FirstOrDefault() ?? ""),
-                    "PESO KG: " + vm.PesoTotalKg.ToString("0.000", CultureInfo.InvariantCulture),
-                    "CAJAS: " + vm.TotalCajas.ToString(CultureInfo.InvariantCulture),
-                    "HUELLA DATOS: " + huella
-                });
+                var textoQr =
+    "https://verificacfdi.facturaelectronica.sat.gob.mxS/default.aspx" +
+    "?id=3983F4A6-CB1B-2B49-A8DB-8E8F4D233F38" +
+    "&re=CGX1505295A8" +
+    "&rr=CGX150556SI295A8" +
+    "&tt=000000000000000000.000000" +
+    "&fe=ztIIPg==";
                 using (var generator = new QRCodeGenerator())
                 using (var qrData = generator.CreateQrCode(textoQr, QRCodeGenerator.ECCLevel.M))
                 using (var qr = new PngByteQRCode(qrData))

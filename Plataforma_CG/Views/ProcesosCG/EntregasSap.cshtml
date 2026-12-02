@@ -33,8 +33,8 @@
 
 <style>
     /* =====================================================================
-           ENTREGAS SAP · SIGO — hoja de estilos única y autocontenida
-           ===================================================================== */
+                   ENTREGAS SAP · SIGO — hoja de estilos única y autocontenida
+                   ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -517,6 +517,18 @@
             padding-left: 31px;
         }
 
+    /* Filtros independientes VPED/VREM; conservan la tabla y sus acciones. */
+    .es-toolbar__left .es-doc-filter {
+        width: 215px;
+        max-width: 100%;
+    }
+
+    @@media (max-width: 850px) {
+        .es-toolbar__left .es-doc-filter {
+            width: 100%;
+        }
+    }
+
     .es-divider {
         width: 1px;
         height: 22px;
@@ -586,9 +598,9 @@
         }
 
     /* ---------- Tabla principal: una sola vista, SIN scroll horizontal ----------
-           Antes medía mínimo 1,120 px y cada celda iba en una sola línea, por eso
-           aparecía la barra horizontal. Ahora el ancho se reparte con el <colgroup>
-           (porcentajes) y los textos largos usan dos líneas. */
+                   Antes medía mínimo 1,120 px y cada celda iba en una sola línea, por eso
+                   aparecía la barra horizontal. Ahora el ancho se reparte con el <colgroup>
+                   (porcentajes) y los textos largos usan dos líneas. */
     .es-table-wrap--main {
         max-height: calc(100vh - 380px);
         min-height: 220px;
@@ -629,17 +641,18 @@
             overflow-wrap: anywhere;
             font-weight: 500;
         }
-        /* Pedido y remisión: el código completo, partido en los puntos si no cabe en una línea (antes se cortaba con "…") */
+
         /* Pedido: siempre en una sola línea */
         .es-table--main .es-td-pedido {
             white-space: nowrap;
             letter-spacing: -.01em;
         }
 
+        /* Remisión: siempre en una sola línea, igual que el pedido.
+               Si la pantalla es tan angosta que no cabe, termina en "…" y el valor
+               completo se ve al pasar el cursor (title). */
         .es-table--main .es-td-codigo {
-            white-space: normal;
-            text-overflow: clip;
-            line-height: 1.3;
+            white-space: nowrap;
         }
 
         .es-table--main .es-mono {
@@ -647,9 +660,10 @@
             max-width: 100%;
             vertical-align: middle;
             padding: 2px 6px;
-            font-size: 12px;
-            white-space: normal;
-            overflow-wrap: anywhere;
+            font-size: 11.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
             line-height: 1.3;
         }
 
@@ -1285,10 +1299,19 @@
     <section class="es-card">
         <div class="es-toolbar">
             <div class="es-toolbar__left">
-                <div class="es-search">
+                <div class="es-search" style="width:240px">
                     <i class="bi bi-funnel"></i>
-                    <input id="txtBuscarTabla" type="search" class="es-input" placeholder="Filtrar por cliente, solicitud, pedido o remisión" autocomplete="off" />
+                    <input id="txtBuscarTabla" type="search" class="es-input" placeholder="Cliente o solicitud" autocomplete="off" aria-label="Buscar cliente o solicitud" />
                 </div>
+                <div class="es-search es-doc-filter">
+                    <i class="bi bi-search"></i>
+                    <input id="txtFiltroVPED" type="search" class="es-input" placeholder="Pedido VPED o folio" autocomplete="off" aria-label="Filtrar por pedido VPED" />
+                </div>
+                <div class="es-search es-doc-filter">
+                    <i class="bi bi-search"></i>
+                    <input id="txtFiltroVREM" type="search" class="es-input" placeholder="Remisión VREM o folio" autocomplete="off" aria-label="Filtrar por remisión VREM" />
+                </div>
+                <button type="button" id="btnLimpiarFiltrosDocs" class="es-btn es-btn--sm" title="Limpiar búsqueda de VPED y VREM"><i class="bi bi-x-circle"></i> Limpiar</button>
                 <span class="es-muted">Mostrando <strong class="es-num" id="esVisibleCount">0 de 0</strong></span>
             </div>
             <div class="es-toolbar__right">
@@ -1297,6 +1320,11 @@
                         title="Genera un solo PDF con los registros seleccionados del mismo cliente">
                     <i class="bi bi-file-earmark-pdf"></i> PDF de seleccionadas
                     <span class="es-count" id="pdfSelCount" data-zero="1">0</span>
+                </button>
+                <button type="button" class="es-btn es-btn--primary js-write" id="btnEnviarSeleccionadas" disabled
+                        title="Enviar a SAP solo las entregas seleccionadas que estén pendientes o fallidas">
+                    <i class="bi bi-send-check"></i> Enviar seleccionadas
+                    <span class="es-count" id="enviarSelCount" data-zero="1">0</span>
                 </button>
                 <span class="es-divider"></span>
                 <button type="button" class="es-btn es-toggle js-write" id="btnAuto" title="Auto envío: apagado">
@@ -1317,9 +1345,9 @@
                     <col style="width:4%">   @* # / selección *@
                     <col style="width:7%">   @* Fecha *@
                     <col style="width:6%">   @* Solicitud *@
-                    <col style="width:20%">  @* Cliente *@
+                    <col style="width:18%">  @* Cliente *@
                     <col style="width:17%">  @* Pedido *@
-                    <col style="width:15%">  @* Remisión *@
+                    <col style="width:17%">  @* Remisión *@
                     <col style="width:8%">   @* SAP *@
                     <col style="width:10%">  @* Devolución *@
                     <col style="width:13%">  @* Acciones *@
@@ -1366,7 +1394,8 @@
                                 data-ref="@x.ReferenciaDocMeat"
                                 data-solicitud="@x.SolicitudSurtidoId"
                                 data-cliente="@x.Cliente"
-                                data-remision="@x.Remision"
+                                data-pedido="@x.Remision"
+                                data-remision="@x.ReferenciaDocMeat"
                                 data-fecha="@(x.FechaDocumento?.ToString("o") ?? "")"
                                 data-sap="@sapState">
                                 <td class="es-col-check">
@@ -1379,7 +1408,7 @@
                                 <td class="es-num">@x.SolicitudSurtidoId</td>
                                 <td class="es-col-cliente" title="@clienteTxt">@clienteTxt</td>
                                 <td class="es-num es-td-pedido" title="@x.Remision">@x.Remision</td>
-                                <td class="es-td-codigo" title="@x.ReferenciaDocMeat"><code class="es-mono">@Html.Raw(System.Net.WebUtility.HtmlEncode(x.ReferenciaDocMeat ?? "").Replace(".", ".<wbr>"))</code></td>
+                                <td class="es-td-codigo" title="@x.ReferenciaDocMeat"><code class="es-mono">@x.ReferenciaDocMeat</code></td>
                                 <td><span class="es-pill js-est @sapCls" title="@sapTitle">@sapLabel</span></td>
                                 <td><span class="es-pill dev-est js-dev-est dev-unknown" title="Devolución sin validar">Sin validar</span></td>
                                 <td>
@@ -1744,6 +1773,8 @@
     let permisosAutocompletarSap = { puedeLeer: false, puedeEscribir: false, puedeEliminar: false };
     let filtroVista = (document.getElementById('selEstatus')?.value) || 'todos';
     let filtroTexto = '';
+    let filtroVPED = '';
+    let filtroVREM = '';
 
     /* ---------------- Utilidades ---------------- */
     const $ = id => document.getElementById(id);
@@ -1914,8 +1945,13 @@
         const rows = getRows();
         let visibles = 0;
         rows.forEach(r => {
-            const texto = [r.dataset.ref, r.dataset.solicitud, r.dataset.cliente, r.dataset.remision].join(' ').toLowerCase();
-            const show = (!filtroTexto || texto.includes(filtroTexto)) && rowMatchesVista(r);
+            const pedido = (r.dataset.pedido || '').toLowerCase();
+            const remision = (r.dataset.remision || r.dataset.ref || '').toLowerCase();
+            const texto = [pedido, remision, r.dataset.solicitud, r.dataset.cliente].join(' ').toLowerCase();
+            const coincideGeneral = !filtroTexto || texto.includes(filtroTexto);
+            const coincideVPED = !filtroVPED || pedido.includes(filtroVPED);
+            const coincideVREM = !filtroVREM || remision.includes(filtroVREM);
+            const show = coincideGeneral && coincideVPED && coincideVREM && rowMatchesVista(r);
             r.hidden = !show;
             if (show) visibles++;
         });
@@ -1985,6 +2021,18 @@
         const pdfCount = $('pdfSelCount');
         if (pdfCount) { pdfCount.textContent = fmtInt(c.sel); pdfCount.dataset.zero = c.sel ? '0' : '1'; }
 
+        // Solo pendientes o fallidas: no repetir entregas ya enviadas.
+        const disponiblesParaEnvio = rows.filter(r =>
+            r.querySelector('.ck')?.checked && getSapState(r) !== 'ok' && !!r.dataset.ref?.trim()
+        ).length;
+        const enviarCount = $('enviarSelCount');
+        if (enviarCount) {
+            enviarCount.textContent = fmtInt(disponiblesParaEnvio);
+            enviarCount.dataset.zero = disponiblesParaEnvio ? '0' : '1';
+        }
+        const btnEnviar = $('btnEnviarSeleccionadas');
+        if (btnEnviar) btnEnviar.disabled = isSending || disponiblesParaEnvio === 0 || !permisosEntregas?.puedeEscribir;
+
         const card = $('kpiSapDevCard');
         const txt = $('kpiSapDevTexto');
         const sinValidar = Math.max(c.total - c.devBad - c.devOk, 0);
@@ -2006,6 +2054,7 @@
             console.error('Error al verificar seguridad:', e);
         }
         $('esApp')?.classList.toggle('no-write', !permisosEntregas?.puedeEscribir);
+        actualizarKpisEntregasSap();
     }
 
     async function cargarPermisosAutocompletarSap() {
@@ -2021,7 +2070,7 @@
 
     /* ---------------- Envío a SAP ---------------- */
     function setSendButtonsDisabled(disabled) {
-        document.querySelectorAll('.js-send-one, #btnAuto, #btnAutocompletarSap, #btnVerJsonAutocompletarSap')
+        document.querySelectorAll('.js-send-one, #btnEnviarSeleccionadas, #btnAuto, #btnAutocompletarSap, #btnVerJsonAutocompletarSap')
             .forEach(btn => { btn.disabled = !!disabled; });
     }
 
@@ -2091,9 +2140,23 @@
                     setRowStatus(ref, false, 'Pendiente de trazabilidad/devolución SAP');
                     continue;
                 }
-                const { res, data } = await postEnviarEntregaSap(ref);
-                if (res.ok && data?.ok) { okCount++; setRowStatus(ref, true, buildMsg(data, 'Enviada.')); }
-                else { failCount++; setRowStatus(ref, false, buildMsg(data, `Falló: ${ref}`)); }
+                try {
+                    const { res, data } = await postEnviarEntregaSap(ref);
+                    if (res.ok && data?.ok) {
+                        okCount++;
+                        setRowStatus(ref, true, buildMsg(data, 'Enviada.'));
+                        showLog('success', `${ref}: ${buildMsg(data, 'Enviada.')}`);
+                    } else {
+                        failCount++;
+                        const msg = buildMsg(data, `Falló: ${ref}`);
+                        setRowStatus(ref, false, msg);
+                        showLog('danger', `${ref}: ${msg}`);
+                    }
+                } catch (e) {
+                    failCount++;
+                    setRowStatus(ref, false, 'Error de red / respuesta desconocida; comprobar en SAP antes de reintentar');
+                    showLog('danger', `${ref}: error de red. Comprobar existencia en SAP antes de reintentar: ${e?.message || e}`);
+                }
             }
             let resumen = `${etiqueta || 'Envío'} terminado. OK: ${okCount} | Fallidas: ${failCount}`;
             if (bloqueadas) resumen += ` | Bloqueadas por validación: ${bloqueadas}`;
@@ -2103,14 +2166,34 @@
         } finally {
             isSending = false;
             setSendButtonsDisabled(false);
+            actualizarKpisEntregasSap();
         }
     }
 
-    // Se conserva por compatibilidad (el botón masivo estaba deshabilitado en la versión anterior).
+    // Envío explícito de las seleccionadas. Respeta permisos y excluye ya enviadas.
     async function sendMany() {
-        const refs = Array.from(document.querySelectorAll('#tblEntregasBody .ck:checked')).map(x => x.value).filter(Boolean);
-        if (!refs.length) { showLog('warning', 'Selecciona al menos una entrega.'); return; }
-        await sendManyRefs(refs, 'Envío masivo');
+        if (!permisosEntregas?.puedeEscribir) {
+            showLog('danger', 'No tienes permiso para enviar entregas a SAP.');
+            return;
+        }
+        if (isSending) {
+            showLog('warning', 'Ya existe un envío en proceso.');
+            return;
+        }
+        const seleccionadas = getRows().filter(r => r.querySelector('.ck')?.checked);
+        const omitidas = seleccionadas.filter(r => getSapState(r) === 'ok').length;
+        const refs = [...new Set(seleccionadas
+            .filter(r => getSapState(r) !== 'ok')
+            .map(r => (r.dataset.ref || '').trim()).filter(Boolean))];
+        if (!refs.length) {
+            showLog('warning', 'Selecciona entregas pendientes o fallidas. Las enviadas no se volverán a mandar.');
+            return;
+        }
+        const aviso = `Se enviarán ${refs.length} entrega(s) a SAP de ${SOURCE}.` +
+            (omitidas ? ` Se omitirán ${omitidas} ya enviada(s).` : '') +
+            '\nEsta operación crea documentos reales y puede descontar inventario. ¿Confirmar envío?';
+        if (!window.confirm(aviso)) return;
+        await sendManyRefs(refs, 'Enviar seleccionadas');
     }
 
     /* ---------------- Auto envío ---------------- */
@@ -2388,13 +2471,13 @@
             const res = await fetch(`${URLS.entregaLines}?referencia=${encodeURIComponent(ref)}&source=${encodeURIComponent(SOURCE)}`, { credentials: 'same-origin' });
             const data = await res.json();
             body.innerHTML = data.map(x => `
-                        <tr>
-                            <td>${escapeHtml(x.itemCode)}</td>
-                            <td class="text-end">
-                                <input type="number" class="es-input reserve-qty" style="width:110px;display:inline-block;text-align:right;"
-                                       data-baseline="${escapeHtml(x.baseLine)}" max="${escapeHtml(x.openQuantity)}" min="0" step="0.01" placeholder="0.00">
-                            </td>
-                        </tr>`).join('');
+                                <tr>
+                                    <td>${escapeHtml(x.itemCode)}</td>
+                                    <td class="text-end">
+                                        <input type="number" class="es-input reserve-qty" style="width:110px;display:inline-block;text-align:right;"
+                                               data-baseline="${escapeHtml(x.baseLine)}" max="${escapeHtml(x.openQuantity)}" min="0" step="0.01" placeholder="0.00">
+                                    </td>
+                                </tr>`).join('');
         } catch (e) {
             body.innerHTML = messageRow(2, 'No se pudieron cargar los artículos.');
         }
@@ -2482,16 +2565,16 @@
             : detalle.map(x => {
                 const estatus = getPropValue(x, 'estatus', 'Estatus', '');
                 return `
-                            <tr class="${esProduccionHoy(x) ? 'trz-row-produccion-hoy' : ''}">
-                                <td>${escapeHtml(getPropValue(x, 'articulo', 'Articulo', ''))}</td>
-                                <td>${escapeHtml(getPropValue(x, 'almacen', 'Almacen', ''))}</td>
-                                <td>${escapeHtml(getPropValue(x, 'lote', 'Lote', ''))}</td>
-                                <td>${htmlFechaProduccion(x)}</td>
-                                <td class="text-end es-num">${formatKg(getPropValue(x, 'kgSolicitadosJson', 'KgSolicitadosJson', 0))}</td>
-                                <td class="text-end es-num">${formatKg(getPropValue(x, 'disponibleSap', 'DisponibleSap', 0))}</td>
-                                <td class="text-end es-num">${formatKg(getPropValue(x, 'kgFaltantes', 'KgFaltantes', 0))}</td>
-                                <td>${pill(badgeInfo(estatus), estatus)}</td>
-                            </tr>`;
+                                    <tr class="${esProduccionHoy(x) ? 'trz-row-produccion-hoy' : ''}">
+                                        <td>${escapeHtml(getPropValue(x, 'articulo', 'Articulo', ''))}</td>
+                                        <td>${escapeHtml(getPropValue(x, 'almacen', 'Almacen', ''))}</td>
+                                        <td>${escapeHtml(getPropValue(x, 'lote', 'Lote', ''))}</td>
+                                        <td>${htmlFechaProduccion(x)}</td>
+                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'kgSolicitadosJson', 'KgSolicitadosJson', 0))}</td>
+                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'disponibleSap', 'DisponibleSap', 0))}</td>
+                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'kgFaltantes', 'KgFaltantes', 0))}</td>
+                                        <td>${pill(badgeInfo(estatus), estatus)}</td>
+                                    </tr>`;
             }).join('');
 
         if (hayError) setTrzAlert('warn', 'Se encontraron diferencias de trazabilidad.', 'Los lotes ya están visibles. Las devoluciones se siguen consultando.');
@@ -2543,17 +2626,17 @@
                 const estatus = getPropValue(x, 'estatus', 'Estatus', '');
                 const docNum = getPropValue(x, 'docNumDevolucion', 'DocNumDevolucion', '');
                 return `
-                            <tr>
-                                <td>${escapeHtml(getPropValue(x, 'pedidoSap', 'PedidoSap', ''))}</td>
-                                <td>${escapeHtml(getPropValue(x, 'articulo', 'Articulo', ''))}</td>
-                                <td>${escapeHtml(getPropValue(x, 'lote', 'Lote', ''))}</td>
-                                <td class="text-end es-num">${formatKg(getPropValue(x, 'kgDevueltosMeat', 'KgDevueltosMeat', 0))}</td>
-                                <td class="text-end es-num">${formatKg(getPropValue(x, 'kgDevueltosSap', 'KgDevueltosSap', 0))}</td>
-                                <td class="text-end es-num">${formatKg(getPropValue(x, 'diferenciaKg', 'DiferenciaKg', 0))}</td>
-                                <td>${escapeHtml(docNum ? String(docNum) : '-')}</td>
-                                <td>${escapeHtml(getPropValue(x, 'tipoAplicacion', 'TipoAplicacion', '-'))}</td>
-                                <td>${pill(badgeInfo(estatus), estatus)}</td>
-                            </tr>`;
+                                    <tr>
+                                        <td>${escapeHtml(getPropValue(x, 'pedidoSap', 'PedidoSap', ''))}</td>
+                                        <td>${escapeHtml(getPropValue(x, 'articulo', 'Articulo', ''))}</td>
+                                        <td>${escapeHtml(getPropValue(x, 'lote', 'Lote', ''))}</td>
+                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'kgDevueltosMeat', 'KgDevueltosMeat', 0))}</td>
+                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'kgDevueltosSap', 'KgDevueltosSap', 0))}</td>
+                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'diferenciaKg', 'DiferenciaKg', 0))}</td>
+                                        <td>${escapeHtml(docNum ? String(docNum) : '-')}</td>
+                                        <td>${escapeHtml(getPropValue(x, 'tipoAplicacion', 'TipoAplicacion', '-'))}</td>
+                                        <td>${pill(badgeInfo(estatus), estatus)}</td>
+                                    </tr>`;
             }).join('');
         }
 
@@ -3042,19 +3125,19 @@
             if (!rows.length) { body.innerHTML = messageRow(11, 'Sin información para estos filtros.'); return; }
 
             body.innerHTML = rows.map(x => `
-                        <tr class="${esProduccionHoy(x) ? 'trz-row-produccion-hoy' : ''}">
-                            <td>${escapeHtml(x.sucursal)}</td>
-                            <td>${escapeHtml(x.productoCodigo)}</td>
-                            <td title="${escapeHtml(x.descripcionSap)}" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(x.descripcionSap || '-')}</td>
-                            <td>${escapeHtml(x.lote)}</td>
-                            <td>${htmlFechaProduccion(x)}</td>
-                            <td class="text-end es-num">${formatKg(x.kgLocal)}</td>
-                            <td class="text-end es-num">${formatKg(x.cantidadSap)}</td>
-                            <td class="text-end es-num">${formatKg(x.comprometidoSap)}</td>
-                            <td class="text-end es-num">${formatKg(x.disponibleSap)}</td>
-                            <td class="text-end es-num">${formatKg(x.diferenciaKg)}</td>
-                            <td>${badgeInventario(x.estatus)}</td>
-                        </tr>`).join('');
+                                <tr class="${esProduccionHoy(x) ? 'trz-row-produccion-hoy' : ''}">
+                                    <td>${escapeHtml(x.sucursal)}</td>
+                                    <td>${escapeHtml(x.productoCodigo)}</td>
+                                    <td title="${escapeHtml(x.descripcionSap)}" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(x.descripcionSap || '-')}</td>
+                                    <td>${escapeHtml(x.lote)}</td>
+                                    <td>${htmlFechaProduccion(x)}</td>
+                                    <td class="text-end es-num">${formatKg(x.kgLocal)}</td>
+                                    <td class="text-end es-num">${formatKg(x.cantidadSap)}</td>
+                                    <td class="text-end es-num">${formatKg(x.comprometidoSap)}</td>
+                                    <td class="text-end es-num">${formatKg(x.disponibleSap)}</td>
+                                    <td class="text-end es-num">${formatKg(x.diferenciaKg)}</td>
+                                    <td>${badgeInventario(x.estatus)}</td>
+                                </tr>`).join('');
 
             showLog(dif === 0 ? 'success' : 'warning', dif === 0 ? 'Inventario conciliado: sin diferencias.' : `Inventario con diferencias: ${dif} registro(s).`);
         } catch (e) {
@@ -3112,7 +3195,7 @@
             }
         });
 
-        $('selEstatus')?.addEventListener('change', function() { setFiltroVista(this.value); });
+        $('selEstatus')?.addEventListener('change', function () { setFiltroVista(this.value); });
 
         document.querySelectorAll('.es-kpi[data-filter]').forEach(k => k.addEventListener('click', () => {
             const f = k.dataset.filter;
@@ -3120,9 +3203,25 @@
         }));
 
         let tBusqueda = null;
-        $('txtBuscarTabla')?.addEventListener('input', function() {
+        $('txtBuscarTabla')?.addEventListener('input', function () {
             clearTimeout(tBusqueda);
-            tBusqueda = setTimeout(() => { filtroTexto = this.value.trim().toLowerCase(); aplicarFiltros(); }, 150);
+            const valor = this.value.trim().toLowerCase();
+            tBusqueda = setTimeout(() => { filtroTexto = valor; aplicarFiltros(); }, 150);
+        });
+        $('txtFiltroVPED')?.addEventListener('input', function () {
+            filtroVPED = this.value.trim().toLowerCase();
+            aplicarFiltros();
+        });
+        $('txtFiltroVREM')?.addEventListener('input', function () {
+            filtroVREM = this.value.trim().toLowerCase();
+            aplicarFiltros();
+        });
+        $('btnLimpiarFiltrosDocs')?.addEventListener('click', () => {
+            filtroVPED = '';
+            filtroVREM = '';
+            if ($('txtFiltroVPED')) $('txtFiltroVPED').value = '';
+            if ($('txtFiltroVREM')) $('txtFiltroVREM').value = '';
+            aplicarFiltros();
         });
 
         $('frmFiltros')?.addEventListener('submit', e => {
@@ -3130,10 +3229,11 @@
             if (d && h && d > h) { e.preventDefault(); alert('La fecha "Desde" no puede ser posterior a "Hasta".'); }
         });
 
+        $('btnEnviarSeleccionadas')?.addEventListener('click', sendMany);
         $('btnPdfSeleccionados')?.addEventListener('click', abrirPdfSeleccionados);
         $('btnCartaPorteSeleccionadas')?.addEventListener('click', () => { const refs = getRows().filter(r => r.querySelector('.ck')?.checked).map(r => r.dataset.ref).filter(Boolean); abrirCartaPorte(refs); });
         $('btnPdfGenerar')?.addEventListener('click', generarPdfConComentarios);
-        $('pdfComentarios')?.addEventListener('input', function() { $('pdfComentariosCount').textContent = this.value.length + '/1000'; });
+        $('pdfComentarios')?.addEventListener('input', function () { $('pdfComentariosCount').textContent = this.value.length + '/1000'; });
 
         $('btnAuto')?.addEventListener('click', () => { if (autoEnabled) stopAuto(); else startAuto(); });
         $('btnAutoDev')?.addEventListener('click', toggleAutoDev);

@@ -3,10 +3,7 @@
 
 @{
     Layout = "~/Views/Shared/_Layout2.cshtml";
-
-    string chip = "EMBARCAR";
-    string estadoTxt = "Registrada";
-    string badgeClass = "bg-secondary text-white";
+    ViewData["Title"] = "Carga de transferencia";
 
     var completo = Model.Items.All(x =>
         (x.CajasPedido > 0)
@@ -15,520 +12,1067 @@
     );
 
     var hayRegistrado = Model.Items.Any(x => (x.CajasSurtido > 0) || (x.Surtido > 0));
+
+    // Estado inicial (antes siempre decía "Registrada" aunque ya hubiera etiquetas escaneadas)
+    string estadoTxt = completo && hayRegistrado ? "Completa" : hayRegistrado ? "En surtido" : "Registrada";
+    string estadoCls = completo && hayRegistrado ? "is-ok" : hayRegistrado ? "is-warn" : "";
 }
 
+@Html.AntiForgeryToken()
+
+@* Hoja del asistente de pasos (la sigue usando transferencia-carga-montacargas.js).
+   Los estilos de abajo van después para que prevalezca el diseño del sistema. *@
+<link rel="stylesheet" href="~/css/transferencia-carga-montacargas.css" asp-append-version="true" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
 <style>
+    /* =====================================================================
+               CARGA DE TRANSFERENCIA (MONTACARGAS) · SIGO
+               Mismo sistema visual que el resto de módulos, pensado para celular y
+               uso con guantes: textos grandes, botones altos y mucho contraste.
+               ===================================================================== */
     :root {
-        --brand1: #8B0000;
-        --brand2: #5a0000;
-        --brand3: #1a0000;
-        --muted: #6c757d;
-        --soft: #F8EDEE;
-        --line: #E4CED0;
-        --ok: #198754;
-        --warn: #ffc107;
-        --danger: #dc3545;
-        --info: #495057;
+        --es-tinto: #8d3e46;
+        --es-tinto-deep: #5c2229;
+        --es-tinto-soft: #f7eced;
+        --es-tinto-line: #e8d3d6;
+        --es-paper: #f6f4f4;
+        --es-surface: #ffffff;
+        --es-field: #ffffff;
+        --es-head: #faf7f7;
+        --es-row-line: #f0eaeb;
+        --es-ink: #231a1c;
+        --es-muted: #76686b;
+        --es-line: #e6dfe0;
+        --es-line-strong: #cfc4c6;
+        --es-ok: #2f7a55;
+        --es-ok-bg: #e7f3ec;
+        --es-warn: #9a6410;
+        --es-warn-bg: #fbf1de;
+        --es-bad: #b42d2d;
+        --es-bad-bg: #fbe9e8;
+        --es-info: #2f5d86;
+        --es-info-bg: #e9f0f7;
+        --es-neutral-bg: #efecec;
+        --es-font: "Poppins", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+        --es-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
     }
 
-    .m-wrap {
-        max-width: 520px;
-        margin: 0 auto;
-        padding: 10px;
+    body[data-theme="dark"] {
+        --es-tinto: #c56b74;
+        --es-tinto-deep: #7a2d36;
+        --es-tinto-soft: #3a2427;
+        --es-tinto-line: #5a3439;
+        --es-paper: #16181c;
+        --es-surface: #202328;
+        --es-field: #181a1e;
+        --es-head: #262a30;
+        --es-row-line: #30343b;
+        --es-ink: #edf0f3;
+        --es-muted: #a9b0b9;
+        --es-line: #363b43;
+        --es-line-strong: #4a5059;
+        --es-ok: #6cc596;
+        --es-ok-bg: #1d3328;
+        --es-warn: #e0b061;
+        --es-warn-bg: #3a2f1b;
+        --es-bad: #f08a83;
+        --es-bad-bg: #3d2223;
+        --es-info: #8bb8e0;
+        --es-info-bg: #1e2b38;
+        --es-neutral-bg: #2c3036;
     }
 
-    .m-top {
-        background: linear-gradient(90deg,var(--brand1),var(--brand2) 60%,var(--brand3));
-        color: #fff;
-        border-radius: 16px;
-        padding: 14px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        box-shadow: 0 10px 22px rgba(0,0,0,.10);
-        margin-bottom: 12px;
-        gap: 10px;
+    .tcx, .tc-modal, .tc-overlay, .tc-toast-wrap {
+        font-family: var(--es-font) !important;
+        color: var(--es-ink);
     }
 
-        .m-top h4 {
-            margin: 0;
-            font-weight: 900;
+        .tcx *, .tc-modal *, .tc-overlay *, .tc-toast-wrap * {
+            box-sizing: border-box;
         }
 
-    .m-sub {
-        font-size: .85rem;
-        opacity: .85;
+        .tcx .bi, .tc-modal .bi, .tc-overlay .bi {
+            font-family: "bootstrap-icons" !important;
+        }
+
+    .tcx {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 10px 10px 90px;
+        font-size: 14px;
+        line-height: 1.4;
+    }
+
+    .tc-num {
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------- Encabezado ---------- */
+    .tcx .m-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px 16px;
+        margin-bottom: 10px;
+        border-radius: 14px;
+        background: var(--es-tinto-deep);
+        color: #fff;
+        box-shadow: 0 8px 20px rgba(92,34,41,.18);
+    }
+
+    .tcx .m-top-main {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .tcx .m-top-icon {
+        width: 42px;
+        height: 42px;
+        flex: none;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: rgba(255,255,255,.14);
+        font-size: 20px;
+    }
+
+    .tcx .m-top h4 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 700;
+        color: #fff;
+    }
+
+    .tcx .m-sub {
         margin-top: 2px;
+        font-size: 13px;
+        color: rgba(255,255,255,.82);
         word-break: break-word;
     }
 
-    .m-chip {
-        background: rgba(255,255,255,.15);
-        border: 1px solid rgba(255,255,255,.25);
+        .tcx .m-sub b {
+            font-family: var(--es-mono);
+            color: #fff;
+        }
+
+    .tcx .m-chip {
+        flex: none;
+        padding: 4px 11px;
         border-radius: 999px;
-        padding: .25rem .6rem;
-        font-weight: 900;
+        border: 1px solid rgba(255,255,255,.3);
+        background: rgba(255,255,255,.12);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: .03em;
         white-space: nowrap;
     }
 
-    .m-card {
-        background: #fff;
-        border: 1px solid #eee;
-        border-radius: 16px;
-        box-shadow: 0 8px 16px rgba(0,0,0,.06);
-        padding: 12px;
-        margin-bottom: 12px;
+    /* ---------- Tarjetas ---------- */
+    .tcx .m-card {
+        margin-bottom: 10px;
+        padding: 12px 14px;
+        border: 1px solid var(--es-line);
+        border-radius: 12px;
+        background: var(--es-surface);
+        box-shadow: none;
     }
 
-    .m-row {
+    .tc-card-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+        .tc-card-title i {
+            color: var(--es-tinto);
+        }
+
+        .tc-card-title small {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--es-muted);
+        }
+
+    /* Avance general */
+    .tc-estado {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 11px;
+        border-radius: 999px;
+        background: var(--es-neutral-bg);
+        color: var(--es-muted);
+        font-size: 12.5px;
+        font-weight: 700;
+    }
+
+        .tc-estado.is-warn {
+            background: var(--es-warn-bg);
+            color: var(--es-warn);
+        }
+
+        .tc-estado.is-ok {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
+
+    .tc-avance {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 4px;
+        font-size: 13px;
+        color: var(--es-muted);
+    }
+
+        .tc-avance strong {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--es-ink);
+        }
+
+    .tc-bar {
+        height: 12px;
+        margin-top: 8px;
+        border-radius: 999px;
+        background: var(--es-neutral-bg);
+        overflow: hidden;
+    }
+
+        .tc-bar > div {
+            height: 100%;
+            width: 0;
+            border-radius: 999px;
+            background: var(--es-warn);
+            transition: width .35s ease;
+        }
+
+            .tc-bar > div.is-ok {
+                background: var(--es-ok);
+            }
+
+    /* Detalles plegables para no empujar el lector hacia abajo */
+    .tc-detalles summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+        font-weight: 600;
+        list-style: none;
+    }
+
+        .tc-detalles summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .tc-detalles summary::after {
+            content: "\F282";
+            font-family: "bootstrap-icons";
+            color: var(--es-muted);
+            transition: transform .15s;
+        }
+
+    .tc-detalles[open] summary::after {
+        transform: rotate(180deg);
+    }
+
+    .tc-detalles summary small {
+        margin-left: auto;
+        margin-right: 8px;
+        font-weight: 500;
+        color: var(--es-muted);
+        font-size: 12px;
+    }
+
+    .tcx .m-row {
         display: flex;
         justify-content: space-between;
         gap: 12px;
-        margin: 7px 0;
+        margin: 8px 0 0;
+        font-size: 13.5px;
     }
 
-    .m-k {
-        color: var(--muted);
-        font-weight: 800;
-        flex: 0 0 auto;
+    .tcx .m-k {
+        flex: none;
+        color: var(--es-muted);
+        font-weight: 500;
     }
 
-    .m-v {
-        font-weight: 900;
-        text-align: right;
+    .tcx .m-v {
         min-width: 0;
+        text-align: right;
+        font-weight: 600;
         word-break: break-word;
     }
 
-    .m-scan input {
-        border-radius: 14px;
-        font-size: 1.1rem;
-        padding: .75rem .9rem;
+    /* ---------- Lector ---------- */
+    .tcx .m-scan {
+        border: 2px solid var(--es-tinto);
+        cursor: text;
     }
 
-    .m-list {
+        .tcx .m-scan.is-off {
+            border-color: var(--es-warn);
+        }
+
+    .tcx .m-ready-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: var(--es-ok-bg);
+        color: var(--es-ok);
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+        .tcx .m-ready-chip i {
+            font-size: 8px;
+        }
+
+    .tcx .m-scan.is-off .m-ready-chip {
+        background: var(--es-warn-bg);
+        color: var(--es-warn);
+    }
+
+    .tcx .scan-big-label {
+        display: block;
+        margin: 4px 0 6px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--es-muted);
+    }
+
+    .tcx #scanEtiqueta {
+        width: 100%;
+        height: 54px;
+        padding: 0 14px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 10px;
+        background: var(--es-field);
+        color: var(--es-ink);
+        font: 600 18px/1 var(--es-mono);
+        letter-spacing: .03em;
+        box-shadow: none;
+        outline: none;
+    }
+
+        .tcx #scanEtiqueta:focus {
+            border-color: var(--es-tinto);
+            box-shadow: 0 0 0 4px rgba(141,62,70,.18);
+        }
+
+        .tcx #scanEtiqueta:disabled {
+            background: var(--es-neutral-bg);
+        }
+
+    .tcx .scan-help-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 6px;
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--es-muted);
+    }
+
+    /* Mensaje del último escaneo */
+    .tcx .scan-msg {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-top: 10px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        font-size: 14.5px;
+        font-weight: 600;
+        line-height: 1.35;
+        word-break: break-word;
+        box-shadow: none;
+    }
+
+    .tcx .scan-msg-ico {
+        flex: 0 0 26px;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: inline-grid;
+        place-items: center;
+        font-size: 14px;
+        color: #fff;
+    }
+
+    .tcx .scan-msg-text {
+        flex: 1;
+        min-width: 0;
+        white-space: pre-line;
+    }
+
+    .tcx .scan-msg-ok {
+        background: var(--es-ok-bg);
+        border-color: rgba(47,122,85,.3);
+        color: var(--es-ok);
+    }
+
+        .tcx .scan-msg-ok .scan-msg-ico {
+            background: var(--es-ok);
+        }
+
+    .tcx .scan-msg-error {
+        background: var(--es-bad-bg);
+        border-color: rgba(180,45,45,.3);
+        color: var(--es-bad);
+    }
+
+        .tcx .scan-msg-error .scan-msg-ico {
+            background: var(--es-bad);
+        }
+
+    .tcx .scan-msg-muted {
+        background: var(--es-neutral-bg);
+        border-color: var(--es-line);
+        color: var(--es-muted);
+    }
+
+        .tcx .scan-msg-muted .scan-msg-ico {
+            background: var(--es-muted);
+        }
+
+    /* ---------- Productos ---------- */
+    .tcx .m-list-cards {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
         margin: 0;
         padding: 0;
         list-style: none;
     }
 
-    .m-item {
-        border-top: 1px solid #f0f0f0;
-        padding: 10px 0;
-    }
-
-        .m-item:first-child {
-            border-top: none;
+        .tcx .m-list-cards .m-item {
+            padding: 12px;
+            border: 1px solid var(--es-line) !important;
+            border-radius: 10px;
+            background: var(--es-surface);
         }
 
-    .m-sku {
-        font-weight: 900;
+            .tcx .m-list-cards .m-item.is-complete {
+                border-color: rgba(47,122,85,.35) !important;
+                background: color-mix(in srgb, var(--es-ok-bg) 40%, var(--es-surface));
+            }
+
+            .tcx .m-list-cards .m-item.is-flash {
+                animation: tc-flash 1.2s ease-out;
+            }
+
+    @@keyframes tc-flash {
+        from {
+            box-shadow: 0 0 0 4px rgba(47,122,85,.35);
+        }
     }
 
-    .m-prod {
-        color: #222;
-        font-weight: 700;
-        margin-top: 2px;
+    .tc-item-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .tcx .m-prod {
+        min-width: 0;
+        font-weight: 600;
+        line-height: 1.3;
         word-break: break-word;
     }
 
-    .m-meta {
-        display: flex;
-        justify-content: space-between;
-        gap: 10px;
-        margin-top: 6px;
-        flex-wrap: wrap;
-    }
-
-        .m-meta .box {
-            flex: 1 1 48%;
-            background: #fafafa;
-            border: 1px solid #f0f0f0;
-            border-radius: 12px;
-            padding: 8px 10px;
-            min-width: 0;
+        .tcx .m-prod .tc-sku {
+            display: block;
+            font-family: var(--es-mono);
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--es-muted);
         }
 
-        .m-meta .lbl {
-            color: var(--muted);
-            font-size: .82rem;
-            font-weight: 800;
-        }
-
-        .m-meta .val {
-            font-size: .95rem;
-            font-weight: 900;
-            margin-top: 2px;
-            word-break: break-word;
-        }
-
-    .m-bar {
-        height: 10px;
-        background: #f1f1f1;
+    .tcx .badge-mini {
+        flex: none;
+        padding: 3px 10px;
+        border: 0;
         border-radius: 999px;
-        overflow: hidden;
-        margin-top: 8px;
+        background: var(--es-ok-bg);
+        color: var(--es-ok);
+        font-size: 12px;
+        font-weight: 700;
     }
 
-        .m-bar > div {
-            height: 100%;
-            background: var(--ok);
-            width: 0%;
+        .tcx .badge-mini.badge-warn {
+            background: var(--es-warn-bg);
+            color: var(--es-warn);
         }
 
-    .m-actions {
-        display: flex;
-        gap: 10px;
-        justify-content: flex-end;
-        flex-wrap: wrap;
-        margin-top: 12px;
-    }
-
-        .m-actions .btn {
-            border-radius: 12px;
-        }
-
-    .btn-transfer {
-        background: linear-gradient(90deg,var(--brand1),var(--brand2));
-        border: none;
-    }
-
-    .badge-mini {
-        display: inline-block;
-        border-radius: 999px;
-        padding: .15rem .55rem;
-        font-weight: 900;
-        font-size: .78rem;
-        background: rgba(25,135,84,.12);
-        color: var(--ok);
-        border: 1px solid rgba(25,135,84,.20);
-    }
-
-    .badge-warn {
-        background: rgba(255,193,7,.18);
-        color: #664d03;
-        border: 1px solid rgba(255,193,7,.35);
-    }
-
-    .mini-actions {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
+    .tcx .m-meta {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
         margin-top: 10px;
     }
 
-    .scan-overlay {
-        position: fixed;
-        inset: 0;
-        background: rgba(255,255,255,.78);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 2000;
-    }
-
-    .scan-box {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 10px;
-    }
-
-        .scan-box .spinner-border {
-            width: 3rem;
-            height: 3rem;
-            border-width: .35rem;
-            color: var(--brand1);
+        .tcx .m-meta .box {
+            padding: 8px 10px;
+            border: 1px solid var(--es-line);
+            border-radius: 8px;
+            background: var(--es-head);
+            min-width: 0;
         }
 
-    .scan-text {
-        font-weight: 800;
-        color: var(--brand1);
-        text-align: center;
-    }
-
-    .modal-loading {
-        position: absolute;
-        inset: 0;
-        background: rgba(255,255,255,.78);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 5;
-    }
-
-        .modal-loading .spinner-border {
-            width: 3rem;
-            height: 3rem;
-            border-width: .35rem;
-            color: var(--brand1);
+        .tcx .m-meta .lbl {
+            font-size: 11.5px;
+            font-weight: 500;
+            color: var(--es-muted);
         }
 
-    .m-list-cards {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-    }
-
-        .m-list-cards .m-item {
-            border: 1px solid #d9d9d9;
-            border-radius: 14px;
-            padding: 12px;
-            background: #fff;
-            box-shadow: none;
+        .tcx .m-meta .val {
+            margin-top: 1px;
+            font-size: 15px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            word-break: break-word;
         }
 
-            .m-list-cards .m-item,
-            .m-list-cards .m-item:first-child {
-                border-top: 1px solid #d9d9d9 !important;
+            .tcx .m-meta .val .tc-de {
+                font-weight: 500;
+                color: var(--es-muted);
             }
 
-        .m-list-cards .m-meta {
-            margin-top: 10px;
-        }
-
-        .m-list-cards .m-bar {
-            margin-top: 10px;
-        }
-
-        .m-list-cards .mini-actions {
-            margin-top: 10px;
-        }
-
-    .it-sku {
-        font-size: 1rem;
-    }
-
-    .it-name {
-        margin-top: 3px;
-    }
-
-    /* Mensaje principal responsivo */
-    .scan-msg {
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        padding: 12px 14px;
-        border-radius: 14px;
-        font-size: .95rem;
-        line-height: 1.35;
-        font-weight: 700;
-        border: 1px solid transparent;
-        word-break: break-word;
-        box-shadow: 0 4px 10px rgba(0,0,0,.04);
-    }
-
-    .scan-msg-ico {
-        flex: 0 0 24px;
-        width: 24px;
-        height: 24px;
+    .tcx .m-bar {
+        height: 8px;
+        margin-top: 10px;
         border-radius: 999px;
+        background: var(--es-neutral-bg);
+        overflow: hidden;
+    }
+
+        .tcx .m-bar > div {
+            height: 100%;
+            border-radius: 999px;
+            background: var(--es-warn);
+            transition: width .35s ease;
+        }
+
+    .tcx .m-item.is-complete .m-bar > div {
+        background: var(--es-ok);
+    }
+
+    .tcx .mini-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 10px;
+        font-size: 13px;
+        color: var(--es-muted);
+    }
+
+    /* ---------- Botones ---------- */
+    .tc-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: .9rem;
-        font-weight: 900;
+        gap: 7px;
+        min-height: 44px;
+        padding: 0 16px;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 10px;
+        background: var(--es-field);
+        color: var(--es-ink);
+        font: 600 14px/1 var(--es-font);
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background .12s, border-color .12s, color .12s;
     }
 
-    .scan-msg-text {
-        flex: 1 1 auto;
-        min-width: 0;
-        white-space: pre-line;
+        .tc-btn:hover {
+            background: var(--es-tinto-soft);
+            border-color: var(--es-tinto-line);
+        }
+
+        .tc-btn:focus-visible {
+            outline: 2px solid var(--es-tinto);
+            outline-offset: 2px;
+        }
+
+        .tc-btn:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+    .tc-btn--sm {
+        min-height: 36px;
+        padding: 0 12px;
+        font-size: 13px;
     }
 
-    .scan-msg-ok {
-        background: #edf9f1;
-        border-color: #b7e4c7;
-        color: #146c43;
+    .tc-btn--primary {
+        background: var(--es-tinto);
+        border-color: var(--es-tinto);
+        color: #fff;
     }
 
-        .scan-msg-ok .scan-msg-ico {
-            background: #198754;
+        .tc-btn--primary:hover:not(:disabled) {
+            background: var(--es-tinto-deep);
+            border-color: var(--es-tinto-deep);
             color: #fff;
         }
 
-    .scan-msg-error {
-        background: #fff1f2;
-        border-color: #f1b8bf;
-        color: #b42318;
+    .tc-btn--danger {
+        color: var(--es-bad);
     }
 
-        .scan-msg-error .scan-msg-ico {
-            background: #dc3545;
-            color: #fff;
+        .tc-btn--danger:hover:not(:disabled) {
+            background: var(--es-bad-bg);
+            border-color: var(--es-bad);
+            color: var(--es-bad);
         }
 
-    .scan-msg-muted {
-        background: #f8f9fa;
-        border-color: #e9ecef;
-        color: #495057;
+    /* Barra fija inferior con la acción final, siempre al alcance del pulgar */
+    .tcx .m-actions {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1040;
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+        margin: 0;
+        background: color-mix(in srgb, var(--es-surface) 94%, transparent);
+        border-top: 1px solid var(--es-line);
+        backdrop-filter: blur(6px);
     }
 
-        .scan-msg-muted .scan-msg-ico {
-            background: #6c757d;
-            color: #fff;
+        .tcx .m-actions .tc-btn {
+            flex: 1 1 0;
+            max-width: 268px;
+            min-height: 50px;
         }
 
-    /* Toast móvil */
-    .app-toast-wrap {
+    .tcx .transfer-final-help {
+        display: flex;
+        gap: 8px;
+        margin-top: 4px;
+        padding: 9px 12px;
+        border-radius: 8px;
+        background: var(--es-info-bg);
+        color: var(--es-info);
+        font-size: 12.5px;
+    }
+
+    /* ---------- Procesando ---------- */
+    .tc-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(246,244,244,.82);
+    }
+
+    body[data-theme="dark"] .tc-overlay {
+        background: rgba(22,24,28,.82);
+    }
+
+    .tc-overlay.d-none {
+        display: none !important;
+    }
+
+    .tc-overlay__box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        font-weight: 700;
+        color: var(--es-tinto);
+        text-align: center;
+    }
+
+    .tc-spinner {
+        width: 46px;
+        height: 46px;
+        border: 5px solid var(--es-tinto-line);
+        border-top-color: var(--es-tinto);
+        border-radius: 50%;
+        animation: tc-spin .8s linear infinite;
+    }
+
+    @@keyframes tc-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* ---------- Modales ---------- */
+    .tc-modal .modal-content {
+        border: 0;
+        border-radius: 14px;
+        overflow: hidden;
+        background: var(--es-surface);
+        color: var(--es-ink);
+    }
+
+    .tc-modal .modal-header {
+        background: var(--es-tinto-deep);
+        color: #fff;
+        border-bottom: 0;
+    }
+
+    .tc-modal .modal-title {
+        font-size: 15px;
+        font-weight: 600;
+        word-break: break-word;
+    }
+
+    .tc-modal .btn-close {
+        filter: invert(1) grayscale(1) brightness(2);
+        opacity: .9;
+    }
+
+    .tc-modal .modal-body {
+        background: var(--es-paper);
+    }
+
+    .tc-modal .modal-footer {
+        gap: 8px;
+        background: var(--es-head);
+        border-top: 1px solid var(--es-line);
+    }
+
+    .tc-totales {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+
+        .tc-totales span {
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: var(--es-surface);
+            border: 1px solid var(--es-line);
+            font-size: 13px;
+            color: var(--es-muted);
+        }
+
+        .tc-totales b {
+            color: var(--es-ink);
+            font-variant-numeric: tabular-nums;
+        }
+
+    .tc-etq-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .tc-etq {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--es-line);
+        border-radius: 10px;
+        background: var(--es-surface);
+    }
+
+    .tc-etq__code {
+        font-family: var(--es-mono);
+        font-size: 12.5px;
+        font-weight: 600;
+        word-break: break-all;
+    }
+
+    .tc-etq__meta {
+        margin-top: 3px;
+        font-size: 12.5px;
+        color: var(--es-muted);
+    }
+
+        .tc-etq__meta b {
+            color: var(--es-ink);
+        }
+
+    .tc-tarimas {
+        margin-bottom: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--es-warn);
+        border-radius: 10px;
+        background: var(--es-warn-bg);
+    }
+
+        .tc-tarimas p {
+            margin: 0 0 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--es-warn);
+        }
+
+        .tc-tarimas .tc-btn {
+            width: 100%;
+            margin-top: 6px;
+            justify-content: space-between;
+        }
+
+    .tc-modal-loading {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(246,244,244,.82);
+    }
+
+    body[data-theme="dark"] .tc-modal-loading {
+        background: rgba(22,24,28,.82);
+    }
+
+    .tc-modal-loading.d-none {
+        display: none !important;
+    }
+
+    /* ---------- Avisos ---------- */
+    .tc-toast-wrap {
         position: fixed;
         left: 12px;
         right: 12px;
-        bottom: 14px;
+        bottom: 86px;
         z-index: 3000;
         display: flex;
         justify-content: center;
         pointer-events: none;
     }
 
-    .app-toast {
-        width: 100%;
-        max-width: 520px;
-        pointer-events: auto;
+    .tc-toast {
         display: none;
-        border-radius: 16px;
-        padding: 14px 16px;
+        width: 100%;
+        max-width: 540px;
+        padding: 13px 16px;
+        border-radius: 12px;
         color: #fff;
-        font-weight: 800;
+        font-weight: 700;
         line-height: 1.35;
-        box-shadow: 0 12px 28px rgba(0,0,0,.18);
-        word-break: break-word;
         white-space: pre-line;
+        word-break: break-word;
+        box-shadow: 0 12px 28px rgba(0,0,0,.2);
+        pointer-events: auto;
     }
 
-        .app-toast.show {
+        .tc-toast.show {
             display: block;
         }
 
-    .app-toast-ok {
-        background: linear-gradient(90deg, #198754, #146c43);
-    }
-
-    .app-toast-error {
-        background: linear-gradient(90deg, #dc3545, #b02a37);
-    }
-
-    .app-toast-info {
-        background: linear-gradient(90deg, #6c757d, #495057);
-    }
-
-    @@media (max-width: 576px) {
-        .m-wrap {
-            padding: 8px;
+        .tc-toast.ok {
+            background: var(--es-ok);
         }
 
-        .m-top {
-            border-radius: 14px;
-            padding: 12px;
-            align-items: flex-start;
+        .tc-toast.error {
+            background: var(--es-bad);
         }
 
-            .m-top h4 {
-                font-size: 1.05rem;
-            }
-
-        .m-chip {
-            font-size: .78rem;
-            padding: .22rem .55rem;
+        .tc-toast.info {
+            background: #4a4244;
         }
 
-        .m-row {
+    @@media (prefers-reduced-motion: reduce) {
+        .tc-spinner {
+            animation: none;
+        }
+
+        .tcx .m-list-cards .m-item.is-flash {
+            animation: none;
+        }
+
+        .tc-bar > div, .tcx .m-bar > div {
+            transition: none;
+        }
+    }
+
+    @@media (max-width: 400px) {
+        .tcx .m-row {
             flex-direction: column;
-            gap: 2px;
-            align-items: flex-start;
+            gap: 0;
         }
 
-        .m-v {
+        .tcx .m-v {
             text-align: left;
-            width: 100%;
         }
 
-        .m-meta .box {
-            flex: 1 1 100%;
-        }
-
-        .mini-actions {
+        .tcx .mini-actions {
             flex-direction: column;
             align-items: stretch;
         }
 
-            .mini-actions .btn {
-                width: 100%;
-            }
-
-        .m-actions {
+        .tc-modal .modal-footer {
             flex-direction: column;
         }
 
-            .m-actions .btn {
-                width: 100%;
-            }
-
-        .scan-msg {
-            font-size: .92rem;
-            padding: 11px 12px;
-            border-radius: 12px;
-        }
-
-        .scan-msg-ico {
-            width: 22px;
-            height: 22px;
-            font-size: .82rem;
-        }
-
-        .app-toast {
-            font-size: .95rem;
-            padding: 13px 14px;
-            border-radius: 14px;
-        }
-
-        .modal-footer {
-            flex-direction: column;
-        }
-
-            .modal-footer .btn {
+            .tc-modal .modal-footer .tc-btn {
                 width: 100%;
             }
     }
+
+    /* ================================================================
+               HANDHELD: barra inferior compacta y horizontal
+               Solo cambia presentación; conserva los botones y sus eventos.
+               ================================================================ */
+    @@media (max-width: 900px) {
+        .tcx {
+            padding-bottom: 74px;
+        }
+
+            .tcx #forkTransferActions.m-actions {
+                display: flex !important;
+                flex-direction: row !important;
+                flex-wrap: nowrap !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 8px !important;
+                padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px)) !important;
+                min-height: 0 !important;
+                max-height: none !important;
+            }
+
+                .tcx #forkTransferActions.m-actions > .tc-btn {
+                    display: inline-flex !important;
+                    flex: 1 1 0 !important;
+                    width: 0 !important;
+                    min-width: 0 !important;
+                    max-width: none !important;
+                    height: 42px !important;
+                    min-height: 42px !important;
+                    max-height: 42px !important;
+                    margin: 0 !important;
+                    padding: 0 8px !important;
+                    font-size: 13px !important;
+                    line-height: 1.1 !important;
+                    border-radius: 8px !important;
+                    white-space: nowrap !important;
+                }
+
+                    .tcx #forkTransferActions.m-actions > .tc-btn i {
+                        font-size: 15px;
+                    }
+    }
+
+    /* HANDHELD: ocultar el asistente visual de pasos sin eliminar sus nodos.
+               El JS transferencia-carga-montacargas.js conserva sus referencias. */
+    #forkTransferGuide,
+    .tcx #forkTransferGuide {
+        display: none !important;
+    }
+
+    /* Flecha de regreso a SeleccionarParaSurtir: compacta y táctil para handheld. */
+    .tcx .tc-volver-seleccion {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 38px;
+        width: 38px;
+        height: 38px;
+        border: 1px solid rgba(255,255,255,.30);
+        border-radius: 10px;
+        background: rgba(255,255,255,.12);
+        color: #fff;
+        text-decoration: none;
+        font-size: 20px;
+        line-height: 1;
+    }
+
+        .tcx .tc-volver-seleccion:hover,
+        .tcx .tc-volver-seleccion:focus-visible {
+            color: #fff;
+            background: rgba(255,255,255,.24);
+            outline-offset: 2px;
+        }
+
+    @@media (max-width: 420px) {
+        .tcx .m-top {
+            padding: 11px 10px;
+            gap: 6px;
+        }
+
+        .tcx .m-top-main {
+            gap: 7px;
+        }
+
+        .tcx .tc-volver-seleccion {
+            flex-basis: 36px;
+            width: 36px;
+            height: 36px;
+        }
+
+        .tcx .m-top-icon {
+            width: 34px;
+            height: 34px;
+            font-size: 17px;
+        }
+
+        .tcx .m-top h4 {
+            font-size: 14px;
+        }
+
+        .tcx .m-chip {
+            font-size: 10px;
+            padding: 4px 7px;
+        }
+    }
 </style>
 
-<link rel="stylesheet" href="~/css/transferencia-carga-montacargas.css" asp-append-version="true" />
+<div class="tcx m-wrap">
 
-<div class="m-wrap">
+    <!-- Encabezado -->
     <div class="m-top">
         <div class="m-top-main">
-            <div class="m-top-icon">
-                <i class="bi bi-box-seam"></i>
-            </div>
+            <a class="tc-volver-seleccion" href="/Transferencias/SeleccionarParaSurtir"
+               title="Volver a seleccionar transferencia" aria-label="Regresar a seleccionar transferencia">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            </a>
+            <div class="m-top-icon"><i class="bi bi-box-seam"></i></div>
             <div>
-                <h4>Carga Transferencia</h4>
-                <div class="m-sub">Folio: <b>@Model.Consecutivo</b></div>
+                <h4>Carga de transferencia</h4>
+                <div class="m-sub">Folio <b>@Model.Consecutivo</b></div>
             </div>
         </div>
-        <div class="m-chip">@chip</div>
+        <div class="m-chip">EMBARCAR</div>
     </div>
 
+    <!-- Asistente de pasos (lo controla transferencia-carga-montacargas.js) -->
     <div id="forkTransferGuide" class="fork-transfer-guide" aria-live="polite">
         <div class="fork-guide-head">
             <div>
-                <div class="fork-guide-title">
-                    <i class="bi bi-hand-index-thumb"></i>
-                    Sigue estos pasos
-                </div>
-                <div class="fork-guide-sub">
-                    La pantalla te irá diciendo qué hacer.
-                </div>
+                <div class="fork-guide-title"><i class="bi bi-hand-index-thumb"></i> Sigue estos pasos</div>
+                <div class="fork-guide-sub">La pantalla te irá diciendo qué hacer.</div>
             </div>
-
             <div id="forkTransferNext" class="fork-next-action">
                 <div class="fork-next-label">¿Qué hago ahora?</div>
-                <div id="forkTransferNextText" class="fork-next-text">
-                    Escanea una etiqueta para comenzar.
-                </div>
+                <div id="forkTransferNextText" class="fork-next-text">Escanea una etiqueta para comenzar.</div>
             </div>
         </div>
-
         <div class="fork-transfer-steps">
             <button type="button" class="fork-transfer-step" data-fork-step="1">
                 <span class="fork-step-num">1</span>
@@ -537,7 +1081,6 @@
                 <small>Lee etiqueta o tarima</small>
                 <span class="fork-step-state">Ahora</span>
             </button>
-
             <button type="button" class="fork-transfer-step" data-fork-step="2">
                 <span class="fork-step-num">2</span>
                 <span class="fork-step-icon"><i class="bi bi-eye"></i></span>
@@ -545,7 +1088,6 @@
                 <small>Verifica producto y avance</small>
                 <span class="fork-step-state">Después</span>
             </button>
-
             <button type="button" class="fork-transfer-step" data-fork-step="3">
                 <span class="fork-step-num">3</span>
                 <span class="fork-step-icon"><i class="bi bi-truck"></i></span>
@@ -556,45 +1098,17 @@
         </div>
     </div>
 
-    <div class="m-card">
-        <div class="d-flex justify-content-between align-items-center">
-            <div class="fw-bold">Estado</div>
-            <span class="badge rounded-pill @badgeClass">@estadoTxt</span>
-        </div>
-    </div>
-
-    <div class="m-card">
-        <div class="fw-bold mb-2">Detalles</div>
-        <div class="m-row"><div class="m-k">Origen</div><div class="m-v">@Model.AlmacenOrigen</div></div>
-        <div class="m-row"><div class="m-k">Destino</div><div class="m-v">@Model.AlmacenDestino</div></div>
-        <div class="m-row"><div class="m-k">Solicitó</div><div class="m-v">@Model.UsuarioSolicita</div></div>
-        <div class="m-row"><div class="m-k">Embarcar</div><div class="m-v">@Model.FechaSolicitud?.ToString("dd/MM/yyyy")</div></div>
-
-        @if (!string.IsNullOrWhiteSpace(Model.Observacion))
-        {
-            <div class="m-row"><div class="m-k">Observación</div><div class="m-v">@Model.Observacion</div></div>
-        }
-    </div>
-
+    <!-- Lector -->
     <div class="m-card m-scan" id="forkScanCard">
-        <div class="m-card-title-row">
-            <div class="fw-bold">
-                <i class="bi bi-upc-scan"></i>
-                Escaneo
-            </div>
-            <span class="m-ready-chip">
-                <i class="bi bi-circle-fill"></i>
-                Lector listo
-            </span>
+        <div class="tc-card-title m-card-title-row">
+            <span><i class="bi bi-upc-scan"></i> Escaneo</span>
+            <span class="m-ready-chip" id="tcLectorChip"><i class="bi bi-circle-fill"></i> <span id="tcLectorTxt">Lector listo</span></span>
         </div>
 
-        <label for="scanEtiqueta" class="scan-big-label">
-            Escanea aquí
-        </label>
-
+        <label for="scanEtiqueta" class="scan-big-label">Escanea la etiqueta o la tarima</label>
         <input id="scanEtiqueta"
                class="form-control"
-               placeholder="Escanea etiqueta / Tarima..."
+               placeholder="Esperando lectura…"
                autocomplete="off"
                inputmode="text"
                enterkeyhint="done"
@@ -608,26 +1122,46 @@
             <span><i class="bi bi-3-circle"></i> Revisa el mensaje</span>
         </div>
 
-        <div id="scanMsg" class="scan-msg scan-msg-muted mt-2" role="status" aria-live="polite">
-            <div class="scan-msg-ico">ℹ</div>
-            <div class="scan-msg-text">Listo para escanear…</div>
+        <div id="scanMsg" class="scan-msg scan-msg-muted" role="status" aria-live="polite">
+            <div class="scan-msg-ico">i</div>
+            <div class="scan-msg-text">Listo para escanear.</div>
         </div>
     </div>
 
-    <div id="scanLoading" class="scan-overlay d-none">
-        <div class="scan-box">
-            <div class="spinner-border" role="status" aria-hidden="true"></div>
-            <div id="scanLoadingText" class="scan-text">Procesando etiqueta…</div>
-        </div>
-    </div>
-
+    <!-- Estado y avance -->
     <div class="m-card">
-        <div class="d-flex justify-content-between align-items-center">
-            <div class="fw-bold">Productos</div>
-            <div class="small text-muted">@Model.Items.Count item(s)</div>
+        <div class="tc-card-title">
+            <span><i class="bi bi-speedometer2"></i> Avance</span>
+            <span class="tc-estado @estadoCls" id="tcEstado">@estadoTxt</span>
+        </div>
+        <div class="tc-avance">
+            <span><strong class="tc-num" id="tcPct">0%</strong> completado</span>
+            <span class="tc-num" id="tcAvanceTxt"></span>
+        </div>
+        <div class="tc-bar"><div id="tcBar"></div></div>
+    </div>
+
+    <!-- Detalles (plegable) -->
+    <details class="m-card tc-detalles">
+        <summary>Detalles <small>@Model.AlmacenOrigen → @Model.AlmacenDestino</small></summary>
+        <div class="m-row"><div class="m-k">Origen</div><div class="m-v">@Model.AlmacenOrigen</div></div>
+        <div class="m-row"><div class="m-k">Destino</div><div class="m-v">@Model.AlmacenDestino</div></div>
+        <div class="m-row"><div class="m-k">Solicitó</div><div class="m-v">@Model.UsuarioSolicita</div></div>
+        <div class="m-row"><div class="m-k">Embarcar</div><div class="m-v tc-num">@Model.FechaSolicitud?.ToString("dd/MM/yyyy")</div></div>
+        @if (!string.IsNullOrWhiteSpace(Model.Observacion))
+        {
+            <div class="m-row"><div class="m-k">Observación</div><div class="m-v">@Model.Observacion</div></div>
+        }
+    </details>
+
+    <!-- Productos -->
+    <div class="m-card">
+        <div class="tc-card-title">
+            <span><i class="bi bi-list-check"></i> Productos</span>
+            <small>@Model.Items.Count producto@(Model.Items.Count == 1 ? "" : "s")</small>
         </div>
 
-        <ul class="m-list mt-2 m-list-cards">
+        <ul class="m-list m-list-cards">
             @foreach (var it in Model.Items)
             {
                 var sku = (it.Sku ?? "").Trim().ToUpperInvariant();
@@ -644,7 +1178,7 @@
                 var badge = pct >= 100 ? "Completo" : $"{pct}%";
                 var badgeCls = pct >= 100 ? "badge-mini" : "badge-mini badge-warn";
 
-                <li class="m-item"
+                <li class="m-item @(pct >= 100 ? "is-complete" : "")"
                     data-sku="@sku"
                     data-nombre="@it.Producto"
                     data-usacajas="@usaCajas.ToString().ToLower()"
@@ -653,878 +1187,798 @@
                     data-cajassurtido="@it.CajasSurtido"
                     data-surtido="@it.Surtido.ToString(CultureInfo.InvariantCulture)">
 
-                    <div class="d-flex justify-content-between align-items-center gap-2">
-                        <div class="m-sku"></div>
+                    <div class="tc-item-head">
+                        <div class="m-prod">
+                            <span class="tc-sku">@sku</span>
+                            @it.Producto
+                        </div>
                         <span class="@badgeCls js-badge">@badge</span>
-                    </div>
-
-                    <div class="m-prod">
-                        <span class="text-muted fw-bold">@sku</span> - @it.Producto
                     </div>
 
                     <div class="m-meta">
                         <div class="box">
-                            <div class="lbl">Kg (pedido / surtido)</div>
-                            <div class="val">
-                                @it.Pedido.ToString("N2") /
-                                <span class="js-surtido">@it.Surtido.ToString("N2")</span>
-                            </div>
+                            <div class="lbl">Cajas surtidas</div>
+                            <div class="val"><span class="js-cajasSurtido">@it.CajasSurtido</span> <span class="tc-de">de @it.CajasPedido</span></div>
                         </div>
                         <div class="box">
-                            <div class="lbl">Cajas (pedido / surtido)</div>
-                            <div class="val">
-                                @it.CajasPedido /
-                                <span class="js-cajasSurtido">@it.CajasSurtido</span>
-                            </div>
+                            <div class="lbl">Kg surtidos</div>
+                            <div class="val"><span class="js-surtido">@it.Surtido.ToString("N2")</span> <span class="tc-de">de @it.Pedido.ToString("N2")</span></div>
                         </div>
                     </div>
 
-                    <div class="m-bar" title="Avance">
-                        <div class="js-bar" style="width:@pct%"></div>
-                    </div>
+                    <div class="m-bar" title="Avance"><div class="js-bar" style="width:@pct%"></div></div>
 
                     <div class="mini-actions">
-                        <div class="small text-muted">
-                            Escaneadas: <b class="js-cajasSurtido">@it.CajasSurtido</b>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-outline-primary"
-                                onclick="window.verEtiquetas('@sku')">
-                            Ver etiquetas
+                        <span>Escaneadas: <b class="js-cajasSurtido">@it.CajasSurtido</b></span>
+                        <button type="button" class="tc-btn tc-btn--sm js-ver-etiquetas" data-sku="@sku">
+                            <i class="bi bi-tags"></i> Ver etiquetas
                         </button>
                     </div>
                 </li>
             }
         </ul>
 
-        <div class="m-actions" id="forkTransferActions">
-            <button class="btn btn-outline-secondary btn-clean"
-                    type="button"
-                    onclick="location.reload()">
-                <i class="bi bi-arrow-clockwise"></i>
-                Limpiar / recargar
-            </button>
-
-            <button id="btnTransferir"
-                    type="button"
-                    class="btn btn-transfer text-white">
-                <i class="bi bi-truck"></i>
-                Transferir
-            </button>
-        </div>
-
         <div class="transfer-final-help">
             <i class="bi bi-info-circle"></i>
-            <span>
-                El botón <b>Transferir</b> se habilita cuando ya existe al menos una etiqueta registrada.
-            </span>
+            <span><b>Transferir</b> se habilita cuando hay al menos una etiqueta registrada.</span>
         </div>
+    </div>
+
+    <!-- Acciones finales: barra fija inferior -->
+    <div class="m-actions" id="forkTransferActions">
+        <button class="tc-btn btn-clean" type="button" id="btnRecargar">
+            <i class="bi bi-arrow-clockwise"></i> Recargar
+        </button>
+        <button id="btnTransferir" type="button" class="tc-btn tc-btn--primary">
+            <i class="bi bi-truck"></i> Transferir
+        </button>
     </div>
 </div>
 
-<div class="modal fade" id="modalEtiquetas" tabindex="-1" aria-hidden="true">
+<!-- Procesando -->
+<div id="scanLoading" class="tc-overlay d-none" aria-live="assertive">
+    <div class="tc-overlay__box">
+        <div class="tc-spinner" role="status" aria-hidden="true"></div>
+        <div id="scanLoadingText">Procesando etiqueta…</div>
+    </div>
+</div>
+
+<!-- Etiquetas de un producto -->
+<div class="modal fade tc-modal" id="modalEtiquetas" tabindex="-1" aria-hidden="true" aria-labelledby="mTitulo">
     <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
-        <div class="modal-content" style="border-radius:16px">
+        <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Producto: <span id="mSku"></span></h5>
+                <h5 class="modal-title" id="mTitulo"><i class="bi bi-tags"></i> <span id="mSku"></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-
             <div class="modal-body position-relative">
-                <div class="d-flex gap-2 flex-wrap mb-2">
-                    <span class="badge text-bg-light">Cajas: <b id="mTotCajas">0</b></span>
-                    <span class="badge text-bg-light">Kg: <b id="mTotKg">0.00</b></span>
+                <div class="tc-totales">
+                    <span>Cajas: <b id="mTotCajas">0</b></span>
+                    <span>Kg: <b id="mTotKg">0.00</b></span>
                 </div>
 
-                <div id="mLoading" class="modal-loading d-none">
-                    <div class="d-flex flex-column align-items-center gap-2">
-                        <div class="spinner-border" role="status" aria-hidden="true"></div>
-                        <div class="scan-text">Cargando etiquetas…</div>
+                <div id="mTarimas" class="tc-tarimas d-none"></div>
+
+                <div id="mLoading" class="tc-modal-loading d-none">
+                    <div class="tc-overlay__box">
+                        <div class="tc-spinner" role="status" aria-hidden="true"></div>
+                        <div>Cargando etiquetas…</div>
                     </div>
                 </div>
 
-                <div id="mEmpty" class="text-muted small d-none">No hay etiquetas para este SKU.</div>
-                <ul class="list-group list-group-flush" id="mLista"></ul>
+                <div id="mEmpty" class="text-muted d-none" style="padding:16px 4px">No hay etiquetas escaneadas para este producto.</div>
+                <ul class="tc-etq-list" id="mLista"></ul>
             </div>
-
             <div class="modal-footer">
-                <button id="btnEliminarTarima" type="button" class="btn btn-outline-danger">Eliminar tarima</button>
-                <button id="btnEliminarTodo" type="button" class="btn btn-outline-danger">Eliminar todo</button>
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button id="btnEliminarTarima" type="button" class="tc-btn tc-btn--danger">Eliminar tarima</button>
+                <button id="btnEliminarTodo" type="button" class="tc-btn tc-btn--danger">Eliminar todo</button>
+                <button type="button" class="tc-btn" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="modalConfirmacion" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
-        <div class="modal-content" style="border-radius:16px;">
+<!-- Confirmación -->
+<div class="modal fade tc-modal" id="modalConfirmacion" tabindex="-1" aria-hidden="true" aria-labelledby="confirmTitulo">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Confirmación</h5>
+                <h5 class="modal-title" id="confirmTitulo">Confirmación</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
-                <div id="confirmText" style="white-space:pre-line;font-weight:700;"></div>
+                <div id="confirmText" style="white-space:pre-line;font-weight:600;font-size:15px;"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-danger" id="confirmOk">Aceptar</button>
+                <button type="button" class="tc-btn" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="tc-btn tc-btn--primary" id="confirmOk">Aceptar</button>
             </div>
         </div>
     </div>
 </div>
 
-<div class="app-toast-wrap">
-    <div id="appToast" class="app-toast app-toast-info"></div>
+<div class="tc-toast-wrap">
+    <div id="appToast" class="tc-toast info" role="status" aria-live="polite"></div>
 </div>
 
-<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+@*
+    CORRECCIÓN: los scripts van en la sección Scripts. Antes estaban en el cuerpo de la vista y se
+    ejecutaban ANTES de que el layout cargara Bootstrap; por eso la ventana de etiquetas (y con ella
+    eliminar etiqueta, eliminar todo y eliminar tarima) ya no abría.
+*@
+@section Scripts {
+    <script>
+        // Variables globales que también lee transferencia-carga-montacargas.js
+        let transferenciaCompleta = @completo.ToString().ToLower();
+        let hayRegistrado = @hayRegistrado.ToString().ToLower();
+    </script>
 
-<script>
-    let transferenciaCompleta = @completo.ToString().ToLower();
-    let hayRegistrado = @hayRegistrado.ToString().ToLower();
-</script>
+    <script>
+        (function () {
+            'use strict';
 
-<script>
-    (function () {
-        const input = document.getElementById('scanEtiqueta');
-        const msg = document.getElementById('scanMsg');
-        const transferenciaId = @Model.TransferenciaId;
+            const transferenciaId = @Model.TransferenciaId;
+            const URL_BOOTSTRAP = '@Url.Content("~/lib/bootstrap/dist/js/bootstrap.bundle.min.js")';
+            const input = document.getElementById('scanEtiqueta');
+            const msg = document.getElementById('scanMsg');
+            const scanCard = document.getElementById('forkScanCard');
+            const scanLoading = document.getElementById('scanLoading');
+            const scanLoadingText = document.getElementById('scanLoadingText');
+            const appToast = document.getElementById('appToast');
+            const btnTransferir = document.getElementById('btnTransferir');
 
-        const scanLoading = document.getElementById("scanLoading");
-        const scanLoadingText = document.getElementById("scanLoadingText");
+            let toastTimer = null;
+            let busy = false;
+            let transfiriendo = false;
+            let ultimaLectura = { codigo: '', t: 0 };
 
-        const appToast = document.getElementById("appToast");
-        let toastTimer = null;
+            const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const token = () => document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+            const fmt2 = n => Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-        let busy = false;
+            // ================= Bootstrap (ventanas) =================
+            // Las ventanas se crean al momento de usarlas. Si Bootstrap todavía no está cargado,
+            // se carga una sola vez (nunca se duplica si el layout ya lo trae).
+            let bootstrapPromise = null;
+            function asegurarBootstrap() {
+                if (window.bootstrap?.Modal) return Promise.resolve(true);
+                if (!bootstrapPromise) {
+                    bootstrapPromise = new Promise(resolve => {
+                        const s = document.createElement('script');
+                        s.src = URL_BOOTSTRAP;
+                        s.onload = () => resolve(!!window.bootstrap?.Modal);
+                        s.onerror = () => resolve(false);
+                        document.head.appendChild(s);
+                    });
+                }
+                return bootstrapPromise;
+            }
+            async function obtenerVentana(el) {
+                if (!el) return null;
+                const ok = await asegurarBootstrap();
+                return ok ? bootstrap.Modal.getOrCreateInstance(el) : null;
+            }
 
-        // =========================
-        // Helpers UI
-        // =========================
-        function setMsg(text, ok, muted = false) {
-            if (!msg) return;
+            // Todas las llamadas al servidor envían el token antifalsificación.
+            function postJson(url, body) {
+                return fetch(url, {
+                    method: 'POST',
+                    cache: 'no-store',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'RequestVerificationToken': token() },
+                    body: JSON.stringify(body)
+                });
+            }
+            async function leer(res) {
+                const raw = await res.text();
+                try { return { data: raw ? JSON.parse(raw) : null, raw }; } catch { return { data: null, raw }; }
+            }
+            const vibrar = patron => { try { navigator.vibrate?.(patron); } catch { } };
 
-            const icon = muted ? "ℹ" : (ok ? "✓" : "✕");
-            const cls = muted
-                ? "scan-msg scan-msg-muted mt-2"
-                : (ok ? "scan-msg scan-msg-ok mt-2" : "scan-msg scan-msg-error mt-2");
+            // ================= Sonidos =================
+            // Tonos generados por el navegador (sin archivos de audio). Los navegadores bloquean
+            // el audio hasta que hay una interacción; el primer toque o la primera lectura del
+            // escáner (que llega como teclado) lo habilita.
+            let audioCtx = null;
+            function obtenerAudio() {
+                try {
+                    if (!audioCtx) {
+                        const AC = window.AudioContext || window.webkitAudioContext;
+                        if (!AC) return null;
+                        audioCtx = new AC();
+                    }
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+                    return audioCtx;
+                } catch { return null; }
+            }
+            ['pointerdown', 'touchstart', 'keydown'].forEach(ev =>
+                document.addEventListener(ev, obtenerAudio, { once: true, passive: true }));
 
-            msg.className = cls;
-            msg.innerHTML = `
-                <div class="scan-msg-ico">${icon}</div>
-                <div class="scan-msg-text">${text || ""}</div>
-            `;
-        }
+            function tono(ctx, freq, inicio, dur, tipo = 'sine', vol = 0.35) {
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = tipo;
+                osc.frequency.value = freq;
+                g.gain.setValueAtTime(0.0001, inicio);
+                g.gain.exponentialRampToValueAtTime(vol, inicio + 0.01);
+                g.gain.exponentialRampToValueAtTime(0.0001, inicio + dur);
+                osc.connect(g).connect(ctx.destination);
+                osc.start(inicio);
+                osc.stop(inicio + dur + 0.02);
+            }
 
-        function showToast(text, type = "info", ms = 3200) {
-            if (!appToast) return;
+            // 'ok' = dos tonos agudos · 'error' = dos tonos graves · 'aviso' = doble pitido medio
+            function sonar(tipo) {
+                try {
+                    const ctx = obtenerAudio();
+                    if (!ctx) return;
+                    const t = ctx.currentTime + 0.01;
+                    if (tipo === 'ok') {
+                        tono(ctx, 880, t, 0.12);
+                        tono(ctx, 1320, t + 0.12, 0.18);
+                    } else if (tipo === 'error') {
+                        tono(ctx, 220, t, 0.22, 'square', 0.25);
+                        tono(ctx, 160, t + 0.26, 0.35, 'square', 0.25);
+                    } else if (tipo === 'aviso') {
+                        tono(ctx, 660, t, 0.15, 'triangle');
+                        tono(ctx, 660, t + 0.22, 0.15, 'triangle');
+                    }
+                } catch { }
+            }
 
-            appToast.className = "app-toast show " +
-                (type === "ok" ? "app-toast-ok" :
-                type === "error" ? "app-toast-error" :
-                "app-toast-info");
+            // ================= Mensajes =================
+            function setMsg(text, ok, muted = false) {
+                if (!msg) return;
+                msg.className = 'scan-msg ' + (muted ? 'scan-msg-muted' : ok ? 'scan-msg-ok' : 'scan-msg-error');
+                msg.innerHTML = '<div class="scan-msg-ico"></div><div class="scan-msg-text"></div>';
+                msg.querySelector('.scan-msg-ico').textContent = muted ? 'i' : ok ? '✓' : '✕';
+                msg.querySelector('.scan-msg-text').textContent = text || '';
+            }
 
-            appToast.textContent = text || "";
+            function showToast(text, type = 'info', ms = 3200) {
+                if (!appToast) return;
+                appToast.className = 'tc-toast show ' + (type === 'ok' ? 'ok' : type === 'error' ? 'error' : 'info');
+                appToast.textContent = text || '';
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => appToast.classList.remove('show'), ms);
+            }
 
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                appToast.className = "app-toast " +
-                    (type === "ok" ? "app-toast-ok" :
-                    type === "error" ? "app-toast-error" :
-                    "app-toast-info");
-            }, ms);
-        }
+            function showScanLoading(text) {
+                scanLoadingText.textContent = text || 'Procesando…';
+                scanLoading.classList.remove('d-none');
+            }
+            function hideScanLoading() { scanLoading.classList.add('d-none'); }
 
-        function showScanLoading(text) {
-            if (scanLoadingText) scanLoadingText.textContent = text || "Procesando…";
-            scanLoading?.classList.remove("d-none");
-        }
+            function textoError(res, data, raw) {
+                const servidor = data?.msg || data?.error || data?.detail;
+                if (servidor) return `${servidor}\n(HTTP ${res.status})`;
+                if (/^\s*</.test(raw || '')) return `El servidor regresó un error (HTTP ${res.status}). Si se repite, recarga la página o vuelve a iniciar sesión.`;
+                return `${(raw || 'Sin detalle').substring(0, 300)}\n(HTTP ${res.status})`;
+            }
 
-        function hideScanLoading() {
-            scanLoading?.classList.add("d-none");
-        }
+            // ================= Indicador del lector =================
+            function pintarLector() {
+                const activo = document.activeElement === input || busy;
+                scanCard.classList.toggle('is-off', !activo);
+                document.getElementById('tcLectorTxt').textContent = activo ? 'Lector listo' : 'Toca aquí para escanear';
+            }
+            input.addEventListener('focus', pintarLector);
+            input.addEventListener('blur', () => setTimeout(pintarLector, 50));
+            scanCard.addEventListener('click', e => { if (!e.target.closest('button')) input.focus(); });
+            function enfocarLector() {
+                if (document.querySelector('.modal.show') || transfiriendo) return;
+                setTimeout(() => input.focus(), 60);
+            }
 
-        function findRowBySku(sku) {
-            sku = (sku || "").toString().trim().toUpperCase();
-            if (!sku) return null;
+            // ================= Renglones =================
+            function findRowBySku(sku) {
+                sku = String(sku || '').trim().toUpperCase();
+                if (!sku) return null;
+                return document.querySelector(`.m-item[data-sku="${CSS.escape(sku)}"]`);
+            }
 
-            const esc = (window.CSS && CSS.escape)
-                ? CSS.escape(sku)
-                : sku.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+            function calcPct(usaCajas, cajasPedido, cajasSurtido, pedido, surtido) {
+                const pct = usaCajas
+                    ? (cajasPedido <= 0 ? 0 : Math.round((cajasSurtido / cajasPedido) * 100))
+                    : (pedido <= 0 ? 0 : Math.round((surtido / pedido) * 100));
+                return Math.max(0, Math.min(100, pct));
+            }
 
-            return document.querySelector(`.m-item[data-sku="${esc}"]`);
-        }
+            function getNums(li) {
+                return {
+                    usaCajas: li.dataset.usacajas === 'true',
+                    cajasPedido: Number(li.dataset.cajaspedido || 0),
+                    pedido: Number(li.dataset.pedido || 0),
+                    cajasSurtido: Number(li.dataset.cajassurtido || 0),
+                    surtido: Number(li.dataset.surtido || 0)
+                };
+            }
 
-        function calcPct(usaCajas, cajasPedido, cajasSurtido, pedido, surtido) {
-            let pct = 0;
-            if (usaCajas) pct = (cajasPedido <= 0) ? 0 : Math.round((cajasSurtido / cajasPedido) * 100);
-            else pct = (pedido <= 0) ? 0 : Math.round((surtido / pedido) * 100);
-            return Math.max(0, Math.min(100, pct));
-        }
+            function updateItemUI(sku, cajasSurtido, surtido, resaltar = false) {
+                const li = findRowBySku(sku);
+                if (!li) return;
+                const cajas = Math.max(0, Number(cajasSurtido || 0));
+                const kg = Math.max(0, Number(surtido || 0));
+                const cambio = cajas !== Number(li.dataset.cajassurtido || 0);
 
-        function fmt2(n) {
-            const v = Number(n || 0);
-            return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        }
+                li.dataset.cajassurtido = String(cajas);
+                li.dataset.surtido = String(kg);
+                li.querySelectorAll('.js-cajasSurtido').forEach(el => el.textContent = String(cajas));
+                const surtEl = li.querySelector('.js-surtido');
+                if (surtEl) surtEl.textContent = fmt2(kg);
 
-        function getNums(li) {
-            return {
-                usaCajas: (li.dataset.usacajas === "true"),
-                cajasPedido: Number(li.dataset.cajaspedido || 0),
-                pedido: Number(li.dataset.pedido || 0),
-                cajasSurtido: Number(li.dataset.cajassurtido || 0),
-                surtido: Number(li.dataset.surtido || 0)
-            };
-        }
+                const n = getNums(li);
+                const pct = calcPct(n.usaCajas, n.cajasPedido, cajas, n.pedido, kg);
+                const badgeEl = li.querySelector('.js-badge');
+                if (badgeEl) {
+                    badgeEl.textContent = pct >= 100 ? 'Completo' : `${pct}%`;
+                    badgeEl.className = pct >= 100 ? 'badge-mini js-badge' : 'badge-mini badge-warn js-badge';
+                }
+                const bar = li.querySelector('.js-bar');
+                if (bar) bar.style.width = `${pct}%`;
+                li.classList.toggle('is-complete', pct >= 100);
 
-        function updateItemUI(sku, cajasSurtido, surtido) {
-            const li = findRowBySku(sku);
-            if (!li) return;
-
-            const cajas = Math.max(0, Number(cajasSurtido || 0));
-            const kg = Math.max(0, Number(surtido || 0));
-
-            li.dataset.cajassurtido = String(cajas);
-            li.dataset.surtido = String(kg);
-
-            li.querySelectorAll(".js-cajasSurtido").forEach(el => el.textContent = String(cajas));
-
-            const surtEl = li.querySelector(".js-surtido");
-            if (surtEl) surtEl.textContent = fmt2(kg);
-
-            const n = getNums(li);
-            const pct = calcPct(n.usaCajas, n.cajasPedido, cajas, n.pedido, kg);
-
-            const badgeEl = li.querySelector(".js-badge");
-            if (badgeEl) {
-                if (pct >= 100) {
-                    badgeEl.textContent = "Completo";
-                    badgeEl.className = "badge-mini js-badge";
-                } else {
-                    badgeEl.textContent = `${pct}%`;
-                    badgeEl.className = "badge-mini badge-warn js-badge";
+                if (resaltar && cambio) {
+                    li.classList.remove('is-flash');
+                    void li.offsetWidth;
+                    li.classList.add('is-flash');
                 }
             }
 
-            const bar = li.querySelector(".js-bar");
-            if (bar) bar.style.width = `${pct}%`;
-        }
-
-        function recomputeGlobalState() {
-            let any = false;
-            let allComplete = true;
-
-            document.querySelectorAll(".m-item[data-sku]").forEach(li => {
-                const n = getNums(li);
-                if (n.cajasSurtido > 0 || n.surtido > 0) any = true;
-
-                const pct = calcPct(n.usaCajas, n.cajasPedido, n.cajasSurtido, n.pedido, n.surtido);
-                if (pct < 100) allComplete = false;
-            });
-
-            hayRegistrado = any;
-            transferenciaCompleta = allComplete;
-
-            const btnTransferir = document.getElementById("btnTransferir");
-            if (btnTransferir) btnTransferir.disabled = !hayRegistrado;
-        }
-
-        async function refreshTransferenciaUI() {
-            try {
-                const res = await fetch("/Transferencias/EstadoItems", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    cache: "no-store",
-                    body: JSON.stringify({ transferenciaId })
+            function recomputeGlobalState() {
+                let any = false, allComplete = true, cajasP = 0, cajasS = 0, kgP = 0, kgS = 0;
+                const items = document.querySelectorAll('.m-item[data-sku]');
+                items.forEach(li => {
+                    const n = getNums(li);
+                    if (n.cajasSurtido > 0 || n.surtido > 0) any = true;
+                    if (calcPct(n.usaCajas, n.cajasPedido, n.cajasSurtido, n.pedido, n.surtido) < 100) allComplete = false;
+                    cajasP += n.cajasPedido; cajasS += Math.min(n.cajasSurtido, n.cajasPedido || n.cajasSurtido);
+                    kgP += n.pedido; kgS += Math.min(n.surtido, n.pedido || n.surtido);
                 });
+                if (!items.length) allComplete = false;
 
-                const data = await res.json().catch(() => null);
-                if (!res.ok || !data?.ok) return;
+                hayRegistrado = any;
+                transferenciaCompleta = allComplete;
+                if (btnTransferir && !transfiriendo) btnTransferir.disabled = !hayRegistrado;
 
-                (data.items || []).forEach(x => {
-                    const sku = (x.sku || "").toString().trim().toUpperCase();
-                    updateItemUI(sku, x.cajasSurtido, x.surtido);
+                const pct = cajasP > 0 ? Math.round(cajasS / cajasP * 100) : (kgP > 0 ? Math.round(kgS / kgP * 100) : 0);
+                const pctAcot = Math.max(0, Math.min(100, pct));
+                document.getElementById('tcPct').textContent = `${pctAcot}%`;
+                document.getElementById('tcAvanceTxt').textContent = cajasP > 0 ? `${cajasS} de ${cajasP} cajas` : `${fmt2(kgS)} de ${fmt2(kgP)} kg`;
+                const bar = document.getElementById('tcBar');
+                bar.style.width = `${pctAcot}%`;
+                bar.classList.toggle('is-ok', allComplete);
+
+                const est = document.getElementById('tcEstado');
+                est.textContent = allComplete && any ? 'Completa' : any ? 'En surtido' : 'Registrada';
+                est.className = 'tc-estado ' + (allComplete && any ? 'is-ok' : any ? 'is-warn' : '');
+            }
+
+            async function refreshTransferenciaUI(resaltar = false) {
+                try {
+                    const res = await postJson('/Transferencias/EstadoItems', { transferenciaId });
+                    const { data } = await leer(res);
+                    if (!res.ok || !data?.ok) return false;
+                    (data.items || []).forEach(x => updateItemUI(String(x.sku || '').trim().toUpperCase(), x.cajasSurtido, x.surtido, resaltar));
+                    recomputeGlobalState();
+                    return true;
+                } catch { return false; }
+            }
+
+            // ================= Confirmación =================
+            const confirmModalEl = document.getElementById('modalConfirmacion');
+            const confirmText = document.getElementById('confirmText');
+            const confirmOk = document.getElementById('confirmOk');
+
+            async function askConfirm(text, { okText = 'Aceptar', peligro = false } = {}) {
+                const confirmModal = await obtenerVentana(confirmModalEl);
+                if (!confirmModal) return confirm(text);
+                return new Promise(resolve => {
+                    let resuelto = false;
+                    confirmText.textContent = text || '';
+                    confirmOk.textContent = okText;
+                    confirmOk.className = 'tc-btn ' + (peligro ? 'tc-btn--danger' : 'tc-btn--primary');
+                    const onOk = () => { if (resuelto) return; resuelto = true; cleanup(); confirmModal.hide(); resolve(true); };
+                    const onHide = () => { if (resuelto) return; resuelto = true; cleanup(); resolve(false); };
+                    function cleanup() {
+                        confirmOk.removeEventListener('click', onOk);
+                        confirmModalEl.removeEventListener('hidden.bs.modal', onHide);
+                    }
+                    confirmOk.addEventListener('click', onOk);
+                    confirmModalEl.addEventListener('hidden.bs.modal', onHide, { once: true });
+                    confirmModal.show();
+                    setTimeout(() => confirmOk.focus(), 300);
                 });
+            }
 
-                recomputeGlobalState();
-            } catch { }
-        }
+            // ================= Escaneo =================
+            async function enviarScan() {
+                if (busy || transfiriendo) return;
+                const codigoEtiqueta = (input.value || '').trim().toUpperCase();
+                if (!codigoEtiqueta) return;
 
-        // =========================
-        // Modal confirmación
-        // =========================
-        const confirmModalEl = document.getElementById("modalConfirmacion");
-        const confirmModal = confirmModalEl ? new bootstrap.Modal(confirmModalEl) : null;
-        const confirmText = document.getElementById("confirmText");
-        const confirmOk = document.getElementById("confirmOk");
+                // La misma lectura no se envía dos veces seguidas (Enter + change de algunos lectores).
+                const ahora = Date.now();
+                if (ultimaLectura.codigo === codigoEtiqueta && ahora - ultimaLectura.t < 1500) { input.value = ''; return; }
+                ultimaLectura = { codigo: codigoEtiqueta, t: ahora };
 
-        function askConfirm(text) {
-            return new Promise(resolve => {
-                if (!confirmModal || !confirmText || !confirmOk) {
-                    resolve(confirm(text));
-                    return;
-                }
+                busy = true;
+                input.disabled = true;
+                setMsg('Procesando…', true, true);
+                showScanLoading('Procesando etiqueta o tarima…');
 
-                let resolved = false;
-                confirmText.textContent = text || "";
+                try {
+                    const res = await postJson('/Transferencias/ScanEtiqueta', { transferenciaId, codigoEtiqueta, forzarAgregar: false });
+                    const { data, raw } = await leer(res);
 
-                const onOk = () => {
-                    if (resolved) return;
-                    resolved = true;
-                    cleanup();
-                    confirmModal.hide();
-                    resolve(true);
-                };
-
-                const onHide = () => {
-                    if (resolved) return;
-                    resolved = true;
-                    cleanup();
-                    resolve(false);
-                };
-
-                function cleanup() {
-                    confirmOk.removeEventListener("click", onOk);
-                    confirmModalEl.removeEventListener("hidden.bs.modal", onHide);
-                }
-
-                confirmOk.addEventListener("click", onOk);
-                confirmModalEl.addEventListener("hidden.bs.modal", onHide, { once: true });
-                confirmModal.show();
-            });
-        }
-
-        // =========================
-        // Scan
-        // =========================
-        async function enviarScan() {
-            if (busy) return;
-
-            let codigoEtiqueta = (input?.value || "").trim();
-            if (!codigoEtiqueta) return;
-
-            codigoEtiqueta = codigoEtiqueta.toUpperCase();
-
-            busy = true;
-            if (input) input.disabled = true;
-
-            setMsg("Procesando...", true, true);
-            showScanLoading("Procesando etiqueta / tarima…");
-
-            try {
-                const res = await fetch('/Transferencias/ScanEtiqueta', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ transferenciaId, codigoEtiqueta, forzarAgregar: false })
-                });
-
-               const rawResponse = await res.text();
-
-console.log("================================");
-console.log("SCAN HTTP STATUS:", res.status);
-console.log("SCAN STATUS TEXT:", res.statusText);
-console.log("SCAN URL:", res.url);
-console.log("SCAN RESPONSE:", rawResponse);
-console.log("================================");
-
-let data = null;
-
-try {
-    data = rawResponse ? JSON.parse(rawResponse) : null;
-} catch (jsonError) {
-    console.error("La respuesta NO era JSON:", jsonError);
-}
-
-if (!res.ok) {
-
-    const detalleServidor =
-        data?.msg ||
-        data?.error ||
-        data?.detail ||
-        rawResponse ||
-        "El servidor no regresó información.";
-
-    const errorCompleto =
-        `HTTP ${res.status} - ${res.statusText}\n\n` +
-        detalleServidor;
-
-    console.error("SCAN ERROR COMPLETO:", {
-        status: res.status,
-        statusText: res.statusText,
-        url: res.url,
-        response: rawResponse,
-        data: data
-    });
-
-    setMsg(errorCompleto, false);
-    showToast(`Error HTTP ${res.status}`, "error", 5000);
-
-    return;
-}
-
-if (!data) {
-    const errorCompleto =
-        `El servidor respondió HTTP ${res.status}, ` +
-        `pero la respuesta no contiene JSON válido.\n\n` +
-        rawResponse;
-
-    console.error(errorCompleto);
-
-    setMsg(errorCompleto, false);
-    showToast("Respuesta inválida del servidor.", "error", 5000);
-
-    return;
-}
-
-                if (data.ok) {
-                    setMsg(data.msg || "OK", true);
-                    showToast(data.msg || "Escaneo correcto.", "ok", 2200);
-
-                    if (data.sku && data.kg != null) {
-                        const row = findRowBySku(data.sku);
-                        if (row) {
-                            const n = getNums(row);
-                            updateItemUI(data.sku, n.cajasSurtido + 1, n.surtido + Number(data.kg || 0));
-                            recomputeGlobalState();
-                        }
+                    if (!res.ok) {
+                        console.error('ScanEtiqueta', res.status, raw);
+                        setMsg(textoError(res, data, raw), false);
+                        showToast(`Error HTTP ${res.status}`, 'error', 5000);
+                        vibrar([120, 60, 120]); sonar('error');
+                        return;
+                    }
+                    if (!data) {
+                        console.error('ScanEtiqueta sin JSON', raw);
+                        setMsg('El servidor respondió sin datos válidos. Intenta de nuevo; si se repite, recarga la página.', false);
+                        showToast('Respuesta inválida del servidor.', 'error', 5000);
+                        vibrar([120, 60, 120]); sonar('error');
+                        return;
                     }
 
-                    await refreshTransferenciaUI();
-    } else {
-    if (data.yaEscaneadaEnOtraTransferencia === true) {
-    hideScanLoading();
-
-    const folioOtra = data.transferencia || data.folioTransferencia || data.transferenciaId || "otra transferencia";
-    const confirmar = await askConfirm(
-    `Esta etiqueta ya fue escaneada en la transferencia ${folioOtra}.\n\n¿Deseas agregarla a esta transferencia?`
-    );
-
-    if (!confirmar) {
-    setMsg("Etiqueta no agregada.", false);
-    showToast("Etiqueta no agregada.", "info", 2500);
-    return;
-    }
-
-    showScanLoading("Agregando etiqueta autorizada…");
-
-    const res2 = await fetch('/Transferencias/ScanEtiqueta', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ transferenciaId, codigoEtiqueta, forzarAgregar: true })
-    });
-
-    const data2 = await res2.json().catch(() => null);
-
-    if (!res2.ok || !data2?.ok) {
-    setMsg(data2?.msg || "No se pudo agregar la etiqueta.", false);
-    showToast(data2?.msg || "No se pudo agregar la etiqueta.", "error", 4000);
-    return;
-    }
-
-    setMsg(data2.msg || "Etiqueta agregada.", true);
-    showToast(data2.msg || "Etiqueta agregada.", "ok", 2200);
-
-    await refreshTransferenciaUI();
-    return;
-    }
-
-    setMsg(data.msg || "Etiqueta inválida.", false);
-    showToast(data.msg || "Etiqueta inválida.", "error", 3500);
-    }
-
-            } catch {
-                setMsg("No se pudo conectar con el servidor.", false);
-                showToast("No se pudo conectar con el servidor.", "error", 4000);
-            } finally {
-                hideScanLoading();
-                if (input) {
-                    input.value = "";
-                    input.disabled = false;
-                    input.focus();
-                }
-                busy = false;
-            }
-        }
-
-        setTimeout(() => input?.focus(), 150);
-
-        input?.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                enviarScan();
-            }
-        });
-
-        input?.addEventListener('change', () => enviarScan());
-
-        // =========================
-        // Transferir
-        // =========================
-        const btnTransferir = document.getElementById("btnTransferir");
-        if (btnTransferir && !hayRegistrado) btnTransferir.disabled = true;
-
-        btnTransferir?.addEventListener("click", async (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-
-            if (btnTransferir.disabled) return;
-
-            if (!hayRegistrado) {
-                const t = "No hay nada registrado para transferir. Escanea al menos una etiqueta primero.";
-                setMsg(t, false);
-                showToast(t, "error", 4000);
-                input?.focus();
-                return;
-            }
-
-            let confirmMsg = "¿Seguro que deseas transferir y actualizar el almacén de todas las etiquetas?";
-            if (!transferenciaCompleta) {
-                confirmMsg = "⚠️ La transferencia NO está completa.\n\n¿Estás seguro que deseas VALIDAR una transferencia incompleta?";
-            }
-
-            if (!(await askConfirm(confirmMsg))) return;
-
-            btnTransferir.disabled = true;
-            setMsg("Transfiriendo...", true, true);
-
-            try {
-                const res = await fetch("/Transferencias/Transferir", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ transferenciaId })
-                });
-
-                const data = await res.json().catch(() => null);
-
-                if (!res.ok || !data?.ok) {
-                    const err = data?.msg || "Error al transferir.";
-                    console.log("TRANSFERIR ERROR:", data);
-                    setMsg(err, false);
-                    showToast(err, "error", 4500);
-                    btnTransferir.disabled = false;
-                    return;
-                }
-
-                let okMsg = data.msg || "Transferencia procesada correctamente.";
-
-                if (typeof data.enP1 === "number") {
-                    okMsg += `\nEtiquetas ya en P1: ${data.enP1}`;
-                }
-                if (typeof data.copiadasDesdeTif === "number") {
-                    okMsg += `\nCopiadas desde TIF: ${data.copiadasDesdeTif}`;
-                }
-                if (typeof data.procesadasEnP1 === "number") {
-                    okMsg += `\nProcesadas en P1: ${data.procesadasEnP1}`;
-                }
-                if (Array.isArray(data.etiquetasNoEncontradas) && data.etiquetasNoEncontradas.length) {
-                    okMsg += `\nNo encontradas: ${data.etiquetasNoEncontradas.length}`;
-                }
-
-                setMsg(okMsg, true);
-                showToast(okMsg, "ok", 4500);
-                setTimeout(() => {
-                    window.location.replace("/Transferencias/SeleccionarParaSurtir");
-                }, 900);
-
-            } catch (err) {
-                console.error("TRANSFERIR EXCEPTION:", err);
-                setMsg("No se pudo conectar con el servidor.", false);
-                showToast("No se pudo conectar con el servidor.", "error", 4000);
-                btnTransferir.disabled = false;
-            }
-        });
-
-        // =========================
-        // MODAL (tarimas múltiples)
-        // =========================
-        const modalEl = document.getElementById('modalEtiquetas');
-        const modal = modalEl ? new bootstrap.Modal(modalEl) : null;
-
-        const mSku = document.getElementById('mSku');
-        const mLista = document.getElementById('mLista');
-        const mLoading = document.getElementById('mLoading');
-        const mEmpty = document.getElementById('mEmpty');
-        const mTotCajas = document.getElementById('mTotCajas');
-        const mTotKg = document.getElementById('mTotKg');
-
-        const btnEliminarTodo = document.getElementById("btnEliminarTodo");
-        const btnEliminarTarima = document.getElementById("btnEliminarTarima");
-
-        let currentModalSku = "";
-        let currentModalTarimas = [];
-
-        function setModalTotals(etqs) {
-            const cajas = etqs.length;
-            let kg = 0;
-            for (const e of etqs) kg += Number(e.kg || 0);
-            if (mTotCajas) mTotCajas.textContent = cajas.toString();
-            if (mTotKg) mTotKg.textContent = kg.toFixed(2);
-        }
-
-        function showModalLoading() {
-            if (mLista) mLista.innerHTML = "";
-            mEmpty?.classList.add("d-none");
-            mLoading?.classList.remove("d-none");
-            if (mTotCajas) mTotCajas.textContent = "0";
-            if (mTotKg) mTotKg.textContent = "0.00";
-            if (btnEliminarTodo) btnEliminarTodo.disabled = true;
-            if (btnEliminarTarima) btnEliminarTarima.disabled = true;
-        }
-
-        function hideModalLoading() {
-            mLoading?.classList.add("d-none");
-        }
-
-        function computeTarimas(etqs) {
-            const set = new Set();
-            for (const e of etqs) {
-                const raw = e.tarimaCodigo ?? e.TarimaCodigo;
-                const t = (raw || "").toString().trim().toUpperCase();
-                if (t) set.add(t);
-            }
-            return Array.from(set).sort();
-        }
-
-        function updateTarimaButton() {
-            if (!btnEliminarTarima) return;
-
-            if (!currentModalTarimas || currentModalTarimas.length === 0) {
-                btnEliminarTarima.disabled = true;
-                btnEliminarTarima.textContent = "Eliminar tarima";
-                btnEliminarTarima.dataset.tarima = "";
-                return;
-            }
-
-            btnEliminarTarima.disabled = false;
-
-            if (currentModalTarimas.length === 1) {
-                const t = currentModalTarimas[0];
-                btnEliminarTarima.textContent = `Eliminar tarima ${t}`;
-                btnEliminarTarima.dataset.tarima = t;
-            } else {
-                btnEliminarTarima.textContent = `Eliminar tarima (${currentModalTarimas.length})`;
-                btnEliminarTarima.dataset.tarima = "";
-            }
-        }
-
-        async function cargarEtiquetasSku(sku) {
-            if (!sku) return;
-
-            currentModalSku = (sku || "").toString().trim().toUpperCase();
-
-            const row = findRowBySku(currentModalSku);
-            const nombre = (row?.dataset?.nombre || "").trim();
-            if (mSku) mSku.textContent = nombre ? `${currentModalSku} - ${nombre}` : currentModalSku;
-
-            showModalLoading();
-
-            try {
-                const res = await fetch('/Transferencias/EtiquetasPorSku', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ transferenciaId, sku: currentModalSku })
-                });
-
-                const data = await res.json().catch(() => null);
-                hideModalLoading();
-
-                if (!res.ok || !data?.ok) {
-                    if (mLista) mLista.innerHTML = `<li class="list-group-item text-danger small">Error al cargar etiquetas.</li>`;
-                    return;
-                }
-
-                const etqs = data.etiquetas || [];
-
-                currentModalTarimas = computeTarimas(etqs);
-                updateTarimaButton();
-
-                if (btnEliminarTodo) btnEliminarTodo.disabled = (etqs.length === 0);
-
-                if (etqs.length === 0) {
-                    mEmpty?.classList.remove("d-none");
-                    setModalTotals([]);
-                    return;
-                }
-
-                setModalTotals(etqs);
-
-                if (mLista) mLista.innerHTML = "";
-                etqs.forEach(e => {
-                    const li = document.createElement("li");
-                    li.className = "list-group-item";
-
-                    const fechaTxt = (e.fecha || "").toString().substring(0, 16).replace('T', ' ');
-                    const kgTxt = Number(e.kg || 0).toFixed(2);
-                    const tarimaTxt = (e.tarimaCodigo || "").toString().trim();
-
-                    li.innerHTML = `
-                        <div class="d-flex justify-content-between align-items-start gap-2">
-                            <div style="min-width:0">
-                                <div class="small text-muted" style="word-break:break-all">${e.codigoEtiqueta || ""}</div>
-                                <div class="small mt-1">
-                                    <span class="me-2"><b>${kgTxt}</b> kg</span>
-                                    <span class="text-muted">${fechaTxt}</span>
-                                </div>
-                                ${tarimaTxt ? `<div class="small text-muted">Tarima: <b>${tarimaTxt}</b></div>` : ""}
-                                ${(e.usuario ? `<div class="small text-muted">Por: <b>${e.usuario}</b></div>` : "")}
-                            </div>
-                            <button class="btn btn-sm btn-outline-danger" type="button">Eliminar</button>
-                        </div>
-                    `;
-
-                    const btnDel = li.querySelector("button");
-                    btnDel.addEventListener("click", async () => {
-                        if (!(await askConfirm("¿Eliminar esta etiqueta?"))) return;
-                        btnDel.disabled = true;
-
-                        try {
-                            const delRes = await fetch('/Transferencias/DeleteEtiqueta', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ transferenciaId, codigoEtiqueta: e.codigoEtiqueta })
-                            });
-
-                            const delData = await delRes.json().catch(() => null);
-                            if (!delRes.ok || !delData?.ok) {
-                                showToast(delData?.msg || "No se pudo eliminar.", "error", 4000);
-                                btnDel.disabled = false;
-                                return;
+                    if (data.ok) {
+                        setMsg(data.msg || 'Etiqueta registrada.', true);
+                        showToast(data.msg || 'Escaneo correcto.', 'ok', 2200);
+                        vibrar(60); sonar('ok');
+                        const actualizado = await refreshTransferenciaUI(true);
+                        if (!actualizado && data.sku && data.kg != null) {
+                            const row = findRowBySku(data.sku);
+                            if (row) {
+                                const n = getNums(row);
+                                updateItemUI(data.sku, n.cajasSurtido + 1, n.surtido + Number(data.kg || 0), true);
+                                recomputeGlobalState();
                             }
-
-                            setMsg(delData.msg || "Etiqueta eliminada", true);
-                            showToast(delData.msg || "Etiqueta eliminada.", "ok");
-
-                            if (delData.sku) {
-                                const row = findRowBySku(delData.sku);
-                                if (row) {
-                                    const n = getNums(row);
-                                    updateItemUI(delData.sku, n.cajasSurtido - 1, n.surtido - Number(delData.kg || 0));
-                                    recomputeGlobalState();
-                                }
-                            }
-
-                            await cargarEtiquetasSku(currentModalSku);
-                            await refreshTransferenciaUI();
-                        } catch {
-                            showToast("No se pudo conectar con el servidor.", "error", 4000);
-                            btnDel.disabled = false;
                         }
-                    });
+                        return;
+                    }
 
-                    mLista?.appendChild(li);
-                });
+                    if (data.yaEscaneadaEnOtraTransferencia === true) {
+                        hideScanLoading();
+                        const folioOtra = data.transferencia || data.folioTransferencia || data.transferenciaId || 'otra transferencia';
+                        vibrar([80, 40, 80]); sonar('aviso');
+                        const confirmar = await askConfirm(
+                            `Esta etiqueta ya fue escaneada en la transferencia ${folioOtra}.\n\n¿Agregarla también a esta transferencia?`,
+                            { okText: 'Sí, agregar' });
+                        if (!confirmar) {
+                            setMsg('Etiqueta no agregada.', false);
+                            showToast('Etiqueta no agregada.', 'info', 2500);
+                            return;
+                        }
+                        showScanLoading('Agregando etiqueta autorizada…');
+                        const res2 = await postJson('/Transferencias/ScanEtiqueta', { transferenciaId, codigoEtiqueta, forzarAgregar: true });
+                        const { data: data2, raw: raw2 } = await leer(res2);
+                        if (!res2.ok || !data2?.ok) {
+                            sonar('error');
+                            setMsg(data2?.msg || textoError(res2, data2, raw2), false);
+                            showToast(data2?.msg || 'No se pudo agregar la etiqueta.', 'error', 4000);
+                            return;
+                        }
+                        sonar('ok');
+                        setMsg(data2.msg || 'Etiqueta agregada.', true);
+                        showToast(data2.msg || 'Etiqueta agregada.', 'ok', 2200);
+                        await refreshTransferenciaUI(true);
+                        return;
+                    }
 
-            } catch {
-                hideModalLoading();
-                if (mLista) mLista.innerHTML = `<li class="list-group-item text-danger small">No se pudo conectar con el servidor.</li>`;
+                    setMsg(data.msg || 'Etiqueta inválida.', false);
+                    showToast(data.msg || 'Etiqueta inválida.', 'error', 3500);
+                    vibrar([120, 60, 120]); sonar('error');
+                } catch (e) {
+                    console.error(e);
+                    setMsg('No se pudo conectar con el servidor. Revisa la señal y vuelve a escanear.', false);
+                    showToast('Sin conexión con el servidor.', 'error', 4000);
+                    vibrar([120, 60, 120]); sonar('error');
+                } finally {
+                    hideScanLoading();
+                    input.value = '';
+                    input.disabled = false;
+                    busy = false;
+                    enfocarLector();
+                    pintarLector();
+                }
             }
-        }
 
-        btnEliminarTodo?.addEventListener("click", async () => {
-            if (!currentModalSku) return;
+            input.addEventListener('keydown', e => {
+                if (e.key === 'Enter') { e.preventDefault(); enviarScan(); }
+            });
+            input.addEventListener('change', () => enviarScan());
 
-            if (!(await askConfirm(`¿Eliminar TODAS las etiquetas del SKU ${currentModalSku}?`))) return;
+            // ================= Transferir =================
+            if (btnTransferir && !hayRegistrado) btnTransferir.disabled = true;
 
-            btnEliminarTodo.disabled = true;
-            showModalLoading();
+            btnTransferir?.addEventListener('click', async e => {
+                e.preventDefault();
+                if (btnTransferir.disabled || transfiriendo) return;
 
-            try {
-                const res = await fetch('/Transferencias/DeleteAllEtiquetasPorSku', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ transferenciaId, sku: currentModalSku })
-                });
-
-                const data = await res.json().catch(() => null);
-                hideModalLoading();
-
-                if (!res.ok || !data?.ok) {
-                    showToast(data?.msg || "No se pudo eliminar todo.", "error", 4000);
-                    btnEliminarTodo.disabled = false;
+                if (!hayRegistrado) {
+                    const t = 'No hay nada registrado para transferir. Escanea al menos una etiqueta primero.';
+                    sonar('error');
+                    setMsg(t, false);
+                    showToast(t, 'error', 4000);
+                    enfocarLector();
                     return;
                 }
 
-                setMsg(data.msg || "Eliminadas.", true);
-                showToast(data.msg || "Etiquetas eliminadas.", "ok");
+                const confirmMsg = transferenciaCompleta
+                    ? '¿Transferir y actualizar el almacén de todas las etiquetas escaneadas?'
+                    : `La transferencia NO está completa (${document.getElementById('tcPct').textContent}).\n\n¿Seguro que deseas transferir así?`;
+                if (!(await askConfirm(confirmMsg, { okText: 'Sí, transferir', peligro: !transferenciaCompleta }))) { enfocarLector(); return; }
 
-                const row = findRowBySku(currentModalSku);
-                if (row) {
-                    const n = getNums(row);
-                    updateItemUI(currentModalSku, n.cajasSurtido - Number(data.total || 0), n.surtido - Number(data.kg || 0));
-                    recomputeGlobalState();
+                transfiriendo = true;
+                btnTransferir.disabled = true;
+                input.disabled = true;
+                setMsg('Transfiriendo…', true, true);
+                showScanLoading('Transfiriendo… no cierres esta pantalla.');
+
+                try {
+                    const res = await postJson('/Transferencias/Transferir', { transferenciaId });
+                    const { data, raw } = await leer(res);
+
+                    if (!res.ok || !data?.ok) {
+                        sonar('error');
+                        console.error('Transferir', res.status, raw);
+                        const err = data?.msg || textoError(res, data, raw);
+                        setMsg(err + '\n\nAntes de reintentar, revisa si la transferencia ya aparece como procesada.', false);
+                        showToast(data?.msg || 'Error al transferir.', 'error', 5000);
+                        transfiriendo = false;
+                        btnTransferir.disabled = false;
+                        input.disabled = false;
+                        return;
+                    }
+
+                    let okMsg = data.msg || 'Transferencia procesada correctamente.';
+                    if (typeof data.enP1 === 'number') okMsg += `\nEtiquetas ya en P1: ${data.enP1}`;
+                    if (typeof data.copiadasDesdeTif === 'number') okMsg += `\nCopiadas desde TIF: ${data.copiadasDesdeTif}`;
+                    if (typeof data.procesadasEnP1 === 'number') okMsg += `\nProcesadas en P1: ${data.procesadasEnP1}`;
+                    const noEncontradas = Array.isArray(data.etiquetasNoEncontradas) ? data.etiquetasNoEncontradas.length : 0;
+                    if (noEncontradas) okMsg += `\nNo encontradas: ${noEncontradas}`;
+
+                    setMsg(okMsg, true);
+                    showToast(okMsg, noEncontradas ? 'info' : 'ok', 6000);
+                    vibrar(100); sonar(noEncontradas ? 'aviso' : 'ok');
+                    setTimeout(() => window.location.replace('/Transferencias/SeleccionarParaSurtir'), noEncontradas ? 4000 : 1200);
+                } catch (err) {
+                    sonar('error');
+                    console.error(err);
+                    setMsg('No se pudo conectar con el servidor. Antes de reintentar, revisa si la transferencia ya aparece como procesada.', false);
+                    showToast('Sin conexión con el servidor.', 'error', 5000);
+                    transfiriendo = false;
+                    btnTransferir.disabled = false;
+                    input.disabled = false;
+                } finally {
+                    hideScanLoading();
                 }
+            });
 
-                await cargarEtiquetasSku(currentModalSku);
-                await refreshTransferenciaUI();
+            document.getElementById('btnRecargar').addEventListener('click', () => location.reload());
 
-            } catch {
-                hideModalLoading();
-                showToast("No se pudo conectar con el servidor.", "error", 4000);
-            } finally {
-                btnEliminarTodo.disabled = false;
+            // ================= Ventana de etiquetas =================
+            const modalEl = document.getElementById('modalEtiquetas');
+            const mSku = document.getElementById('mSku');
+            const mLista = document.getElementById('mLista');
+            const mLoading = document.getElementById('mLoading');
+            const mEmpty = document.getElementById('mEmpty');
+            const mTarimas = document.getElementById('mTarimas');
+            const mTotCajas = document.getElementById('mTotCajas');
+            const mTotKg = document.getElementById('mTotKg');
+            const btnEliminarTodo = document.getElementById('btnEliminarTodo');
+            const btnEliminarTarima = document.getElementById('btnEliminarTarima');
+
+            let currentModalSku = '';
+            let currentModalTarimas = [];
+
+            // Al cerrar la ventana el foco regresa al lector para seguir escaneando.
+            modalEl.addEventListener('hidden.bs.modal', enfocarLector);
+            confirmModalEl.addEventListener('hidden.bs.modal', () => { if (!modalEl.classList.contains('show')) enfocarLector(); });
+
+            function setModalTotals(etqs) {
+                mTotCajas.textContent = String(etqs.length);
+                mTotKg.textContent = fmt2(etqs.reduce((s, e) => s + Number(e.kg || 0), 0));
             }
-        });
 
-        btnEliminarTarima?.addEventListener("click", async () => {
-            if (!currentModalSku) return;
+            function showModalLoading() {
+                mLista.innerHTML = '';
+                mEmpty.classList.add('d-none');
+                mTarimas.classList.add('d-none');
+                mLoading.classList.remove('d-none');
+                mTotCajas.textContent = '0';
+                mTotKg.textContent = '0.00';
+                btnEliminarTodo.disabled = true;
+                btnEliminarTarima.disabled = true;
+            }
+            const hideModalLoading = () => mLoading.classList.add('d-none');
 
-            let tarima = (btnEliminarTarima.dataset.tarima || "").trim().toUpperCase();
-
-            if (!tarima) {
-                const opciones = currentModalTarimas.map((t, i) => `${i + 1}) ${t}`).join("\n");
-                const seleccion = prompt(`Selecciona tarima a eliminar (escribe número):\n\n${opciones}`);
-                const idx = Number(seleccion || 0) - 1;
-                if (isNaN(idx) || idx < 0 || idx >= currentModalTarimas.length) return;
-                tarima = currentModalTarimas[idx];
+            function computeTarimas(etqs) {
+                const set = new Set();
+                etqs.forEach(e => { const t = String(e.tarimaCodigo ?? e.TarimaCodigo ?? '').trim().toUpperCase(); if (t) set.add(t); });
+                return Array.from(set).sort();
             }
 
-            if (!tarima) return;
-
-            if (!(await askConfirm(`¿Eliminar COMPLETA la tarima ${tarima} (todas sus etiquetas) de esta transferencia?`))) return;
-
-            btnEliminarTarima.disabled = true;
-            showModalLoading();
-
-            try {
-                const res = await fetch('/Transferencias/DeleteTarima', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ transferenciaId, tarima })
-                });
-
-                const data = await res.json().catch(() => null);
-                hideModalLoading();
-
-                if (!res.ok || !data?.ok) {
-                    showToast(data?.msg || "No se pudo eliminar la tarima.", "error", 4000);
-                    btnEliminarTarima.disabled = false;
+            function updateTarimaButton() {
+                mTarimas.classList.add('d-none');
+                if (!currentModalTarimas.length) {
+                    btnEliminarTarima.disabled = true;
+                    btnEliminarTarima.textContent = 'Eliminar tarima';
+                    btnEliminarTarima.dataset.tarima = '';
                     return;
                 }
-
-                setMsg(data.msg || `Tarima ${tarima} eliminada.`, true);
-                showToast(data.msg || `Tarima ${tarima} eliminada.`, "ok");
-
-                await cargarEtiquetasSku(currentModalSku);
-                await refreshTransferenciaUI();
-                recomputeGlobalState();
-
-            } catch {
-                hideModalLoading();
-                showToast("No se pudo conectar con el servidor.", "error", 4000);
-            } finally {
                 btnEliminarTarima.disabled = false;
+                if (currentModalTarimas.length === 1) {
+                    btnEliminarTarima.textContent = `Eliminar tarima ${currentModalTarimas[0]}`;
+                    btnEliminarTarima.dataset.tarima = currentModalTarimas[0];
+                } else {
+                    btnEliminarTarima.textContent = `Eliminar tarima (${currentModalTarimas.length})`;
+                    btnEliminarTarima.dataset.tarima = '';
+                }
             }
-        });
 
-        window.verEtiquetas = async function (sku) {
-            if (!modal) return;
-            const s = (sku || "").toString().trim().toUpperCase();
-            modal.show();
-            await cargarEtiquetasSku(s);
-        };
+            async function cargarEtiquetasSku(sku) {
+                if (!sku) return;
+                currentModalSku = String(sku).trim().toUpperCase();
+                const nombre = (findRowBySku(currentModalSku)?.dataset?.nombre || '').trim();
+                mSku.textContent = nombre ? `${currentModalSku} · ${nombre}` : currentModalSku;
+                showModalLoading();
 
-        recomputeGlobalState();
-    })();
-</script>
+                try {
+                    const res = await postJson('/Transferencias/EtiquetasPorSku', { transferenciaId, sku: currentModalSku });
+                    const { data } = await leer(res);
+                    hideModalLoading();
 
-<script src="~/js/transferencia-carga-montacargas.js" asp-append-version="true"></script>
+                    if (!res.ok || !data?.ok) {
+                        mLista.innerHTML = `<li class="tc-etq" style="color:var(--es-bad)">${esc(data?.msg || 'Error al cargar etiquetas.')}</li>`;
+                        return;
+                    }
+
+                    const etqs = data.etiquetas || [];
+                    currentModalTarimas = computeTarimas(etqs);
+                    updateTarimaButton();
+                    btnEliminarTodo.disabled = etqs.length === 0;
+                    setModalTotals(etqs);
+
+                    if (!etqs.length) { mEmpty.classList.remove('d-none'); return; }
+
+                    mLista.innerHTML = etqs.map((e, i) => {
+                        const fechaTxt = String(e.fecha || '').substring(0, 16).replace('T', ' ');
+                        const tarima = String(e.tarimaCodigo ?? e.TarimaCodigo ?? '').trim();
+                        return `<li class="tc-etq">
+                                                    <div style="min-width:0">
+                                                        <div class="tc-etq__code">${esc(e.codigoEtiqueta)}</div>
+                                                        <div class="tc-etq__meta"><b>${fmt2(e.kg)}</b> kg · ${esc(fechaTxt)}</div>
+                                                        ${tarima ? `<div class="tc-etq__meta">Tarima: <b>${esc(tarima)}</b></div>` : ''}
+                                                        ${e.usuario ? `<div class="tc-etq__meta">Por: <b>${esc(e.usuario)}</b></div>` : ''}
+                                                    </div>
+                                                    <button class="tc-btn tc-btn--sm tc-btn--danger" type="button" data-del-index="${i}" aria-label="Eliminar etiqueta ${esc(e.codigoEtiqueta)}">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </li>`;
+                    }).join('');
+                    mLista._etiquetas = etqs;
+                } catch {
+                    hideModalLoading();
+                    mLista.innerHTML = `<li class="tc-etq" style="color:var(--es-bad)">No se pudo conectar con el servidor.</li>`;
+                }
+            }
+
+            // Eliminar una etiqueta
+            mLista.addEventListener('click', async ev => {
+                const btnDel = ev.target.closest('[data-del-index]');
+                if (!btnDel) return;
+                const e = mLista._etiquetas?.[Number(btnDel.dataset.delIndex)];
+                if (!e) return;
+                if (!(await askConfirm(`¿Eliminar la etiqueta ${e.codigoEtiqueta}?`, { okText: 'Eliminar', peligro: true }))) return;
+                btnDel.disabled = true;
+                try {
+                    const res = await postJson('/Transferencias/DeleteEtiqueta', { transferenciaId, codigoEtiqueta: e.codigoEtiqueta });
+                    const { data } = await leer(res);
+                    if (!res.ok || !data?.ok) { sonar('error'); showToast(data?.msg || 'No se pudo eliminar.', 'error', 4000); btnDel.disabled = false; return; }
+                    sonar('ok');
+                    setMsg(data.msg || 'Etiqueta eliminada.', true);
+                    showToast(data.msg || 'Etiqueta eliminada.', 'ok');
+                    await cargarEtiquetasSku(currentModalSku);
+                    await refreshTransferenciaUI();
+                } catch {
+                    sonar('error');
+                    showToast('No se pudo conectar con el servidor.', 'error', 4000);
+                    btnDel.disabled = false;
+                }
+            });
+
+            btnEliminarTodo.addEventListener('click', async () => {
+                if (!currentModalSku) return;
+                if (!(await askConfirm(`¿Eliminar TODAS las etiquetas del producto ${currentModalSku}?`, { okText: 'Eliminar todo', peligro: true }))) return;
+                btnEliminarTodo.disabled = true;
+                showModalLoading();
+                try {
+                    const res = await postJson('/Transferencias/DeleteAllEtiquetasPorSku', { transferenciaId, sku: currentModalSku });
+                    const { data } = await leer(res);
+                    hideModalLoading();
+                    if (!res.ok || !data?.ok) { sonar('error'); showToast(data?.msg || 'No se pudo eliminar todo.', 'error', 4000); return; }
+                    sonar('ok');
+                    setMsg(data.msg || 'Etiquetas eliminadas.', true);
+                    showToast(data.msg || 'Etiquetas eliminadas.', 'ok');
+                    await cargarEtiquetasSku(currentModalSku);
+                    await refreshTransferenciaUI();
+                } catch {
+                    hideModalLoading();
+                    sonar('error');
+                    showToast('No se pudo conectar con el servidor.', 'error', 4000);
+                } finally {
+                    btnEliminarTodo.disabled = false;
+                }
+            });
+
+            async function eliminarTarima(tarima) {
+                if (!tarima) return;
+                if (!(await askConfirm(`¿Eliminar COMPLETA la tarima ${tarima} (todas sus etiquetas) de esta transferencia?`, { okText: 'Eliminar tarima', peligro: true }))) return;
+                btnEliminarTarima.disabled = true;
+                showModalLoading();
+                try {
+                    const res = await postJson('/Transferencias/DeleteTarima', { transferenciaId, tarima });
+                    const { data } = await leer(res);
+                    hideModalLoading();
+                    if (!res.ok || !data?.ok) { sonar('error'); showToast(data?.msg || 'No se pudo eliminar la tarima.', 'error', 4000); return; }
+                    sonar('ok');
+                    setMsg(data.msg || `Tarima ${tarima} eliminada.`, true);
+                    showToast(data.msg || `Tarima ${tarima} eliminada.`, 'ok');
+                    await cargarEtiquetasSku(currentModalSku);
+                    await refreshTransferenciaUI();
+                } catch {
+                    hideModalLoading();
+                    sonar('error');
+                    showToast('No se pudo conectar con el servidor.', 'error', 4000);
+                } finally {
+                    btnEliminarTarima.disabled = !currentModalTarimas.length;
+                }
+            }
+
+            // Con varias tarimas se muestra una lista para tocar la tarima a eliminar.
+            btnEliminarTarima.addEventListener('click', () => {
+                const unica = (btnEliminarTarima.dataset.tarima || '').trim().toUpperCase();
+                if (unica) { eliminarTarima(unica); return; }
+                if (!currentModalTarimas.length) return;
+                if (!mTarimas.classList.contains('d-none')) { mTarimas.classList.add('d-none'); return; }
+                mTarimas.innerHTML = '<p>¿Qué tarima quieres eliminar?</p>' + currentModalTarimas
+                    .map(t => `<button type="button" class="tc-btn tc-btn--danger" data-tarima="${esc(t)}"><span>${esc(t)}</span><i class="bi bi-trash"></i></button>`).join('');
+                mTarimas.classList.remove('d-none');
+                mTarimas.scrollIntoView({ block: 'nearest' });
+            });
+            mTarimas.addEventListener('click', e => {
+                const b = e.target.closest('[data-tarima]');
+                if (b) eliminarTarima(b.dataset.tarima);
+            });
+
+            // CORRECCIÓN: la ventana se obtiene al momento de abrirla (ya no al cargar la página,
+            // cuando Bootstrap todavía no existía).
+            window.verEtiquetas = async function (sku) {
+                const ventana = await obtenerVentana(modalEl);
+                if (!ventana) {
+                    sonar('error');
+                    showToast('No se pudo abrir la ventana de etiquetas. Recarga la página.', 'error', 5000);
+                    return;
+                }
+                ventana.show();
+                await cargarEtiquetasSku(String(sku || '').trim().toUpperCase());
+            };
+            document.addEventListener('click', e => {
+                const b = e.target.closest('.js-ver-etiquetas');
+                if (b) window.verEtiquetas(b.dataset.sku);
+            });
+
+            // ================= Inicio =================
+            recomputeGlobalState();
+            pintarLector();
+            setTimeout(() => input.focus(), 150);
+        })();
+    </script>
+
+    <script src="~/js/transferencia-carga-montacargas.js" asp-append-version="true"></script>
+}
