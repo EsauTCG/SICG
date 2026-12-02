@@ -13,8 +13,8 @@ namespace Plataforma_CG.Models
         public int? CategoriaId { get; set; }
         public int? UbicacionId { get; set; }
         public int Stock { get; set; }
-        public int StockMinimo { get; set; }
-        public int? StockMaximo { get; set; }
+        public decimal StockMinimo { get; set; }
+        public decimal? StockMaximo { get; set; }
         public decimal Costo { get; set; }
         public string? CodigoEtiqueta { get; set; }
         public string? FotoUrl { get; set; }
@@ -125,8 +125,8 @@ namespace Plataforma_CG.Models
         public string? Cat { get; set; }
         public string? Loc { get; set; }
         public int Stock { get; set; }
-        public int Min { get; set; }
-        public int Max { get; set; }
+        public decimal Min { get; set; }
+        public decimal Max { get; set; }
         public decimal Costo { get; set; }
         public string? Planta { get; set; }
     }
@@ -143,8 +143,8 @@ namespace Plataforma_CG.Models
         public int? ubiId { get; set; }
         public string loc { get; set; } = "";
         public int stock { get; set; }
-        public int min { get; set; }
-        public int max { get; set; }
+        public decimal min { get; set; }
+        public decimal max { get; set; }
         public decimal costo { get; set; }
         public string? codigoEtiqueta { get; set; }
         public string? foto { get; set; }

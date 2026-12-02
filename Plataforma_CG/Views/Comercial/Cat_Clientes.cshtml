@@ -149,11 +149,26 @@
     .ccl-map-thresholds { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 9px 14px; border-bottom: 1px solid var(--es-line); background: var(--es-head); }
     .ccl-map-thresholds label { color: var(--es-muted); font-size: 11px; }
     .ccl-map-thresholds input { width: 82px; height: 30px; margin-left: 5px; padding: 0 7px; border: 1px solid var(--es-line-strong); border-radius: 6px; background: var(--es-field); color: var(--es-ink); font: 12px var(--es-font); }
+    .ccl-map-checkgroup { display: grid; gap: 4px; min-width: 150px; }
+    .ccl-map-checkgroup > span { color: var(--es-muted); font-size: 11px; }
+    .ccl-map-checks { display: flex; flex-wrap: wrap; gap: 5px 10px; max-width: 520px; }
+    .ccl-map-checks label { display: inline-flex; align-items: center; gap: 4px; color: var(--es-ink); font-size: 11px; white-space: nowrap; }
+    .ccl-map-checks input { width: 14px; min-width: 14px; height: 14px; padding: 0; }
+    .ccl-map-summary { padding: 10px 14px 14px; border-top: 1px solid var(--es-line); }
+    .ccl-map-summary details { border-bottom: 1px solid var(--es-row-line); }
+    .ccl-map-summary summary { display: flex; align-items: center; gap: 12px; padding: 9px 4px; cursor: pointer; list-style: none; font-size: 11.5px; }
+    .ccl-map-summary summary::-webkit-details-marker { display: none; }
+    .ccl-map-summary summary::before { content: '▸'; color: var(--es-muted); }
+    .ccl-map-summary details[open] summary::before { content: '▾'; }
+    .ccl-map-summary__class { display: inline-flex; align-items: center; gap: 6px; min-width: 200px; font-weight: 650; color: var(--es-ink); }
+    .ccl-map-summary__metrics { color: var(--es-muted); }
     .ccl-map-filters label { color: var(--es-muted); font-size: 11px; }
     .ccl-map-filters input, .ccl-map-filters select {
         height: 34px; min-width: 150px; padding: 0 9px; border: 1px solid var(--es-line-strong);
         border-radius: 7px; background: var(--es-field); color: var(--es-ink); font: 12px var(--es-font);
     }
+    .ccl-map-filters .ccl-map-checks label { color: var(--es-ink); }
+    .ccl-map-filters .ccl-map-checks input { width: 14px; min-width: 14px; height: 14px; padding: 0; }
     .ccl-map-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px; padding: 12px 14px 0; }
     .ccl-map-kpi { padding: 9px 11px; border: 1px solid var(--es-line); border-radius: 8px; background: var(--es-head); }
     .ccl-map-kpi small, .ccl-map-kpi b { display: block; }
@@ -1037,34 +1052,41 @@
         <div class="ccl-map-toolbar">
             <div>
                 <h2 id="mapaClientesTitle">Mapa de clientes</h2>
-                <p id="mapaClientesPeriodo">Compras facturadas de los últimos 12 meses.</p>
+                <p id="mapaClientesPeriodo">Pedidos enviados a SAP (estado 5) de los últimos 12 meses.</p>
             </div>
             <button type="button" class="es-btn" id="btnActualizarMapa"><i class="bi bi-arrow-clockwise"></i> Actualizar datos</button>
         </div>
         <div class="ccl-map-filters" aria-label="Filtros del mapa">
             <label>Vendedor<br><select id="mapaFiltroVendedor"><option value="">Todos</option></select></label>
-            <label>Canal<br><select id="mapaFiltroCanal"><option value="">Todos</option></select></label>
-            <label>Clasificación<br><select id="mapaFiltroClasificacion"><option value="">Todas</option></select></label>
+            <div class="ccl-map-checkgroup"><span>Canal</span><div class="ccl-map-checks" id="mapaFiltroCanal"></div></div>
+            <div class="ccl-map-checkgroup"><span>Clasificación SAP</span><div class="ccl-map-checks" id="mapaFiltroClasificacion"></div></div>
+            <label>Mix<br><select id="mapaFiltroMix"><option value="">Todos</option><option value="G">Grande (≥ umbral)</option><option value="C">Chico (&lt; umbral)</option></select></label>
             <label>Buscar cliente<br><input id="mapaBuscarCliente" type="search" placeholder="Código o nombre" autocomplete="off"></label>
             <button type="button" class="es-btn" id="btnLimpiarMapa">Limpiar filtros</button>
             <span class="ccl-count" id="mapaConteo"></span>
         </div>
         <div class="ccl-map-thresholds">
-            <b>Umbrales visuales</b>
+            <b id="mapaModoParametro">Parámetros generales</b>
             <label>Potencial mínimo (ton/mes) <input id="mapaUmbralPotencial" type="number" min="0.1" step="0.5" value="10"></label>
             <label>Recurrencia mínima (%) <input id="mapaUmbralRecurrencia" type="number" min="5" max="100" step="5" value="65"></label>
-            <span class="ccl-count">Las líneas separan cuadrantes; el color conserva la clasificación de SAP.</span>
+            <label>Mix grande desde (productos) <input id="mapaMixMinimo" type="number" min="1" step="1" value="5"></label>
+            <span class="ccl-count" id="mapaNotaParametro">Las líneas separan cuadrantes; el color conserva la clasificación de SAP.</span>
         </div>
-        <div class="ccl-map-kpis" id="mapaKpis"><div class="ficha-loading">Abre el mapa para consultar las ventas…</div></div>
+        <div class="ccl-map-kpis" id="mapaKpis"><div class="ficha-loading">Abre el mapa para consultar los pedidos…</div></div>
         <div class="ccl-map-plot" id="mapaPlot" role="img" aria-label="Clientes por recurrencia y volumen mensual"></div>
         <div class="ccl-map-legend" id="mapaLeyenda"></div>
+        <div class="ccl-map-summary-head" style="padding:10px 14px 7px">
+            <b>Resumen por clasificación SAP</b>
+            <span><button type="button" class="es-btn" id="mapaExpandirCategorias">Expandir todo</button> <button type="button" class="es-btn" id="mapaContraerCategorias">Contraer todo</button></span>
+        </div>
+        <div class="ccl-map-summary" id="mapaResumenCategorias"></div>
         <div class="ccl-map-summary-head" style="padding:10px 14px 7px">
             <b>Clientes del filtro</b><span class="ccl-count">Selecciona un cliente para abrir su ficha.</span>
         </div>
         <div class="ccl-map-table-wrap">
             <table class="ccl-map-table">
-                <thead><tr><th>Cliente</th><th>Vendedor</th><th>Canal</th><th>Clasificación</th><th class="num">Kilos 12 meses</th><th class="num">VPM t/mes</th><th class="num">Potencial t/mes</th><th class="num">Recurrencia</th><th class="num">Mix</th><th>Última compra</th></tr></thead>
-                <tbody id="mapaTablaBody"><tr><td colspan="9" class="ficha-empty">Abre el mapa para consultar los datos.</td></tr></tbody>
+                <thead><tr><th>Cliente</th><th>Vendedor</th><th>Canal</th><th>Clasificación</th><th class="num">Kg pedidos 12m</th><th class="num">VPM t/mes</th><th class="num">Potencial t/mes</th><th class="num">Recurrencia</th><th class="num">Mix</th><th>Último pedido</th></tr></thead>
+                <tbody id="mapaTablaBody"><tr><td colspan="10" class="ficha-empty">Abre el mapa para consultar los datos.</td></tr></tbody>
             </table>
         </div>
     </section>
@@ -1429,7 +1451,10 @@
         const fichaCache = {};
         let fichaModalObj = null;
         let fichaActual = null;
-        const mapaClientesState = { puntos: [], cargado: false, cargando: false };
+        const mapaClientesState = {
+            puntos: [], cargado: false, cargando: false, meses: 12, categoriaAbierta: {},
+            parametros: { modo: 'general', general: { potencial: 10, recurrencia: 65, mix: 5 }, cedis: { potencial: 7.5, recurrencia: 65, mix: 5 } }
+        };
 
         const fmtEntero = n => Number(n ?? 0).toLocaleString('es-MX', { maximumFractionDigits: 0 });
         const fmtKilos = n => Number(n ?? 0).toLocaleString('es-MX', { maximumFractionDigits: 1 });
@@ -1443,11 +1468,15 @@
         };
 
         const mapaColores = ['#2f7a55', '#d77822', '#356da8', '#b94b4b', '#7355a1', '#16818a', '#8b6b3f'];
+        const mapaColorCache = new Map();
         const mapaColorClase = valor => {
             const key = (valor || 'Sin clasificación').trim().toLocaleLowerCase('es-MX');
+            if (mapaColorCache.has(key)) return mapaColorCache.get(key);
             const clases = [...new Set(mapaClientesState.puntos.map(p => p.clasificacion || 'Sin clasificación'))];
             const idx = clases.findIndex(x => x.trim().toLocaleLowerCase('es-MX') === key);
-            return mapaColores[(idx < 0 ? 0 : idx) % mapaColores.length];
+            const color = mapaColores[(idx < 0 ? 0 : idx) % mapaColores.length];
+            mapaColorCache.set(key, color);
+            return color;
         };
         const mapaFmt = n => Number(n ?? 0).toLocaleString('es-MX', { maximumFractionDigits: 1 });
         const mapaPct = n => `${Math.round(Number(n ?? 0) * 100)}%`;
@@ -1461,17 +1490,82 @@
         function mapaFiltros() {
             const f = {
                 vendedor: document.getElementById('mapaFiltroVendedor').value,
-                canal: document.getElementById('mapaFiltroCanal').value,
-                clasificacion: document.getElementById('mapaFiltroClasificacion').value,
+                canales: [...document.querySelectorAll('#mapaFiltroCanal input:checked')].map(x => x.value),
+                clases: [...document.querySelectorAll('#mapaFiltroClasificacion input:checked')].map(x => x.value),
+                mix: document.getElementById('mapaFiltroMix').value,
                 q: document.getElementById('mapaBuscarCliente').value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es-MX')
             };
+            const mixMinimo = Math.max(1, Number(document.getElementById('mapaMixMinimo').value) || 5);
             return mapaClientesState.puntos.filter(p => {
                 const texto = `${p.codigo || ''} ${p.nombre || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es-MX');
-                return (!f.vendedor || String(p.vendedorId ?? '') === f.vendedor)
-                    && (!f.canal || (p.canal || 'Sin canal') === f.canal)
-                    && (!f.clasificacion || (p.clasificacion || 'Sin clasificación') === f.clasificacion)
+                const vendedor = p.vendedorId == null || String(p.vendedorId) === '' ? '__sin_vendedor__' : String(p.vendedorId);
+                const tieneMixGrande = Number(p.productosDistintos || 0) >= mixMinimo;
+                return (!f.vendedor || vendedor === f.vendedor)
+                    && f.canales.includes(p.canal || 'Sin canal')
+                    && f.clases.includes(p.clasificacion || 'Sin clasificación')
+                    && (!f.mix || (f.mix === 'G' ? tieneMixGrande : !tieneMixGrande))
                     && (!f.q || texto.includes(f.q));
             });
+        }
+
+        function mapaGuardarParametros() {
+            const config = mapaClientesState.parametros[mapaClientesState.parametros.modo];
+            config.potencial = Math.max(.1, Number(document.getElementById('mapaUmbralPotencial').value) || config.potencial);
+            config.recurrencia = Math.max(5, Math.min(100, Number(document.getElementById('mapaUmbralRecurrencia').value) || config.recurrencia));
+            config.mix = Math.max(1, Number(document.getElementById('mapaMixMinimo').value) || config.mix);
+        }
+
+        function mapaCambiarModoParametros() {
+            mapaGuardarParametros();
+            const canales = [...document.querySelectorAll('#mapaFiltroCanal input:checked')].map(x => x.value);
+            const soloCedis = canales.length === 1 && canales[0].toLocaleUpperCase('es-MX').startsWith('CEDIS');
+            const modo = soloCedis ? 'cedis' : 'general';
+            mapaClientesState.parametros.modo = modo;
+            const config = mapaClientesState.parametros[modo];
+            document.getElementById('mapaUmbralPotencial').value = config.potencial;
+            document.getElementById('mapaUmbralRecurrencia').value = config.recurrencia;
+            document.getElementById('mapaMixMinimo').value = config.mix;
+            document.getElementById('mapaModoParametro').textContent = modo === 'cedis' ? 'Parámetros CEDIS' : 'Parámetros generales';
+            document.getElementById('mapaNotaParametro').textContent = modo === 'cedis'
+                ? 'Al dejar solo un canal CEDIS activo se usan estos valores; la clasificación de colores sigue siendo la de SAP.'
+                : 'Las líneas son umbrales visuales; los colores conservan la clasificación de SAP.';
+        }
+
+        function mapaCheckboxes(hostId, values, kind) {
+            const host = document.getElementById(hostId);
+            host.innerHTML = values.map((v, i) => {
+                const id = `${hostId}-${i}`;
+                const color = kind === 'clase' ? mapaColorClase(v) : '';
+                const swatch = color ? `<i class="ccl-map-dot" style="background:${color}"></i>` : '';
+                return `<label for="${id}"><input id="${id}" type="checkbox" value="${esc(v)}" checked>${swatch}${esc(v)}</label>`;
+            }).join('');
+        }
+
+        function renderMapaResumen(puntos) {
+            const host = document.getElementById('mapaResumenCategorias');
+            const groups = new Map();
+            puntos.forEach(p => {
+                const clase = p.clasificacion || 'Sin clasificación';
+                if (!groups.has(clase)) groups.set(clase, []);
+                groups.get(clase).push(p);
+            });
+            const totalVpm = puntos.reduce((sum, p) => sum + Number(p.vpm || 0), 0);
+            host.innerHTML = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es-MX')).map(([clase, clientes]) => {
+                const vpm = clientes.reduce((sum, p) => sum + Number(p.vpm || 0), 0);
+                const porcentaje = totalVpm > 0 ? vpm / totalVpm * 100 : 0;
+                const abierto = !!mapaClientesState.categoriaAbierta[clase];
+                const hijos = clientes.slice().sort((a, b) => Number(b.vpm || 0) - Number(a.vpm || 0)).map(p => `<tr>
+                    <td><button type="button" class="ccl-map-link" data-mapa-ficha="${esc(p.codigo)}">${esc(p.nombre || p.codigo)}</button></td>
+                    <td>${txt(p.vendedor)}</td><td class="num">${mapaFmt(p.vpm)} t/mes</td><td class="num">${mapaPct(p.recurrencia)}</td>
+                </tr>`).join('');
+                return `<details data-mapa-categoria="${esc(clase)}" ${abierto ? 'open' : ''}>
+                    <summary><span class="ccl-map-summary__class"><i class="ccl-map-dot" style="background:${mapaColorClase(clase)}"></i>${esc(clase)}</span>
+                    <span class="ccl-map-summary__metrics">${fmtEntero(clientes.length)} clientes</span>
+                    <span class="ccl-map-summary__metrics">VPM total ${mapaFmt(vpm)} t/mes</span>
+                    <span class="ccl-map-summary__metrics">${mapaFmt(porcentaje)}% del VPM</span></summary>
+                    <div class="ccl-map-table-wrap"><table class="ccl-map-table"><thead><tr><th>Cliente</th><th>Vendedor</th><th class="num">VPM</th><th class="num">Recurrencia</th></tr></thead><tbody>${hijos}</tbody></table></div>
+                </details>`;
+            }).join('') || '<div class="ficha-empty">No hay categorías para los filtros seleccionados.</div>';
         }
 
         function mapaAbrirFicha(p) {
@@ -1494,10 +1588,11 @@
             const recurrencia = comprando.length ? comprando.reduce((a, p) => a + Number(p.recurrencia || 0), 0) / comprando.length : 0;
             document.getElementById('mapaKpis').innerHTML = `
                 <div class="ccl-map-kpi"><small>Clientes en filtro</small><b>${fmtEntero(puntos.length)}</b></div>
-                <div class="ccl-map-kpi"><small>Con compra facturada</small><b>${fmtEntero(comprando.length)}</b></div>
-                <div class="ccl-map-kpi"><small>Kilos facturados en periodo</small><b>${mapaFmt(kilos)} kg</b></div>
+                <div class="ccl-map-kpi"><small>Con pedido enviado a SAP</small><b>${fmtEntero(comprando.length)}</b></div>
+                <div class="ccl-map-kpi"><small>Kilos en pedidos enviados a SAP</small><b>${mapaFmt(kilos)} kg</b></div>
                 <div class="ccl-map-kpi"><small>Recurrencia media (clientes con compra)</small><b>${mapaPct(recurrencia)}</b></div>`;
             count.textContent = `${fmtEntero(puntos.length)} cliente(s)`;
+            renderMapaResumen(puntos);
 
             const W = 1000, H = 620, ml = 72, mr = 18, mt = 18, mb = 64;
             const iw = W - ml - mr, ih = H - mt - mb;
@@ -1533,20 +1628,20 @@
             mapaSvgEl('line', { x1: ml, y1: mt + ih, x2: W - mr, y2: mt + ih, class: 'axis-line' }, svg);
             mapaSvgEl('line', { x1: ml, y1: mt, x2: ml, y2: mt + ih, class: 'axis-line' }, svg);
             const quadLabel = (text, x, y, anchor, color) => { const el = mapaSvgEl('text', { x, y, 'text-anchor': anchor, style: `fill:${color};font-weight:700` }, svg); el.textContent = text; };
-            quadLabel('DESARROLLO', ml + 10, mt + 18, 'start', '#9e603e');
-            quadLabel('ANCLA / DESARROLLO', W - mr - 10, mt + 18, 'end', '#3e7650');
-            quadLabel('SPOT / OPORTUNISTA', ml + 10, yThreshold + 18, 'start', '#9b7339');
-            quadLabel('ACTIVO TRANSACCIONAL', W - mr - 10, yThreshold + 18, 'end', '#537295');
+            quadLabel('ALTO POTENCIAL · BAJA RECURRENCIA', ml + 10, mt + 18, 'start', '#9e603e');
+            quadLabel('ALTO POTENCIAL · ALTA RECURRENCIA', W - mr - 10, mt + 18, 'end', '#3e7650');
+            quadLabel('BAJO POTENCIAL · BAJA RECURRENCIA', ml + 10, yThreshold + 18, 'start', '#9b7339');
+            quadLabel('BAJO POTENCIAL · ALTA RECURRENCIA', W - mr - 10, yThreshold + 18, 'end', '#537295');
             const noPotencial = mapaSvgEl('text', { x: ml + 10, y: (yFloor + yBottom) / 2 + 4 }, svg);
-            noPotencial.textContent = `Sin potencial calculable (${fmtEntero(puntos.filter(p => Number(p.mesesConCompra || 0) < 3).length)} clientes con menos de 3 meses con compra)`;
+            noPotencial.textContent = `Sin potencial calculable (${fmtEntero(puntos.filter(p => Number(p.mesesConCompra || 0) < 3).length)} clientes con menos de 3 meses con pedido)`;
             const xTitle = mapaSvgEl('text', { x: ml + iw / 2, y: H - 12, 'text-anchor': 'middle' }, svg);
-            xTitle.textContent = 'Recurrencia (% de meses con compra sobre meses con historia)';
+            xTitle.textContent = 'Recurrencia (% de meses con pedido sobre meses con historia)';
             const yTitle = mapaSvgEl('text', { transform: `translate(18 ${mt + ih / 2}) rotate(-90)`, 'text-anchor': 'middle' }, svg);
             yTitle.textContent = 'Potencial (ton/mes, escala logarítmica)';
 
             const puntosConCompra = puntos.filter(p => Number(p.kilosPeriodo || 0) > 0);
             const canales = [...new Set(puntos.map(p => (p.canal || '').toLocaleUpperCase('es-MX')))];
-            const mixMinimo = 5;
+            const mixMinimo = Math.max(1, Number(document.getElementById('mapaMixMinimo').value) || 5);
             puntos.forEach(p => {
                 const color = mapaColorClase(p.clasificacion);
                 let hash = 0; for (let i = 0; i < String(p.codigo).length; i++) hash += String(p.codigo).charCodeAt(i) * (i + 1);
@@ -1578,7 +1673,7 @@
             const clases = [...new Set(puntos.map(p => p.clasificacion || 'Sin clasificación'))];
             document.getElementById('mapaLeyenda').innerHTML = clases.map(c => `<span><i class="ccl-map-dot" style="background:${mapaColorClase(c)}"></i>${esc(c)}</span>`).join('')
                 + canales.map(c => `<span>${c.includes('INSTITUC') ? '★' : c.includes('MAYOREO') ? '■' : '●'} ${esc(c || 'Sin canal')}</span>`).join('')
-                + `<span>El tamaño del punto representa la cantidad de productos distintos (grande desde ${mixMinimo}).</span><span>Los clientes con menos de 3 meses con compra quedan en la franja inferior gris.</span>`;
+                + `<span><i class="ccl-map-dot" style="width:14px;height:14px;background:#9aa3ae"></i> Mix grande: ${mixMinimo}+ productos</span><span><i class="ccl-map-dot" style="width:8px;height:8px;background:#9aa3ae"></i> Mix chico: menos de ${mixMinimo}</span><span>Menos de 3 meses con pedido: franja inferior gris.</span>`;
 
             const filas = puntos.slice().sort((a, b) => Number(b.kilosPeriodo || 0) - Number(a.kilosPeriodo || 0));
             const limite = 500;
@@ -1597,19 +1692,31 @@
             mapaClientesState.cargando = true;
             const btn = document.getElementById('btnActualizarMapa');
             btn.disabled = true;
-            document.getElementById('mapaKpis').innerHTML = fichaCargando('Consultando facturas agrupadas por cliente…');
+            document.getElementById('mapaKpis').innerHTML = fichaCargando('Consultando pedidos enviados a SAP…');
             try {
                 const data = await fetchFichaJson('/ClienteDetalle/Mapa?meses=12');
                 if (!data.ok) throw new Error(data.mensaje || 'Respuesta inválida.');
                 mapaClientesState.puntos = Array.isArray(data.puntos) ? data.puntos : [];
+                mapaColorCache.clear();
                 mapaClientesState.meses = Number(data.meses || 12);
                 mapaClientesState.cargado = true;
-                const uniqueOptions = (key, label) => [...new Map(mapaClientesState.puntos.map(p => [String(p[key] ?? ''), p[label] || (key === 'vendedorId' ? 'Sin vendedor' : key === 'canal' ? 'Sin canal' : 'Sin clasificación')])).entries()]
-                    .filter(([v]) => v !== '').sort((a, b) => a[1].localeCompare(b[1], 'es-MX'));
-                document.getElementById('mapaFiltroVendedor').innerHTML = '<option value="">Todos</option>' + uniqueOptions('vendedorId', 'vendedor').map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('');
-                document.getElementById('mapaFiltroCanal').innerHTML = '<option value="">Todos</option>' + uniqueOptions('canal', 'canal').map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('');
-                document.getElementById('mapaFiltroClasificacion').innerHTML = '<option value="">Todas</option>' + uniqueOptions('clasificacion', 'clasificacion').map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('');
-                document.getElementById('mapaClientesPeriodo').textContent = `Facturas desde ${fmtFechaCorta(data.desde)} · recurrencia sobre los meses de historia disponibles desde la primera factura · potencial cuando hay 3 o más meses con compra.`;
+                const selectVendedor = document.getElementById('mapaFiltroVendedor');
+                const vendedorActual = selectVendedor.value;
+                const vendedores = new Map();
+                mapaClientesState.puntos.forEach(p => {
+                    const key = p.vendedorId == null || String(p.vendedorId) === '' ? '__sin_vendedor__' : String(p.vendedorId);
+                    if (!vendedores.has(key)) vendedores.set(key, p.vendedor || 'Sin vendedor');
+                });
+                selectVendedor.innerHTML = '<option value="">Todos</option>' + [...vendedores.entries()]
+                    .sort((a, b) => a[1].localeCompare(b[1], 'es-MX'))
+                    .map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('');
+                if ([...selectVendedor.options].some(o => o.value === vendedorActual)) selectVendedor.value = vendedorActual;
+                const canales = [...new Set(mapaClientesState.puntos.map(p => p.canal || 'Sin canal'))].sort((a, b) => a.localeCompare(b, 'es-MX'));
+                const clases = [...new Set(mapaClientesState.puntos.map(p => p.clasificacion || 'Sin clasificación'))].sort((a, b) => a.localeCompare(b, 'es-MX'));
+                mapaCheckboxes('mapaFiltroCanal', canales, 'canal');
+                mapaCheckboxes('mapaFiltroClasificacion', clases, 'clase');
+                mapaCambiarModoParametros();
+                document.getElementById('mapaClientesPeriodo').textContent = `Pedidos enviados a SAP desde ${fmtFechaCorta(data.desde)} (estado 5) · recurrencia desde el primer mes con pedido · potencial cuando hay 3 o más meses con pedido.`;
                 renderMapaClientes();
             } catch (err) {
                 document.getElementById('mapaKpis').innerHTML = fichaError('No se pudo cargar el mapa de clientes.', err.message);
@@ -2157,23 +2264,53 @@
             if (abrir && !mapaClientesState.cargado) cargarMapaClientes();
         });
         document.getElementById('btnActualizarMapa').addEventListener('click', cargarMapaClientes);
-        ['mapaFiltroVendedor', 'mapaFiltroCanal', 'mapaFiltroClasificacion'].forEach(id =>
-            document.getElementById(id).addEventListener('change', renderMapaClientes));
-        ['mapaUmbralPotencial', 'mapaUmbralRecurrencia'].forEach(id =>
-            document.getElementById(id).addEventListener('input', renderMapaClientes));
+        document.getElementById('mapaFiltroVendedor').addEventListener('change', renderMapaClientes);
+        document.getElementById('mapaFiltroMix').addEventListener('change', renderMapaClientes);
+        document.getElementById('mapaFiltroCanal').addEventListener('change', function (e) {
+            if (e.target.matches('input[type="checkbox"]')) mapaCambiarModoParametros();
+            renderMapaClientes();
+        });
+        document.getElementById('mapaFiltroClasificacion').addEventListener('change', renderMapaClientes);
+        ['mapaUmbralPotencial', 'mapaUmbralRecurrencia', 'mapaMixMinimo'].forEach(id =>
+            document.getElementById(id).addEventListener('input', function () { mapaGuardarParametros(); renderMapaClientes(); }));
         document.getElementById('mapaBuscarCliente').addEventListener('input', renderMapaClientes);
         document.getElementById('btnLimpiarMapa').addEventListener('click', function () {
             document.getElementById('mapaFiltroVendedor').value = '';
-            document.getElementById('mapaFiltroCanal').value = '';
-            document.getElementById('mapaFiltroClasificacion').value = '';
+            document.querySelectorAll('#mapaFiltroCanal input, #mapaFiltroClasificacion input').forEach(x => { x.checked = true; });
+            document.getElementById('mapaFiltroMix').value = '';
             document.getElementById('mapaBuscarCliente').value = '';
+            mapaClientesState.parametros.general = { potencial: 10, recurrencia: 65, mix: 5 };
+            mapaClientesState.parametros.cedis = { potencial: 7.5, recurrencia: 65, mix: 5 };
+            mapaClientesState.parametros.modo = 'general';
+            document.getElementById('mapaUmbralPotencial').value = 10;
+            document.getElementById('mapaUmbralRecurrencia').value = 65;
+            document.getElementById('mapaMixMinimo').value = 5;
+            mapaCambiarModoParametros();
             renderMapaClientes();
         });
-        document.getElementById('mapaTablaBody').addEventListener('click', function (e) {
+        const abrirFichaDesdeMapa = function (e) {
             const btn = e.target.closest('[data-mapa-ficha]');
             if (!btn) return;
             const cliente = mapaClientesState.puntos.find(p => p.codigo === btn.dataset.mapaFicha);
             if (cliente) mapaAbrirFicha(cliente);
+        };
+        document.getElementById('mapaTablaBody').addEventListener('click', abrirFichaDesdeMapa);
+        const mapaResumenHost = document.getElementById('mapaResumenCategorias');
+        mapaResumenHost.addEventListener('click', function (e) {
+            abrirFichaDesdeMapa(e);
+            const summary = e.target.closest('summary');
+            const details = summary?.parentElement;
+            if (details?.dataset.mapaCategoria) setTimeout(() => { mapaClientesState.categoriaAbierta[details.dataset.mapaCategoria] = details.open; }, 0);
+        });
+        document.getElementById('mapaExpandirCategorias').addEventListener('click', function () {
+            mapaResumenHost.querySelectorAll('details[data-mapa-categoria]').forEach(d => {
+                d.open = true; mapaClientesState.categoriaAbierta[d.dataset.mapaCategoria] = true;
+            });
+        });
+        document.getElementById('mapaContraerCategorias').addEventListener('click', function () {
+            mapaResumenHost.querySelectorAll('details[data-mapa-categoria]').forEach(d => {
+                d.open = false; mapaClientesState.categoriaAbierta[d.dataset.mapaCategoria] = false;
+            });
         });
     </script>
 }
