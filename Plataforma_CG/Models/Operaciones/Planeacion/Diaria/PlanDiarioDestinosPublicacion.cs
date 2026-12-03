@@ -28,7 +28,10 @@ public sealed record PlanDiarioDestinosPendiente(string Sku, string? LugarCongel
 
 public sealed record PlanDiarioDestinosVistaPrevia(
     PlanDiarioDestinosContenido Contenido, IReadOnlyList<PlanDiarioDestinosPendiente> Pendientes,
-    string Huella, int RevisionVigente, DateTimeOffset? PublicadoEnUtc, bool CoincideConPublicacion, decimal KilosAgregadosJson = 0);
+    string Huella, int RevisionVigente, DateTimeOffset? PublicadoEnUtc, bool CoincideConPublicacion, decimal KilosAgregadosJson = 0)
+{
+    public IReadOnlyList<string> ReplicasPendientes { get; init; } = [];
+}
 
 public sealed record PlanDiarioDestinosPublicar(
     string Fecha, string TipoPlan, string Huella, int RevisionVigente, DateTimeOffset? PublicadoEnUtc = null);
@@ -54,3 +57,5 @@ public sealed record PlanDiarioAgregadoJsonGuardar(
 public sealed record PlanDiarioAgregadosJsonGuardar(IReadOnlyList<PlanDiarioAgregadoJsonGuardar> Agregados);
 
 public sealed record PlanDiarioAgregadoJsonEliminar(string Sku, string Version);
+
+public sealed record PlanDiarioAgregadosJsonEliminar(IReadOnlyList<PlanDiarioAgregadoJsonEliminar> Agregados);

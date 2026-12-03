@@ -151,19 +151,34 @@ public sealed class PlaneadorDestinosAgregadosJsonService(PlaneadorPlanDiarioDes
             throw new PlanDiarioCatalogoConflictoException($"El SKU {clave.Sku} cambió durante el guardado. Actualiza la lista de agregados.");
     }
 
-    public async Task EliminarAsync(PlanDiarioAgregadoJsonEliminar input, string usuario, CancellationToken ct, bool maquila = false)
+    public Task EliminarAsync(PlanDiarioAgregadoJsonEliminar input, string usuario, CancellationToken ct, bool maquila = false)
+        => EliminarSeleccionAsync([input], usuario, ct, maquila);
+
+    public async Task EliminarSeleccionAsync(IReadOnlyList<PlanDiarioAgregadoJsonEliminar>? seleccion, string usuario,
+        CancellationToken ct, bool maquila = false)
     {
-        var (sku, version, _) = ValidarClave(input.Sku, input.Version, usuario);
-        if (version.Length == 0) throw new ArgumentException("Actualiza la lista de agregados.");
+        if (seleccion is not { Count: > 0 } || seleccion.Any(r => r is null))
+            throw new ArgumentException("Selecciona los SKU que quieres eliminar.");
+        var registros = seleccion.Select(input => ValidarClave(input.Sku, input.Version, usuario)).ToArray();
+        if (registros.Any(r => r.Version.Length == 0)) throw new ArgumentException("Actualiza la lista de agregados.");
+        var duplicado = registros.GroupBy(r => r.Sku).FirstOrDefault(g => g.Count() > 1);
+        if (duplicado is not null)
+            throw new ArgumentException($"El SKU {duplicado.Key} está repetido en la selección.");
+
         await using var cn = await catalogo.AbrirAsync(ct);
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         if (!await InstaladaAsync(cn, tx, maquila, ct))
             throw new PlanDiarioDestinosPublicacionNoInstaladaException(MensajeInstalacion(maquila));
-        var filas = await cn.ExecuteAsync(Cmd($"""
-            DELETE FROM {TablaCatalogo(maquila)} WHERE Sku=@Sku AND [Version]=@Version;
-            """, new { Sku = sku, Version = Convert.FromHexString(version) }, tx, ct));
-        if (filas != 1)
-            throw new PlanDiarioCatalogoConflictoException("El agregado cambió desde que lo abriste. Actualiza la lista de agregados.");
+        var entradas = JsonSerializer.Serialize(registros.Select(r => new { r.Sku, r.Version }));
+        var filas = await cn.ExecuteScalarAsync<int>(Cmd($"""
+            DELETE a
+            FROM {TablaCatalogo(maquila)} a
+            INNER JOIN OPENJSON(@Seleccion) WITH (Sku nvarchar(50) '$.Sku', [Version] varchar(16) '$.Version') s
+                ON a.Sku=s.Sku AND a.[Version]=CONVERT(binary(8), s.[Version], 2);
+            SELECT @@ROWCOUNT;
+            """, new { Seleccion = entradas }, tx, ct));
+        if (filas != registros.Length)
+            throw new PlanDiarioCatalogoConflictoException("Uno o más SKU cambiaron o ya se eliminaron. Actualiza la lista e inténtalo de nuevo.");
         await tx.CommitAsync(ct);
     }
 }

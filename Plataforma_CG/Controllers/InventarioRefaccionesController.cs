@@ -11,6 +11,8 @@ using Plataforma_CG.ViewModels;
 using QRCoder;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -364,11 +366,17 @@ namespace Plataforma_CG.Controllers
 
         [HttpGet]
         [RevisarPermiso(ClavePermisos, "LEER")]
-        public async Task<IActionResult> ExportarPendientesExcel()
+        public async Task<IActionResult> ExportarPendientesExcel(string? planta)
         {
-            var articulos = await _context.Refacciones
+            var plantaNormalizada = RefaccionPlantaHelper.NormalizarPlanta(planta);
+            var consulta = _context.Refacciones
                 .AsNoTracking()
-                .Where(r => r.Activo)
+                .Where(r => r.Activo);
+
+            if (plantaNormalizada != null)
+                consulta = consulta.Where(r => r.Planta != null && r.Planta.ToUpper() == plantaNormalizada);
+
+            var articulos = await consulta
                 .Select(r => new
                 {
                     r.Sku,
@@ -434,7 +442,8 @@ namespace Plataforma_CG.Controllers
 
             using var stream = new MemoryStream();
             workbook.SaveAs(stream);
-            var nombre = $"Pendientes_Refacciones_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+            var sufijoPlanta = plantaNormalizada ?? "TODAS";
+            var nombre = $"Pendientes_Refacciones_{sufijoPlanta}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
             return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombre);
         }
 
@@ -652,6 +661,194 @@ namespace Plataforma_CG.Controllers
 
             await _context.SaveChangesAsync();
             return Json(new { ok = true, mensaje = "Refacción guardada." });
+        }
+
+        [HttpPost]
+        [RequestSizeLimit(10_000_000)]
+        [RevisarPermiso(ClavePermisos, "ESCRIBIR")]
+        public async Task<IActionResult> PrevisualizarMinMaxExcel(IFormFile? archivo)
+        {
+            var (filas, error) = await PrepararImportacionMinMaxAsync(archivo);
+            if (error != null) return BadRequest(new { ok = false, mensaje = error });
+            var datos = filas!;
+
+            return Json(new
+            {
+                ok = true,
+                filas = datos.Select(f => new { f.Sku, f.Planta, f.MinimoNuevo, f.MaximoNuevo, f.MinimoActual, f.MaximoActual, f.Estado, f.Detalle }),
+                listos = datos.Count(f => f.Estado == "LISTO"),
+                noEncontrados = datos.Count(f => f.Estado == "NO_ENCONTRADO"),
+                sinCambios = datos.Count(f => f.Estado == "SIN_CAMBIOS"),
+                omitidos = datos.Count(f => f.Estado == "OMITIDO")
+            });
+        }
+
+        [HttpPost]
+        [RequestSizeLimit(10_000_000)]
+        [RevisarPermiso(ClavePermisos, "ESCRIBIR")]
+        public async Task<IActionResult> AplicarMinMaxExcel(IFormFile? archivo)
+        {
+            var (filas, error) = await PrepararImportacionMinMaxAsync(archivo);
+            if (error != null) return BadRequest(new { ok = false, mensaje = error });
+            var datos = filas!;
+            var actualizables = datos.Where(f => f.Estado == "LISTO" && f.Refaccion != null).ToList();
+            if (actualizables.Count == 0)
+                return BadRequest(new { ok = false, mensaje = "El archivo no contiene cambios válidos para aplicar." });
+
+            var ahora = DateTime.Now;
+            var usuario = UsuarioActual();
+            await using var transaccion = await _context.Database.BeginTransactionAsync();
+            foreach (var fila in actualizables)
+            {
+                fila.Refaccion!.StockMinimo = fila.MinimoNuevo ?? fila.Refaccion.StockMinimo;
+                fila.Refaccion.StockMaximo = fila.MaximoNuevo ?? fila.Refaccion.StockMaximo;
+                fila.Refaccion.FechaModificacion = ahora;
+                fila.Refaccion.UsuarioModificacion = usuario;
+            }
+
+            await _context.SaveChangesAsync();
+            await transaccion.CommitAsync();
+
+            return Json(new
+            {
+                ok = true,
+                actualizados = actualizables.Count,
+                noEncontrados = datos.Count(f => f.Estado == "NO_ENCONTRADO"),
+                omitidos = datos.Count(f => f.Estado == "OMITIDO"),
+                mensaje = $"Se actualizaron mínimos y máximos de {actualizables.Count} artículos."
+            });
+        }
+
+        private async Task<(List<FilaMinMaxImportacion>? Filas, string? Error)> PrepararImportacionMinMaxAsync(IFormFile? archivo)
+        {
+            if (archivo == null || archivo.Length == 0)
+                return (null, "Selecciona el Excel que contiene la hoja Base de Articulos.");
+            if (!string.Equals(Path.GetExtension(archivo.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+                return (null, "El archivo debe tener formato .xlsx.");
+
+            List<FilaMinMaxImportacion> filas;
+            try
+            {
+                await using var stream = archivo.OpenReadStream();
+                using var workbook = new XLWorkbook(stream);
+                var ws = workbook.Worksheets.FirstOrDefault(x => x.Name.Equals("Base de Articulos", StringComparison.OrdinalIgnoreCase));
+                if (ws == null) return (null, "No se encontró la hoja Base de Articulos en el archivo.");
+
+                filas = new List<FilaMinMaxImportacion>();
+                var ultimaFila = ws.LastRowUsed()?.RowNumber() ?? 2;
+                for (var row = 3; row <= ultimaFila; row++)
+                {
+                    var sku = ws.Cell(row, 1).GetString().Trim();
+                    if (string.IsNullOrWhiteSpace(sku)) continue;
+                    if (!int.TryParse(ws.Cell(row, 3).GetString().Trim(), out var grupo) || grupo != GrupoRefacciones)
+                        continue;
+
+                    var p1Max = LeerDecimalExcel(ws.Cell(row, 6), out var p1MaxValido);
+                    var p1Min = LeerDecimalExcel(ws.Cell(row, 7), out var p1MinValido);
+                    var tifMax = LeerDecimalExcel(ws.Cell(row, 14), out var tifMaxValido);
+                    var tifMin = LeerDecimalExcel(ws.Cell(row, 15), out var tifMinValido);
+                    if (p1Min.HasValue || p1Max.HasValue || !p1MinValido || !p1MaxValido)
+                        filas.Add(new FilaMinMaxImportacion { FilaExcel = row, Sku = sku, Planta = "P1", MinimoNuevo = p1Min, MaximoNuevo = p1Max, ValoresValidos = p1MinValido && p1MaxValido });
+                    if (tifMin.HasValue || tifMax.HasValue || !tifMinValido || !tifMaxValido)
+                        filas.Add(new FilaMinMaxImportacion { FilaExcel = row, Sku = sku, Planta = "TIF", MinimoNuevo = tifMin, MaximoNuevo = tifMax, ValoresValidos = tifMinValido && tifMaxValido });
+                }
+            }
+            catch (Exception ex)
+            {
+                return (null, $"No se pudo leer el Excel: {ex.GetBaseException().Message}");
+            }
+
+            var duplicados = filas.GroupBy(f => f.Sku, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Select(f => f.FilaExcel).Distinct().Count() > 1)
+                .Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var skus = filas.Select(f => f.Sku.ToUpper()).Distinct().ToList();
+            var existentes = await _context.Refacciones
+                .Where(r => r.Activo && r.Sku != null && skus.Contains(r.Sku.ToUpper()))
+                .ToListAsync();
+            var porClave = existentes
+                .GroupBy(r => $"{r.Sku.Trim().ToUpperInvariant()}|{(r.Planta ?? "").Trim().ToUpperInvariant()}")
+                .ToDictionary(g => g.Key, g => g.First());
+
+            foreach (var fila in filas)
+            {
+                if (duplicados.Contains(fila.Sku))
+                {
+                    fila.Estado = "OMITIDO";
+                    fila.Detalle = "El SKU aparece duplicado en el archivo.";
+                    continue;
+                }
+                if (!fila.ValoresValidos || (fila.MinimoNuevo.HasValue && fila.MinimoNuevo < 0) || (fila.MaximoNuevo.HasValue && fila.MaximoNuevo < 0))
+                {
+                    fila.Estado = "OMITIDO";
+                    fila.Detalle = "El mínimo o máximo tiene un valor no numérico o negativo.";
+                    continue;
+                }
+                if (!fila.MinimoNuevo.HasValue && !fila.MaximoNuevo.HasValue)
+                {
+                    fila.Estado = "OMITIDO";
+                    fila.Detalle = "No hay mínimo ni máximo capturado para esta planta.";
+                    continue;
+                }
+                if (!porClave.TryGetValue($"{fila.Sku.Trim().ToUpperInvariant()}|{fila.Planta}", out var refaccion))
+                {
+                    fila.Estado = "NO_ENCONTRADO";
+                    fila.Detalle = "No existe este SKU activo en esa planta; no se creará automáticamente.";
+                    continue;
+                }
+
+                fila.Refaccion = refaccion;
+                fila.MinimoActual = refaccion.StockMinimo;
+                fila.MaximoActual = refaccion.StockMaximo;
+                var minimoFinal = fila.MinimoNuevo ?? refaccion.StockMinimo;
+                var maximoFinal = fila.MaximoNuevo ?? refaccion.StockMaximo;
+                if (maximoFinal.HasValue && maximoFinal.Value > 0 && minimoFinal > maximoFinal.Value)
+                {
+                    fila.Estado = "OMITIDO";
+                    fila.Detalle = "El mínimo quedaría mayor que el máximo.";
+                    continue;
+                }
+
+                if ((!fila.MinimoNuevo.HasValue || fila.MinimoNuevo.Value == refaccion.StockMinimo) &&
+                    (!fila.MaximoNuevo.HasValue || fila.MaximoNuevo.Value == refaccion.StockMaximo))
+                {
+                    fila.Estado = "SIN_CAMBIOS";
+                    fila.Detalle = "Los valores del Excel ya coinciden con SIGO.";
+                    continue;
+                }
+
+                fila.Estado = "LISTO";
+                fila.Detalle = "Se actualizará únicamente el mínimo y/o máximo.";
+            }
+
+            return (filas, null);
+        }
+
+        private static decimal? LeerDecimalExcel(IXLCell celda, out bool valido)
+        {
+            valido = true;
+            if (celda.IsEmpty()) return null;
+            if (celda.TryGetValue<decimal>(out var numero)) return numero;
+            var texto = celda.GetString().Trim();
+            if (string.IsNullOrWhiteSpace(texto)) return null;
+            if (decimal.TryParse(texto, NumberStyles.Number, CultureInfo.InvariantCulture, out numero) ||
+                decimal.TryParse(texto, NumberStyles.Number, CultureInfo.GetCultureInfo("es-MX"), out numero)) return numero;
+            valido = false;
+            return null;
+        }
+
+        private sealed class FilaMinMaxImportacion
+        {
+            public int FilaExcel { get; set; }
+            public string Sku { get; set; } = "";
+            public string Planta { get; set; } = "";
+            public decimal? MinimoNuevo { get; set; }
+            public decimal? MaximoNuevo { get; set; }
+            public decimal? MinimoActual { get; set; }
+            public decimal? MaximoActual { get; set; }
+            public bool ValoresValidos { get; set; }
+            public string Estado { get; set; } = "";
+            public string Detalle { get; set; } = "";
+            public Refaccion? Refaccion { get; set; }
         }
 
         [HttpPost]

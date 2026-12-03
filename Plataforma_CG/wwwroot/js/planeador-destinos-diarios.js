@@ -67,8 +67,10 @@
     function pintarPrevia(vista) {
         const extras = vista.kilosAgregadosJson > 0 ? ` · ${kilos.format(vista.kilosAgregadosJson)} kg de Agregados JSON` : '';
         const texto = `${kilos.format(vista.contenido.totalKilos)} kg para publicar · ${vista.contenido.destinos.length} filas${extras}`;
+        const copias = vista.replicasPendientes ?? [];
         let estado = '';
-        if (vista.coincideConPublicacion) estado = ' · Ya publicado';
+        if (copias.length) estado = ` · Copias pendientes en ${copias.join(' y ')}`;
+        else if (vista.coincideConPublicacion) estado = ' · Ya publicado';
         else if (vista.revisionVigente > 0) estado = ' · Hay cambios por publicar';
         el('destinosDiaTotal').textContent = texto + estado;
         pintarFilas('destinosDiaFilas', vista.contenido.destinos);
@@ -80,8 +82,8 @@
         mostrar('destinosDiaPendientes', vista.pendientes.length > 0);
         mostrar('destinosDiaPrevia', true);
         const boton = el('destinosDiaPublicar');
-        boton.textContent = vista.revisionVigente > 0 ? 'Actualizar publicación' : accionPublicar;
-        boton.disabled = vista.pendientes.length > 0 || vista.coincideConPublicacion;
+        boton.textContent = copias.length ? 'Reintentar copias' : vista.revisionVigente > 0 ? 'Actualizar publicación' : accionPublicar;
+        boton.disabled = vista.pendientes.length > 0 || (vista.coincideConPublicacion && !copias.length);
     }
 
     async function verPublicacion(seleccion, versionConsulta, revision) {
@@ -155,8 +157,10 @@
             verPublicacion(dia, consulta, el('destinosDiaRevision').value);
     });
     el('destinosDiaPublicar').addEventListener('click', async () => {
-        if (!previa || guardando || guardandoAgregado || previa.pendientes.length || previa.coincideConPublicacion) return;
+        if (!previa || guardando || guardandoAgregado || previa.pendientes.length
+            || (previa.coincideConPublicacion && !previa.replicasPendientes?.length)) return;
         guardando = true;
+        pintarSeleccionAgregados();
         const boton = el('destinosDiaPublicar');
         boton.disabled = true;
         ['destinosDiaFecha', 'destinosDiaTipo', 'destinosDiaConsultar'].forEach(id => { el(id).disabled = true; });
@@ -165,13 +169,14 @@
             const result = await datos(root.dataset.publicar, { ...dia, huella, revisionVigente, publicadoEnUtc });
             await consultar();
             const confirmacion = revisionVigente > 0 ? 'Publicación actualizada correctamente.' : 'Destinos publicados correctamente.';
-            mensaje(result.yaPublicado ? 'Los destinos ya están publicados.' : confirmacion, 'success');
+            mensaje(result.yaPublicado ? 'Copias actualizadas correctamente.' : confirmacion, 'success');
         } catch (error) {
             if (error.status === 409) previa = null;
             boton.disabled = !previa;
             mensaje(error.message);
         } finally {
             guardando = false;
+            pintarSeleccionAgregados();
             ['destinosDiaFecha', 'destinosDiaTipo', 'destinosDiaConsultar'].forEach(id => { el(id).disabled = false; });
         }
     });
@@ -181,6 +186,10 @@
     const formulario = el('agregadosJsonFormulario');
     const resultados = el('agregadosJsonResultados');
     const filasCapturas = el('agregadosJsonCapturasFilas');
+    const tablaAgregados = el('agregadosJsonTabla');
+    const filasAgregados = el('agregadosJsonFilas');
+    const seleccionarTodosAgregados = el('agregadosJsonSeleccionarTodos');
+    const eliminarSeleccionados = el('agregadosJsonEliminarSeleccionados');
     const capturas = new Map();
     let configuracion, editando, detalle, articulos = [];
     let busqueda = 0, esperaBusqueda;
@@ -196,9 +205,31 @@
     const almacenesSeleccionados = lugar => usaMapa(lugar) ? permitido(lugar.lugar) : lugar.almacenIds;
     const nuevoLugar = (lugar, valor) => ({ lugar, valor, usarAlmacenesDelLugar: true, almacenIds: [] });
 
+    const marcasAgregados = () => [...filasAgregados.querySelectorAll('input[data-version]')];
+
+    function pintarSeleccionAgregados() {
+        const marcas = marcasAgregados();
+        const cantidad = marcas.filter(marca => marca.checked).length;
+        seleccionarTodosAgregados.disabled = marcas.length === 0;
+        seleccionarTodosAgregados.checked = cantidad > 0 && cantidad === marcas.length;
+        seleccionarTodosAgregados.indeterminate = cantidad > 0 && cantidad < marcas.length;
+        eliminarSeleccionados.disabled = cantidad === 0 || guardando || guardandoAgregado;
+        eliminarSeleccionados.textContent = cantidad ? `Eliminar seleccionados (${cantidad})` : 'Eliminar seleccionados';
+    }
+
     function pintarAgregados(registros) {
-        el('agregadosJsonFilas').replaceChildren(...registros.map(r => {
+        filasAgregados.replaceChildren(...registros.map(r => {
             const tr = document.createElement('tr');
+            const marca = document.createElement('input');
+            marca.type = 'checkbox';
+            marca.className = 'form-check-input m-0';
+            marca.value = r.sku;
+            marca.dataset.version = r.version;
+            marca.setAttribute('aria-label', `Seleccionar SKU ${r.sku}`);
+            const seleccion = tr.insertCell();
+            seleccion.className = 'text-center';
+            seleccion.append(marca);
+
             const rutas = r.congelamientos.map(l => {
                 const cedis = permitido(l.lugar).filter(id => almacenesSeleccionados(l).includes(id)).join(', ');
                 return `${l.lugar} (${porcentaje.format(l.valor)}) · ${cedis || 'Sin asignar'}`;
@@ -225,11 +256,12 @@
             eliminar.className = 'btn btn-sm btn-outline-danger my-1';
             eliminar.textContent = 'Eliminar';
             eliminar.setAttribute('aria-label', `Eliminar agregado ${r.sku}`);
-            eliminar.addEventListener('click', () => eliminarAgregado(r));
+            eliminar.addEventListener('click', () => eliminarAgregados([r]));
             acciones.append(eliminar);
             tr.append(acciones);
             return tr;
         }));
+        pintarSeleccionAgregados();
     }
 
     async function cargarAgregados(confirmacion = '') {
@@ -238,6 +270,8 @@
         configuracion = null;
         recargar.disabled = el('agregadosJsonNuevo').disabled = true;
         mostrar('agregadosJsonTabla', false);
+        filasAgregados.replaceChildren();
+        pintarSeleccionAgregados();
         try {
             configuracion = await datos(root.dataset.agregados);
             if (!configuracion.habilitado) {
@@ -602,18 +636,38 @@
         } finally { guardandoAgregado = boton.disabled = cuerpo.inert = false; }
     });
 
-    async function eliminarAgregado(registro) {
-        if (guardando || guardandoAgregado || el('agregadosJsonRecargar').disabled) return;
-        if (!window.confirm(`¿Eliminar el agregado ${registro.sku}? Se quitará de las próximas publicaciones.`)) return;
+    async function eliminarAgregados(seleccion) {
+        const cantidad = seleccion.length;
+        if (!cantidad || guardando || guardandoAgregado || el('agregadosJsonRecargar').disabled) return;
+        const objetivo = cantidad === 1 ? `el SKU ${seleccion[0].sku}` : `los ${cantidad} SKU seleccionados`;
+        if (!window.confirm(`¿Eliminar ${objetivo}? El cambio se aplicará a las próximas publicaciones de ${maquila ? 'Maquila' : 'NOV y VG'}.`)) return;
+
         guardandoAgregado = true;
+        tablaAgregados.inert = true;
+        pintarSeleccionAgregados();
         try {
-            const r = await datos(root.dataset.eliminarAgregado, { sku: registro.sku, version: registro.version });
+            const agregados = seleccion.map(({ sku, version }) => ({ sku, version }));
+            const r = await datos(root.dataset.eliminarAgregados, { agregados });
             await refrescarTrasGuardar(r.mensaje);
         } catch (error) { aviso('agregadosJsonMensaje', error.message); }
-        finally { guardandoAgregado = false; }
+        finally {
+            guardandoAgregado = false;
+            tablaAgregados.inert = false;
+            pintarSeleccionAgregados();
+        }
     }
+    filasAgregados.addEventListener('change', pintarSeleccionAgregados);
+    seleccionarTodosAgregados.addEventListener('change', () => {
+        for (const marca of marcasAgregados()) marca.checked = seleccionarTodosAgregados.checked;
+        pintarSeleccionAgregados();
+    });
+    eliminarSeleccionados.addEventListener('click', () => eliminarAgregados(marcasAgregados()
+        .filter(marca => marca.checked)
+        .map(marca => ({ sku: marca.value, version: marca.dataset.version }))));
     el('agregadosJsonNuevo').addEventListener('click', () => abrirAgregado(null));
-    el('agregadosJsonRecargar').addEventListener('click', () => cargarAgregados());
+    el('agregadosJsonRecargar').addEventListener('click', () => {
+        if (!guardandoAgregado) cargarAgregados();
+    });
     cargarAgregados();
     if (el('destinosDiaFecha').value) consultar();
 })();

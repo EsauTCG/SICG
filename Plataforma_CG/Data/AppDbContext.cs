@@ -751,6 +751,8 @@ public DbSet<RefaccionMaquina> RefaccionMaquinas { get; set; }
                 e.Property(x => x.Sku).HasMaxLength(50).IsRequired();
                 e.Property(x => x.Planta).HasMaxLength(10);
                 e.Property(x => x.Descripcion).HasMaxLength(200).IsRequired();
+                e.Property(x => x.StockMinimo).HasColumnType("decimal(18,4)");
+                e.Property(x => x.StockMaximo).HasColumnType("decimal(18,4)");
                 e.Property(x => x.Costo).HasColumnType("decimal(18,2)");
                 e.Property(x => x.CodigoEtiqueta).HasMaxLength(80);
                 e.Property(x => x.FotoUrl).HasMaxLength(300);
