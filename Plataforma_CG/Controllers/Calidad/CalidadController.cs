@@ -6,17 +6,48 @@ using Plataforma_CG.Filters;
 using Plataforma_CG.Models;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Data.SqlClient;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace Plataforma_CG.Controllers
 {
+    using ClosedXML.Excel;
     public class CalidadController : Controller
     {
         private readonly IConfiguration _configuration;
         private readonly IWebHostEnvironment _environment;
+
+        public sealed class PlanAuditoriaDiaRequest
+        {
+            public string Fecha { get; set; }
+            public int TotalCanales { get; set; }
+            public List<MuestraAuditoriaDia> Muestras { get; set; } = new List<MuestraAuditoriaDia>();
+        }
+
+        public sealed class MuestraAuditoriaDia
+        {
+            public int Bloque { get; set; }
+            public int Inicio { get; set; }
+            public int Fin { get; set; }
+            public int NumeroAleatorio { get; set; }
+            public int NumeroSeleccionado { get; set; }
+            public bool Auditada { get; set; }
+        }
+
+        public sealed class LiberarPendientesRequest
+        {
+            public List<CanalPendienteRequest> Canales { get; set; } = new List<CanalPendienteRequest>();
+        }
+
+        public sealed class CanalPendienteRequest
+        {
+            public string CanalId { get; set; }
+            public string Arete { get; set; }
+        }
 
         // Inyectamos la configuración para leer la cadena de conexión del appsettings.json
         public CalidadController(IConfiguration configuration, IWebHostEnvironment environment)
@@ -352,17 +383,29 @@ namespace Plataforma_CG.Controllers
                 using (SqlConnection conn = new SqlConnection(connectionString))
                 {
                     string sql = @"
-                UPDATE PCC1B_Estatus 
-                SET Estatus = 'Revisión',
-                    RevisionRealizada = 1,
-                    RevisionCorrecta = @RevisionCorrecta,
-                    RevisionHallazgos = @Hallazgos,
-                    RevisionCuadrantes = @Cuadrantes,
-                    RevisionObservaciones = @Observaciones,
-                    RevisionInspector = @Inspector,
-                    RevisionFecha = GETDATE(),
-                    FechaActualizacion = GETDATE()
-                WHERE CanalId = @CanalId";
+IF EXISTS (SELECT 1 FROM PCC1B_Estatus WHERE CanalId = @CanalId)
+BEGIN
+    UPDATE PCC1B_Estatus
+    SET Estatus = 'Revisión',
+        RevisionRealizada = 1,
+        RevisionCorrecta = @RevisionCorrecta,
+        RevisionHallazgos = @Hallazgos,
+        RevisionCuadrantes = @Cuadrantes,
+        RevisionObservaciones = @Observaciones,
+        RevisionInspector = @Inspector,
+        RevisionFecha = GETDATE(),
+        FechaActualizacion = GETDATE()
+    WHERE CanalId = @CanalId;
+END
+ELSE
+BEGIN
+    INSERT INTO PCC1B_Estatus
+        (CanalId, Estatus, RevisionRealizada, RevisionCorrecta, RevisionHallazgos,
+         RevisionCuadrantes, RevisionObservaciones, RevisionInspector, RevisionFecha, FechaActualizacion)
+    VALUES
+        (@CanalId, 'Revisión', 1, @RevisionCorrecta, @Hallazgos,
+         @Cuadrantes, @Observaciones, @Inspector, GETDATE(), GETDATE());
+END";
 
                     var parametros = new
                     {
@@ -374,7 +417,9 @@ namespace Plataforma_CG.Controllers
                         Inspector = User.Identity?.Name ?? "Auditor"
                     };
 
-                    conn.Execute(sql, parametros);
+                    int guardado = conn.ExecuteScalar<int>(sql + "\nSELECT 1;", parametros);
+                    if (guardado != 1)
+                        return Json(new { success = false, message = "No se pudo registrar la auditoría para la canal." });
                 }
                 return Json(new { success = true });
             }
@@ -384,10 +429,485 @@ namespace Plataforma_CG.Controllers
             }
         }
 
+        [HttpPost]
+        public IActionResult LiberarPendientesSinHallazgos([FromBody] LiberarPendientesRequest modelo)
+        {
+            if (modelo?.Canales == null || modelo.Canales.Count == 0)
+                return Json(new { success = false, message = "No hay canales pendientes para procesar." });
+            if (modelo.Canales.Count > 1000)
+                return Json(new { success = false, message = "El lote supera el máximo de 1,000 canales." });
+
+            var canales = modelo.Canales
+                .Where(c => !string.IsNullOrWhiteSpace(c?.CanalId))
+                .GroupBy(c => c.CanalId.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .ToList();
+            if (canales.Count == 0)
+                return Json(new { success = false, message = "No se recibieron identificadores de canal válidos." });
+
+            var liberadas = new List<string>();
+            var omitidas = new List<string>();
+            var todos = string.Join(",", new[] { 1, 2, 3, 4, 5, 6 });
+            var inspector = User.Identity?.Name ?? "Sistema";
+            const string guardarVista = @"
+IF EXISTS (SELECT 1 FROM PCC1B_Registros WHERE CanalId = @CanalId AND Vista = @Vista)
+BEGIN
+    UPDATE PCC1B_Registros
+    SET Hallazgos = '', Cuadrantes = @Cuadrantes, CuadrantesVerdes = @Verdes,
+        CuadrantesAmarillos = '', CuadrantesRojos = '', AccionCorrectiva = 'N/A',
+        Reinspeccion = 'SC', VerificacionC = @CanalId, VerificacionCumple = 1,
+        Observaciones = @Observaciones, Inspector = @Inspector, FechaCaptura = GETDATE()
+    WHERE CanalId = @CanalId AND Vista = @Vista;
+END
+ELSE
+BEGIN
+    INSERT INTO PCC1B_Registros
+        (CanalId, Arete, Vista, Hallazgos, Cuadrantes, CuadrantesVerdes, CuadrantesAmarillos,
+         CuadrantesRojos, AccionCorrectiva, Reinspeccion, VerificacionC, VerificacionCumple,
+         Observaciones, Inspector, FechaCaptura)
+    VALUES
+        (@CanalId, @Arete, @Vista, '', @Cuadrantes, @Verdes, '', '', 'N/A', 'SC',
+         @CanalId, 1, @Observaciones, @Inspector, GETDATE());
+END";
+
+            try
+            {
+                using var conn = new SqlConnection(_configuration.GetConnectionString("DefaultConnection"));
+                conn.Open();
+                using var tx = conn.BeginTransaction(IsolationLevel.Serializable);
+                try
+                {
+                    foreach (var canal in canales)
+                    {
+                        var id = canal.CanalId.Trim();
+                        var parametros = new
+                        {
+                            CanalId = id,
+                            Arete = canal.Arete ?? "",
+                            Cuadrantes = todos,
+                            Verdes = todos,
+                            Observaciones = "Canal liberada sin hallazgos (cierre diario).",
+                            Inspector = inspector
+                        };
+
+                        int registrosExistentes = conn.ExecuteScalar<int>(
+                            "SELECT COUNT(1) FROM PCC1B_Registros WITH (UPDLOCK, HOLDLOCK) WHERE CanalId = @CanalId",
+                            new { CanalId = id }, tx);
+                        string estatus = conn.QueryFirstOrDefault<string>(
+                            "SELECT Estatus FROM PCC1B_Estatus WITH (UPDLOCK, HOLDLOCK) WHERE CanalId = @CanalId",
+                            new { CanalId = id }, tx);
+                        int auditoriaExistente = conn.ExecuteScalar<int>(
+                            "SELECT COUNT(1) FROM PCC1B_Estatus WITH (UPDLOCK, HOLDLOCK) WHERE CanalId = @CanalId AND RevisionRealizada = 1",
+                            new { CanalId = id }, tx);
+
+                        if (registrosExistentes > 0 || auditoriaExistente > 0 || (!string.IsNullOrWhiteSpace(estatus) && !string.Equals(estatus, "Pendiente", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            omitidas.Add(id);
+                            continue;
+                        }
+
+                        foreach (var vista in new[] { "EXT", "INT" })
+                            conn.Execute(guardarVista, new { parametros.CanalId, parametros.Arete, Vista = vista, parametros.Cuadrantes, parametros.Verdes, parametros.Observaciones, parametros.Inspector }, tx);
+
+                        conn.Execute(@"
+IF EXISTS (SELECT 1 FROM PCC1B_Estatus WHERE CanalId = @CanalId)
+    UPDATE PCC1B_Estatus SET Estatus = 'Conforme', FechaActualizacion = GETDATE() WHERE CanalId = @CanalId
+ELSE
+    INSERT INTO PCC1B_Estatus (CanalId, Estatus, FechaActualizacion) VALUES (@CanalId, 'Conforme', GETDATE())",
+                            new { CanalId = id }, tx);
+                        liberadas.Add(id);
+                    }
+
+                    tx.Commit();
+                }
+                catch
+                {
+                    tx.Rollback();
+                    throw;
+                }
+
+                return Json(new { success = true, liberadas, omitidas });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = ex.Message });
+            }
+        }
+
         [HttpGet]
-        public IActionResult Historico(DateTime? fecha, int pagina = 1)
+        public IActionResult ObtenerPlanAuditoriaDia(string fecha)
+        {
+            if (!DateTime.TryParse(fecha, out var fechaPlan))
+                return Json(new { success = false, message = "Indica una fecha válida." });
+
+            try
+            {
+                using var conn = new SqlConnection(_configuration.GetConnectionString("DefaultConnection"));
+                conn.Open();
+                var row = conn.QueryFirstOrDefault<dynamic>(@"
+SELECT PlanJson, Inspector, FechaActualizacion
+FROM dbo.PCC1B_AuditoriaTurno
+WHERE Fecha = @Fecha", new { Fecha = fechaPlan.Date });
+                return Json(new { success = true, plan = row == null ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>((string)row.PlanJson), inspector = row?.Inspector, actualizado = row?.FechaActualizacion });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = ex.Message });
+            }
+        }
+
+        [HttpPost]
+        public IActionResult GuardarPlanAuditoriaDia([FromBody] PlanAuditoriaDiaRequest modelo)
+        {
+            if (modelo == null || !DateTime.TryParse(modelo.Fecha, out var fechaPlan))
+                return Json(new { success = false, message = "Indica una fecha válida." });
+            if (modelo.TotalCanales < 1 || modelo.TotalCanales > 100000)
+                return Json(new { success = false, message = "El aproximado debe estar entre 1 y 100,000 canales." });
+
+            int bloques = (modelo.TotalCanales + 39) / 40;
+            if (modelo.Muestras == null || modelo.Muestras.Count != bloques)
+                return Json(new { success = false, message = "El plan debe incluir una muestra por cada bloque de hasta 40 canales." });
+            for (int i = 0; i < bloques; i++)
+            {
+                var muestra = modelo.Muestras[i];
+                int inicio = i * 40 + 1, fin = Math.Min((i + 1) * 40, modelo.TotalCanales);
+                if (muestra.Bloque != i + 1 || muestra.Inicio != inicio || muestra.Fin != fin ||
+                    muestra.NumeroAleatorio < inicio || muestra.NumeroAleatorio > fin ||
+                    muestra.NumeroSeleccionado < Math.Max(inicio, muestra.NumeroAleatorio - 2) ||
+                    muestra.NumeroSeleccionado > Math.Min(fin, muestra.NumeroAleatorio + 2))
+                    return Json(new { success = false, message = "Una muestra tiene un número fuera del rango permitido." });
+            }
+
+            try
+            {
+                modelo.Fecha = fechaPlan.ToString("yyyy-MM-dd");
+                var planJson = JsonSerializer.Serialize(modelo);
+                using var conn = new SqlConnection(_configuration.GetConnectionString("DefaultConnection"));
+                conn.Open();
+                conn.Execute(@"
+IF EXISTS (SELECT 1 FROM dbo.PCC1B_AuditoriaTurno WHERE Fecha = @Fecha)
+    UPDATE dbo.PCC1B_AuditoriaTurno
+    SET TotalCanales = @TotalCanales, PlanJson = @PlanJson, Inspector = @Inspector, FechaActualizacion = GETDATE()
+    WHERE Fecha = @Fecha
+ELSE
+    INSERT INTO dbo.PCC1B_AuditoriaTurno (Fecha, TotalCanales, PlanJson, Inspector, FechaActualizacion)
+    VALUES (@Fecha, @TotalCanales, @PlanJson, @Inspector, GETDATE())",
+                    new { Fecha = fechaPlan.Date, modelo.TotalCanales, PlanJson = planJson, Inspector = User.Identity?.Name ?? "Auditor" });
+                return Json(new { success = true, plan = modelo });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = ex.Message });
+            }
+        }
+
+        [HttpGet]
+        public IActionResult ReporteCumplimiento(string periodo = "dia", DateTime? fecha = null, bool excel = false)
+        {
+            DateTime referencia = (fecha ?? DateTime.Today).Date;
+            periodo = (periodo ?? "dia").Trim().ToLowerInvariant();
+            if (periodo is not ("dia" or "semana" or "mes")) periodo = "dia";
+
+            DateTime inicio;
+            DateTime finExclusivo;
+            if (periodo == "semana")
+            {
+                int diasDesdeLunes = ((int)referencia.DayOfWeek + 6) % 7;
+                inicio = referencia.AddDays(-diasDesdeLunes);
+                finExclusivo = inicio.AddDays(7);
+            }
+            else if (periodo == "mes")
+            {
+                inicio = new DateTime(referencia.Year, referencia.Month, 1);
+                finExclusivo = inicio.AddMonths(1);
+            }
+            else
+            {
+                inicio = referencia;
+                finExclusivo = inicio.AddDays(1);
+            }
+
+            var modelo = new ReporteCumplimientoCalidadViewModel
+            {
+                Periodo = periodo,
+                PeriodoNombre = periodo == "semana" ? "Semanal" : periodo == "mes" ? "Mensual" : "Diario",
+                FechaReferencia = referencia,
+                FechaInicio = inicio,
+                FechaFin = finExclusivo.AddDays(-1)
+            };
+
+            try
+            {
+                var canales = new List<(string Id, DateTime Fecha)>();
+                using (var connTif = new SqlConnection(_configuration.GetConnectionString("CadenaMeatTIF")))
+                {
+                    connTif.Open();
+                    const string queryCanales = @"
+SELECT a.ConsecutivoDia, CAST(c.FechaProduccion AS date) AS FechaProduccion
+FROM Canal a
+INNER JOIN Produccion b ON a.ProduccionId = b.ProduccionId
+INNER JOIN Lote c ON b.LoteId = c.LoteId
+INNER JOIN SolicitudReferencia d ON c.LoteId = d.SolicitudProduccionId AND d.TipoReferenciaId = '3'
+WHERE c.FechaProduccion >= @Inicio AND c.FechaProduccion < @FinExclusivo
+ORDER BY c.FechaProduccion, a.ConsecutivoDia";
+                    var filas = connTif.Query(queryCanales, new { Inicio = inicio, FinExclusivo = finExclusivo }).ToList();
+                    foreach (var fila in filas)
+                    {
+                        DateTime dia = Convert.ToDateTime(fila.FechaProduccion).Date;
+                        string consecutivo = fila.ConsecutivoDia?.ToString() ?? "0";
+                        canales.Add(($"{consecutivo}-{dia:yyyyMMdd}", dia));
+                    }
+                }
+
+                canales = canales.GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+                var estatusPorCanal = new Dictionary<string, (string Estatus, bool Auditada)>(StringComparer.OrdinalIgnoreCase);
+                var hallazgosPorCanal = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+                var cuadrantesConHallazgosPorCanal = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
+                List<int> LeerCuadrantes(string valor) => (valor ?? "")
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(v => int.TryParse(v.Trim(), out var numero) ? numero : 0)
+                    .Where(numero => numero >= 1 && numero <= 6)
+                    .Distinct()
+                    .ToList();
+                using (var connSigo = new SqlConnection(_configuration.GetConnectionString("DefaultConnection")))
+                {
+                    connSigo.Open();
+                    foreach (var loteIds in canales.Select(c => c.Id).Chunk(1000))
+                    {
+                        var estatusRows = connSigo.Query(@"
+SELECT CanalId, Estatus, RevisionRealizada
+FROM PCC1B_Estatus
+WHERE CanalId IN @Ids", new { Ids = loteIds }).ToList();
+                        foreach (var fila in estatusRows)
+                        {
+                            string id = (string)fila.CanalId;
+                            estatusPorCanal[id] = (fila.Estatus?.ToString() ?? "Pendiente", fila.RevisionRealizada != null && (bool)fila.RevisionRealizada);
+                        }
+
+                        var registros = connSigo.Query(@"
+SELECT CanalId, Hallazgos, Cuadrantes, CuadrantesAmarillos, CuadrantesRojos
+FROM PCC1B_Registros
+WHERE CanalId IN @Ids", new { Ids = loteIds }).ToList();
+                        foreach (var fila in registros)
+                        {
+                            string id = (string)fila.CanalId;
+                            if (!hallazgosPorCanal.TryGetValue(id, out var conjunto))
+                                hallazgosPorCanal[id] = conjunto = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            string hallazgos = fila.Hallazgos?.ToString() ?? "";
+                            var listaHallazgos = hallazgos.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(h => h.Trim()).Where(h => h.Length > 0).ToList();
+                            foreach (var hallazgo in listaHallazgos)
+                                conjunto.Add(hallazgo);
+
+                            if (listaHallazgos.Count > 0)
+                            {
+                                var afectaciones = LeerCuadrantes(fila.CuadrantesAmarillos?.ToString())
+                                    .Concat(LeerCuadrantes(fila.CuadrantesRojos?.ToString()))
+                                    .Distinct()
+                                    .ToList();
+                                if (afectaciones.Count == 0)
+                                    afectaciones = LeerCuadrantes(fila.Cuadrantes?.ToString());
+                                if (!cuadrantesConHallazgosPorCanal.TryGetValue(id, out var cuadrantesCanal))
+                                    cuadrantesConHallazgosPorCanal[id] = cuadrantesCanal = new HashSet<int>();
+                                foreach (int cuadrante in afectaciones)
+                                    cuadrantesCanal.Add(cuadrante);
+                            }
+                        }
+                    }
+                }
+
+                bool EsAlimento(string h) => h.Equals("A", StringComparison.OrdinalIgnoreCase) || h.Contains("alimento", StringComparison.OrdinalIgnoreCase) || h.Contains("ingesta", StringComparison.OrdinalIgnoreCase);
+                bool EsMateriaFecal(string h) => h.Equals("MF", StringComparison.OrdinalIgnoreCase) || h.Contains("materia fecal", StringComparison.OrdinalIgnoreCase);
+                bool EsLeche(string h) => h.Equals("L", StringComparison.OrdinalIgnoreCase) || h.Contains("leche", StringComparison.OrdinalIgnoreCase);
+
+                for (var dia = inicio; dia < finExclusivo; dia = dia.AddDays(1))
+                {
+                    var canalesDia = canales.Where(c => c.Fecha == dia).ToList();
+                    var resumen = new ReporteCumplimientoCalidadDiaViewModel
+                    {
+                        Fecha = dia,
+                        TotalCanales = canalesDia.Count,
+                        Conformes = canalesDia.Count(c => estatusPorCanal.TryGetValue(c.Id, out var est) && est.Estatus == "Conforme"),
+                        NoConformes = canalesDia.Count(c => estatusPorCanal.TryGetValue(c.Id, out var est) && est.Estatus == "No conforme"),
+                        Auditadas = canalesDia.Count(c => estatusPorCanal.TryGetValue(c.Id, out var est) && est.Auditada),
+                        ConHallazgos = canalesDia.Count(c => hallazgosPorCanal.TryGetValue(c.Id, out var hs) && hs.Count > 0),
+                        MateriaFecal = canalesDia.Count(c => hallazgosPorCanal.TryGetValue(c.Id, out var hs) && hs.Any(EsMateriaFecal)),
+                        Alimento = canalesDia.Count(c => hallazgosPorCanal.TryGetValue(c.Id, out var hs) && hs.Any(EsAlimento)),
+                        Leche = canalesDia.Count(c => hallazgosPorCanal.TryGetValue(c.Id, out var hs) && hs.Any(EsLeche)),
+                        OtrosHallazgos = canalesDia.Count(c => hallazgosPorCanal.TryGetValue(c.Id, out var hs) && hs.Any(h => !EsMateriaFecal(h) && !EsAlimento(h) && !EsLeche(h)))
+                    };
+                    for (int cuadrante = 1; cuadrante <= 6; cuadrante++)
+                        resumen.CanalesConHallazgosPorCuadrante[cuadrante - 1] = canalesDia.Count(c => cuadrantesConHallazgosPorCanal.TryGetValue(c.Id, out var qs) && qs.Contains(cuadrante));
+                    modelo.Dias.Add(resumen);
+                }
+            }
+            catch (Exception ex)
+            {
+                modelo.Error = "No se pudo generar el reporte: " + ex.Message;
+            }
+
+            if (excel)
+            {
+                if (!string.IsNullOrEmpty(modelo.Error)) return BadRequest(modelo.Error);
+                return ExportarReporteCumplimientoExcel(modelo);
+            }
+            return View("ReporteCumplimiento", modelo);
+        }
+
+        private IActionResult ExportarReporteCumplimientoExcel(ReporteCumplimientoCalidadViewModel modelo)
+        {
+            using var libro = new XLWorkbook();
+            var resumen = libro.Worksheets.Add("Resumen");
+            resumen.Cell("A1").Value = "REPORTE DE CUMPLIMIENTO PCC1B";
+            resumen.Range("A1:C1").Merge();
+            resumen.Cell("A1").Style.Font.Bold = true;
+            resumen.Cell("A1").Style.Font.FontSize = 16;
+            resumen.Cell("A1").Style.Font.FontColor = XLColor.White;
+            resumen.Range("A1:C1").Style.Fill.BackgroundColor = XLColor.FromHtml("#7A303B");
+            resumen.Cell("A2").Value = "Periodo";
+            resumen.Cell("B2").Value = modelo.PeriodoNombre;
+            resumen.Cell("A3").Value = "Fechas";
+            resumen.Cell("B3").Value = modelo.FechaInicio == modelo.FechaFin
+                ? modelo.FechaInicio.ToString("dd/MM/yyyy")
+                : $"{modelo.FechaInicio:dd/MM/yyyy} al {modelo.FechaFin:dd/MM/yyyy}";
+            resumen.Cell("A5").Value = "Indicador";
+            resumen.Cell("B5").Value = "Canales";
+            resumen.Cell("C5").Value = "% del total";
+            resumen.Range("A5:C5").Style.Font.Bold = true;
+            resumen.Range("A5:C5").Style.Fill.BackgroundColor = XLColor.FromHtml("#EADDE0");
+
+            var indicadores = new (string Nombre, int Cantidad, double Porcentaje)[]
+            {
+                ("Total de canales", modelo.TotalCanales, modelo.TotalCanales > 0 ? 100 : 0),
+                ("Conformes / cumplimiento", modelo.Conformes, modelo.PorcentajeCumplimiento),
+                ("No conformes", modelo.NoConformes, modelo.TotalCanales > 0 ? modelo.NoConformes * 100.0 / modelo.TotalCanales : 0),
+                ("Auditadas", modelo.Auditadas, modelo.TotalCanales > 0 ? modelo.Auditadas * 100.0 / modelo.TotalCanales : 0),
+                ("Canales con hallazgos", modelo.ConHallazgos, modelo.PorcentajeHallazgos),
+                ("Materia fecal", modelo.MateriaFecal, modelo.PorcentajeMateriaFecal),
+                ("Alimento / ingesta", modelo.Alimento, modelo.PorcentajeAlimento),
+                ("Leche", modelo.Leche, modelo.PorcentajeLeche),
+                ("Otros hallazgos", modelo.OtrosHallazgos, modelo.PorcentajeOtrosHallazgos)
+            };
+            int fila = 6;
+            foreach (var indicador in indicadores)
+            {
+                resumen.Cell(fila, 1).Value = indicador.Nombre;
+                resumen.Cell(fila, 2).Value = indicador.Cantidad;
+                resumen.Cell(fila, 3).Value = indicador.Porcentaje / 100.0;
+                resumen.Cell(fila, 3).Style.NumberFormat.Format = "0.0%";
+                fila++;
+            }
+            resumen.Range(5, 1, fila - 1, 3).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            resumen.Range(5, 1, fila - 1, 3).Style.Border.InsideBorder = XLBorderStyleValues.Hair;
+            resumen.Column(1).Width = 34;
+            resumen.Column(2).Width = 16;
+            resumen.Column(3).Width = 18;
+            resumen.SheetView.FreezeRows(5);
+
+            int filaCuadrantes = fila + 2;
+            resumen.Cell(filaCuadrantes, 1).Value = "Hallazgos por cuadrante";
+            resumen.Range(filaCuadrantes, 1, filaCuadrantes, 3).Merge();
+            resumen.Range(filaCuadrantes, 1, filaCuadrantes, 3).Style.Font.Bold = true;
+            resumen.Range(filaCuadrantes, 1, filaCuadrantes, 3).Style.Fill.BackgroundColor = XLColor.FromHtml("#EADDE0");
+            resumen.Cell(filaCuadrantes + 1, 1).Value = "Cuadrante";
+            resumen.Cell(filaCuadrantes + 1, 2).Value = "Canales con hallazgo";
+            resumen.Cell(filaCuadrantes + 1, 3).Value = "% de canales del periodo";
+            resumen.Range(filaCuadrantes + 1, 1, filaCuadrantes + 1, 3).Style.Font.Bold = true;
+            for (int q = 1; q <= 6; q++)
+            {
+                int row = filaCuadrantes + 1 + q;
+                int cantidad = modelo.CanalesConHallazgosPorCuadrante[q - 1];
+                resumen.Cell(row, 1).Value = $"Cuadrante {q}";
+                resumen.Cell(row, 2).Value = cantidad;
+                resumen.Cell(row, 3).Value = modelo.TotalCanales > 0 ? cantidad * 1.0 / modelo.TotalCanales : 0;
+                resumen.Cell(row, 3).Style.NumberFormat.Format = "0.0%";
+            }
+            resumen.Range(filaCuadrantes + 1, 1, filaCuadrantes + 7, 3).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            resumen.Range(filaCuadrantes + 1, 1, filaCuadrantes + 7, 3).Style.Border.InsideBorder = XLBorderStyleValues.Hair;
+
+            var detalle = libro.Worksheets.Add("Detalle diario");
+            string[] encabezados = { "FECHA", "CANALES", "CONFORMES", "% CUMPLIMIENTO", "NO CONFORMES", "AUDITADAS", "CON HALLAZGOS", "% CON HALLAZGOS", "MATERIA FECAL", "% MATERIA FECAL", "ALIMENTO / INGESTA", "% ALIMENTO", "LECHE", "% LECHE", "OTROS", "% OTROS" };
+            for (int i = 0; i < encabezados.Length; i++) detalle.Cell(1, i + 1).Value = encabezados[i];
+            detalle.Range("A1:P1").Style.Font.Bold = true;
+            detalle.Range("A1:P1").Style.Font.FontColor = XLColor.White;
+            detalle.Range("A1:P1").Style.Fill.BackgroundColor = XLColor.FromHtml("#7A303B");
+            int filaDia = 2;
+            foreach (var dia in modelo.Dias)
+            {
+                detalle.Cell(filaDia, 1).Value = dia.Fecha;
+                detalle.Cell(filaDia, 1).Style.DateFormat.Format = "dd/mm/yyyy";
+                detalle.Cell(filaDia, 2).Value = dia.TotalCanales;
+                detalle.Cell(filaDia, 3).Value = dia.Conformes;
+                detalle.Cell(filaDia, 4).Value = dia.PorcentajeCumplimiento / 100.0;
+                detalle.Cell(filaDia, 4).Style.NumberFormat.Format = "0.0%";
+                detalle.Cell(filaDia, 5).Value = dia.NoConformes;
+                detalle.Cell(filaDia, 6).Value = dia.Auditadas;
+                detalle.Cell(filaDia, 7).Value = dia.ConHallazgos;
+                detalle.Cell(filaDia, 8).Value = dia.PorcentajeHallazgos / 100.0;
+                detalle.Cell(filaDia, 8).Style.NumberFormat.Format = "0.0%";
+                detalle.Cell(filaDia, 9).Value = dia.MateriaFecal;
+                detalle.Cell(filaDia, 10).Value = dia.TotalCanales > 0 ? dia.MateriaFecal * 1.0 / dia.TotalCanales : 0;
+                detalle.Cell(filaDia, 10).Style.NumberFormat.Format = "0.0%";
+                detalle.Cell(filaDia, 11).Value = dia.Alimento;
+                detalle.Cell(filaDia, 12).Value = dia.TotalCanales > 0 ? dia.Alimento * 1.0 / dia.TotalCanales : 0;
+                detalle.Cell(filaDia, 12).Style.NumberFormat.Format = "0.0%";
+                detalle.Cell(filaDia, 13).Value = dia.Leche;
+                detalle.Cell(filaDia, 14).Value = dia.TotalCanales > 0 ? dia.Leche * 1.0 / dia.TotalCanales : 0;
+                detalle.Cell(filaDia, 14).Style.NumberFormat.Format = "0.0%";
+                detalle.Cell(filaDia, 15).Value = dia.OtrosHallazgos;
+                detalle.Cell(filaDia, 16).Value = dia.TotalCanales > 0 ? dia.OtrosHallazgos * 1.0 / dia.TotalCanales : 0;
+                detalle.Cell(filaDia, 16).Style.NumberFormat.Format = "0.0%";
+                filaDia++;
+            }
+            if (filaDia > 2) detalle.Range(1, 1, filaDia - 1, 16).CreateTable("DetalleCumplimiento");
+            detalle.Columns(1, 16).AdjustToContents();
+            detalle.SheetView.FreezeRows(1);
+            detalle.PageSetup.PageOrientation = XLPageOrientation.Landscape;
+            detalle.PageSetup.FitToPages(1, 0);
+            detalle.PageSetup.SetRowsToRepeatAtTop(1, 1);
+
+            var detalleCuadrantes = libro.Worksheets.Add("Cuadrantes diarios");
+            detalleCuadrantes.Cell(1, 1).Value = "FECHA";
+            detalleCuadrantes.Cell(1, 2).Value = "CANALES";
+            for (int q = 1; q <= 6; q++)
+            {
+                detalleCuadrantes.Cell(1, 2 + q * 2 - 1).Value = $"CUADRANTE {q}";
+                detalleCuadrantes.Cell(1, 2 + q * 2).Value = $"% CUADRANTE {q}";
+            }
+            detalleCuadrantes.Range("A1:N1").Style.Font.Bold = true;
+            detalleCuadrantes.Range("A1:N1").Style.Font.FontColor = XLColor.White;
+            detalleCuadrantes.Range("A1:N1").Style.Fill.BackgroundColor = XLColor.FromHtml("#7A303B");
+            int filaCuadranteDia = 2;
+            foreach (var dia in modelo.Dias)
+            {
+                detalleCuadrantes.Cell(filaCuadranteDia, 1).Value = dia.Fecha;
+                detalleCuadrantes.Cell(filaCuadranteDia, 1).Style.DateFormat.Format = "dd/mm/yyyy";
+                detalleCuadrantes.Cell(filaCuadranteDia, 2).Value = dia.TotalCanales;
+                for (int q = 1; q <= 6; q++)
+                {
+                    int cantidad = dia.CanalesConHallazgosPorCuadrante[q - 1];
+                    int countCol = 2 + q * 2 - 1;
+                    int pctCol = countCol + 1;
+                    detalleCuadrantes.Cell(filaCuadranteDia, countCol).Value = cantidad;
+                    detalleCuadrantes.Cell(filaCuadranteDia, pctCol).Value = dia.TotalCanales > 0 ? cantidad * 1.0 / dia.TotalCanales : 0;
+                    detalleCuadrantes.Cell(filaCuadranteDia, pctCol).Style.NumberFormat.Format = "0.0%";
+                }
+                filaCuadranteDia++;
+            }
+            if (filaCuadranteDia > 2) detalleCuadrantes.Range(1, 1, filaCuadranteDia - 1, 14).CreateTable("HallazgosCuadrantesDiarios");
+            detalleCuadrantes.Columns(1, 14).AdjustToContents();
+            detalleCuadrantes.SheetView.FreezeRows(1);
+
+            using var stream = new MemoryStream();
+            libro.SaveAs(stream);
+            string sufijo = modelo.Periodo == "dia" ? modelo.FechaInicio.ToString("yyyyMMdd") : $"{modelo.FechaInicio:yyyyMMdd}_{modelo.FechaFin:yyyyMMdd}";
+            return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"Cumplimiento_PCC1B_{modelo.Periodo}_{sufijo}.xlsx");
+        }
+
+        [HttpGet]
+        public IActionResult Historico(DateTime? fecha, int pagina = 1, bool soloAuditoriasDia = false, string filtroDia = "")
         {
             int registrosPorPagina = 100;
+            pagina = Math.Max(1, pagina);
             int offset = (pagina - 1) * registrosPorPagina;
 
             // Si no se recibe fecha, asigna la fecha actual
@@ -419,11 +939,9 @@ namespace Plataforma_CG.Controllers
                     INNER JOIN SolicitudReferencia d ON c.LoteId = d.SolicitudProduccionId AND d.TipoReferenciaId = '3'
                     WHERE CONVERT(Date, c.FechaProduccion) = CONVERT(Date, @FechaFiltro)
                     ORDER BY a.ConsecutivoDia ASC
-                    OFFSET @Offset ROWS FETCH NEXT @RegistrosPorPagina ROWS ONLY";
+                    ";
 
-                    var canalesRaw = connTif.Query(queryCanales, new { FechaFiltro = fechaFiltro.Date, Offset = offset, RegistrosPorPagina = registrosPorPagina }).ToList();
-
-                    ViewBag.TieneMasPaginas = canalesRaw.Count == registrosPorPagina;
+                    var canalesRaw = connTif.Query(queryCanales, new { FechaFiltro = fechaFiltro.Date }).ToList();
 
                     foreach (var row in canalesRaw)
                     {
@@ -516,7 +1034,47 @@ namespace Plataforma_CG.Controllers
                 ModelState.AddModelError("", "Error al cargar historico: " + ex.Message);
             }
 
-            return View(listaCanales);
+            ViewBag.TotalCanalesDia = listaCanales.Count;
+            ViewBag.ConformesDia = listaCanales.Count(c => c.Status == "Conforme");
+            ViewBag.NoConformesDia = listaCanales.Count(c => c.Status == "No conforme");
+            ViewBag.AuditadasDia = listaCanales.Count(c => c.RevisionRealizada);
+            ViewBag.AuditOkDia = listaCanales.Count(c => c.RevisionRealizada && c.RevisionCorrecta == true);
+            ViewBag.ConHallazgosDia = listaCanales.Count(c => c.Records != null && c.Records.Any(r => r.Findings != null && r.Findings.Any()));
+            bool TieneTipoHallazgo(CanalViewModel canal, Func<string, bool> coincide) =>
+                canal.Records != null && canal.Records.Any(r => r.Findings != null && r.Findings.Any(f => coincide((f ?? "").Trim())));
+            bool EsAlimento(string f) => f.Equals("A", StringComparison.OrdinalIgnoreCase) || f.Contains("alimento", StringComparison.OrdinalIgnoreCase) || f.Contains("ingesta", StringComparison.OrdinalIgnoreCase);
+            bool EsMateriaFecal(string f) => f.Equals("MF", StringComparison.OrdinalIgnoreCase) || f.Contains("materia fecal", StringComparison.OrdinalIgnoreCase);
+            bool EsLeche(string f) => f.Equals("L", StringComparison.OrdinalIgnoreCase) || f.Contains("leche", StringComparison.OrdinalIgnoreCase);
+            int canalesConAlimento = listaCanales.Count(c => TieneTipoHallazgo(c, EsAlimento));
+            int canalesConMateriaFecal = listaCanales.Count(c => TieneTipoHallazgo(c, EsMateriaFecal));
+            int canalesConLeche = listaCanales.Count(c => TieneTipoHallazgo(c, EsLeche));
+            int canalesConOtrosHallazgos = listaCanales.Count(c => TieneTipoHallazgo(c, f => !EsAlimento(f) && !EsMateriaFecal(f) && !EsLeche(f)));
+            ViewBag.CanalesConAlimentoDia = canalesConAlimento;
+            ViewBag.CanalesConMateriaFecalDia = canalesConMateriaFecal;
+            ViewBag.CanalesConLecheDia = canalesConLeche;
+            ViewBag.CanalesConOtrosHallazgosDia = canalesConOtrosHallazgos;
+            filtroDia = (filtroDia ?? "").Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(filtroDia) && soloAuditoriasDia) filtroDia = "auditada";
+            if (filtroDia is not ("conforme" or "no-conforme" or "hallazgos" or "auditada")) filtroDia = "";
+            ViewBag.FiltroDia = filtroDia;
+            ViewBag.SoloAuditoriasDia = filtroDia == "auditada";
+            var canalesParaMostrar = filtroDia switch
+            {
+                "conforme" => listaCanales.Where(c => c.Status == "Conforme").ToList(),
+                "no-conforme" => listaCanales.Where(c => c.Status == "No conforme").ToList(),
+                "hallazgos" => listaCanales.Where(c => c.Records != null && c.Records.Any(r => r.Findings != null && r.Findings.Any())).ToList(),
+                "auditada" => listaCanales.Where(c => c.RevisionRealizada).ToList(),
+                _ => listaCanales
+            };
+            int totalPaginas = Math.Max(1, (int)Math.Ceiling(canalesParaMostrar.Count / (double)registrosPorPagina));
+            pagina = Math.Min(pagina, totalPaginas);
+            offset = (pagina - 1) * registrosPorPagina;
+            ViewBag.PaginaActual = pagina;
+            ViewBag.TieneMasPaginas = pagina < totalPaginas;
+            ViewBag.TotalPaginas = totalPaginas;
+
+            var canalesPagina = canalesParaMostrar.Skip(offset).Take(registrosPorPagina).ToList();
+            return View(canalesPagina);
         }
 
         [HttpGet]

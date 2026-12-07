@@ -9,15 +9,41 @@
     // CORRECCIÓN: si el controlador no mandaba la página, la comparación con un valor vacío podía tronar la vista
     int pagina = 1;
     try { if (ViewBag.PaginaActual != null) pagina = Convert.ToInt32(ViewBag.PaginaActual); } catch { pagina = 1; }
+    int paginasTotales = ViewBag.TotalPaginas != null ? Convert.ToInt32(ViewBag.TotalPaginas) : 1;
     bool hayMas = ViewBag.TieneMasPaginas == true;
+    string filtroDia = ViewBag.FiltroDia?.ToString() ?? "";
+    bool soloAuditoriasDia = filtroDia == "auditada";
     string fechaEnc = Uri.EscapeDataString(fechaSel);
+    string queryFiltroDia = string.IsNullOrEmpty(filtroDia) ? "" : "&filtroDia=" + Uri.EscapeDataString(filtroDia);
+    string tituloVista = filtroDia switch
+    {
+        "conforme" => "Canales conformes del día",
+        "no-conforme" => "Canales no conformes del día",
+        "hallazgos" => "Canales con hallazgos del día",
+        "auditada" => "Auditorías del día",
+        _ => "Canales"
+    };
+    string mensajeVacio = filtroDia switch
+    {
+        "conforme" => "No hay canales conformes en esta fecha.",
+        "no-conforme" => "No hay canales no conformes en esta fecha.",
+        "hallazgos" => "No hay canales con hallazgos en esta fecha.",
+        "auditada" => "No hay auditorías registradas en esta fecha.",
+        _ => "No hay canales registradas en esta fecha."
+    };
 
-    int total = canales.Count;
-    int conformes = canales.Count(c => c.Status == "Conforme");
-    int noConformes = canales.Count(c => c.Status == "No conforme");
-    int auditadas = canales.Count(c => c.RevisionRealizada);
-    int auditOk = canales.Count(c => c.RevisionRealizada && c.RevisionCorrecta == true);
-    int conHallazgos = canales.Count(c => c.Records != null && c.Records.Any(r => r.Findings != null && r.Findings.Any()));
+    int total = ViewBag.TotalCanalesDia != null ? Convert.ToInt32(ViewBag.TotalCanalesDia) : canales.Count;
+    int conformes = ViewBag.ConformesDia != null ? Convert.ToInt32(ViewBag.ConformesDia) : canales.Count(c => c.Status == "Conforme");
+    int noConformes = ViewBag.NoConformesDia != null ? Convert.ToInt32(ViewBag.NoConformesDia) : canales.Count(c => c.Status == "No conforme");
+    int auditadas = ViewBag.AuditadasDia != null ? Convert.ToInt32(ViewBag.AuditadasDia) : canales.Count(c => c.RevisionRealizada);
+    int auditOk = ViewBag.AuditOkDia != null ? Convert.ToInt32(ViewBag.AuditOkDia) : canales.Count(c => c.RevisionRealizada && c.RevisionCorrecta == true);
+    int conHallazgos = ViewBag.ConHallazgosDia != null ? Convert.ToInt32(ViewBag.ConHallazgosDia) : canales.Count(c => c.Records != null && c.Records.Any(r => r.Findings != null && r.Findings.Any()));
+    int canalesConAlimento = ViewBag.CanalesConAlimentoDia != null ? Convert.ToInt32(ViewBag.CanalesConAlimentoDia) : 0;
+    int canalesConMateriaFecal = ViewBag.CanalesConMateriaFecalDia != null ? Convert.ToInt32(ViewBag.CanalesConMateriaFecalDia) : 0;
+    int canalesConLeche = ViewBag.CanalesConLecheDia != null ? Convert.ToInt32(ViewBag.CanalesConLecheDia) : 0;
+    int canalesConOtrosHallazgos = ViewBag.CanalesConOtrosHallazgosDia != null ? Convert.ToInt32(ViewBag.CanalesConOtrosHallazgosDia) : 0;
+    double porcentajeCumplimiento = total > 0 ? conformes * 100.0 / total : 0;
+    double PorcentajeHallazgo(int cantidad) => total > 0 ? cantidad * 100.0 / total : 0;
     string fechaTexto = DateTime.TryParse(fechaSel, out var fParsed) ? fParsed.ToString("dddd d 'de' MMMM yyyy", new System.Globalization.CultureInfo("es-MX")) : "";
 }
 
@@ -349,6 +375,24 @@
         font-size: 11px;
         color: var(--es-muted);
     }
+
+    .hp-analisis { display: grid; grid-template-columns: minmax(230px, .8fr) minmax(0, 1.6fr); gap: 10px; }
+    .hp-analisis-card { padding: 13px 15px; border: 1px solid var(--es-line); border-radius: 10px; background: var(--es-surface); min-width: 0; }
+    .hp-analisis-card h3 { margin: 0 0 3px; font-size: 13px; color: var(--es-ink); }
+    .hp-analisis-card .hint { margin: 0 0 12px; font-size: 11px; color: var(--es-muted); }
+    .hp-cumplimiento-num { display: flex; align-items: baseline; gap: 8px; margin: 8px 0; }
+    .hp-cumplimiento-num strong { color: var(--es-ok); font-size: 30px; line-height: 1; }
+    .hp-cumplimiento-num span { color: var(--es-muted); font-size: 11px; }
+    .hp-track { height: 10px; overflow: hidden; border-radius: 99px; background: var(--es-row-line); }
+    .hp-track > span { display: block; height: 100%; border-radius: inherit; background: var(--es-ok); }
+    .hp-analisis-foot { margin-top: 8px; font-size: 11px; color: var(--es-muted); }
+    .hp-hallazgo-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 11px 18px; }
+    .hp-hallazgo-item { min-width: 0; }
+    .hp-hallazgo-label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; font-size: 11px; }
+    .hp-hallazgo-label span:first-child { color: var(--es-ink); font-weight: 600; }
+    .hp-hallazgo-label span:last-child { color: var(--es-muted); white-space: nowrap; }
+    .hp-hallazgo-item .hp-track { height: 7px; }
+    .hp-hallazgo-item .hp-track > span { background: var(--bar-color, var(--es-warn)); }
 
     .k1 {
         --k: var(--es-tinto);
@@ -813,6 +857,9 @@
             grid-template-columns: 1fr 1fr;
         }
 
+        .hp-analisis { grid-template-columns: 1fr; }
+        .hp-hallazgo-bars { grid-template-columns: 1fr; }
+
         .hp-wrap {
             overflow-x: auto;
         }
@@ -840,7 +887,10 @@
                 monitoreos por vista y auditorías aleatorias.</p>
             </div>
         </div>
-        <a href="/Calidad/Cuadrantes" class="hp-btn"><i class="bi bi-arrow-left"></i> Volver a captura</a>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a href="/Calidad/ReporteCumplimiento?fecha=@fechaEnc" target="_blank" class="hp-btn primary"><i class="bi bi-file-earmark-spreadsheet"></i> Generar reporte Excel</a>
+            <a href="/Calidad/Cuadrantes" class="hp-btn"><i class="bi bi-arrow-left"></i> Volver a captura</a>
+        </div>
     </header>
 
     <section class="hp-card hp-filtros">
@@ -856,15 +906,15 @@
             <button type="submit" class="hp-btn primary"><i class="bi bi-search"></i> Buscar</button>
         </form>
         <div class="hp-buscar hp-field">
-            <label for="searchInput">Filtrar esta página</label>
+            <label for="searchInput">@(soloAuditoriasDia ? "Filtrar auditorías" : "Filtrar esta página")</label>
             <i class="bi bi-funnel"></i>
             <input type="search" id="searchInput" class="hp-input" placeholder="Canal, arete, proveedor, lote o estatus…" autocomplete="off" />
         </div>
     </section>
 
-    <section class="hp-kpis" aria-label="Resumen de la página">
-        <button type="button" class="hp-kpi k1" data-filtro="">
-            <div class="lbl"><i class="bi bi-list-ul"></i> Canales en esta página</div>
+    <section class="hp-kpis" aria-label="Resumen de todo el día">
+        <button type="button" class="hp-kpi k1 @(string.IsNullOrEmpty(filtroDia) ? "is-on" : "")" data-filtro="todos">
+            <div class="lbl"><i class="bi bi-list-ul"></i> Canales del día</div>
             <div class="val">@total.ToString("N0")</div>
             <div class="hp-barra" aria-hidden="true">
                 @if (total > 0)
@@ -874,32 +924,73 @@
                 }
             </div>
         </button>
-        <button type="button" class="hp-kpi k2" data-filtro="Conforme">
+        <button type="button" class="hp-kpi k2 @(filtroDia == "conforme" ? "is-on" : "")" data-filtro="conforme">
             <div class="lbl"><i class="bi bi-patch-check"></i> Conformes</div>
             <div class="val">@conformes.ToString("N0")</div>
             <div class="sub">@(total > 0 ? (conformes * 100.0 / total).ToString("0") + "% del total" : "—")</div>
         </button>
-        <button type="button" class="hp-kpi k3" data-filtro="No conforme">
+        <button type="button" class="hp-kpi k3 @(filtroDia == "no-conforme" ? "is-on" : "")" data-filtro="no-conforme">
             <div class="lbl"><i class="bi bi-x-octagon"></i> No conformes</div>
             <div class="val">@noConformes.ToString("N0")</div>
             <div class="sub">Acción X o reinspección NC</div>
         </button>
-        <button type="button" class="hp-kpi k4" data-filtro="hallazgos">
+        <button type="button" class="hp-kpi k4 @(filtroDia == "hallazgos" ? "is-on" : "")" data-filtro="hallazgos">
             <div class="lbl"><i class="bi bi-exclamation-triangle"></i> Con hallazgos</div>
             <div class="val">@conHallazgos.ToString("N0")</div>
             <div class="sub">Al menos un contaminante</div>
         </button>
-        <button type="button" class="hp-kpi k5" data-filtro="auditada">
+        <button type="button" class="hp-kpi k5 @(soloAuditoriasDia ? "is-on" : "")" data-filtro="auditada" title="Ver todas las auditorías de la fecha seleccionada">
             <div class="lbl"><i class="bi bi-search-heart"></i> Auditadas</div>
             <div class="val">@auditadas.ToString("N0")</div>
-            <div class="sub">@(auditadas > 0 ? $"{auditOk} correctas · {auditadas - auditOk} con omisiones" : "Sin auditorías en esta página")</div>
+            <div class="sub">@(auditadas > 0 ? $"{auditOk} correctas · {auditadas - auditOk} con omisiones" : "Sin auditorías este día")</div>
         </button>
+    </section>
+
+    <section class="hp-analisis" aria-label="Porcentajes de cumplimiento y hallazgos del día">
+        <article class="hp-analisis-card">
+            <h3><i class="bi bi-check2-circle" style="color:var(--es-ok)"></i> Cumplimiento del día</h3>
+            <p class="hint">Canales conformes respecto al total procesado del día</p>
+            <div class="hp-cumplimiento-num">
+                <strong>@porcentajeCumplimiento.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%</strong>
+                <span>@conformes.ToString("N0") de @total.ToString("N0") canales</span>
+            </div>
+            <div class="hp-track" role="img" aria-label="@porcentajeCumplimiento.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)% de cumplimiento">
+                <span style="width:@porcentajeCumplimiento.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span>
+            </div>
+            <div class="hp-analisis-foot">Se cuentan como cumplimiento los canales con estatus Conforme.</div>
+        </article>
+        <article class="hp-analisis-card">
+            <h3><i class="bi bi-bar-chart-line" style="color:var(--es-warn)"></i> Canales con hallazgos por tipo</h3>
+            <p class="hint">Porcentaje calculado sobre el total de canales del día; un canal puede aparecer en varios tipos.</p>
+            <div class="hp-hallazgo-bars">
+                <div class="hp-hallazgo-item" style="--bar-color:#bd5961">
+                    <div class="hp-hallazgo-label"><span>Materia fecal</span><span>@canalesConMateriaFecal.ToString("N0") · @PorcentajeHallazgo(canalesConMateriaFecal).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%</span></div>
+                    <div class="hp-track"><span style="width:@PorcentajeHallazgo(canalesConMateriaFecal).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
+                </div>
+                <div class="hp-hallazgo-item" style="--bar-color:#d58d37">
+                    <div class="hp-hallazgo-label"><span>Alimento / ingesta</span><span>@canalesConAlimento.ToString("N0") · @PorcentajeHallazgo(canalesConAlimento).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%</span></div>
+                    <div class="hp-track"><span style="width:@PorcentajeHallazgo(canalesConAlimento).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
+                </div>
+                <div class="hp-hallazgo-item" style="--bar-color:#5486ba">
+                    <div class="hp-hallazgo-label"><span>Leche</span><span>@canalesConLeche.ToString("N0") · @PorcentajeHallazgo(canalesConLeche).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%</span></div>
+                    <div class="hp-track"><span style="width:@PorcentajeHallazgo(canalesConLeche).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
+                </div>
+                <div class="hp-hallazgo-item" style="--bar-color:#75848e">
+                    <div class="hp-hallazgo-label"><span>Otros hallazgos</span><span>@canalesConOtrosHallazgos.ToString("N0") · @PorcentajeHallazgo(canalesConOtrosHallazgos).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%</span></div>
+                    <div class="hp-track"><span style="width:@PorcentajeHallazgo(canalesConOtrosHallazgos).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
+                </div>
+            </div>
+        </article>
     </section>
 
     <section class="hp-card" style="overflow:hidden">
         <div class="hp-tabla-head">
-            <h2><i class="bi bi-table"></i> Canales <small id="hpConteo">· @total registro(s)</small></h2>
+            <h2><i class="bi bi-table"></i> @tituloVista <small id="hpConteo">· @canales.Count registro(s) @(string.IsNullOrEmpty(filtroDia) ? "en esta página" : "en esta vista")</small></h2>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
+                @if (!string.IsNullOrEmpty(filtroDia))
+                {
+                    <a class="hp-btn sm" href="/Calidad/Historico?fecha=@fechaEnc"><i class="bi bi-list-ul"></i> Ver todos los canales</a>
+                }
                 <button type="button" class="hp-btn sm" id="btnAbrirTodos"><i class="bi bi-arrows-expand"></i> Abrir todos</button>
                 <button type="button" class="hp-btn sm" id="btnCerrarTodos"><i class="bi bi-arrows-collapse"></i> Cerrar todos</button>
                 <button type="button" class="hp-btn sm" id="btnCsv"><i class="bi bi-filetype-csv ok"></i> CSV de esta página</button>
@@ -914,7 +1005,7 @@
                 <tbody id="tableBody">
                     @if (!canales.Any())
                     {
-                        <tr id="emptyRow"><td colspan="7" class="hp-empty"><i class="bi bi-inbox"></i>No hay canales registradas en esta fecha.</td></tr>
+                        <tr id="emptyRow"><td colspan="7" class="hp-empty"><i class="bi bi-inbox"></i>@mensajeVacio</td></tr>
                     }
                     @{
                         var idx = 0;
@@ -1071,15 +1162,18 @@
             </table>
         </div>
         <div class="hp-pie">
-            <span>Página <b>@pagina</b> · los indicadores y el filtro aplican a esta página</span>
+            <span>
+                Página <b>@pagina</b> de <b>@paginasTotales</b> · indicadores de todo el día;
+                @(string.IsNullOrEmpty(filtroDia) ? "el filtro y el CSV aplican a esta página" : "se muestran todos los canales del día que coinciden con esta tarjeta")
+            </span>
             <div style="display:flex;gap:6px">
                 @if (pagina > 1)
                 {
-                    <a href="/Calidad/Historico?fecha=@fechaEnc&pagina=@(pagina - 1)" class="hp-btn sm"><i class="bi bi-chevron-left"></i> Anterior</a>
+                    <a href="/Calidad/Historico?fecha=@fechaEnc&pagina=@(pagina - 1)@queryFiltroDia" class="hp-btn sm"><i class="bi bi-chevron-left"></i> Anterior</a>
                 }
                 @if (hayMas)
                 {
-                    <a href="/Calidad/Historico?fecha=@fechaEnc&pagina=@(pagina + 1)" class="hp-btn sm">Siguiente <i class="bi bi-chevron-right"></i></a>
+                    <a href="/Calidad/Historico?fecha=@fechaEnc&pagina=@(pagina + 1)@queryFiltroDia" class="hp-btn sm">Siguiente <i class="bi bi-chevron-right"></i></a>
                 }
             </div>
         </div>
@@ -1091,7 +1185,7 @@
         (() => {
             const $ = id => document.getElementById(id);
             const filas = [...document.querySelectorAll('#tableBody .main-row')];
-            let filtroKpi = '';
+            const filtroDiaActivo = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(filtroDia));
 
             function abrir(row, abierto) {
                 const id = row.dataset.target; if (!id) return;
@@ -1112,25 +1206,22 @@
                 const q = ($('searchInput').value || '').trim().toLowerCase();
                 let vis = 0;
                 filas.forEach(row => {
-                    let ok = !q || row.dataset.buscar.includes(q);
-                    if (ok && filtroKpi) {
-                        if (filtroKpi === 'hallazgos') ok = row.dataset.hallazgos === '1';
-                        else if (filtroKpi === 'auditada') ok = row.dataset.auditada === '1';
-                        else ok = row.dataset.estatus === filtroKpi;
-                    }
+                    const ok = !q || row.dataset.buscar.includes(q);
                     row.style.display = ok ? '' : 'none';
                     if (!ok) abrir(row, false);
                     if (ok) vis++;
                 });
-                $('hpConteo').textContent = `· ${vis} de ${filas.length} registro(s)`;
+                $('hpConteo').textContent = `· ${vis} de ${filas.length} registro(s) en esta página`;
                 // CORRECCIÓN: antes, si nada coincidía, la tabla quedaba en blanco sin explicación
                 $('sinCoincidencias').style.display = filas.length && !vis ? '' : 'none';
-                document.querySelectorAll('.hp-kpi[data-filtro]').forEach(k => k.classList.toggle('is-on', !!filtroKpi && k.dataset.filtro === filtroKpi));
+                document.querySelectorAll('.hp-kpi[data-filtro]').forEach(k => k.classList.toggle('is-on', (k.dataset.filtro === 'todos' && !filtroDiaActivo) || k.dataset.filtro === filtroDiaActivo));
             }
             let t; $('searchInput').addEventListener('input', () => { clearTimeout(t); t = setTimeout(aplicarFiltros, 120); });
             document.querySelectorAll('.hp-kpi[data-filtro]').forEach(k => k.addEventListener('click', () => {
-                filtroKpi = filtroKpi === k.dataset.filtro || !k.dataset.filtro ? '' : k.dataset.filtro;
-                aplicarFiltros();
+                const params = new URLSearchParams({ fecha: $('fFecha').value });
+                if (k.dataset.filtro !== 'todos' && k.dataset.filtro !== filtroDiaActivo)
+                    params.set('filtroDia', k.dataset.filtro);
+                window.location.href = `/Calidad/Historico?${params}`;
             }));
 
             $('btnAbrirTodos').addEventListener('click', () => filas.filter(r => r.style.display !== 'none').forEach(r => abrir(r, true)));
