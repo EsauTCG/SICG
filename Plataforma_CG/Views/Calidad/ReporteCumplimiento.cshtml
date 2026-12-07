@@ -1,0 +1,175 @@
+@model Plataforma_CG.Models.ReporteCumplimientoCalidadViewModel
+@using System.Globalization
+
+@{
+    Layout = null;
+    var mx = CultureInfo.GetCultureInfo("es-MX");
+    string Fecha(DateTime fecha) => fecha.ToString("dd 'de' MMMM 'de' yyyy", mx);
+    string Porcentaje(double valor) => valor.ToString("0.0", CultureInfo.InvariantCulture) + "%";
+    double Pct(int cantidad, int total) => total > 0 ? cantidad * 100.0 / total : 0;
+}
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reporte de cumplimiento PCC1B</title>
+    <style>
+        :root { font-family: "Segoe UI", Arial, sans-serif; color: #262126; background: #f4f2f2; }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 24px; }
+        .sheet { max-width: 1100px; margin: auto; background: #fff; border: 1px solid #e5dfe0; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 28px #35232a12; }
+        .hero { padding: 22px 26px; background: #7a303b; color: #fff; }
+        .hero h1 { margin: 0; font-size: 23px; }
+        .hero p { margin: 6px 0 0; color: #f4e9eb; }
+        .toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding: 15px 20px; border-bottom: 1px solid #e9e3e4; background: #faf8f8; }
+        .toolbar label { display: block; margin-bottom: 4px; color: #62565a; font-size: 12px; font-weight: 600; }
+        select, input, button, .btn { height: 38px; border: 1px solid #d6cacc; border-radius: 7px; padding: 0 11px; background: #fff; color: #292326; font: inherit; }
+        button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; text-decoration: none; font-size: 13px; font-weight: 650; }
+        .primary { color: #fff; background: #7a303b; border-color: #7a303b; }
+        .export { color: #fff; background: #23754d; border-color: #23754d; }
+        .content { padding: 20px; }
+        .period { margin: 0 0 14px; color: #64595d; }
+        .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+        .card { padding: 13px 15px; border: 1px solid #e3dcde; border-top: 3px solid var(--accent, #7a303b); border-radius: 9px; }
+        .card label { color: #72676b; font-size: 11px; font-weight: 600; }
+        .card strong { display: block; margin-top: 4px; color: var(--accent, #7a303b); font-size: 25px; }
+        .card small { color: #756a6d; }
+        h2 { margin: 22px 0 9px; font-size: 16px; }
+        .bar-row { display: grid; grid-template-columns: 145px 1fr 70px; gap: 10px; align-items: center; margin: 10px 0; font-size: 12px; }
+        .track { height: 9px; overflow: hidden; border-radius: 99px; background: #eee9ea; }
+        .track i { display: block; height: 100%; border-radius: inherit; background: var(--bar, #b3833e); }
+        .bar-row b { text-align: right; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 11px; white-space: nowrap; }
+        th, td { padding: 8px 7px; border: 1px solid #e5dfe0; text-align: right; }
+        th { background: #f4edef; color: #54242c; font-weight: 700; }
+        td:first-child, th:first-child { text-align: left; }
+        tr:nth-child(even) td { background: #fcfafa; }
+        .note { margin: 10px 0 0; color: #6f6568; font-size: 11px; }
+        .error { margin: 18px 20px; padding: 12px; color: #8b1e2a; border: 1px solid #e4b7bc; border-radius: 8px; background: #fff3f4; }
+        .empty { padding: 24px; color: #71676a; text-align: center; }
+        footer { padding: 12px 20px; border-top: 1px solid #e9e3e4; color: #786d70; font-size: 11px; }
+        @@media (max-width: 700px) { body { padding: 8px; } .cards { grid-template-columns: 1fr 1fr; } .bar-row { grid-template-columns: 112px 1fr 58px; } .content { padding: 13px; } }
+        @@media print {
+            @@page { size: landscape; margin: 12mm; }
+            :root, body { background: #fff; }
+            body { padding: 0; }
+            .sheet { max-width: none; border: 0; border-radius: 0; box-shadow: none; }
+            .toolbar, .no-print { display: none !important; }
+            .hero { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+            .card, th, tr:nth-child(even) td, .track i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+            h2 { break-after: avoid; }
+            table { font-size: 9px; }
+            thead { display: table-header-group; }
+            tr { break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <main class="sheet">
+        <header class="hero">
+            <h1>Reporte de cumplimiento PCC1B</h1>
+            <p>Monitoreo de canales y hallazgos por periodo</p>
+        </header>
+        <form class="toolbar" method="get" action="/Calidad/ReporteCumplimiento">
+            <div><label for="periodo">Periodo</label><select id="periodo" name="periodo">
+                <option value="dia" selected="@(Model.Periodo == "dia")">Diario</option>
+                <option value="semana" selected="@(Model.Periodo == "semana")">Semanal (lunes a domingo)</option>
+                <option value="mes" selected="@(Model.Periodo == "mes")">Mensual</option>
+            </select></div>
+            <div><label for="fecha">Fecha de referencia</label><input id="fecha" name="fecha" type="date" value="@Model.FechaReferencia.ToString("yyyy-MM-dd")" /></div>
+            <button type="submit" class="primary">Actualizar reporte</button>
+            <button type="submit" class="export" name="excel" value="true">Descargar Excel</button>
+        </form>
+
+        @if (!string.IsNullOrEmpty(Model.Error))
+        {
+            <div class="error">@Model.Error</div>
+        }
+        else
+        {
+            <section class="content">
+                <p class="period"><b>@Model.PeriodoNombre</b> · @Fecha(Model.FechaInicio)@(Model.FechaFin != Model.FechaInicio ? " – " + Fecha(Model.FechaFin) : "")</p>
+                <div class="cards">
+                    <div class="card" style="--accent:#7a303b"><label>Canales del periodo</label><strong>@Model.TotalCanales.ToString("N0", mx)</strong><small>Base del cálculo</small></div>
+                    <div class="card" style="--accent:#278355"><label>Cumplimiento</label><strong>@Porcentaje(Model.PorcentajeCumplimiento)</strong><small>@Model.Conformes.ToString("N0", mx) canales conformes</small></div>
+                    <div class="card" style="--accent:#c4872e"><label>Canales con hallazgos</label><strong>@Porcentaje(Model.PorcentajeHallazgos)</strong><small>@Model.ConHallazgos.ToString("N0", mx) canales</small></div>
+                    <div class="card" style="--accent:#5486ba"><label>Auditadas</label><strong>@Model.Auditadas.ToString("N0", mx)</strong><small>Auditorías registradas</small></div>
+                </div>
+
+                <h2>Hallazgos por tipo</h2>
+                @{
+                    var tipos = new[]
+                    {
+                        (Nombre: "Materia fecal", Cantidad: Model.MateriaFecal, Color: "#bd5961"),
+                        (Nombre: "Alimento / ingesta", Cantidad: Model.Alimento, Color: "#d58d37"),
+                        (Nombre: "Leche", Cantidad: Model.Leche, Color: "#5486ba"),
+                        (Nombre: "Otros", Cantidad: Model.OtrosHallazgos, Color: "#75848e")
+                    };
+                }
+                @foreach (var tipo in tipos)
+                {
+                    var pct = Pct(tipo.Cantidad, Model.TotalCanales);
+                    <div class="bar-row"><span>@tipo.Nombre</span><div class="track"><i style="width:@pct.ToString("0.##", CultureInfo.InvariantCulture)%;--bar:@tipo.Color"></i></div><b>@Porcentaje(pct)</b></div>
+                }
+                <p class="note">Los porcentajes de hallazgos usan el total de canales como base. Una canal puede tener más de un tipo de hallazgo, por lo que los porcentajes pueden traslaparse.</p>
+
+                <h2>Hallazgos por cuadrante</h2>
+                @{
+                    var cuadrantes = Enumerable.Range(1, 6)
+                        .Select(q => (Numero: q, Cantidad: Model.CanalesConHallazgosPorCuadrante[q - 1]))
+                        .OrderByDescending(q => q.Cantidad)
+                        .ThenBy(q => q.Numero)
+                        .ToArray();
+                }
+                @foreach (var cuadrante in cuadrantes)
+                {
+                    var pct = Pct(cuadrante.Cantidad, Model.TotalCanales);
+                    <div class="bar-row"><span>Cuadrante @cuadrante.Numero</span><div class="track"><i style="width:@pct.ToString("0.##", CultureInfo.InvariantCulture)%;--bar:#7a303b"></i></div><b>@cuadrante.Cantidad · @Porcentaje(pct)</b></div>
+                }
+                <p class="note">El porcentaje indica cuántas canales del periodo tuvieron hallazgos en ese cuadrante. Cada canal se cuenta una vez por cuadrante, aunque tenga hallazgos en ambos lados; los porcentajes pueden traslaparse.</p>
+
+                <h2>Detalle diario</h2>
+                @if (Model.Dias.Count == 0)
+                {
+                    <div class="empty">No hay fechas para mostrar en el periodo seleccionado.</div>
+                }
+                else
+                {
+                    <div class="table-wrap"><table>
+                        <thead><tr><th>Fecha</th><th>Canales</th><th>Conformes</th><th>Cumplimiento</th><th>No conformes</th><th>Auditadas</th><th>Con hallazgos</th><th>Materia fecal</th><th>Alimento</th><th>Leche</th><th>Otros</th></tr></thead>
+                        <tbody>
+                            @foreach (var dia in Model.Dias)
+                            {
+                                <tr><td>@dia.Fecha.ToString("dd/MM/yyyy")</td><td>@dia.TotalCanales</td><td>@dia.Conformes</td><td>@Porcentaje(dia.PorcentajeCumplimiento)</td><td>@dia.NoConformes</td><td>@dia.Auditadas</td><td>@dia.ConHallazgos (@Porcentaje(dia.PorcentajeHallazgos))</td><td>@dia.MateriaFecal (@Porcentaje(Pct(dia.MateriaFecal, dia.TotalCanales)))</td><td>@dia.Alimento (@Porcentaje(Pct(dia.Alimento, dia.TotalCanales)))</td><td>@dia.Leche (@Porcentaje(Pct(dia.Leche, dia.TotalCanales)))</td><td>@dia.OtrosHallazgos (@Porcentaje(Pct(dia.OtrosHallazgos, dia.TotalCanales)))</td></tr>
+                            }
+                        </tbody>
+                    </table></div>
+                }
+
+                <h2>Detalle diario por cuadrante</h2>
+                @if (Model.Dias.Count > 0)
+                {
+                    <div class="table-wrap"><table>
+                        <thead><tr><th>Fecha</th>@for (int q = 1; q <= 6; q++) { <th>Cuadrante @q</th> }</tr></thead>
+                        <tbody>
+                            @foreach (var dia in Model.Dias)
+                            {
+                                <tr><td>@dia.Fecha.ToString("dd/MM/yyyy")</td>
+                                    @for (int q = 1; q <= 6; q++)
+                                    {
+                                        int cantidad = dia.CanalesConHallazgosPorCuadrante[q - 1];
+                                        <td>@cantidad (@Porcentaje(Pct(cantidad, dia.TotalCanales)))</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table></div>
+                }
+            </section>
+        }
+        <footer>Reporte generado desde SIGO · Calidad PCC1B · @DateTime.Now.ToString("dd/MM/yyyy HH:mm", mx)</footer>
+    </main>
+</body>
+</html>
