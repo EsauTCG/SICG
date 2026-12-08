@@ -81,7 +81,7 @@
     .metric-card .btn-danger { margin-top: 4px; min-height: 26px; padding: 0 9px; font-size: 11.5px; }
 
     /* Pasos */
-    .stepper { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .step-btn { display: flex; align-items: center; gap: 11px; padding: 10px 14px; border: 1px solid var(--es-line); border-radius: 10px; background: var(--es-surface); color: var(--es-ink); text-align: left; cursor: pointer; transition: background .15s, border-color .15s; min-width: 0; }
     .step-btn:hover:not(.active):not(.locked) { border-color: var(--es-tinto-line); background: var(--es-tinto-soft); }
     .step-num { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--es-neutral-bg); color: var(--es-muted); font-weight: 700; font-size: 13px; }
@@ -307,7 +307,7 @@
         .carcass-layout, .cq-obs-grid, .retained-grid { grid-template-columns: 1fr; }
         .queue-item { grid-template-columns: 1fr; }
         .queue-estado { align-items: flex-start; flex-direction: row; }
-        .mobile-nav { display: grid; grid-template-columns: repeat(3, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; height: 62px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: #231a1c; }
+        .mobile-nav { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; height: 62px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: #231a1c; }
         .mobile-nav button { border: 0; background: transparent; color: #c9bfc1; border-radius: 8px; font: 600 11px "Poppins", sans-serif; display: grid; place-items: center; }
         .mobile-nav button.active { color: #fff; background: rgba(255,255,255,.12); }
     }
@@ -323,7 +323,7 @@
             <span class="cq-header__icon"><i class="bi bi-clipboard2-pulse"></i></span>
             <div>
                 <h1>Inspección de canal · PCC1B</h1>
-                <p>Monitoreo visual del 100% de las canales por vista externa e interna, con hallazgos marcados por cuadrante.</p>
+                <p>Monitoreo visual del 100% de las canales por lado 1 y lado 2, con hallazgos marcados por cuadrante.</p>
             </div>
         </div>
         <div class="cq-header__acciones no-print">
@@ -336,7 +336,7 @@
         <div class="card metric-card">
             <div class="metric-title"><i class="bi bi-check2-all"></i> Monitoreadas al 100%</div>
             <div class="metric-value" id="metricProcessed">0</div>
-            <div class="metric-foot" id="metricProcessedFoot">Ambas vistas EXT e INT registradas</div>
+            <div class="metric-foot" id="metricProcessedFoot">Ambos lados registrados</div>
             <div class="metric-bar" aria-hidden="true"><span id="metricProcessedBar" style="width:0"></span></div>
         </div>
         <div class="card metric-card warning">
@@ -352,7 +352,7 @@
         <div class="card metric-card success">
             <div class="metric-title"><i class="bi bi-patch-check"></i> Conformes</div>
             <div class="metric-value" id="metricReleased">0</div>
-            <div class="metric-foot">Reinspección SC en ambas vistas</div>
+            <div class="metric-foot">Reinspección SC en ambos lados</div>
         </div>
     </section>
 
@@ -360,16 +360,16 @@
         <button type="button" class="step-btn active" data-step="1"><span class="step-num">1</span><span><span class="step-title">Seleccionar canal</span><span class="step-sub">Elige la canal de la cola de trabajo</span></span></button>
         <button type="button" class="step-btn" data-step="2"><span class="step-num">2</span><span><span class="step-title">Cuadrantes y hallazgos</span><span class="step-sub">Marca zonas y registra el hallazgo</span></span></button>
         <button type="button" class="step-btn locked" data-step="3"><span class="step-num">3</span><span><span class="step-title">Verificar y guardar</span><span class="step-sub">Revisa la tabla y cierra la canal</span></span></button>
+        <button type="button" class="step-btn" data-step="4"><span class="step-num">4</span><span><span class="step-title">Auditoría</span><span class="step-sub">Registra una revisión aleatoria</span></span></button>
     </div>
 
     <section class="step-panel active" id="step1">
         <aside class="card queue-card" id="queuePanel">
             <div class="panel-header">
-                <div><h2 class="panel-title">Consecutivo de canales</h2><p class="panel-subtitle">Selecciona una canal para inspeccionar. “Sin hallazgos” libera ambas vistas en un paso.</p></div>
+                <div><h2 class="panel-title">Consecutivo de canales</h2><p class="panel-subtitle">Selecciona una canal para inspeccionar. “Sin hallazgos” libera ambos lados en un paso.</p></div>
             </div>
             <div class="queue-tools">
                 <input class="input" id="queueSearch" placeholder="Buscar canal, arete o proveedor…" aria-label="Buscar canal" autocomplete="off" />
-                <button class="btn btn-warning btn-sm" id="globalAuditBtn" title="Auditoría aleatoria de una canal ya inspeccionada"><i class="bi bi-search-heart"></i> Auditoría</button>
                 <div class="filter-menu">
                     <button class="btn btn-sm" id="filterBtn" title="Filtrar por estado"><i class="bi bi-funnel"></i> Estado</button>
                     <div class="filter-popover" id="filterPopover">
@@ -412,19 +412,19 @@
                 <div class="cq-lado-aviso" id="ladoAviso"></div>
                 <div class="carcass-stage" id="carcassStage">
                     <div class="carcass-layout">
-                        <!-- VISTA EXTERNA (1, 3, 5 a la izquierda | 2, 4, 6 a la derecha) -->
+                        <!-- LADO 1: numeración base compartida por ambos lados -->
                         <article class="carcass-view" id="carcassViewExt">
-                            <div class="carcass-view-title"><span>Vista externa</span><small>Cuadrantes 1 al 6</small></div>
+                            <div class="carcass-view-title"><span>Lado 1</span><small>Cuadrantes 1 al 6</small></div>
                             <div class="carcass-container">
                                 <img src="/images/canalcuadrantes.png" class="carcass-real-img" alt="" />
-                                <svg class="carcass-real-svg" viewBox="0 0 360 1000" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Cuadrantes vista externa">
+                                <svg class="carcass-real-svg" viewBox="0 0 360 1000" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Cuadrantes lado 1">
                                     <g style="-webkit-mask-image: url('/images/canalcuadrantes.png'); -webkit-mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; mask-image: url('/images/canalcuadrantes.png'); mask-size: contain; mask-position: center; mask-repeat: no-repeat;">
-                                        <rect class="quadrant-zone" data-quadrant="1" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 1 externo" x="0" y="0" width="180" height="360" />
-                                        <rect class="quadrant-zone" data-quadrant="3" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 3 externo" x="0" y="360" width="180" height="290" />
-                                        <rect class="quadrant-zone" data-quadrant="5" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 5 externo" x="0" y="650" width="180" height="350" />
-                                        <rect class="quadrant-zone" data-quadrant="2" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 2 externo" x="180" y="0" width="180" height="360" />
-                                        <rect class="quadrant-zone" data-quadrant="4" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 4 externo" x="180" y="360" width="180" height="290" />
-                                        <rect class="quadrant-zone" data-quadrant="6" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 6 externo" x="180" y="650" width="180" height="350" />
+                                        <rect class="quadrant-zone" data-quadrant="1" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 1, lado 1" x="0" y="0" width="180" height="360" />
+                                        <rect class="quadrant-zone" data-quadrant="3" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 3, lado 1" x="0" y="360" width="180" height="290" />
+                                        <rect class="quadrant-zone" data-quadrant="5" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 5, lado 1" x="0" y="650" width="180" height="350" />
+                                        <rect class="quadrant-zone" data-quadrant="2" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 2, lado 1" x="180" y="0" width="180" height="360" />
+                                        <rect class="quadrant-zone" data-quadrant="4" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 4, lado 1" x="180" y="360" width="180" height="290" />
+                                        <rect class="quadrant-zone" data-quadrant="6" data-view="EXT" tabindex="0" role="button" aria-label="Cuadrante 6, lado 1" x="180" y="650" width="180" height="350" />
                                     </g>
                                     <line class="quadrant-divider" x1="180" y1="0" x2="180" y2="1000" />
                                     <line class="quadrant-divider" x1="0" y1="360" x2="360" y2="360" />
@@ -439,29 +439,29 @@
                             </div>
                         </article>
 
-                        <!-- VISTA INTERNA (2, 4, 6 a la izquierda | 1, 3, 5 a la derecha) -->
+                        <!-- LADO 2: misma imagen y numeración que el lado 1 -->
                         <article class="carcass-view" id="carcassViewInt">
-                            <div class="carcass-view-title"><span>Vista interna</span><small>Cuadrantes 1 al 6</small></div>
+                            <div class="carcass-view-title"><span>Lado 2</span><small>Cuadrantes 1 al 6</small></div>
                             <div class="carcass-container">
-                                <img src="/images/canalcuadrantes2.png" class="carcass-real-img" alt="" />
-                                <svg class="carcass-real-svg" viewBox="0 0 360 1000" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Cuadrantes vista interna">
-                                    <g style="-webkit-mask-image: url('/images/canalcuadrantes2.png'); -webkit-mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; mask-image: url('/images/canalcuadrantes2.png'); mask-size: contain; mask-position: center; mask-repeat: no-repeat;">
-                                        <rect class="quadrant-zone" data-quadrant="2" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 2 interno" x="0" y="0" width="180" height="360" />
-                                        <rect class="quadrant-zone" data-quadrant="4" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 4 interno" x="0" y="360" width="180" height="290" />
-                                        <rect class="quadrant-zone" data-quadrant="6" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 6 interno" x="0" y="650" width="180" height="350" />
-                                        <rect class="quadrant-zone" data-quadrant="1" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 1 interno" x="180" y="0" width="180" height="360" />
-                                        <rect class="quadrant-zone" data-quadrant="3" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 3 interno" x="180" y="360" width="180" height="290" />
-                                        <rect class="quadrant-zone" data-quadrant="5" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 5 interno" x="180" y="650" width="180" height="350" />
+                                <img src="/images/canalcuadrantes.png" class="carcass-real-img" alt="" />
+                                <svg class="carcass-real-svg" viewBox="0 0 360 1000" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Cuadrantes lado 2">
+                                    <g style="-webkit-mask-image: url('/images/canalcuadrantes.png'); -webkit-mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; mask-image: url('/images/canalcuadrantes.png'); mask-size: contain; mask-position: center; mask-repeat: no-repeat;">
+                                        <rect class="quadrant-zone" data-quadrant="1" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 1, lado 2" x="0" y="0" width="180" height="360" />
+                                        <rect class="quadrant-zone" data-quadrant="3" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 3, lado 2" x="0" y="360" width="180" height="290" />
+                                        <rect class="quadrant-zone" data-quadrant="5" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 5, lado 2" x="0" y="650" width="180" height="350" />
+                                        <rect class="quadrant-zone" data-quadrant="2" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 2, lado 2" x="180" y="0" width="180" height="360" />
+                                        <rect class="quadrant-zone" data-quadrant="4" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 4, lado 2" x="180" y="360" width="180" height="290" />
+                                        <rect class="quadrant-zone" data-quadrant="6" data-view="INT" tabindex="0" role="button" aria-label="Cuadrante 6, lado 2" x="180" y="650" width="180" height="350" />
                                     </g>
                                     <line class="quadrant-divider" x1="180" y1="0" x2="180" y2="1000" />
                                     <line class="quadrant-divider" x1="0" y1="360" x2="360" y2="360" />
                                     <line class="quadrant-divider" x1="0" y1="650" x2="360" y2="650" />
-                                    <g class="zone-chip"><circle cx="100" cy="180" r="24" /><text x="100" y="188">2</text></g>
-                                    <g class="zone-chip"><circle cx="260" cy="180" r="24" /><text x="260" y="188">1</text></g>
-                                    <g class="zone-chip"><circle cx="100" cy="505" r="24" /><text x="100" y="513">4</text></g>
-                                    <g class="zone-chip"><circle cx="260" cy="505" r="24" /><text x="260" y="513">3</text></g>
-                                    <g class="zone-chip"><circle cx="100" cy="790" r="24" /><text x="100" y="798">6</text></g>
-                                    <g class="zone-chip"><circle cx="260" cy="790" r="24" /><text x="260" y="798">5</text></g>
+                                    <g class="zone-chip"><circle cx="100" cy="180" r="24" /><text x="100" y="188">1</text></g>
+                                    <g class="zone-chip"><circle cx="260" cy="180" r="24" /><text x="260" y="188">2</text></g>
+                                    <g class="zone-chip"><circle cx="100" cy="505" r="24" /><text x="100" y="513">3</text></g>
+                                    <g class="zone-chip"><circle cx="260" cy="505" r="24" /><text x="260" y="513">4</text></g>
+                                    <g class="zone-chip"><circle cx="100" cy="790" r="24" /><text x="100" y="798">5</text></g>
+                                    <g class="zone-chip"><circle cx="260" cy="790" r="24" /><text x="260" y="798">6</text></g>
                                 </svg>
                             </div>
                         </article>
@@ -492,14 +492,14 @@
 
         <aside class="card form-card" id="formPanel">
             <div class="panel-header">
-                <div><h2 class="panel-title">Registro PCC1B</h2><p class="panel-subtitle">Vista, hallazgos, acción, reinspección y verificación</p></div>
+                <div><h2 class="panel-title">Registro PCC1B</h2><p class="panel-subtitle">Lado, hallazgos, acción, reinspección y verificación</p></div>
                 <span class="status inspeccion"><span class="status-dot"></span><span id="currentStatusLabel">En inspección</span></span>
             </div>
             <div class="side-progress no-print" id="sideProgress"></div>
             <div class="form-body">
                 <details class="pcc-instructions">
                     <summary>Instrucción operativa PCC1B</summary>
-                    <p>Monitorear visualmente el 100% de las canales. Registrar por vista <b>EXT</b> (externa) o <b>INT</b> (interna), seleccionar todos los hallazgos y cuadrantes aplicables, indicar la acción correctiva con <b>√</b> o <b>X</b>, la reinspección <b>SC / NC</b> y la verificación <b>C:</b> con <b>√</b> cuando cumple.</p>
+                    <p>Monitorear visualmente el 100% de las canales. Registrar el <b>Lado 1</b> y el <b>Lado 2</b>, seleccionar todos los hallazgos y cuadrantes aplicables, indicar la acción correctiva con <b>√</b> o <b>X</b>, la reinspección <b>SC / NC</b> y la verificación <b>C:</b> con <b>√</b> cuando cumple.</p>
                 </details>
 
                 <span class="label">Canal y cuadrantes seleccionados</span>
@@ -507,10 +507,10 @@
                     <div class="selection-number" id="selectedQuadrantNumber">—</div>
                     <div style="min-width:0"><div class="selection-name" id="selectedQuadrantName">Sin cuadrante seleccionado</div><div class="selection-code" id="selectedChannelCode">—</div></div>
                 </div>
-                <span class="label">Vista que estás monitoreando</span>
+                <span class="label">Lado que estás monitoreando</span>
                 <div class="choice-row two" id="sideRow">
-                    <button type="button" class="choice-btn active" data-side="EXT"><b>EXT</b><span>Externa</span></button>
-                    <button type="button" class="choice-btn" data-side="INT"><b>INT</b><span>Interna</span></button>
+                    <button type="button" class="choice-btn active" data-side="EXT"><b>Lado 1</b></button>
+                    <button type="button" class="choice-btn" data-side="INT"><b>Lado 2</b></button>
                 </div>
 
                 <div class="section-line"><span class="label" style="margin:0">Hallazgos de contaminantes</span><button type="button" class="no-findings-btn" id="noFindingsBtn">✓ Sin hallazgos</button></div>
@@ -524,8 +524,12 @@
                     <button type="button" class="damage-btn" data-finding="Víscera roja"><span class="damage-icon">🔴</span>Víscera roja</button>
                     <button type="button" class="damage-btn" data-finding="Víscera verde"><span class="damage-icon">🟢</span>Víscera verde</button>
                     <button type="button" class="damage-btn" data-finding="Piel"><span class="damage-icon">◩</span>Piel</button>
+                    <button type="button" class="damage-btn" data-finding="Médula"><span class="damage-icon">🦴</span>Médula</button>
                     <button type="button" class="damage-btn" data-finding="Espinas"><span class="damage-icon">✦</span>Espinas</button>
                     <button type="button" class="damage-btn" data-finding="Otro"><span class="damage-icon">✍</span>Otro</button>
+                </div>
+                <div style="display:flex;justify-content:flex-end;margin:-2px 0 12px">
+                    <button type="button" class="btn btn-sm" id="applyFindingsToRemainingBtn" disabled title="Selecciona de una vez los cuadrantes que faltan de este lado"><i class="bi bi-check2-square"></i> Seleccionar cuadrantes restantes</button>
                 </div>
 
                 <div class="field-grid">
@@ -559,7 +563,7 @@
         <section class="bottom-grid">
             <div class="card table-card">
                 <div class="panel-header">
-                    <div><h2 class="panel-title">Monitoreos PCC1B de esta canal <span id="tableChannel"></span></h2><p class="panel-subtitle">Un renglón por vista monitoreada</p></div>
+                    <div><h2 class="panel-title">Monitoreos PCC1B de esta canal <span id="tableChannel"></span></h2><p class="panel-subtitle">Un renglón por lado monitoreado</p></div>
                     <div class="table-actions no-print">
                         <button class="btn btn-sm" id="exportBtn"><i class="bi bi-filetype-csv"></i> Exportar CSV</button>
                         <button class="btn btn-primary btn-sm" id="finishBtn"><i class="bi bi-flag"></i> Finalizar inspección</button>
@@ -568,7 +572,7 @@
                 <div class="table-wrap">
                     <table>
                         <colgroup><col style="width:8%"><col style="width:15%"><col style="width:12%"><col style="width:7%"><col style="width:8%"><col style="width:10%"><col style="width:15%"><col style="width:9%"><col style="width:9%"><col style="width:7%"></colgroup>
-                        <thead><tr><th>Vista</th><th>Hallazgos</th><th>Cuadrante(s)</th><th>Acción</th><th>Reinspección</th><th>Verificación</th><th>Observaciones</th><th>Inspector</th><th>Fecha / hora</th><th class="no-print no-copy">Acciones</th></tr></thead>
+                        <thead><tr><th>Lado</th><th>Hallazgos</th><th>Cuadrante(s)</th><th>Acción</th><th>Reinspección</th><th>Verificación</th><th>Observaciones</th><th>Inspector</th><th>Fecha / hora</th><th class="no-print no-copy">Acciones</th></tr></thead>
                         <tbody id="affectationsBody"></tbody>
                     </table>
                 </div>
@@ -586,12 +590,74 @@
             <button type="button" class="btn" id="step3NewChannel"><i class="bi bi-list-ul"></i> Cambiar de canal</button>
         </div>
     </section>
+    <section class="step-panel" id="step4" hidden>
+        <section class="card" style="margin-bottom:12px">
+            <div class="panel-header">
+                <div><h2 class="panel-title"><i class="bi bi-shuffle"></i> Plan diario de muestreo</h2><p class="panel-subtitle">Un plan por día, con una canal aleatoria por cada bloque de 40. Puedes mover cada selección hasta dos canales arriba o abajo dentro de su bloque.</p></div>
+            </div>
+            <div style="padding:16px 18px">
+                <div class="field-grid" style="grid-template-columns:1fr auto;align-items:end">
+                    <div><label class="label" for="auditTotalChannels">Aproximado de canales</label><input class="input" type="number" id="auditTotalChannels" min="1" max="100000" step="1" placeholder="Ej. 250"></div>
+                    <button type="button" class="btn btn-primary" id="btnGenerarPlan"><i class="bi bi-dice-5"></i> Generar plan del día</button>
+                </div>
+                <div id="auditPlanMessage" class="panel-subtitle" style="margin:12px 0 8px">Cargando el plan del día…</div>
+                <div class="table-wrap" id="auditPlanWrap" style="display:none">
+                    <table>
+                        <thead><tr><th>Bloque</th><th>Rango</th><th>Número aleatorio</th><th>Canal a revisar</th><th>Estado</th><th></th></tr></thead>
+                        <tbody id="auditPlanRows"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        <section class="card" style="margin-bottom:12px">
+            <div class="panel-header">
+                <div><h2 class="panel-title"><i class="bi bi-check2-all"></i> Cierre rápido del día</h2><p class="panel-subtitle">Libera juntas las canales que siguen pendientes y todavía no tienen registros de inspección.</p></div>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                    <span class="status pendiente"><span class="status-dot"></span><span id="bulkPendingCount">0 pendientes</span></span>
+                    <button type="button" class="btn btn-success" id="btnLiberarPendientes"><i class="bi bi-check2-circle"></i> Liberar pendientes sin hallazgos</button>
+                </div>
+            </div>
+            <div id="bulkReleaseMessage" class="panel-subtitle" style="padding:0 18px 14px" aria-live="polite">Se marcarán ambos lados sin hallazgos en las canales pendientes seleccionadas.</div>
+        </section>
+        <section class="card" id="revisionFormCard" aria-hidden="true" style="display:none;max-width:760px;margin:0 auto">
+            <div class="panel-header">
+                <div><h2 class="panel-title"><i class="bi bi-search-heart"></i> Auditoría: revisión aleatoria</h2><p class="panel-subtitle">Busca y selecciona la canal a auditar</p></div>
+            </div>
+            <div style="padding:16px 18px">
+                <div class="field-grid" style="grid-template-columns:1fr; margin-bottom:14px">
+                    <div><label class="label" for="revCanalInput">Canal seleccionada en el plan</label><input type="text" class="input" id="revCanalInput" readonly aria-label="Canal seleccionada en el plan"></div>
+                </div>
+                <p class="panel-subtitle" id="auditSelectedChannelMessage" style="margin:0 0 12px"></p>
+                <p class="panel-subtitle" style="margin:0 0 12px">Usa “Auditar esta canal” en el plan para cargar automáticamente el consecutivo seleccionado.</p>
+                <span class="label">Dictamen de la inspección</span>
+                <div class="choice-row two">
+                    <label class="choice-btn active success-choice" id="lblRevCorrecta"><input type="radio" name="revDictamen" value="1" checked style="display:none"><b>✓</b><span>Inspección correcta</span></label>
+                    <label class="choice-btn danger-choice" id="lblRevFalla"><input type="radio" name="revDictamen" value="0" style="display:none"><b>X</b><span>Hallazgos omitidos</span></label>
+                </div>
+                <div id="revDetallesDiv" style="display:none;border-top:1px dashed var(--es-line);padding-top:12px;margin-top:12px">
+                    <div class="field-grid" style="margin-bottom:10px;grid-template-columns:1fr 1.3fr">
+                        <div><label class="label" for="revHallazgos">Hallazgos omitidos</label><input type="text" class="input" id="revHallazgos" placeholder="Ej. MF, Pelo"></div>
+                        <div style="display:flex;gap:8px">
+                            <div style="flex:0 0 110px"><label class="label" for="revVista">Lado</label><select class="select" id="revVista"><option value="EXT">Lado 1</option><option value="INT">Lado 2</option><option value="Ambas">Ambos</option></select></div>
+                            <div style="flex:1"><label class="label" for="revCuadrantes">Cuadrantes</label><input type="text" class="input" id="revCuadrantes" placeholder="Ej. 1, 4"></div>
+                        </div>
+                    </div>
+                    <label class="label" for="revObservaciones">Observaciones del auditor</label>
+                    <textarea class="input" id="revObservaciones" placeholder="Detalles de la falla…"></textarea>
+                </div>
+                <div class="step-actions no-print" style="justify-content:flex-end">
+                    <button class="btn btn-primary" id="btnGuardarRevision"><i class="bi bi-check-lg"></i> Guardar auditoría</button>
+                </div>
+            </div>
+        </section>
+    </section>
 </div>
 
 <nav class="mobile-nav no-print" aria-label="Pasos del monitoreo">
     <button type="button" data-step="1" class="active"><span>☷</span>Canales</button>
     <button type="button" data-step="2"><span>◫</span>Captura</button>
     <button type="button" data-step="3"><span>✓</span>Verificar</button>
+    <button type="button" data-step="4"><span>⌕</span>Auditoría</button>
 </nav>
 
 @Html.AntiForgeryToken()
@@ -604,42 +670,6 @@
     </div>
 </div>
 
-<div class="cq-modal" id="revisionModal" role="dialog" aria-modal="true" aria-labelledby="revisionTitulo">
-    <div class="custom-modal" style="width:min(520px,94vw)">
-        <div class="modal-header">
-            <div style="width:100%">
-                <h3 id="revisionTitulo">Auditoría: revisión aleatoria</h3>
-                <p>Busca y selecciona la canal a auditar</p>
-                <input type="text" class="input" id="revCanalInput" list="revCanalList" placeholder="Escribe canal, proveedor o arete…" autocomplete="off" aria-label="Canal a auditar">
-                <datalist id="revCanalList"></datalist>
-            </div>
-            <button class="close-btn" data-close-modal aria-label="Cerrar">×</button>
-        </div>
-        <div class="modal-body">
-            <span class="label">Dictamen de la inspección</span>
-            <div class="choice-row two">
-                <label class="choice-btn active success-choice" id="lblRevCorrecta"><input type="radio" name="revDictamen" value="1" checked style="display:none"><b>✓</b><span>Inspección correcta</span></label>
-                <label class="choice-btn danger-choice" id="lblRevFalla"><input type="radio" name="revDictamen" value="0" style="display:none"><b>X</b><span>Hallazgos omitidos</span></label>
-            </div>
-            <div id="revDetallesDiv" style="display:none;border-top:1px dashed var(--es-line);padding-top:12px">
-                <div class="field-grid" style="margin-bottom:10px;grid-template-columns:1fr 1.3fr">
-                    <div><span class="label">Hallazgos omitidos</span><input type="text" class="input" id="revHallazgos" placeholder="Ej. MF, Pelo"></div>
-                    <div style="display:flex;gap:8px">
-                        <div style="flex:0 0 90px"><span class="label">Vista</span><select class="select" id="revVista"><option value="EXT">EXT</option><option value="INT">INT</option><option value="Ambas">Ambas</option></select></div>
-                        <div style="flex:1"><span class="label">Cuadrantes</span><input type="text" class="input" id="revCuadrantes" placeholder="Ej. 1, 4"></div>
-                    </div>
-                </div>
-                <span class="label">Observaciones del auditor</span>
-                <textarea class="input" id="revObservaciones" placeholder="Detalles de la falla…"></textarea>
-            </div>
-        </div>
-        <div class="modal-footer">
-            <button class="btn" data-close-modal>Cancelar</button>
-            <button class="btn btn-primary" id="btnGuardarRevision"><i class="bi bi-check-lg"></i> Guardar auditoría</button>
-        </div>
-    </div>
-</div>
-
 <div class="cq-modal" id="fotoCanalModal" role="dialog" aria-modal="true" aria-labelledby="fotoTitulo">
     <div class="custom-modal" style="width:min(460px,94vw)">
         <div class="modal-header">
@@ -648,10 +678,10 @@
         </div>
         <div class="modal-body" style="text-align:center">
             <div class="choice-row two" style="margin-bottom:8px">
-                <button type="button" class="choice-btn" id="btnModalLadoEXT"><b>EXT</b><span>Externa</span></button>
-                <button type="button" class="choice-btn" id="btnModalLadoINT"><b>INT</b><span>Interna</span></button>
+                <button type="button" class="choice-btn" id="btnModalLadoEXT"><b>Lado 1</b></button>
+                <button type="button" class="choice-btn" id="btnModalLadoINT"><b>Lado 2</b></button>
             </div>
-            <div style="font-size:12px;color:var(--es-muted)">Se requieren <b>2 fotos</b>, una por vista. Encuadra la canal completa y centrada para que los cuadrantes coincidan.</div>
+            <div style="font-size:12px;color:var(--es-muted)">Se requieren <b>2 fotos</b>, una por lado. Encuadra la canal completa y centrada para que los cuadrantes coincidan.</div>
             <div id="fotoModalEstados" style="font-size:12.5px;margin:8px 0 10px;font-weight:600"></div>
             <div id="fotoModalPreview" style="min-height:170px;display:flex;align-items:center;justify-content:center;background:#111;border-radius:10px;margin-bottom:12px;overflow:hidden"><span style="color:#888;font-size:12px">Sin foto aún</span></div>
             <div style="display:flex;gap:8px">
@@ -681,6 +711,7 @@
     const $ = (sel, root = document) => root.querySelector(sel);
     const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
     const txt = v => String(v ?? '');
+    const nombreLado = v => v === 'INT' ? 'Lado 2' : v === 'EXT' ? 'Lado 1' : 'Ambos lados';
     function escapeHtml(str = '') { return String(str ?? '').replace(/[&<>'"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[ch])); }
     function uid() { return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
     function nowLabel() { return new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short' }).format(new Date()); }
@@ -695,6 +726,10 @@
         pageSize: 50, queueQuery: ''
     };
     let guardando = false;   // evita guardar dos veces con doble clic
+    let auditPlan = null;
+    let auditActiveChannelId = null;
+    let cargandoPlanAuditoria = false;
+    let bulkReleaseRunning = false;
 
     /* ======================= Datos ======================= */
     function normalizeData(raw) {
@@ -777,10 +812,10 @@
 
     /* ======================= Pasos ======================= */
     function stepLocked(i) { return i === 3 ? (!currentChannel() || !currentChannel().records.length) : false; }
-    function stepDone(i) { const c = currentChannel(); if (!c) return false; return i === 1 ? true : i === 2 ? !!c.records.length : c.status === 'Conforme'; }
+    function stepDone(i) { const c = currentChannel(); if (!c || i === 4) return false; return i === 1 ? true : i === 2 ? !!c.records.length : c.status === 'Conforme'; }
     function setStep(n) {
         if (stepLocked(n)) { toast('Completa los pasos anteriores para habilitar este paso.', 'warning'); return; }
-        [1, 2, 3].forEach(i => {
+        [1, 2, 3, 4].forEach(i => {
             const panel = $('#step' + i); if (!panel) return;
             panel.classList.toggle('active', i === n); panel.hidden = i !== n;
             const btn = $(`.step-btn[data-step="${i}"]`); if (!btn) return;
@@ -793,13 +828,21 @@
     }
 
     /* ======================= Pintar ======================= */
-    function renderAll() { renderMetrics(); renderQueue(); renderCurrent(); renderRecords(); renderQuadrants(); renderSummary(); renderActivity(); }
+    function canalesPendientesSinRegistros() {
+        return data.channels.filter(c => c.status === 'Pendiente' && !c.isReview && c.records.length === 0);
+    }
+    function renderLiberacionPendientes() {
+        const count = canalesPendientesSinRegistros().length;
+        $('#bulkPendingCount').textContent = `${count} pendiente${count === 1 ? '' : 's'}`;
+        $('#btnLiberarPendientes').disabled = bulkReleaseRunning || count === 0;
+    }
+    function renderAll() { renderMetrics(); renderQueue(); renderCurrent(); renderRecords(); renderQuadrants(); renderSummary(); renderActivity(); renderLiberacionPendientes(); }
 
     function renderMetrics() {
         const total = data.channels.length;
         const monitored = data.channels.filter(c => new Set(c.records.map(r => r.side)).size === 2).length;
         $('#metricProcessed').textContent = monitored;
-        $('#metricProcessedFoot').textContent = total ? `${monitored} de ${total} canales · ${Math.round(monitored / total * 100)}%` : 'Ambas vistas EXT e INT registradas';
+        $('#metricProcessedFoot').textContent = total ? `${monitored} de ${total} canales · ${Math.round(monitored / total * 100)}%` : 'Ambos lados registrados';
         $('#metricProcessedBar').style.width = (total ? monitored / total * 100 : 0) + '%';
         $('#metricObserved').textContent = data.channels.filter(c => c.records.some(r => r.findings.length)).length;
         $('#metricRetained').textContent = data.channels.filter(c => c.status === 'No conforme').length;
@@ -843,12 +886,12 @@
                     <div class="queue-meta">Arete: ${escapeHtml(c.arete || '—')}</div>
                     <div class="queue-meta" title="${escapeHtml(c.provider)}">${escapeHtml(c.provider || 'Sin proveedor')}</div>
                 </div>
-                <div class="queue-lados" aria-label="Vistas registradas">
-                    <span class="lado ${lados.has('EXT') ? 'ok' : ''}">${lados.has('EXT') ? '✓' : '○'} EXT</span>
-                    <span class="lado ${lados.has('INT') ? 'ok' : ''}">${lados.has('INT') ? '✓' : '○'} INT</span>
+                <div class="queue-lados" aria-label="Lados registrados">
+                    <span class="lado ${lados.has('EXT') ? 'ok' : ''}">${lados.has('EXT') ? '✓' : '○'} Lado 1</span>
+                    <span class="lado ${lados.has('INT') ? 'ok' : ''}">${lados.has('INT') ? '✓' : '○'} Lado 2</span>
                 </div>
                 <div class="queue-actions">
-                    <button type="button" class="btn-queue btn-queue-green" data-accion="rapido" ${bloqueaRapido ? 'disabled' : ''} title="Liberar ambas vistas sin hallazgos">Sin hallazgos</button>
+                    <button type="button" class="btn-queue btn-queue-green" data-accion="rapido" ${bloqueaRapido ? 'disabled' : ''} title="Liberar ambos lados sin hallazgos">Sin hallazgos</button>
                     <button type="button" class="btn-queue btn-queue-blue" data-accion="inspeccion" ${(c.status === 'Conforme' || c.isReview) ? 'disabled' : ''}>Inspección</button>
                 </div>
                 <div class="queue-estado">${badges}</div>
@@ -871,8 +914,8 @@
     function renderSideProgress() {
         const c = currentChannel(); if (!c) return;
         const sides = new Set(c.records.map(r => r.side));
-        const chip = (s, l) => `<div class="side-chip ${sides.has(s) ? 'done' : ''}"><span>Vista ${s} · ${l}</span><span class="side-mark">${sides.has(s) ? '✓' : s}</span></div>`;
-        $('#sideProgress').innerHTML = chip('EXT', 'Externa') + chip('INT', 'Interna');
+        const chip = s => `<div class="side-chip ${sides.has(s) ? 'done' : ''}"><span>${nombreLado(s)}</span><span class="side-mark">${sides.has(s) ? '✓' : '○'}</span></div>`;
+        $('#sideProgress').innerHTML = chip('EXT') + chip('INT');
     }
 
     function renderCurrent() {
@@ -886,7 +929,7 @@
         if (!cont) { const s = $('#formPanel .panel-header .status'); if (s) { s.outerHTML = '<div id="statusContainer" style="display:inline-flex;gap:6px"></div>'; cont = $('#statusContainer'); } }
         if (cont) cont.innerHTML = c.isReview && c.previousStatus ? badge(c.previousStatus) + badge('Revisión') : badge(c.status);
         $('#diagramTitle').innerHTML = `Inspeccionando canal <b style="color:var(--es-tinto)">${escapeHtml(c.id)}</b> · ${escapeHtml(c.provider)}`;
-        $('#ladoAviso').innerHTML = `<i class="bi bi-hand-index"></i> Estás marcando la vista <b>${state.side === 'EXT' ? 'externa' : 'interna'}</b>; la otra queda bloqueada hasta que cambies de vista.`;
+        $('#ladoAviso').innerHTML = `<i class="bi bi-hand-index"></i> Estás marcando el <b>${nombreLado(state.side)}</b>; el otro lado queda bloqueado hasta que cambies.`;
         $('#carcassViewExt').classList.toggle('is-activa', state.side === 'EXT');
         $('#carcassViewInt').classList.toggle('is-activa', state.side === 'INT');
         $('#verificationChannel').value = $('#verificationChannel').value || c.id;
@@ -908,7 +951,7 @@
         $('#affectationsBody').innerHTML = c.records.length ? c.records.map(r => {
             const isBad = r.correctiveAction === 'X' || r.reinspection === 'NC' || !r.verificationComplies;
             return `<tr class="${isBad ? 'row-needs-correction' : ''}">
-                <td data-label="Vista"><b style="font-size:14px;color:var(--es-tinto)">${r.side}</b><br><small style="color:var(--es-muted)">${r.side === 'EXT' ? 'Externa' : 'Interna'}</small></td>
+                <td data-label="Lado"><b style="font-size:14px;color:var(--es-tinto)">${nombreLado(r.side)}</b></td>
                 <td data-label="Hallazgos"><div class="tag-list">${r.findings.length ? r.findings.map(f => `<span class="finding-tag">${escapeHtml(f)}</span>`).join('') : '<span class="finding-tag clean">Sin hallazgos</span>'}</div></td>
                 <td data-label="Cuadrante(s)"><div class="quadrant-list">${pastillas(r) || '—'}</div></td>
                 <td data-label="Acción"><span class="result-chip ${r.correctiveAction === 'X' ? 'bad' : 'ok'}">${escapeHtml(r.correctiveAction)}</span></td>
@@ -922,7 +965,7 @@
                     <button class="icon-btn delete-row" data-id="${escapeHtml(r.id)}" title="Quitar de la pantalla" aria-label="Quitar"><i class="bi bi-trash"></i></button>
                 </div></td>
             </tr>`;
-        }).join('') : `<tr><td colspan="10"><div class="empty"><i class="bi bi-clipboard"></i>Falta registrar el monitoreo de las vistas EXT e INT.</div></td></tr>`;
+        }).join('') : `<tr><td colspan="10"><div class="empty"><i class="bi bi-clipboard"></i>Falta registrar el monitoreo de los lados 1 y 2.</div></td></tr>`;
     }
 
     function renderQuadrants() {
@@ -960,7 +1003,7 @@
         const cuadrantesConHallazgo = r => (r.amarillos.length || r.rojos.length) ? [...r.amarillos, ...r.rojos] : (r.findings.length ? r.quadrants : []);
         $('#quadrantSummary').innerHTML = `<div class="retained-grid">${[1, 2, 3, 4, 5, 6].map(q => {
             const list = c.records.filter(r => cuadrantesConHallazgo(r).includes(q));
-            return `<div class="retained-card"><h4>Cuadrante ${q}</h4>${list.length ? list.map(r => `<div style="padding:7px 0;border-top:1px dashed var(--es-line)"><b>Vista ${r.side}</b> · ${r.findings.map(escapeHtml).join(', ')}<div class="retained-meta">Acción: ${escapeHtml(r.correctiveAction)} · Reinspección: ${escapeHtml(r.reinspection)}${r.observation ? '<br>' + escapeHtml(r.observation) : ''}</div></div>`).join('') : '<div class="retained-meta">Sin hallazgos en este cuadrante.</div>'}</div>`;
+            return `<div class="retained-card"><h4>Cuadrante ${q}</h4>${list.length ? list.map(r => `<div style="padding:7px 0;border-top:1px dashed var(--es-line)"><b>${nombreLado(r.side)}</b> · ${r.findings.map(escapeHtml).join(', ')}<div class="retained-meta">Acción: ${escapeHtml(r.correctiveAction)} · Reinspección: ${escapeHtml(r.reinspection)}${r.observation ? '<br>' + escapeHtml(r.observation) : ''}</div></div>`).join('') : '<div class="retained-meta">Sin hallazgos en este cuadrante.</div>'}</div>`;
         }).join('')}</div>`;
     }
 
@@ -983,6 +1026,13 @@
         $$('#reinspectionRow .choice-btn').forEach(b => b.classList.toggle('active', b.dataset.reinspection === state.reinspection));
         $('#noFindingsBtn').classList.toggle('active', state.noFindings);
         const saveBtn = $('#saveBtn'), cua = $('#savecua'), c = currentChannel();
+        const alreadyRecorded = new Set(c ? c.records.filter(r => r.side === state.side).flatMap(r => r.quadrants) : []);
+        const quadrantsRemaining = [1, 2, 3, 4, 5, 6].some(q => !alreadyRecorded.has(q));
+        const applyAllBtn = $('#applyFindingsToRemainingBtn');
+        applyAllBtn.disabled = !quadrantsRemaining;
+        applyAllBtn.title = applyAllBtn.disabled
+            ? `Los seis cuadrantes del ${nombreLado(state.side)} ya tienen registro.`
+            : `Seleccionar todos los cuadrantes del ${nombreLado(state.side)} que aún no tienen registro.`;
         if (state.editId) {
             cua.style.display = 'none';
             saveBtn.innerHTML = '<i class="bi bi-check2-circle"></i> Actualizar corrección';
@@ -992,9 +1042,9 @@
             const guardados = c ? c.records.filter(r => r.side === state.side).flatMap(r => r.quadrants) : [];
             const enPantalla = state.selectedQuadrants.map(x => parseInt(x.split('-')[0]));
             const revisados = new Set([...guardados, ...enPantalla]).size;
-            saveBtn.innerHTML = `<i class="bi bi-check2-circle"></i> Liberar vista ${state.side} <span style="opacity:.8;font-weight:500">(${revisados}/6)</span>`;
+            saveBtn.innerHTML = `<i class="bi bi-check2-circle"></i> Guardar ${nombreLado(state.side)} <span style="opacity:.8;font-weight:500">(${revisados}/6)</span>`;
             saveBtn.disabled = revisados < 6 || guardando;
-            saveBtn.title = revisados < 6 ? `Faltan cuadrantes: llevas ${revisados} de 6.` : 'Liberar la vista y guardar en el servidor';
+            saveBtn.title = revisados < 6 ? `Faltan cuadrantes: llevas ${revisados} de 6.` : 'Guardar el lado en el servidor';
         }
         $('#formPanel').classList.toggle('form-editing', !!state.editId);
     }
@@ -1017,7 +1067,7 @@
             observation: $('#observation').value.trim() || (state.noFindings ? 'OK' : ''),
             inspector: USUARIO_LOGUEADO, datetime: nowLabel()
         });
-        toast('Cuadrante(s) marcados; falta liberar la vista para guardar.', 'info');
+        toast('Cuadrante(s) marcados; falta guardar este lado.', 'info');
         const lado = state.side;
         resetForm(false); state.side = lado;
         syncFormButtons(); renderAll();
@@ -1075,11 +1125,11 @@
             c.records = c.records.filter(r => r.side !== state.side);
             c.records.push(registro);
             c.status = futuro;
-            log(`Vista ${registro.side} de ${c.id} guardada (${futuro}).`, futuro === 'No conforme' ? 'danger' : 'success');
+            log(`${nombreLado(registro.side)} de ${c.id} guardado (${futuro}).`, futuro === 'No conforme' ? 'danger' : 'success');
             const eraEdicion = !!state.editId, lado = state.side;
             guardando = false;
             if (eraEdicion) { state.editId = null; resetForm(false); renderAll(); setStep(3); toast('Corrección aplicada.', 'success'); }
-            else if (lado === 'EXT' && !new Set(c.records.map(r => r.side)).has('INT')) { resetForm(false); state.side = 'INT'; syncFormButtons(); renderAll(); toast('Vista EXT liberada. Continúa con la vista INT.', 'success'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+            else if (lado === 'EXT' && !new Set(c.records.map(r => r.side)).has('INT')) { resetForm(false); state.side = 'INT'; syncFormButtons(); renderAll(); toast('Lado 1 guardado. Continúa con el Lado 2.', 'success'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
             else { resetForm(false); renderAll(); setStep(3); toast(`Canal inspeccionada. Estatus: ${c.status}`, c.status === 'No conforme' ? 'warning' : 'success'); }
         } catch (e) {
             toast('No se guardó en el servidor: ' + (e.message || 'error de red'), 'danger');
@@ -1115,7 +1165,7 @@
         syncFormButtons(); renderCurrent(); renderQuadrants();
         setStep(2);
         $('#formPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        toast(wasBad ? `Corrigiendo hallazgos de la vista ${r.side}. Verifica y actualiza.` : `Editando la vista ${r.side}.`, wasBad ? 'warning' : 'info');
+        toast(wasBad ? `Corrigiendo hallazgos del ${nombreLado(r.side)}. Verifica y actualiza.` : `Editando el ${nombreLado(r.side)}.`, wasBad ? 'warning' : 'info');
     }
 
     function deleteRecord(id) {
@@ -1136,7 +1186,7 @@
         if (c.status === 'No conforme') return toast('Canal no conforme: entra a la inspección para aplicar acciones correctivas.', 'danger');
         if (c.records.some(r => r.findings.length)) return toast('La canal ya tiene hallazgos registrados; no puede usar el atajo.', 'danger');
         // CORRECCIÓN: un clic accidental liberaba las dos vistas sin confirmar
-        if (!confirm(`¿Liberar la canal ${c.id} SIN hallazgos en las vistas externa e interna?`)) return;
+        if (!confirm(`¿Liberar la canal ${c.id} SIN hallazgos en el Lado 1 y el Lado 2?`)) return;
         if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
         const now = nowLabel(), todos = [1, 2, 3, 4, 5, 6];
         const mk = side => ({ id: uid(), side, findings: [], quadrants: todos, verdes: todos, amarillos: [], rojos: [], correctiveAction: 'N/A', reinspection: 'SC', verificationChannel: c.id, verificationComplies: true, observation: 'Canal liberada sin hallazgos (rápido).', inspector: USUARIO_LOGUEADO, datetime: now });
@@ -1145,7 +1195,7 @@
             // CORRECCIÓN: antes no se revisaba la respuesta; si el servidor fallaba, la canal quedaba "Conforme" solo en pantalla
             await postServidor(urlMonitoreo(c, 'Conforme', todos, [], []), recExt);
             try { await postServidor(urlMonitoreo(c, 'Conforme', todos, [], []), recInt); }
-            catch (e) { c.records = [recExt]; c.status = 'En inspección'; renderAll(); throw new Error('Se guardó la vista EXT pero no la INT: ' + e.message); }
+            catch (e) { c.records = [recExt]; c.status = 'En inspección'; renderAll(); throw new Error('Se guardó el Lado 1 pero no el Lado 2: ' + e.message); }
             c.records = [recExt, recInt]; c.status = 'Conforme'; c.isReview = false; c.previousStatus = null;
             log(`Canal ${c.id} liberada sin hallazgos (rápido).`, 'success');
             renderAll();
@@ -1154,6 +1204,51 @@
             console.error(e);
             toast(e.message || 'Error de red al guardar “Sin hallazgos”.', 'danger');
             renderQueue();
+        }
+    }
+
+    async function liberarPendientesSinHallazgos() {
+        const pendientes = canalesPendientesSinRegistros();
+        if (!pendientes.length) return toast('No hay canales pendientes sin registros para liberar.', 'info');
+        const fecha = fechaAuditoriaLocal();
+        if (!confirm(`¿Liberar SIN hallazgos ${pendientes.length} canales pendientes del día ${fecha}? Se guardarán el Lado 1 y el Lado 2 para cada canal.`)) return;
+
+        const btn = $('#btnLiberarPendientes');
+        bulkReleaseRunning = true;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Guardando cierre…';
+        $('#bulkReleaseMessage').textContent = `Procesando ${pendientes.length} canales pendientes…`;
+        renderLiberacionPendientes();
+        const todos = [1, 2, 3, 4, 5, 6];
+        try {
+            const result = await postServidor('/Calidad/LiberarPendientesSinHallazgos', {
+                canales: pendientes.map(c => ({ canalId: c.id, arete: c.arete || '' }))
+            });
+            const liberadas = new Set(result.liberadas || []);
+            const omitidas = result.omitidas || [];
+            const ahora = nowLabel();
+            pendientes.forEach(c => {
+                if (!liberadas.has(c.id)) return;
+                c.records = ['EXT', 'INT'].map(side => ({
+                    id: uid(), side, findings: [], quadrants: [...todos], verdes: [...todos], amarillos: [], rojos: [],
+                    correctiveAction: 'N/A', reinspection: 'SC', verificationChannel: c.id, verificationComplies: true,
+                    observation: 'Canal liberada sin hallazgos (cierre diario).', inspector: USUARIO_LOGUEADO, datetime: ahora
+                }));
+                c.status = 'Conforme'; c.isReview = false; c.previousStatus = null;
+            });
+            log(`Cierre diario sin hallazgos: ${liberadas.size} canales liberadas${omitidas.length ? `; ${omitidas.length} omitidas` : ''}.`, omitidas.length ? 'warning' : 'success');
+            renderAll(); renderPlanAuditoria();
+            $('#bulkReleaseMessage').textContent = omitidas.length
+                ? `Se liberaron ${liberadas.size}; ${omitidas.length} se omitieron porque ya no estaban pendientes sin registros.`
+                : `Cierre completado: ${liberadas.size} canales liberadas en ambos lados.`;
+            toast(omitidas.length ? `Cierre parcial: ${liberadas.size} liberadas, ${omitidas.length} omitidas.` : `${liberadas.size} canales liberadas sin hallazgos.`, omitidas.length ? 'warning' : 'success');
+        } catch (e) {
+            $('#bulkReleaseMessage').textContent = 'No se completó el cierre; no se aplicaron cambios.';
+            toast('No se pudieron liberar las canales pendientes: ' + e.message, 'danger');
+        } finally {
+            bulkReleaseRunning = false;
+            btn.innerHTML = '<i class="bi bi-check2-circle"></i> Liberar pendientes sin hallazgos';
+            renderLiberacionPendientes();
         }
     }
 
@@ -1175,7 +1270,7 @@
     function applyCarcassImages() {
         const c = currentChannel();
         setCarcassImage('EXT', (c && c.fotoRealEXT) || '/images/canalcuadrantes.png');
-        setCarcassImage('INT', (c && c.fotoRealINT) || '/images/canalcuadrantes2.png');
+        setCarcassImage('INT', (c && c.fotoRealINT) || '/images/canalcuadrantes.png');
     }
     function compressFoto(file, maxDim = 1000, quality = .7) {
         return new Promise((resolve, reject) => {
@@ -1213,15 +1308,15 @@
         $('#fotoModalPreview').innerHTML = f && f.url ? `<img src="${escapeHtml(f.url)}" style="width:100%;max-height:280px;object-fit:contain" alt="Foto ${pendingFoto.vista}" />` : '<span style="color:#888;font-size:12px">Sin foto aún</span>';
     }
     function updateModalEstados() {
-        const st = v => pendingFoto.fotos[v].url ? `<b style="color:var(--es-ok)">${v} ✓ cargada</b>` : `<b style="color:var(--es-warn)">${v}: pendiente</b>`;
+        const st = v => pendingFoto.fotos[v].url ? `<b style="color:var(--es-ok)">${nombreLado(v)} ✓ cargada</b>` : `<b style="color:var(--es-warn)">${nombreLado(v)}: pendiente</b>`;
         $('#fotoModalEstados').innerHTML = st('EXT') + ' &nbsp;·&nbsp; ' + st('INT');
         const listo = pendingFoto.fotos.EXT.url && pendingFoto.fotos.INT.url, b = $('#btnFotoContinuar');
-        b.disabled = !listo; b.textContent = listo ? 'Usar fotos y continuar' : 'Carga ambas fotos para continuar';
+        b.disabled = !listo; b.textContent = listo ? 'Usar fotos y continuar' : 'Carga una foto de cada lado para continuar';
     }
     function setModalVista(v) {
         pendingFoto.vista = v;
         const c = data.channels.find(ch => ch.id === pendingFoto.canalId);
-        $('#fotoModalSubtitle').textContent = `${c ? c.id + ' · ' + c.provider : ''} — vista ${v === 'EXT' ? 'externa' : 'interna'}`;
+        $('#fotoModalSubtitle').textContent = `${c ? c.id + ' · ' + c.provider : ''} — ${nombreLado(v)}`;
         $('#btnModalLadoEXT').classList.toggle('active', v === 'EXT');
         $('#btnModalLadoINT').classList.toggle('active', v === 'INT');
         updateFotoPreview(); updateModalEstados();
@@ -1232,7 +1327,7 @@
     }
     async function continuarCapturaFoto() {
         const c = data.channels.find(ch => ch.id === pendingFoto.canalId);
-        if (!c || !(pendingFoto.fotos.EXT.url && pendingFoto.fotos.INT.url)) return toast('Carga ambas fotos (EXT e INT) antes de continuar.', 'warning');
+        if (!c || !(pendingFoto.fotos.EXT.url && pendingFoto.fotos.INT.url)) return toast('Carga una foto de cada lado antes de continuar.', 'warning');
         const b = $('#btnFotoContinuar'); b.disabled = true; b.textContent = 'Subiendo fotos…';
         try {
             for (const v of ['EXT', 'INT']) {
@@ -1243,7 +1338,7 @@
             pendingFoto = fotoVacia();
             closeModal('fotoCanalModal');
             state.selectedChannelId = c.id; resetForm(false); state.side = 'EXT'; renderAll(); setStep(2);
-            toast(`Canal ${c.id} lista con fotos EXT e INT.`, 'success');
+            toast(`Canal ${c.id} lista con fotos de ambos lados.`, 'success');
         } catch (err) { toast(err.message || 'Error al guardar las fotos.', 'danger'); updateModalEstados(); }
     }
     function handleFotoModalFile(input) {
@@ -1264,15 +1359,15 @@
         const items = data.channels.filter(c => c.status === 'No conforme');
         $('#retainedGrid').innerHTML = items.length ? items.map(c => `<div class="retained-card">
             <div style="display:flex;justify-content:space-between;gap:8px"><h4>${escapeHtml(c.id)}</h4>${badge('No conforme')}</div>
-            <div class="retained-meta"><b>Proveedor:</b> ${escapeHtml(c.provider)}<br><b>Lote:</b> ${escapeHtml(c.lot || '—')}<br><b>Vistas registradas:</b> ${[...new Set(c.records.map(r => r.side))].join(', ') || '—'}<br><b>Hallazgos:</b> ${escapeHtml(c.records.flatMap(r => r.findings).join(', ') || 'Sin hallazgos')}</div>
+            <div class="retained-meta"><b>Proveedor:</b> ${escapeHtml(c.provider)}<br><b>Lote:</b> ${escapeHtml(c.lot || '—')}<br><b>Lados registrados:</b> ${[...new Set(c.records.map(r => nombreLado(r.side)))].join(', ') || '—'}<br><b>Hallazgos:</b> ${escapeHtml(c.records.flatMap(r => r.findings).join(', ') || 'Sin hallazgos')}</div>
             <div style="margin-top:10px"><button class="btn btn-sm inspect-retained" data-id="${escapeHtml(c.id)}"><i class="bi bi-box-arrow-in-right"></i> Abrir y corregir</button></div>
         </div>`).join('') : `<div class="empty" style="grid-column:1/-1"><i class="bi bi-patch-check"></i>No hay canales no conformes.</div>`;
     }
 
     function exportCsv() {
         const c = currentChannel(); if (!c) return;
-        const rows = [['Canal', 'Vista', 'Hallazgos', 'Cuadrantes verdes', 'Cuadrantes amarillos', 'Cuadrantes rojos', 'Acción correctiva', 'Reinspección', 'Verificación C:', 'Cumple', 'Observaciones', 'Inspector', 'Fecha/hora'],
-        ...c.records.map(r => [c.id, r.side, r.findings.join(' | ') || 'Sin hallazgos', r.verdes.join(' | '), r.amarillos.join(' | '), r.rojos.join(' | '), r.correctiveAction, r.reinspection, r.verificationChannel, r.verificationComplies ? '√' : 'X', r.observation, r.inspector, r.datetime])];
+        const rows = [['Canal', 'Lado', 'Hallazgos', 'Cuadrantes verdes', 'Cuadrantes amarillos', 'Cuadrantes rojos', 'Acción correctiva', 'Reinspección', 'Verificación C:', 'Cumple', 'Observaciones', 'Inspector', 'Fecha/hora'],
+        ...c.records.map(r => [c.id, nombreLado(r.side), r.findings.join(' | ') || 'Sin hallazgos', r.verdes.join(' | '), r.amarillos.join(' | '), r.rojos.join(' | '), r.correctiveAction, r.reinspection, r.verificationChannel, r.verificationComplies ? '√' : 'X', r.observation, r.inspector, r.datetime])];
         const csv = '\ufeff' + rows.map(r => r.map(v => `"${String(v ?? '').replaceAll('"', '""')}"`).join(',')).join('\n');
         const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
         const a = document.createElement('a'); a.href = url; a.download = `${c.id}_PCC1B.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -1283,11 +1378,11 @@
         const c = currentChannel();
         if (!c) return toast('Selecciona una canal primero.', 'warning');
         if (!c.records.length) return toast('La canal no tiene registros para imprimir.', 'warning');
-        const filas = c.records.map(r => `<tr><td>${r.side}</td><td>${escapeHtml(r.findings.join(', ') || 'Sin hallazgos')}</td><td>${escapeHtml((r.rojos.length || r.amarillos.length) ? [...r.amarillos, ...r.rojos].sort((a, b) => a - b).join(', ') : 'Ninguno')}</td><td>${escapeHtml(r.correctiveAction)}</td><td>${escapeHtml(r.reinspection)}</td><td>${escapeHtml(r.verificationChannel)} — ${r.verificationComplies ? 'Sí' : 'No'}</td><td>${escapeHtml(r.observation || '—')}</td><td>${escapeHtml(r.inspector)}</td><td>${escapeHtml(r.datetime)}</td></tr>`).join('');
+        const filas = c.records.map(r => `<tr><td>${nombreLado(r.side)}</td><td>${escapeHtml(r.findings.join(', ') || 'Sin hallazgos')}</td><td>${escapeHtml((r.rojos.length || r.amarillos.length) ? [...r.amarillos, ...r.rojos].sort((a, b) => a - b).join(', ') : 'Ninguno')}</td><td>${escapeHtml(r.correctiveAction)}</td><td>${escapeHtml(r.reinspection)}</td><td>${escapeHtml(r.verificationChannel)} — ${r.verificationComplies ? 'Sí' : 'No'}</td><td>${escapeHtml(r.observation || '—')}</td><td>${escapeHtml(r.inspector)}</td><td>${escapeHtml(r.datetime)}</td></tr>`).join('');
         $('#printArea').innerHTML = `<style>@@page{size:landscape;margin:1cm}#printArea h1{font-size:18px;margin:0 0 4px;color:#5c2229}#printArea .m{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 18px;font-size:12px;margin:12px 0;padding:8px 12px;border:1px solid #ddd;border-radius:6px}#printArea table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px}#printArea th{background:#5c2229;color:#fff;text-align:left;padding:6px 5px}#printArea td{border-bottom:1px solid #ddd;padding:5px;vertical-align:top;word-wrap:break-word}#printArea .f{display:flex;justify-content:space-between;font-size:9px;color:#555;margin-top:18px}#printArea .s{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;font-size:11px;text-align:center}#printArea .s div{border-top:1px solid #333;padding-top:4px}</style>
             <h1>Reporte PCC1B — Inspección de canal</h1><div style="font-size:11px;color:#555">SIGO · Calidad · Carnes G SA de CV</div>
             <div class="m"><div><b>Canal:</b> ${escapeHtml(c.id)}</div><div><b>Proveedor:</b> ${escapeHtml(c.provider)}</div><div><b>Arete:</b> ${escapeHtml(c.arete || '—')}</div><div><b>Estatus:</b> ${escapeHtml(c.status)}</div><div><b>Total de hallazgos:</b> ${c.records.reduce((s, r) => s + r.findings.length, 0)}</div><div><b>Lote:</b> ${escapeHtml(c.lot || '—')}</div></div>
-            <table><thead><tr><th style="width:6%">Vista</th><th style="width:14%">Hallazgos</th><th style="width:10%">Cuadrantes con hallazgo</th><th style="width:8%">Acción</th><th style="width:8%">Reinspección</th><th style="width:12%">Verificación</th><th style="width:20%">Observaciones</th><th style="width:10%">Inspector</th><th style="width:12%">Fecha / hora</th></tr></thead><tbody>${filas}</tbody></table>
+            <table><thead><tr><th style="width:8%">Lado</th><th style="width:14%">Hallazgos</th><th style="width:10%">Cuadrantes con hallazgo</th><th style="width:8%">Acción</th><th style="width:8%">Reinspección</th><th style="width:12%">Verificación</th><th style="width:20%">Observaciones</th><th style="width:10%">Inspector</th><th style="width:12%">Fecha / hora</th></tr></thead><tbody>${filas}</tbody></table>
             <div class="s"><div>Inspector de calidad</div><div>Verificó</div></div>
             <div class="f"><span>Documento generado desde SIGO.</span><span>Impreso: ${nowLabel()}</span></div>`;
         $('#printArea').style.display = 'block';
@@ -1342,6 +1437,21 @@
         syncFormButtons();
     }));
     $('#noFindingsBtn').addEventListener('click', () => setNoFindings(!state.noFindings));
+    $('#applyFindingsToRemainingBtn').addEventListener('click', () => {
+        const c = currentChannel(); if (!c) return;
+        const yaRegistrados = new Set(c.records.filter(r => r.side === state.side).flatMap(r => r.quadrants));
+        const seleccionar = [1, 2, 3, 4, 5, 6].filter(q => !yaRegistrados.has(q));
+        if (!seleccionar.length) return toast('Todos los cuadrantes de este lado ya tienen registro.', 'info');
+        const clavesActuales = state.selectedQuadrants.filter(key => {
+            const [q, side] = key.split('-');
+            return side !== state.side || !yaRegistrados.has(+q);
+        });
+        const claves = new Set(clavesActuales);
+        seleccionar.forEach(q => claves.add(`${q}-${state.side}`));
+        state.selectedQuadrants = [...claves];
+        syncFormButtons(); renderCurrent(); renderQuadrants();
+        toast(`Se seleccionaron ${seleccionar.length} cuadrantes restantes del ${nombreLado(state.side)}. Ahora puedes registrar hallazgos o marcarlos sin hallazgos.`, 'success');
+    });
     $$('#correctiveRow .choice-btn').forEach(b => b.addEventListener('click', () => { state.correctiveAction = b.dataset.corrective; syncFormButtons(); }));
     $$('#reinspectionRow .choice-btn').forEach(b => b.addEventListener('click', () => { state.reinspection = b.dataset.reinspection; syncFormButtons(); }));
     $('#saveBtn').addEventListener('click', saveRecord);
@@ -1364,12 +1474,123 @@
     $('#btnModalLadoINT').addEventListener('click', () => setModalVista('INT'));
     $('#btnFotoContinuar').addEventListener('click', continuarCapturaFoto);
 
-    $$('.step-btn').forEach(b => b.addEventListener('click', () => setStep(+b.dataset.step)));
-    $$('.mobile-nav [data-step]').forEach(b => b.addEventListener('click', () => setStep(+b.dataset.step)));
+    function prepararAuditoria() {
+        auditActiveChannelId = null;
+        $('#revCanalInput').value = '';
+        $('#revisionFormCard').style.display = 'none';
+        $('#revisionFormCard').setAttribute('aria-hidden', 'true');
+        $('#btnGuardarRevision').disabled = true;
+        $('#auditSelectedChannelMessage').textContent = '';
+        $$('input[name="revDictamen"]')[0].checked = true;
+        $$('input[name="revDictamen"]')[1].checked = false;
+        $('#lblRevCorrecta').classList.add('active'); $('#lblRevFalla').classList.remove('active');
+        $('#revDetallesDiv').style.display = 'none';
+        ['revHallazgos', 'revCuadrantes', 'revObservaciones'].forEach(id => $('#' + id).value = '');
+        cargarPlanAuditoria();
+    }
+    function navegarPaso(n) { if (n === 4) prepararAuditoria(); setStep(n); }
+    $$('.step-btn').forEach(b => b.addEventListener('click', () => navegarPaso(+b.dataset.step)));
+    $$('.mobile-nav [data-step]').forEach(b => b.addEventListener('click', () => navegarPaso(+b.dataset.step)));
     $('#step3Prev').addEventListener('click', () => setStep(2));
     $('#step3NewChannel').addEventListener('click', () => setStep(1));
+    $('#btnLiberarPendientes').addEventListener('click', liberarPendientesSinHallazgos);
     // CORRECCIÓN: el botón tenía dos manejadores y pedía confirmar dos veces
     $('#clearLogBtn').addEventListener('click', () => { if (confirm('¿Limpiar la bitácora visible?')) { data.activities = []; persist(); renderActivity(); } });
+
+    function fechaAuditoriaLocal() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function normalizarPlanAuditoria(p) {
+        if (!p) return null;
+        const v = (obj, lower, upper) => obj[lower] ?? obj[upper];
+        return {
+            fecha: v(p, 'fecha', 'Fecha'), totalCanales: Number(v(p, 'totalCanales', 'TotalCanales')),
+            muestras: (v(p, 'muestras', 'Muestras') || []).map(m => ({
+                bloque: Number(v(m, 'bloque', 'Bloque')), inicio: Number(v(m, 'inicio', 'Inicio')), fin: Number(v(m, 'fin', 'Fin')),
+                numeroAleatorio: Number(v(m, 'numeroAleatorio', 'NumeroAleatorio')), numeroSeleccionado: Number(v(m, 'numeroSeleccionado', 'NumeroSeleccionado')),
+                auditada: Boolean(v(m, 'auditada', 'Auditada'))
+            }))
+        };
+    }
+    function canalPlanId(numero) { return `${numero}-${(auditPlan?.fecha || fechaAuditoriaLocal()).replaceAll('-', '')}`; }
+    function renderPlanAuditoria() {
+        const wrap = $('#auditPlanWrap'), rows = $('#auditPlanRows'), msg = $('#auditPlanMessage');
+        $('#btnGenerarPlan').disabled = cargandoPlanAuditoria || auditPlan?.fecha === fechaAuditoriaLocal();
+        if (!auditPlan) { wrap.style.display = 'none'; msg.textContent = `Plan del día ${fechaAuditoriaLocal()} · Todavía no se ha generado un plan.`; return; }
+        $('#auditTotalChannels').value = auditPlan.totalCanales;
+        msg.textContent = `Plan guardado para ${auditPlan.fecha} · ${auditPlan.totalCanales} canales estimados · ${auditPlan.muestras.length} muestras.`;
+        rows.innerHTML = auditPlan.muestras.map((m, i) => {
+            const opciones = [];
+            for (let n = Math.max(m.inicio, m.numeroAleatorio - 2); n <= Math.min(m.fin, m.numeroAleatorio + 2); n++) opciones.push(`<option value="${n}" ${n === m.numeroSeleccionado ? 'selected' : ''}>Canal ${n}</option>`);
+            const c = data.channels.find(x => x.id === canalPlanId(m.numeroSeleccionado));
+            // El estatus persistido en PCC1B_Estatus es la fuente real; el JSON del plan
+            // puede conservar marcas de intentos anteriores que no alcanzaron a guardarse.
+            const auditada = c?.status === 'Revisión';
+            m.auditada = auditada;
+            const estado = auditada ? '<span class="status revision"><span class="status-dot"></span>Auditada</span>' : (c ? badge(c.status) : '<span style="color:var(--es-muted)">Aún no ingresa</span>');
+            return `<tr><td>${m.bloque}</td><td>${m.inicio}–${m.fin}</td><td>Canal ${m.numeroAleatorio}</td><td><select class="select audit-plan-pick" data-index="${i}" aria-label="Canal del bloque ${m.bloque} a revisar" ${auditada ? 'disabled' : ''}>${opciones.join('')}</select></td><td>${estado}</td><td><button type="button" class="btn btn-sm audit-plan-use" data-index="${i}" ${auditada ? 'disabled title="Este bloque ya fue auditado"' : ''}>Auditar esta canal</button></td></tr>`;
+        }).join('');
+        wrap.style.display = 'block';
+    }
+    async function cargarPlanAuditoria() {
+        cargandoPlanAuditoria = true;
+        renderPlanAuditoria();
+        try {
+            const qs = new URLSearchParams({ fecha: fechaAuditoriaLocal() });
+            const res = await fetch(`/Calidad/ObtenerPlanAuditoriaDia?${qs}`, { credentials: 'same-origin' });
+            const json = await res.json();
+            if (!res.ok || json.success === false) throw new Error(json.message || 'No se pudo cargar el plan.');
+            auditPlan = normalizarPlanAuditoria(json.plan);
+        } catch (e) { toast('No se pudo cargar el plan del día: ' + e.message, 'danger'); }
+        finally { cargandoPlanAuditoria = false; renderPlanAuditoria(); }
+    }
+    async function guardarPlanAuditoria() {
+        if (!auditPlan) return;
+        const saved = await postServidor('/Calidad/GuardarPlanAuditoriaDia', auditPlan);
+        auditPlan = normalizarPlanAuditoria(saved.plan || auditPlan);
+        renderPlanAuditoria();
+    }
+    $('#auditPlanRows').addEventListener('change', async e => {
+        const select = e.target.closest('.audit-plan-pick'); if (!select || !auditPlan) return;
+        const muestra = auditPlan.muestras[+select.dataset.index], previo = muestra.numeroSeleccionado;
+        muestra.numeroSeleccionado = +select.value;
+        try { await guardarPlanAuditoria(); toast('Selección del bloque guardada.', 'success'); }
+        catch (err) { muestra.numeroSeleccionado = previo; renderPlanAuditoria(); toast('No se guardó el cambio: ' + err.message, 'danger'); }
+    });
+    $('#auditPlanRows').addEventListener('click', e => {
+        const btn = e.target.closest('.audit-plan-use'); if (!btn || !auditPlan) return;
+        const muestra = auditPlan.muestras[+btn.dataset.index];
+        auditActiveChannelId = canalPlanId(muestra.numeroSeleccionado);
+        const canal = data.channels.find(c => c.id === auditActiveChannelId);
+        $('#revCanalInput').value = auditActiveChannelId;
+        $('#revisionFormCard').style.display = 'block';
+        $('#revisionFormCard').setAttribute('aria-hidden', 'false');
+        $('#btnGuardarRevision').disabled = !canal;
+        $('#auditSelectedChannelMessage').textContent = canal
+            ? `Canal ${muestra.numeroSeleccionado} seleccionada desde el bloque ${muestra.inicio}–${muestra.fin}. Completa el dictamen para guardar la auditoría.`
+            : `Canal ${muestra.numeroSeleccionado} seleccionada desde el bloque ${muestra.inicio}–${muestra.fin}, pero todavía no aparece en la cola. El formulario se habilitará cuando la canal esté disponible.`;
+        $('#revisionFormCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    $('#btnGenerarPlan').addEventListener('click', async () => {
+        const total = Number($('#auditTotalChannels').value);
+        if (!Number.isInteger(total) || total < 1 || total > 100000) return toast('Indica un aproximado entre 1 y 100,000 canales.', 'warning');
+        if (auditPlan?.muestras?.some(m => data.channels.find(c => c.id === canalPlanId(m.numeroSeleccionado))?.status === 'Revisión')) return toast('El plan ya tiene una muestra auditada y no se puede reemplazar.', 'warning');
+        if (auditPlan?.fecha === fechaAuditoriaLocal()) return toast('Ya existe el plan de hoy; no se puede generar otro.', 'warning');
+        const muestras = [];
+        for (let inicio = 1, bloque = 1; inicio <= total; inicio += 40, bloque++) {
+            const fin = Math.min(inicio + 39, total), numeroAleatorio = inicio + Math.floor(Math.random() * (fin - inicio + 1));
+            muestras.push({ bloque, inicio, fin, numeroAleatorio, numeroSeleccionado: numeroAleatorio, auditada: false });
+        }
+        const anterior = auditPlan;
+        auditPlan = { fecha: fechaAuditoriaLocal(), totalCanales: total, muestras };
+        const btn = $('#btnGenerarPlan'); btn.disabled = true;
+        try {
+            await guardarPlanAuditoria();
+            toast(`Plan generado y guardado: ${muestras.length} canales programadas.`, 'success');
+        } catch (e) { auditPlan = anterior; renderPlanAuditoria(); toast('No se guardó el plan: ' + e.message, 'danger'); }
+        finally { btn.disabled = cargandoPlanAuditoria || auditPlan?.fecha === fechaAuditoriaLocal(); }
+    });
     $$('[data-close-modal]').forEach(b => b.addEventListener('click', () => closeModal(b.closest('.cq-modal').id)));
     $$('.cq-modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModal(m.id); }));
     document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.cq-modal.open').forEach(m => closeModal(m.id)); });
@@ -1381,25 +1602,15 @@
     }));
     document.addEventListener('click', e => { if (!e.target.closest('.filter-menu')) $('#filterPopover').classList.remove('open'); });
 
-    // Auditoría aleatoria
-    $('#globalAuditBtn').addEventListener('click', () => {
-        $('#revCanalList').innerHTML = data.channels.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.provider)} (Arete: ${escapeHtml(c.arete || 'N/A')})</option>`).join('');
-        $('#revCanalInput').value = '';
-        $$('input[name="revDictamen"]')[0].checked = true;
-        $('#lblRevCorrecta').classList.add('active'); $('#lblRevFalla').classList.remove('active');
-        $('#revDetallesDiv').style.display = 'none';
-        ['revHallazgos', 'revCuadrantes', 'revObservaciones'].forEach(id => $('#' + id).value = '');
-        openModal('revisionModal');
-        setTimeout(() => $('#revCanalInput').focus(), 50);
-    });
+    // Auditoría aleatoria: capturada en el paso 4.
     $$('input[name="revDictamen"]').forEach(r => r.addEventListener('change', e => {
         const ok = e.target.value === '1';
         $('#lblRevCorrecta').classList.toggle('active', ok); $('#lblRevFalla').classList.toggle('active', !ok);
         $('#revDetallesDiv').style.display = ok ? 'none' : 'block';
     }));
     $('#btnGuardarRevision').addEventListener('click', async () => {
-        const id = $('#revCanalInput').value.trim();
-        if (!id) return toast('Busca y selecciona una canal para auditar.', 'warning');
+        const id = auditActiveChannelId;
+        if (!id) return toast('Selecciona una muestra del plan y pulsa “Auditar esta canal”.', 'warning');
         const c = data.channels.find(ch => ch.id === id);
         if (!c) return toast('El número de canal no existe.', 'danger');
         const esCorrecto = $$('input[name="revDictamen"]')[0].checked;
@@ -1411,7 +1622,13 @@
             const params = new URLSearchParams({ canalId: id, revisionCorrecta: esCorrecto, hallazgos: esCorrecto ? '' : hallazgos, cuadrantes: esCorrecto ? '' : `${vista} (Cuad: ${cuadRaw})`, observaciones: obs });
             await postServidor(`/Calidad/GuardarRevisionAleatoria?${params}`);
             c.previousStatus = c.status; c.status = 'Revisión'; c.isReview = true;
-            closeModal('revisionModal'); renderAll();
+            const muestraAuditada = auditPlan?.muestras.find(m => canalPlanId(m.numeroSeleccionado) === id);
+            if (muestraAuditada) {
+                muestraAuditada.auditada = true;
+                try { await guardarPlanAuditoria(); }
+                catch (e) { toast('La auditoría se guardó, pero no se pudo actualizar el bloqueo del bloque: ' + e.message, 'warning'); }
+            }
+            renderAll(); renderPlanAuditoria(); prepararAuditoria();
             log(`Auditoría de ${id}: ${esCorrecto ? 'inspección correcta' : 'hallazgos omitidos'}.`, esCorrecto ? 'success' : 'warning');
             toast(`Auditoría guardada para la canal ${id}.`, 'success');
         } catch (e) { toast('No se guardó la auditoría: ' + e.message, 'danger'); }
