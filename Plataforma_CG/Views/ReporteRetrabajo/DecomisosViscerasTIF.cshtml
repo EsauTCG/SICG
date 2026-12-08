@@ -920,6 +920,93 @@
 </div>
 
 
+
+<!-- MODAL DETALLE DE ETIQUETAS -->
+<div class="modal fade" id="modalDetalleDecomisos" tabindex="-1"
+     aria-labelledby="tituloDetalleDecomisos" aria-hidden="true">
+
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="tituloDetalleDecomisos">
+                        Detalle de etiquetas
+                    </h5>
+                    <small class="text-muted" id="subtituloDetalleDecomisos">
+                        Consulta de producciones
+                    </small>
+                </div>
+
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal" aria-label="Cerrar">
+                </button>
+            </div>
+
+            <div class="modal-body">
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="p-3 rounded bg-light">
+                            <small class="text-muted">Total de etiquetas</small>
+                            <h4 class="mb-0" id="totalEtiquetasDecomisos">0</h4>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="p-3 rounded bg-light">
+                            <small class="text-muted">Kilogramos</small>
+                            <h4 class="mb-0" id="totalKgEtiquetasDecomisos">0.00</h4>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Producción</th>
+                                <th>Código de etiqueta</th>
+                                <th>Fecha</th>
+                                <th>Rama</th>
+                                <th class="text-end">Kg</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="tbodyDetalleDecomisos">
+                            <tr>
+                                <td colspan="5" class="text-center text-muted">
+                                    Sin información
+                                </td>
+                            </tr>
+                        </tbody>
+
+                        <tfoot>
+                            <tr class="fw-bold">
+                                <td colspan="4" class="text-end">Total</td>
+                                <td class="text-end" id="tfootKgDetalleDecomisos">
+                                    0.00
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+
 <script>
     (() => {
         "use strict";
@@ -929,6 +1016,9 @@
 
         const API_SACRIFICIO =
             '@Url.Action("ConsultarSacrificio", "Retrabajos")';
+
+        const API_DETALLE_DECOMISOS =
+            '@Url.Action("ConsultarDetalleDecomisosTIF", "Retrabajos")';
 
         const $ = (id) => document.getElementById(id);
 
@@ -1206,6 +1296,115 @@ function calcularResumen() {
 }
 
 
+async function consultarDetalleDecomisos(fecha, sku) {
+
+    const tbody = $("tbodyDetalleDecomisos");
+
+    $("tituloDetalleDecomisos").textContent =
+        `Detalle de etiquetas · ${sku}`;
+
+    $("subtituloDetalleDecomisos").textContent = fecha;
+
+    tbody.innerHTML = `
+        <tr>
+            <td colspan="5" class="text-center">
+                Consultando etiquetas...
+            </td>
+        </tr>`;
+
+    $("totalEtiquetasDecomisos").textContent = "0";
+    $("totalKgEtiquetasDecomisos").textContent = "0.00";
+    $("tfootKgDetalleDecomisos").textContent = "0.00";
+
+    const modal = bootstrap.Modal.getOrCreateInstance(
+        $("modalDetalleDecomisos")
+    );
+
+    modal.show();
+
+    try {
+
+        const parametros = new URLSearchParams({
+            fechaInicio: fecha,
+            fechaFin: fecha,
+            sku: sku
+        });
+
+        const respuesta = await fetch(
+            `${API_DETALLE_DECOMISOS}?${parametros.toString()}`
+        );
+
+        if (!respuesta.ok) {
+            throw new Error("No fue posible consultar las etiquetas.");
+        }
+
+        const resultado = await respuesta.json();
+
+        if (!resultado.success) {
+            throw new Error(resultado.message || "Error al consultar.");
+        }
+
+        const registros = resultado.data || [];
+
+        const totalKg = registros.reduce(
+            (total, registro) => total + Number(registro.kg || 0),
+            0
+        );
+
+        $("totalEtiquetasDecomisos").textContent =
+            registros.length.toLocaleString("es-MX");
+
+        $("totalKgEtiquetasDecomisos").textContent =
+            formatoKg.format(totalKg);
+
+        $("tfootKgDetalleDecomisos").textContent =
+            formatoKg.format(totalKg);
+
+        if (registros.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="text-center text-muted">
+                        No se encontraron etiquetas.
+                    </td>
+                </tr>`;
+            return;
+        }
+
+        tbody.innerHTML = registros.map(registro => `
+            <tr>
+                <td>${registro.produccionId}</td>
+                <td>${escaparHTML(registro.codigoEtiqueta)}</td>
+                    <td>${mostrarFecha(registro.fecha)}</td>
+                <td>${escaparHTML(registro.rama)}</td>
+                <td class="text-end">
+                    ${formatoKg.format(Number(registro.kg || 0))}
+                </td>
+            </tr>
+        `).join("");
+
+    } catch (error) {
+
+        console.error("Error en detalle de decomisos:", error);
+
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="5" class="text-center text-danger">
+                    ${escaparHTML(error.message)}
+                </td>
+            </tr>`;
+    }
+}
+
+function escaparHTML(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, caracter => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[caracter]);
+}
+
 
 //==================================================
 // FILTRADO POR SKU
@@ -1371,7 +1570,29 @@ function renderizarMatriz(matriz) {
                 ? (kg / fila.kgPie) * 100
                 : 0;
 
-            agregarCelda(formatoKg.format(kg));
+                // Celda de kilogramos por SKU.
+    const tdKg = document.createElement("td");
+
+    tdKg.textContent = formatoKg.format(kg);
+
+    // Solo habilitar el detalle cuando existen kilogramos.
+    if (kg > 0) {
+
+        tdKg.classList.add("celda-detalle-decomiso");
+
+        tdKg.dataset.fecha = obtenerFechaKey(fila.fecha);
+        tdKg.dataset.sku = sku;
+
+        tdKg.setAttribute("role", "button");
+        tdKg.setAttribute("tabindex", "0");
+
+        tdKg.title = `Consultar etiquetas de ${sku}`;
+
+        tdKg.style.cursor = "pointer";
+        tdKg.classList.add("text-primary");
+    }
+
+    tr.appendChild(tdKg);
 
             agregarCelda(
                 formatoPorcentaje.format(porcentajeSKU) + "%",
@@ -2122,6 +2343,44 @@ function limpiarReporte() {
             if (matrizBase) {
                 renderizarMatriz(matrizBase);
             }
+        });
+
+        // CONSULTAR DETALLE DE ETIQUETAS
+        elementos.tbody.addEventListener("click", event => {
+
+            const celda = event.target.closest(
+                ".celda-detalle-decomiso"
+            );
+
+            if (!celda) return;
+
+            const fecha = celda.dataset.fecha;
+            const sku = celda.dataset.sku;
+
+            if (!fecha || !sku) return;
+
+            consultarDetalleDecomisos(fecha, sku);
+
+        });
+
+        // Permitir interacción mediante teclado
+        elementos.tbody.addEventListener("keydown", event => {
+            if (event.key !== "Enter" && event.key !== " "){
+                return;
+            }
+
+            const celda = event.target.closest(
+                ".celda-detalle-decomiso"
+            );
+
+            if (!celda) return; 
+
+            event.preventDefault();
+
+            consultarDetalleDecomisos(
+                celda.dataset.fecha,
+                celda.dataset.sku
+            );
         });
 
         elementos.limpiar.addEventListener(
