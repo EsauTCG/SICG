@@ -3,600 +3,958 @@
 @{
     ViewData["Title"] = "Caseta - Control de Acceso";
     Layout = "~/Views/Shared/_Layout2.cshtml";
+
+    var embarques = (Model ?? Enumerable.Empty<Plataforma_CG.Models.Embarque>()).ToList();
+    string alertaQuery = Context.Request.Query["alert"].ToString();
 }
 
-<style>
-    :root {
-        --caseta-brand: #8B0000;
-        --caseta-brand-dark: #5a0000;
-        --caseta-brand-soft: rgba(139, 0, 0, .08);
-        --caseta-bg: #f4f6f9;
-        --caseta-card: #ffffff;
-        --caseta-border: #dde2ea;
-        --caseta-text: #202938;
-        --caseta-muted: #6b7280;
-        --caseta-success: #198754;
-        --caseta-danger: #dc3545;
-        --caseta-warning: #f59e0b;
-        --caseta-info: #0d6efd;
-        --caseta-radius: 18px;
-        --caseta-shadow: 0 14px 34px rgba(15, 23, 42, .08);
-        --caseta-shadow-soft: 0 8px 22px rgba(15, 23, 42, .06);
-    }
-
-    body {
-        background: radial-gradient(circle at top left, rgba(139,0,0,.08), transparent 28rem), var(--caseta-bg);
-        font-family: "Segoe UI", sans-serif;
-    }
-
-    .caseta-page {
-        max-width: 1180px;
-        margin: 0 auto;
-        padding: 18px 12px 32px;
-    }
-
-    .caseta-hero {
-        position: relative;
-        overflow: hidden;
-        background: linear-gradient(135deg, #8B0000 0%, #5a0000 55%, #260000 100%);
-        color: #fff;
-        border-radius: 24px;
-        padding: 22px;
-        box-shadow: 0 18px 36px rgba(90, 0, 0, .22);
-        margin-bottom: 18px;
-    }
-
-        .caseta-hero::after {
-            content: "";
-            position: absolute;
-            width: 210px;
-            height: 210px;
-            border-radius: 50%;
-            background: rgba(255,255,255,.08);
-            right: -60px;
-            top: -80px;
+@section Styles {
+    <style>
+        /* =====================================================================
+                                           CASETA · CONTROL DE ACCESO
+                                           Mismo sistema visual que el resto de SIGO. Todo va acotado a .csx:
+                                           ya no cambia body, :root ni el contenedor del layout.
+                                           Pensada para lector de QR: campo grande, resultado que se ve de lejos.
+                                           ===================================================================== */
+        .csx {
+            --c-tinto: var(--es-tinto, #8d3e46);
+            --c-tinto-deep: var(--es-tinto-deep, #5c2229);
+            --c-tinto-soft: var(--es-tinto-soft, #f7eced);
+            --c-tinto-line: var(--es-tinto-line, #e8d3d6);
+            --c-surface: var(--es-surface, #fff);
+            --c-field: var(--es-field, #fff);
+            --c-head: var(--es-head, #faf7f7);
+            --c-ink: var(--es-ink, #231a1c);
+            --c-muted: var(--es-muted, #76686b);
+            --c-line: var(--es-line, #e6dfe0);
+            --c-line-strong: var(--es-line-strong, #cfc4c6);
+            --c-row: #f0eaeb;
+            --c-hover: #fcf9f9;
+            --ok: #2f7a55;
+            --ok-bg: #e7f3ec;
+            --ok-strong: #237049;
+            --warn: #9a6410;
+            --warn-bg: #fbf1de;
+            --bad: #b42d2d;
+            --bad-bg: #fbe9e8;
+            --bad-strong: #a32323;
+            --info: #2f5d86;
+            --info-bg: #e9f0f7;
+            --violet: #6a4aa8;
+            --violet-bg: #efeaf8;
+            --neutral: #5f6368;
+            --neutral-bg: #efecec;
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 14px 16px 26px;
+            font-family: var(--es-font, "Poppins", "Segoe UI", system-ui, sans-serif);
+            font-size: 13px;
+            color: var(--c-ink);
         }
 
-    .caseta-hero-content {
-        position: relative;
-        z-index: 1;
-        display: flex;
-        justify-content: space-between;
-        gap: 16px;
-        align-items: center;
-    }
-
-    .caseta-title-wrap {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-    }
-
-    .caseta-hero-icon {
-        width: 54px;
-        height: 54px;
-        border-radius: 18px;
-        background: rgba(255,255,255,.14);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.7rem;
-        flex: 0 0 auto;
-    }
-
-    .caseta-hero h2 {
-        margin: 0;
-        font-size: clamp(1.2rem, 3vw, 1.75rem);
-        font-weight: 900;
-        letter-spacing: -.02em;
-    }
-
-    .caseta-hero p {
-        margin: 4px 0 0;
-        opacity: .9;
-        font-size: clamp(.88rem, 2vw, 1rem);
-    }
-
-    .caseta-live-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 12px;
-        border-radius: 999px;
-        background: rgba(255,255,255,.13);
-        border: 1px solid rgba(255,255,255,.18);
-        font-weight: 700;
-        white-space: nowrap;
-        font-size: .88rem;
-    }
-
-    .caseta-live-dot {
-        width: 9px;
-        height: 9px;
-        border-radius: 999px;
-        background: #22c55e;
-        box-shadow: 0 0 0 5px rgba(34,197,94,.18);
-    }
-
-    .caseta-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 18px;
-    }
-
-    .caseta-card {
-        background: var(--caseta-card);
-        border: 1px solid var(--caseta-border);
-        border-radius: var(--caseta-radius);
-        box-shadow: var(--caseta-shadow-soft);
-        overflow: hidden;
-    }
-
-    .caseta-card-header {
-        padding: 16px 18px;
-        border-bottom: 1px solid var(--caseta-border);
-        background: linear-gradient(180deg, #fff, #fafbfc);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-    }
-
-    .caseta-card-title {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin: 0;
-        color: var(--caseta-text);
-        font-size: clamp(1rem, 2.4vw, 1.18rem);
-        font-weight: 900;
-    }
-
-        .caseta-card-title i {
-            color: var(--caseta-brand);
-            font-size: 1.25rem;
+        body[data-theme="dark"] .csx {
+            --c-row: #30343b;
+            --c-hover: #2a2e34;
+            --ok: #6cc596;
+            --ok-bg: #1d3328;
+            --ok-strong: #2f8a5b;
+            --warn: #e0b061;
+            --warn-bg: #3a2f1b;
+            --bad: #f08a83;
+            --bad-bg: #3d2223;
+            --bad-strong: #b13a3a;
+            --info: #8bb8e0;
+            --info-bg: #1e2b38;
+            --violet: #b9a2ea;
+            --violet-bg: #2b2540;
+            --neutral: #c3c8cf;
+            --neutral-bg: #2c3036;
         }
 
-    .caseta-card-body {
-        padding: 18px;
-    }
-
-    .caseta-hint {
-        color: var(--caseta-muted);
-        font-size: .92rem;
-        margin: 0;
-    }
-
-    .qr-shell {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 10px;
-        align-items: stretch;
-        margin-top: 14px;
-    }
-
-    .qr-input-box {
-        position: relative;
-    }
-
-        .qr-input-box i {
-            position: absolute;
-            left: 14px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: var(--caseta-muted);
-            font-size: 1.1rem;
-            pointer-events: none;
+        .csx *, .csx *::before, .csx *::after {
+            box-sizing: border-box;
         }
 
-    #qrToken {
-        width: 100%;
-        min-height: 54px;
-        border-radius: 16px;
-        border: 2px solid var(--caseta-border);
-        padding: 12px 14px 12px 42px;
-        font-size: 1rem;
-        font-weight: 650;
-        background: #fff;
-        transition: .18s ease;
-    }
-
-        #qrToken:focus {
-            border-color: var(--caseta-brand);
-            box-shadow: 0 0 0 4px rgba(139,0,0,.12);
-            outline: none;
+        .csx .bi {
+            font-family: "bootstrap-icons" !important;
         }
 
-    .btn-caseta-primary {
-        min-height: 54px;
-        border: none;
-        border-radius: 16px;
-        background: linear-gradient(135deg, var(--caseta-brand), var(--caseta-brand-dark));
-        color: #fff;
-        font-weight: 900;
-        padding: 0 22px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        box-shadow: 0 10px 20px rgba(139,0,0,.20);
-        transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
-        white-space: nowrap;
-    }
-
-        .btn-caseta-primary:hover {
-            color: #fff;
-            filter: brightness(.98);
-            transform: translateY(-1px);
-            box-shadow: 0 14px 26px rgba(139,0,0,.25);
-        }
-
-        .btn-caseta-primary:active {
-            transform: translateY(0);
-        }
-
-        .btn-caseta-primary[disabled] {
-            opacity: .75;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-    .qr-result {
-        display: none;
-        margin-top: 16px;
-        border-radius: 20px;
-        border: 1px solid var(--caseta-border);
-        overflow: hidden;
-        animation: casetaFade .22s ease-out;
-    }
-
-    .qr-result-ok {
-        background: linear-gradient(180deg, #f0fdf4, #ffffff);
-        border-color: rgba(25,135,84,.25);
-    }
-
-    .qr-result-error {
-        background: linear-gradient(180deg, #fff1f2, #ffffff);
-        border-color: rgba(220,53,69,.25);
-    }
-
-    @@keyframes casetaFade {
-        from {
-            opacity: 0;
-            transform: translateY(6px);
-        }
-
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    .qr-summary {
-        padding: 16px;
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: 14px;
-        align-items: center;
-        border-bottom: 1px solid rgba(25,135,84,.18);
-    }
-
-    .qr-summary-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 16px;
-        background: rgba(25,135,84,.12);
-        color: var(--caseta-success);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.55rem;
-    }
-
-    .qr-summary h5 {
-        margin: 0;
-        color: #0f5132;
-        font-weight: 950;
-        font-size: 1.08rem;
-    }
-
-    .qr-meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 8px;
-    }
-
-    .qr-meta-item {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 7px 10px;
-        border-radius: 999px;
-        background: #fff;
-        border: 1px solid rgba(25,135,84,.18);
-        color: #244033;
-        font-size: .88rem;
-        font-weight: 700;
-    }
-
-    .qr-result-body {
-        padding: 16px;
-    }
-
-    .section-mini-title {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        margin-bottom: 10px;
-    }
-
-        .section-mini-title h5 {
+        .csx h1, .csx h2, .csx h3, .csx h5, .csx p {
             margin: 0;
-            color: var(--caseta-text);
-            font-size: 1rem;
-            font-weight: 950;
+        }
+
+        .csx [hidden] {
+            display: none !important;
+        }
+
+        /* ---------- Encabezado ---------- */
+        .cs-head {
             display: flex;
             align-items: center;
-            gap: 8px;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
         }
 
-    .count-pill {
-        padding: 5px 9px;
-        border-radius: 999px;
-        background: var(--caseta-brand-soft);
-        color: var(--caseta-brand);
-        font-size: .78rem;
-        font-weight: 900;
-    }
+        .cs-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
 
-    .table-wrap {
-        width: 100%;
-        overflow-x: auto;
-        border: 1px solid var(--caseta-border);
-        border-radius: 16px;
-        -webkit-overflow-scrolling: touch;
-        background: #fff;
-    }
+        .cs-title__icon {
+            width: 44px;
+            height: 44px;
+            flex: none;
+            border-radius: 11px;
+            display: grid;
+            place-items: center;
+            background: var(--c-tinto);
+            color: #fff;
+            font-size: 21px;
+        }
 
-    .caseta-table {
-        width: 100%;
-        margin: 0;
-        font-size: .9rem;
-        vertical-align: middle;
-    }
+        .cs-title h1 {
+            font-size: 21px;
+            font-weight: 700;
+            line-height: 1.2;
+            color: var(--c-ink);
+        }
 
-        .caseta-table thead th {
-            background: #f7f8fa !important;
-            color: #374151;
-            font-weight: 900;
-            text-transform: uppercase;
-            font-size: .76rem;
-            letter-spacing: .04em;
-            border-bottom: 1px solid var(--caseta-border);
+        .cs-title p {
+            margin-top: 2px;
+            font-size: 12.5px;
+            color: var(--c-muted);
+        }
+
+        .cs-live {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 12px;
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+            background: var(--c-surface);
+            font-size: 12px;
+            color: var(--c-muted);
+        }
+
+            .cs-live b {
+                display: inline-flex;
+                align-items: center;
+                gap: 7px;
+                color: var(--ok);
+                font-weight: 700;
+            }
+
+                .cs-live b::before {
+                    content: "";
+                    width: 9px;
+                    height: 9px;
+                    border-radius: 50%;
+                    background: currentColor;
+                }
+
+            .cs-live time {
+                font-weight: 700;
+                color: var(--c-ink);
+                font-variant-numeric: tabular-nums;
+            }
+
+        /* ---------- Distribución ---------- */
+        .cs-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 400px;
+            gap: 14px;
+            align-items: start;
+        }
+
+        .cs-main, .cs-side {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .cs-card {
+            background: var(--c-surface);
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .cs-card__head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--c-line);
+        }
+
+        .cs-card__title {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--c-ink);
+        }
+
+            .cs-card__title i {
+                color: var(--c-tinto);
+                font-size: 16px;
+            }
+
+        .cs-card__sub {
+            display: block;
+            font-size: 12px;
+            font-weight: 400;
+            color: var(--c-muted);
+        }
+
+        .cs-card__body {
+            padding: 16px;
+        }
+
+        .cs-count {
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: var(--c-tinto-soft);
+            color: var(--c-tinto);
+            border: 1px solid var(--c-tinto-line);
+            font-size: 11.5px;
+            font-weight: 700;
             white-space: nowrap;
         }
 
-        .caseta-table td {
-            color: var(--caseta-text);
-            font-weight: 600;
-            border-color: #edf0f4;
+        /* ---------- Escáner ---------- */
+        .cs-scan {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 10px;
         }
 
-        .caseta-table tbody tr:hover {
-            background: #fafafa;
+        .cs-scan__box {
+            position: relative;
         }
 
-    .doc-type-badge {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 42px;
-        padding: 5px 9px;
-        border-radius: 999px;
-        color: #fff;
-        font-weight: 900;
-        font-size: .75rem;
-    }
+            .cs-scan__box > i {
+                position: absolute;
+                left: 16px;
+                top: 50%;
+                transform: translateY(-50%);
+                font-size: 22px;
+                color: var(--c-muted);
+                pointer-events: none;
+            }
 
-    .doc-type-ov {
-        background: var(--caseta-info);
-    }
-
-    .doc-type-tr {
-        background: var(--caseta-success);
-    }
-
-    .acciones-salida {
-        margin-top: 16px;
-    }
-
-    .btn-salida {
-        width: 100%;
-        min-height: 58px;
-        border-radius: 18px;
-        border: none;
-        background: linear-gradient(135deg, #dc3545, #9f1239);
-        color: #fff;
-        font-weight: 950;
-        font-size: 1.02rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        text-decoration: none;
-        box-shadow: 0 12px 24px rgba(220, 53, 69, .22);
-        transition: .15s ease;
-    }
-
-        .btn-salida:hover {
-            color: #fff;
-            transform: translateY(-1px);
-            box-shadow: 0 16px 28px rgba(220, 53, 69, .28);
+        .csx #qrToken {
+            width: 100%;
+            height: 60px;
+            padding: 0 16px 0 52px;
+            border: 2px solid var(--c-line-strong);
+            border-radius: 12px;
+            background: var(--c-field);
+            color: var(--c-ink);
+            font: 600 17px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+            letter-spacing: .02em;
+            box-shadow: none;
+            outline: none;
+            transition: border-color .15s, box-shadow .15s;
         }
 
-    .status-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 7px 10px;
-        border-radius: 999px;
-        font-weight: 900;
-        font-size: .82rem;
-        white-space: nowrap;
-    }
+            .csx #qrToken::placeholder {
+                font-family: var(--es-font, "Poppins", sans-serif);
+                font-weight: 500;
+                font-size: 14.5px;
+                letter-spacing: 0;
+                color: var(--c-muted);
+            }
 
-        .status-badge::before {
-            content: "";
-            width: 8px;
-            height: 8px;
-            border-radius: 999px;
-            background: currentColor;
+            .csx #qrToken:focus {
+                border-color: var(--c-tinto);
+                box-shadow: 0 0 0 4px rgba(141,62,70,.16);
+            }
+
+            .csx #qrToken[readonly] {
+                background: var(--c-head);
+            }
+
+        .cs-scan__state {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin-top: 8px;
+            font-size: 12px;
+            color: var(--c-muted);
         }
 
-    .status-pendiente {
-        color: #b45309;
-        background: #fff7ed;
-    }
+            .cs-scan__state i {
+                font-size: 8px;
+                color: var(--c-line-strong);
+            }
 
-    .status-liberado {
-        color: #15803d;
-        background: #f0fdf4;
-    }
+            .cs-scan__state.listo i {
+                color: var(--ok);
+            }
 
-    .status-ruta {
-        color: #1d4ed8;
-        background: #eff6ff;
-    }
-
-    .status-destino {
-        color: #6d28d9;
-        background: #f5f3ff;
-    }
-
-    .status-retrasado {
-        color: #b91c1c;
-        background: #fef2f2;
-    }
-
-    .status-entregado {
-        color: #047857;
-        background: #ecfdf5;
-    }
-
-    .status-devuelto {
-        color: #4b5563;
-        background: #f3f4f6;
-    }
-
-    .status-desconocido {
-        color: #6b7280;
-        background: #f3f4f6;
-    }
-
-    .empty-state {
-        padding: 22px;
-        text-align: center;
-        color: var(--caseta-muted);
-        border: 1px dashed var(--caseta-border);
-        border-radius: 16px;
-        background: #fafafa;
-    }
-
-        .empty-state i {
-            display: block;
-            font-size: 2rem;
-            color: var(--caseta-brand);
-            margin-bottom: 8px;
+        .cs-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            height: 40px;
+            padding: 0 16px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 9px;
+            background: var(--c-field);
+            color: var(--c-ink);
+            font: 600 13px var(--es-font, "Poppins", sans-serif);
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
         }
 
-    .caseta-alert-floating {
-        position: fixed;
-        top: 82px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 1080;
-        width: min(92vw, 520px);
-        border-radius: 16px;
-        box-shadow: var(--caseta-shadow);
-    }
+            .cs-btn i {
+                color: var(--c-tinto);
+            }
 
-    /* Móvil: todo más cómodo para dedo */
-    @@media (max-width: 768px) {
-        .caseta-page {
-            padding: 12px 8px 26px;
-        }
+            .cs-btn:hover {
+                background: var(--c-tinto-soft);
+                border-color: var(--c-tinto-line);
+                color: var(--c-ink);
+            }
 
-        .caseta-hero {
-            border-radius: 20px;
-            padding: 18px;
-        }
-
-        .caseta-hero-content {
-            align-items: flex-start;
-        }
-
-        .caseta-live-pill {
-            display: none;
-        }
-
-        .caseta-hero-icon {
-            width: 48px;
-            height: 48px;
-            border-radius: 16px;
-        }
-
-        .caseta-card-header {
-            align-items: flex-start;
-            flex-direction: column;
-        }
-
-        .caseta-card-body {
-            padding: 14px;
-        }
-
-        .qr-shell {
-            grid-template-columns: 1fr;
-        }
+            .cs-btn:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: 2px;
+            }
 
         .btn-caseta-primary {
-            width: 100%;
-            min-height: 58px;
-            font-size: 1rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            height: 60px;
+            padding: 0 26px;
+            border: 0;
+            border-radius: 12px;
+            background: var(--c-tinto);
+            color: #fff;
+            font: 700 15px var(--es-font, "Poppins", sans-serif);
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background .15s;
         }
 
-        #qrToken {
-            min-height: 58px;
-            font-size: 1rem;
+            .btn-caseta-primary:hover {
+                background: var(--c-tinto-deep);
+                color: #fff;
+            }
+
+            .btn-caseta-primary:focus-visible {
+                outline: 3px solid var(--c-tinto-line);
+                outline-offset: 2px;
+            }
+
+            .btn-caseta-primary[disabled] {
+                opacity: .6;
+                cursor: not-allowed;
+            }
+
+            .btn-caseta-primary.is-ok {
+                background: var(--ok-strong);
+            }
+
+                .btn-caseta-primary.is-ok:hover {
+                    background: var(--ok);
+                }
+
+        /* ---------- Avisos ---------- */
+        .cs-alert {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 14px 16px;
+            margin-top: 14px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+            .cs-alert > i {
+                font-size: 22px;
+                line-height: 1;
+            }
+
+            .cs-alert.bad {
+                background: var(--bad-strong);
+                color: #fff;
+            }
+
+            .cs-alert b {
+                display: block;
+                font-size: 16px;
+                font-weight: 800;
+            }
+
+        /* ---------- Resultado ---------- */
+        .qr-result {
+            display: none;
+            margin-top: 14px;
+            border: 1px solid var(--c-line);
+            border-radius: 14px;
+            overflow: hidden;
+            background: var(--c-surface);
+            animation: cs-entra .22s ease-out;
+        }
+
+        @@keyframes cs-entra {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
         }
 
         .qr-summary {
-            grid-template-columns: 1fr;
-            text-align: center;
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            gap: 14px;
+            align-items: center;
+            padding: 16px 18px;
+            color: #fff;
+        }
+
+        .qr-result-ok .qr-summary {
+            background: var(--ok-strong);
+        }
+
+        .qr-result-error .qr-summary {
+            background: var(--bad-strong);
         }
 
         .qr-summary-icon {
-            margin: 0 auto;
+            width: 54px;
+            height: 54px;
+            border-radius: 14px;
+            display: grid;
+            place-items: center;
+            background: rgba(255,255,255,.18);
+            font-size: 28px;
+        }
+
+        .qr-summary h5 {
+            font-size: 19px;
+            font-weight: 800;
+            letter-spacing: -.01em;
         }
 
         .qr-meta {
-            justify-content: center;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
         }
-    }
 
-    /* Tablas convertidas a cards en móvil */
-    @@media (max-width: 700px) {
+        .qr-meta-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(255,255,255,.18);
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+
+            .qr-meta-item:empty {
+                display: none;
+            }
+
+            .qr-meta-item span {
+                font-variant-numeric: tabular-nums;
+            }
+
+        .qr-result-body {
+            padding: 16px 18px;
+        }
+
+        /* Datos del pase de entrada */
+        .csx #entradaDatos {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+            gap: 0;
+            margin: 0;
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+            .csx #entradaDatos .dato {
+                padding: 9px 12px;
+                border-right: 1px solid var(--c-row);
+                border-bottom: 1px solid var(--c-row);
+                min-width: 0;
+            }
+
+                .csx #entradaDatos .dato.ancho {
+                    grid-column: 1 / -1;
+                }
+
+                .csx #entradaDatos .dato.clave {
+                    background: var(--c-head);
+                }
+
+            .csx #entradaDatos dt {
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--c-muted);
+            }
+
+            .csx #entradaDatos dd {
+                margin: 2px 0 0;
+                font-size: 14px;
+                font-weight: 600;
+                color: var(--c-ink);
+                overflow-wrap: anywhere;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .csx #entradaDatos .dato.clave dd {
+                font-size: 16px;
+                font-weight: 800;
+            }
+
+        .cs-check {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 14px;
+            padding: 14px 16px;
+            border: 2px dashed var(--c-line-strong);
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--c-ink);
+            cursor: pointer;
+        }
+
+            .cs-check input {
+                width: 22px;
+                height: 22px;
+                flex: none;
+                accent-color: var(--ok-strong);
+                cursor: pointer;
+            }
+
+            .cs-check:has(input:checked) {
+                border-style: solid;
+                border-color: var(--ok);
+                background: var(--ok-bg);
+            }
+
+        .csx #btnEntradaPatio {
+            width: 100%;
+            margin-top: 12px;
+        }
+
+        /* Documentos del embarque */
+        .cs-subhead {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+            .cs-subhead h5 {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 14px;
+                font-weight: 700;
+                color: var(--c-ink);
+            }
+
+                .cs-subhead h5 i {
+                    color: var(--c-tinto);
+                }
+
         .table-wrap {
-            border: none;
-            overflow: visible;
-            background: transparent;
+            overflow-x: auto;
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
         }
 
         .caseta-table {
+            width: 100%;
+            margin: 0;
             border-collapse: separate;
-            border-spacing: 0 10px;
+            border-spacing: 0;
+            font-size: 12.5px;
+            color: var(--c-ink);
         }
+
+            .caseta-table thead th {
+                padding: 9px 12px;
+                background: var(--c-head);
+                border-bottom: 1px solid var(--c-line);
+                color: var(--c-muted);
+                font-size: 11.5px;
+                font-weight: 600;
+                text-align: left;
+                white-space: nowrap;
+            }
+
+            .caseta-table tbody td {
+                padding: 9px 12px;
+                border-bottom: 1px solid var(--c-row);
+                background: var(--c-surface);
+                vertical-align: middle;
+            }
+
+            .caseta-table tbody tr:last-child td {
+                border-bottom: 0;
+            }
+
+            .caseta-table tbody tr:hover td {
+                background: var(--c-hover);
+            }
+
+        .doc-type-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 36px;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .doc-type-ov {
+            background: var(--info-bg);
+            color: var(--info);
+        }
+
+        .doc-type-tr {
+            background: var(--ok-bg);
+            color: var(--ok);
+        }
+
+        .acciones-salida {
+            margin-top: 14px;
+        }
+
+        .btn-salida {
+            width: 100%;
+            height: 58px;
+            border: 0;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            background: var(--c-tinto);
+            color: #fff;
+            font: 700 15.5px var(--es-font, "Poppins", sans-serif);
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+            .btn-salida:hover {
+                background: var(--c-tinto-deep);
+                color: #fff;
+            }
+
+            .btn-salida.is-busy {
+                opacity: .7;
+                pointer-events: none;
+            }
+
+        .cs-otro {
+            margin-top: 10px;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* ---------- Últimos escaneos ---------- */
+        .cs-log {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+            .cs-log li {
+                display: grid;
+                grid-template-columns: auto minmax(0, 1fr) auto;
+                gap: 10px;
+                align-items: center;
+                padding: 9px 14px;
+                border-bottom: 1px solid var(--c-row);
+            }
+
+                .cs-log li:last-child {
+                    border-bottom: 0;
+                }
+
+            .cs-log .ic {
+                width: 30px;
+                height: 30px;
+                border-radius: 8px;
+                display: grid;
+                place-items: center;
+                font-size: 15px;
+            }
+
+                .cs-log .ic.ok {
+                    background: var(--ok-bg);
+                    color: var(--ok);
+                }
+
+                .cs-log .ic.bad {
+                    background: var(--bad-bg);
+                    color: var(--bad);
+                }
+
+                .cs-log .ic.info {
+                    background: var(--info-bg);
+                    color: var(--info);
+                }
+
+            .cs-log b {
+                display: block;
+                font-size: 12.5px;
+                font-weight: 700;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .cs-log small {
+                display: block;
+                font-size: 11.5px;
+                color: var(--c-muted);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .cs-log time {
+                font-size: 11.5px;
+                font-weight: 600;
+                color: var(--c-muted);
+                font-variant-numeric: tabular-nums;
+            }
+
+        .cs-vacio {
+            padding: 22px 14px;
+            text-align: center;
+            color: var(--c-muted);
+            font-size: 12.5px;
+        }
+
+            .cs-vacio i {
+                display: block;
+                font-size: 24px;
+                color: var(--c-line-strong);
+                margin-bottom: 4px;
+            }
+
+        /* ---------- Embarques activos ---------- */
+        .cs-filtro {
+            position: relative;
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--c-line);
+            background: var(--c-head);
+        }
+
+            .cs-filtro i {
+                position: absolute;
+                left: 25px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: var(--c-muted);
+                pointer-events: none;
+            }
+
+            .cs-filtro input {
+                width: 100%;
+                height: 34px;
+                padding: 0 10px 0 32px;
+                border: 1px solid var(--c-line-strong);
+                border-radius: 8px;
+                background: var(--c-field);
+                color: var(--c-ink);
+                font: 500 12.5px var(--es-font, "Poppins", sans-serif);
+                outline: none;
+            }
+
+                .cs-filtro input:focus {
+                    border-color: var(--c-tinto);
+                    box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+                }
+
+        .cs-emb {
+            max-height: 520px;
+            overflow: auto;
+        }
+
+        .cs-emb-item {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 3px 10px;
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--c-row);
+        }
+
+            .cs-emb-item:last-child {
+                border-bottom: 0;
+            }
+
+            .cs-emb-item b {
+                font-size: 13px;
+                font-weight: 700;
+                font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+                color: var(--c-tinto);
+            }
+
+            .cs-emb-item small {
+                font-size: 11.5px;
+                color: var(--c-muted);
+                font-variant-numeric: tabular-nums;
+            }
+
+            .cs-emb-item .status-badge {
+                grid-row: span 2;
+                align-self: center;
+            }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            background: var(--neutral-bg);
+            color: var(--neutral);
+        }
+
+            .status-badge::before {
+                content: "";
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: currentColor;
+            }
+
+        .status-pendiente {
+            background: var(--warn-bg);
+            color: var(--warn);
+        }
+
+        .status-liberado, .status-entregado {
+            background: var(--ok-bg);
+            color: var(--ok);
+        }
+
+        .status-ruta {
+            background: var(--info-bg);
+            color: var(--info);
+        }
+
+        .status-destino {
+            background: var(--violet-bg);
+            color: var(--violet);
+        }
+
+        .status-retrasado {
+            background: var(--bad-bg);
+            color: var(--bad);
+        }
+
+        /* Aviso flotante tras registrar salida */
+        .caseta-alert-floating {
+            position: fixed;
+            top: 82px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1080;
+            width: min(92vw, 520px);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 18px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 700;
+            box-shadow: 0 18px 40px -12px rgba(0,0,0,.35);
+            animation: cs-entra .25s ease-out;
+        }
+
+            .caseta-alert-floating.ok {
+                background: var(--ok-strong);
+                color: #fff;
+            }
+
+            .caseta-alert-floating.warn {
+                background: #b07514;
+                color: #fff;
+            }
+
+            .caseta-alert-floating.bad {
+                background: var(--bad-strong);
+                color: #fff;
+            }
+
+        /* ---------- Adaptación (tablet y celular de caseta) ---------- */
+        @@media (max-width: 1100px) {
+            .cs-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @@media (max-width: 700px) {
+            .csx {
+                padding: 10px 8px 22px;
+            }
+
+            .cs-live {
+                display: none;
+            }
+
+            .cs-scan {
+                grid-template-columns: 1fr;
+            }
+
+            .btn-caseta-primary {
+                width: 100%;
+            }
+
+            .qr-summary {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+
+            .qr-summary-icon {
+                margin: 0 auto;
+            }
+
+            .qr-meta {
+                justify-content: center;
+            }
+
+            .table-wrap {
+                border: 0;
+                overflow: visible;
+            }
 
             .caseta-table thead {
                 display: none;
@@ -604,929 +962,1072 @@
 
             .caseta-table tbody tr {
                 display: block;
-                background: #fff;
-                border: 1px solid var(--caseta-border);
-                border-radius: 16px;
-                box-shadow: 0 8px 18px rgba(15, 23, 42, .06);
-                padding: 10px 12px;
+                margin-bottom: 8px;
+                border: 1px solid var(--c-line);
+                border-radius: 10px;
+                overflow: hidden;
             }
 
             .caseta-table tbody td {
                 display: grid;
-                grid-template-columns: 42% minmax(0, 1fr);
-                gap: 10px;
-                align-items: start;
-                border-bottom: 1px solid #eef1f5;
-                padding: 9px 0 !important;
-                white-space: normal;
-                word-break: break-word;
+                grid-template-columns: 40% minmax(0, 1fr);
+                gap: 8px;
+                padding: 8px 12px;
+                overflow-wrap: anywhere;
             }
-
-                .caseta-table tbody td:last-child {
-                    border-bottom: none;
-                }
 
                 .caseta-table tbody td::before {
                     content: attr(data-label);
-                    color: var(--caseta-muted);
-                    font-weight: 900;
-                    font-size: .78rem;
-                    text-transform: uppercase;
-                    letter-spacing: .03em;
+                    font-size: 11px;
+                    font-weight: 600;
+                    color: var(--c-muted);
                 }
-
-                .caseta-table tbody td[data-label="Cliente / Sucursal"],
-                .caseta-table tbody td[data-label="Estatus"] {
-                    grid-template-columns: 1fr;
-                    gap: 4px;
-                }
-
-                    .caseta-table tbody td[data-label="Cliente / Sucursal"]::before,
-                    .caseta-table tbody td[data-label="Estatus"]::before {
-                        display: block;
-                    }
-
-        .status-badge {
-            white-space: normal;
-            align-items: flex-start;
-            width: fit-content;
         }
-    }
 
-    @@media (max-width: 430px) {
-        .caseta-title-wrap {
+        @@media (prefers-reduced-motion: reduce) {
+            .qr-result, .caseta-alert-floating {
+                animation: none;
+            }
+        }
+
+        /* ---------- Unidades dentro de planta / andenes ---------- */
+        .cs-and-bar {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .cs-and-field label {
+            display: block;
+            margin: 0 0 5px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c-muted);
+        }
+
+        .csx #csAndenesPlanta,
+        .csx .cs-anden-actions select {
+            height: 40px;
+            min-width: 220px;
+            padding: 0 34px 0 12px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 9px;
+            background-color: var(--c-field);
+            color: var(--c-ink);
+            font: 600 13px var(--es-font, "Poppins", sans-serif);
+            box-shadow: none;
+        }
+
+            .csx #csAndenesPlanta:focus,
+            .csx .cs-anden-actions select:focus {
+                border-color: var(--c-tinto);
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+                outline: none;
+            }
+
+        body[data-theme="dark"] .csx #csAndenesPlanta,
+        body[data-theme="dark"] .csx .cs-anden-actions select {
+            color-scheme: dark;
+        }
+
+        .cs-and-leyenda {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            font-size: 12px;
+            color: var(--c-muted);
+        }
+
+            .cs-and-leyenda span {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+                .cs-and-leyenda span::before {
+                    content: "";
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 3px;
+                    background: var(--ok);
+                }
+
+                .cs-and-leyenda span.ocupado::before {
+                    background: var(--warn);
+                }
+
+        .csx #csAndenesAviso {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 12px;
+            padding: 9px 12px;
+            border-radius: 9px;
+            background: var(--c-head);
+            border: 1px solid var(--c-line);
+            font-size: 12.5px;
+            color: var(--c-muted);
+        }
+
+            .csx #csAndenesAviso:empty {
+                display: none;
+            }
+
+        .cs-and-sub {
+            margin: 0 0 8px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--c-muted);
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+
+            .cs-and-sub:has(+ .cs-anden-grid:empty),
+            .cs-and-sub:has(+ #csAndenesUnidades:empty) {
+                display: none;
+            }
+
+        /* Tablero de andenes: un recuadro por andén */
+        .csx .cs-anden-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+            gap: 8px;
+            margin: 0 0 16px;
+        }
+
+            .csx .cs-anden-grid:empty {
+                display: none;
+            }
+
+            .csx .cs-anden-grid span {
+                position: relative;
+                display: flex;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 8px;
+                min-width: 0;
+                min-height: 40px;
+                padding: 8px 12px;
+                border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+                border-radius: 10px;
+                background: var(--ok-bg);
+                color: var(--ok);
+                font-size: 12.5px;
+                font-weight: 700;
+                line-height: 1.25;
+                text-align: left;
+                overflow-wrap: anywhere;
+                font-variant-numeric: tabular-nums;
+            }
+
+                .csx .cs-anden-grid span::before {
+                    content: "";
+                    width: 8px;
+                    height: 8px;
+                    flex: none;
+                    border-radius: 50%;
+                    background: currentColor;
+                }
+
+                .csx .cs-anden-grid span.ocupado {
+                    border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+                    background: var(--warn-bg);
+                    color: var(--warn);
+                }
+
+        /* Tarjeta de cada unidad dentro de planta */
+        .csx #csAndenesUnidades {
+            display: flex;
+            flex-direction: column;
             gap: 10px;
         }
 
-        .caseta-hero h2 {
-            font-size: 1.12rem;
+        .csx .cs-anden-unit {
+            display: grid;
+            gap: 10px;
+            margin: 0;
+            padding: 12px 14px;
+            border: 1px solid var(--c-line);
+            border-left: 4px solid var(--ok);
+            border-radius: 10px;
+            background: var(--c-surface);
+            font-size: 13px;
+            color: var(--c-ink);
         }
 
-        .caseta-hero p {
-            font-size: .84rem;
+            .csx .cs-anden-unit:hover {
+                background: var(--c-hover);
+            }
+
+            .csx .cs-anden-unit:has(.ocupado),
+            .csx .cs-anden-unit.asignada,
+            .csx .cs-anden-unit[data-estado="anden"] {
+                border-left-color: var(--warn);
+            }
+
+            .csx .cs-anden-unit strong,
+            .csx .cs-anden-unit b {
+                font-size: 14px;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .csx .cs-anden-unit small {
+                color: var(--c-muted);
+                font-size: 12px;
+            }
+
+            .csx .cs-anden-unit p {
+                margin: 0;
+            }
+
+        .csx .cs-anden-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            padding-top: 10px;
+            border-top: 1px dashed var(--c-line);
         }
 
-        .caseta-card-title {
-            font-size: 1rem;
+            .csx .cs-anden-actions select {
+                flex: 1;
+                min-width: 160px;
+            }
+
+            .csx .cs-anden-actions button {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                height: 40px;
+                padding: 0 16px;
+                border: 1px solid var(--c-tinto);
+                border-radius: 9px;
+                background: var(--c-tinto);
+                color: #fff;
+                font: 700 13px var(--es-font, "Poppins", sans-serif);
+                white-space: nowrap;
+                cursor: pointer;
+            }
+
+                .csx .cs-anden-actions button:hover:not(:disabled) {
+                    background: var(--c-tinto-deep);
+                    border-color: var(--c-tinto-deep);
+                }
+
+                /* Botones secundarios que pueda pintar el script (cancelar, liberar, etc.) */
+                .csx .cs-anden-actions button + button {
+                    background: var(--c-field);
+                    border-color: var(--c-line-strong);
+                    color: var(--c-ink);
+                }
+
+                    .csx .cs-anden-actions button + button:hover:not(:disabled) {
+                        background: var(--c-tinto-soft);
+                        border-color: var(--c-tinto-line);
+                        color: var(--c-ink);
+                    }
+
+                .csx .cs-anden-actions button:disabled {
+                    opacity: .5;
+                    cursor: not-allowed;
+                }
+
+        /* ---------- Celular (caseta con teléfono o tablet chica) ---------- */
+        @@media (max-width: 700px) {
+            .cs-title h1 {
+                font-size: 18px;
+            }
+
+            .cs-title__icon {
+                width: 40px;
+                height: 40px;
+                font-size: 19px;
+            }
+
+            .cs-card__head {
+                padding: 12px;
+            }
+
+            .cs-card__body {
+                padding: 12px;
+            }
+
+            .csx #qrToken {
+                height: 56px;
+                font-size: 15px;
+                padding-left: 46px;
+            }
+
+            .cs-scan__box > i {
+                left: 14px;
+                font-size: 20px;
+            }
+
+            .btn-caseta-primary {
+                height: 54px;
+            }
+
+            .qr-summary {
+                padding: 14px;
+            }
+
+                .qr-summary h5 {
+                    font-size: 17px;
+                }
+
+            .qr-result-body {
+                padding: 12px;
+            }
+            /* Datos del pase en dos columnas (en una sola quedaba muy largo) */
+            .csx #entradaDatos {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+                .csx #entradaDatos .dato {
+                    padding: 8px 10px;
+                }
+
+                    .csx #entradaDatos .dato.clave dd {
+                        font-size: 15px;
+                    }
+
+            .cs-check {
+                padding: 12px;
+                font-size: 13px;
+            }
+            /* Andenes */
+            .cs-and-bar {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+            }
+
+            .cs-and-field {
+                width: 100%;
+            }
+
+            .csx #csAndenesPlanta {
+                width: 100%;
+                min-width: 0;
+            }
+
+            .csx .cs-anden-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 6px;
+            }
+
+                .csx .cs-anden-grid span {
+                    padding: 8px 10px;
+                    font-size: 12px;
+                }
+
+            .csx .cs-anden-unit {
+                padding: 10px 12px;
+            }
+
+            .csx .cs-anden-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+                .csx .cs-anden-actions select,
+                .csx .cs-anden-actions button {
+                    width: 100%;
+                    min-width: 0;
+                }
+            /* Embarques activos y bitácora */
+            .cs-emb {
+                max-height: 380px;
+            }
+
+            .cs-emb-item .status-badge {
+                white-space: normal;
+                text-align: right;
+            }
+
+            .cs-log li {
+                padding: 9px 12px;
+            }
         }
 
-        .qr-meta-item {
-            width: 100%;
-            justify-content: center;
+        @@media (max-width: 360px) {
+            .csx .cs-anden-grid,
+            .csx #entradaDatos {
+                grid-template-columns: 1fr;
+            }
         }
-    }
-
-    /* ============================================================
-       DARK MODE - CASETA / CONTROL DE ACCESO
-============================================================ */
-
-body[data-theme="dark"] {
-    --caseta-brand: #ef4444;
-    --caseta-brand-dark: #991b1b;
-    --caseta-brand-soft: rgba(127,29,29,.24);
-    --caseta-bg: #0f172a;
-    --caseta-card: #111827;
-    --caseta-border: rgba(255,255,255,.12);
-    --caseta-text: #f9fafb;
-    --caseta-muted: #cbd5e1;
-    --caseta-success: #22c55e;
-    --caseta-danger: #f87171;
-    --caseta-warning: #f59e0b;
-    --caseta-info: #60a5fa;
-    --caseta-shadow: 0 18px 42px rgba(0,0,0,.46);
-    --caseta-shadow-soft: 0 10px 26px rgba(0,0,0,.34);
+    </style>
 }
 
-/* Fondo general */
-body[data-theme="dark"] {
-    background: radial-gradient(circle at top left, rgba(248,113,113,.10), transparent 28rem), #0f172a !important;
-    color: #e5e7eb !important;
-}
-
-body[data-theme="dark"] .layout-main-content {
-    background: #0f172a !important;
-}
-
-body[data-theme="dark"] .layout-main-content .layout-container-fluid {
-    background: transparent !important;
-    box-shadow: none !important;
-}
-
-body[data-theme="dark"] .caseta-page {
-    color: #e5e7eb !important;
-}
-
-/* Hero */
-body[data-theme="dark"] .caseta-hero {
-    background: linear-gradient(135deg, #7f1d1d 0%, #450a0a 55%, #111827 100%) !important;
-    box-shadow: var(--caseta-shadow) !important;
-    border: 1px solid rgba(248,113,113,.22) !important;
-}
-
-body[data-theme="dark"] .caseta-hero::after {
-    background: rgba(255,255,255,.04) !important;
-}
-
-body[data-theme="dark"] .caseta-hero-icon {
-    background: rgba(255,255,255,.10) !important;
-    border: 1px solid rgba(255,255,255,.14) !important;
-    color: #ffffff !important;
-}
-
-body[data-theme="dark"] .caseta-hero h2 {
-    color: #ffffff !important;
-}
-
-body[data-theme="dark"] .caseta-hero p {
-    color: #fecaca !important;
-    opacity: 1 !important;
-}
-
-body[data-theme="dark"] .caseta-live-pill {
-    background: rgba(255,255,255,.10) !important;
-    border-color: rgba(255,255,255,.16) !important;
-    color: #ffffff !important;
-}
-
-body[data-theme="dark"] .caseta-live-dot {
-    background: #22c55e !important;
-    box-shadow: 0 0 0 5px rgba(34,197,94,.18) !important;
-}
-
-/* Cards */
-body[data-theme="dark"] .caseta-card {
-    background: #111827 !important;
-    color: #e5e7eb !important;
-    border-color: rgba(255,255,255,.12) !important;
-    box-shadow: var(--caseta-shadow-soft) !important;
-}
-
-body[data-theme="dark"] .caseta-card-header {
-    background: linear-gradient(180deg, #1f2937 0%, #172033 100%) !important;
-    border-bottom-color: rgba(255,255,255,.12) !important;
-}
-
-body[data-theme="dark"] .caseta-card-title {
-    color: #f9fafb !important;
-}
-
-body[data-theme="dark"] .caseta-card-title i {
-    color: #fca5a5 !important;
-}
-
-body[data-theme="dark"] .caseta-card-body {
-    background: #111827 !important;
-    color: #e5e7eb !important;
-}
-
-body[data-theme="dark"] .caseta-hint {
-    color: #cbd5e1 !important;
-}
-
-/* Input QR */
-body[data-theme="dark"] .qr-input-box i {
-    color: #94a3b8 !important;
-}
-
-body[data-theme="dark"] #qrToken,
-body[data-theme="dark"] .form-control {
-    background: #0b1220 !important;
-    color: #f9fafb !important;
-    border-color: rgba(203,213,225,.28) !important;
-    box-shadow: none !important;
-}
-
-body[data-theme="dark"] #qrToken:focus,
-body[data-theme="dark"] .form-control:focus {
-    background: #0f172a !important;
-    color: #ffffff !important;
-    border-color: #ef4444 !important;
-    box-shadow: 0 0 0 4px rgba(239,68,68,.22) !important;
-    outline: none !important;
-}
-
-body[data-theme="dark"] #qrToken::placeholder,
-body[data-theme="dark"] .form-control::placeholder {
-    color: #94a3b8 !important;
-    opacity: 1 !important;
-}
-
-/* Botón validar */
-body[data-theme="dark"] .btn-caseta-primary {
-    background: linear-gradient(135deg, #dc2626 0%, #991b1b 60%, #7f1d1d 100%) !important;
-    color: #ffffff !important;
-    box-shadow: 0 12px 24px rgba(0,0,0,.30) !important;
-}
-
-body[data-theme="dark"] .btn-caseta-primary:hover {
-    color: #ffffff !important;
-    filter: brightness(1.08) !important;
-    box-shadow: 0 16px 30px rgba(0,0,0,.36) !important;
-}
-
-body[data-theme="dark"] .btn-caseta-primary[disabled] {
-    opacity: .75 !important;
-}
-
-/* Resultado QR */
-body[data-theme="dark"] .qr-result {
-    border-color: rgba(255,255,255,.12) !important;
-    box-shadow: var(--caseta-shadow-soft) !important;
-}
-
-body[data-theme="dark"] .qr-result-ok {
-    background: linear-gradient(180deg, rgba(22,101,52,.22), #111827) !important;
-    border-color: rgba(74,222,128,.35) !important;
-}
-
-body[data-theme="dark"] .qr-result-error {
-    background: linear-gradient(180deg, rgba(153,27,27,.24), #111827) !important;
-    border-color: rgba(248,113,113,.45) !important;
-}
-
-body[data-theme="dark"] .qr-summary {
-    border-bottom-color: rgba(74,222,128,.24) !important;
-}
-
-body[data-theme="dark"] .qr-summary-icon {
-    background: rgba(22,101,52,.26) !important;
-    color: #bbf7d0 !important;
-}
-
-body[data-theme="dark"] .qr-summary h5 {
-    color: #bbf7d0 !important;
-}
-
-body[data-theme="dark"] .qr-meta-item {
-    background: #0b1220 !important;
-    border-color: rgba(74,222,128,.28) !important;
-    color: #e5e7eb !important;
-}
-
-body[data-theme="dark"] .qr-result-body {
-    background: #111827 !important;
-    color: #e5e7eb !important;
-}
-
-/* Mini títulos y contador */
-body[data-theme="dark"] .section-mini-title h5 {
-    color: #f9fafb !important;
-}
-
-body[data-theme="dark"] .section-mini-title h5 i {
-    color: #fca5a5 !important;
-}
-
-body[data-theme="dark"] .count-pill {
-    background: rgba(127,29,29,.24) !important;
-    color: #fca5a5 !important;
-    border: 1px solid rgba(248,113,113,.35) !important;
-}
-
-/* Tablas */
-body[data-theme="dark"] .table-wrap {
-    background: #111827 !important;
-    border-color: rgba(255,255,255,.12) !important;
-    scrollbar-color: rgba(248,113,113,.42) #0f172a;
-}
-
-body[data-theme="dark"] .caseta-table {
-    background: #111827 !important;
-    color: #e5e7eb !important;
-    --bs-table-bg: #111827;
-    --bs-table-color: #e5e7eb;
-    --bs-table-border-color: rgba(255,255,255,.12);
-    --bs-table-striped-bg: #172033;
-    --bs-table-striped-color: #e5e7eb;
-    --bs-table-hover-bg: rgba(248,113,113,.12);
-    --bs-table-hover-color: #ffffff;
-}
-
-body[data-theme="dark"] .caseta-table thead th {
-    background: linear-gradient(180deg, #1f2937 0%, #172033 100%) !important;
-    color: #f9fafb !important;
-    border-bottom-color: rgba(255,255,255,.12) !important;
-}
-
-body[data-theme="dark"] .caseta-table td {
-    background: #111827 !important;
-    color: #e5e7eb !important;
-    border-color: rgba(255,255,255,.12) !important;
-}
-
-body[data-theme="dark"] .caseta-table tbody tr:hover td {
-    background: rgba(248,113,113,.10) !important;
-    color: #ffffff !important;
-}
-
-/* Badges tipo documento */
-body[data-theme="dark"] .doc-type-ov {
-    background: #2563eb !important;
-    color: #ffffff !important;
-}
-
-body[data-theme="dark"] .doc-type-tr {
-    background: #16a34a !important;
-    color: #ffffff !important;
-}
-
-/* Botón salida */
-body[data-theme="dark"] .btn-salida {
-    background: linear-gradient(135deg, #dc2626 0%, #991b1b 60%, #7f1d1d 100%) !important;
-    color: #ffffff !important;
-    box-shadow: 0 14px 28px rgba(0,0,0,.36) !important;
-}
-
-body[data-theme="dark"] .btn-salida:hover {
-    color: #ffffff !important;
-    box-shadow: 0 18px 34px rgba(0,0,0,.44) !important;
-}
-
-/* Status badges */
-body[data-theme="dark"] .status-badge {
-    border: 1px solid transparent !important;
-    box-shadow: 0 6px 14px rgba(0,0,0,.22) !important;
-}
-
-body[data-theme="dark"] .status-pendiente {
-    color: #fde68a !important;
-    background: rgba(180,83,9,.22) !important;
-    border-color: rgba(245,158,11,.45) !important;
-}
-
-body[data-theme="dark"] .status-liberado,
-body[data-theme="dark"] .status-entregado {
-    color: #bbf7d0 !important;
-    background: rgba(22,101,52,.26) !important;
-    border-color: rgba(74,222,128,.40) !important;
-}
-
-body[data-theme="dark"] .status-ruta {
-    color: #bfdbfe !important;
-    background: rgba(30,64,175,.24) !important;
-    border-color: rgba(96,165,250,.45) !important;
-}
-
-body[data-theme="dark"] .status-destino {
-    color: #ddd6fe !important;
-    background: rgba(109,40,217,.24) !important;
-    border-color: rgba(167,139,250,.42) !important;
-}
-
-body[data-theme="dark"] .status-retrasado {
-    color: #fecaca !important;
-    background: rgba(153,27,27,.30) !important;
-    border-color: rgba(248,113,113,.48) !important;
-}
-
-body[data-theme="dark"] .status-devuelto,
-body[data-theme="dark"] .status-desconocido {
-    color: #e5e7eb !important;
-    background: rgba(71,85,105,.34) !important;
-    border-color: rgba(203,213,225,.28) !important;
-}
-
-/* Empty state */
-body[data-theme="dark"] .empty-state {
-    background: #172033 !important;
-    color: #cbd5e1 !important;
-    border-color: rgba(203,213,225,.28) !important;
-}
-
-body[data-theme="dark"] .empty-state i {
-    color: #fca5a5 !important;
-}
-
-/* Alertas */
-body[data-theme="dark"] .alert-danger {
-    background: rgba(153,27,27,.30) !important;
-    color: #fecaca !important;
-    border-color: rgba(248,113,113,.48) !important;
-}
-
-body[data-theme="dark"] .alert-success {
-    background: rgba(22,101,52,.26) !important;
-    color: #bbf7d0 !important;
-    border-color: rgba(74,222,128,.40) !important;
-}
-
-body[data-theme="dark"] .alert-warning {
-    background: rgba(180,83,9,.22) !important;
-    color: #fde68a !important;
-    border-color: rgba(245,158,11,.45) !important;
-}
-
-body[data-theme="dark"] .caseta-alert-floating {
-    box-shadow: var(--caseta-shadow) !important;
-}
-
-/* Scrollbars */
-body[data-theme="dark"] .table-wrap::-webkit-scrollbar {
-    width: 9px;
-    height: 9px;
-}
-
-body[data-theme="dark"] .table-wrap::-webkit-scrollbar-track {
-    background: #0f172a;
-}
-
-body[data-theme="dark"] .table-wrap::-webkit-scrollbar-thumb {
-    background: rgba(248,113,113,.42);
-    border-radius: 999px;
-}
-
-/* Mobile cards */
-@@media (max-width: 700px) {
-    body[data-theme="dark"] .table-wrap {
-        background: transparent !important;
-        border-color: transparent !important;
-    }
-
-    body[data-theme="dark"] .caseta-table tbody tr {
-        background: #111827 !important;
-        border-color: rgba(255,255,255,.12) !important;
-        box-shadow: 0 8px 22px rgba(0,0,0,.32) !important;
-    }
-
-    body[data-theme="dark"] .caseta-table tbody td {
-        background: transparent !important;
-        color: #e5e7eb !important;
-        border-bottom-color: rgba(255,255,255,.12) !important;
-    }
-
-    body[data-theme="dark"] .caseta-table tbody td::before {
-        color: #94a3b8 !important;
-    }
-
-    body[data-theme="dark"] .caseta-table tbody tr:hover td {
-        background: transparent !important;
-    }
-}
-
-</style>
-
-<div class="caseta-page">
-
-    <section class="caseta-hero">
-        <div class="caseta-hero-content">
-            <div class="caseta-title-wrap">
-                <div class="caseta-hero-icon">
-                    <i class="bi bi-shield-check"></i>
-                </div>
-
-                <div>
-                    <h2>Control de Acceso - Caseta</h2>
-                    <p>Escanea el QR, revisa documentos y registra la salida del embarque.</p>
-                </div>
-            </div>
-
-            <div class="caseta-live-pill">
-                <span class="caseta-live-dot"></span>
-                Operación en tiempo real
+<div class="csx" data-alerta="@alertaQuery">
+    @Html.AntiForgeryToken()
+
+    <!-- ===================== ENCABEZADO ===================== -->
+    <header class="cs-head">
+        <div class="cs-title">
+            <span class="cs-title__icon"><i class="bi bi-shield-check"></i></span>
+            <div>
+                <h1>Control de acceso · Caseta</h1>
+                <p>Escanea el QR para registrar la entrada o la salida del transporte.</p>
             </div>
         </div>
-    </section>
+        <div class="cs-live"><b>En operación</b><time id="csReloj">--:--</time></div>
+    </header>
 
-    <div class="caseta-grid">
+    <div class="cs-grid">
+        <div class="cs-main">
 
-        <!-- Panel QR -->
-        <section class="caseta-card">
-            <div class="caseta-card-header">
-                <div>
-                    <h3 class="caseta-card-title">
-                        <i class="bi bi-qr-code-scan"></i>
-                        Validación de QR
-                    </h3>
-                    <p class="caseta-hint">
-                        Escanea el código o pega el token para validar el embarque.
-                    </p>
+            <!-- ===================== ESCANEO ===================== -->
+            <section class="cs-card">
+                <div class="cs-card__head">
+                    <h2 class="cs-card__title"><i class="bi bi-qr-code-scan"></i><span>Validación de QR<span class="cs-card__sub">Escanea el código o pega el token. SIGO identifica si es entrada o salida.</span></span></h2>
                 </div>
-            </div>
-
-            <div class="caseta-card-body">
-
-                <div class="qr-shell">
-                    <div class="qr-input-box">
-                        <i class="bi bi-upc-scan"></i>
-                        <input id="qrToken"
-                               type="text"
-                               class="form-control"
-                               value="@ViewBag.Token"
-                               autocomplete="off"
-                               placeholder="Escanea o ingresa el token aquí..." />
+                <div class="cs-card__body">
+                    <div class="cs-scan">
+                        <label class="cs-scan__box" for="qrToken">
+                            <i class="bi bi-upc-scan"></i>
+                            <input id="qrToken" type="text" value="@ViewBag.Token" autocomplete="off" autocapitalize="off" spellcheck="false"
+                                   placeholder="Escanea o escribe el token aquí…" aria-label="Token del QR" />
+                        </label>
+                        <button id="btnValidarQR" class="btn-caseta-primary" type="button" onclick="validarQR()">
+                            <i class="bi bi-check2-circle"></i> Validar
+                        </button>
                     </div>
+                    <div class="cs-scan__state" id="csEstadoLector"><i class="bi bi-circle-fill"></i><span>Haz clic en el campo para escanear</span></div>
 
-                    <button id="btnValidarQR" class="btn-caseta-primary" type="button" onclick="validarQR()">
-                        <i class="bi bi-check2-circle"></i>
-                        Validar
-                    </button>
-                </div>
+                    <div id="qrErrorBox" class="cs-alert bad" role="alert" style="display:none;"></div>
 
-                <div id="qrErrorBox" class="alert alert-danger mt-3 mb-0" style="display:none;"></div>
-
-                <!-- Resultado QR -->
-                <div id="resultadoQR" class="qr-result qr-result-ok">
-
-                    <div class="qr-summary">
-                        <div class="qr-summary-icon">
-                            <i class="bi bi-check2-circle"></i>
-                        </div>
-
-                        <div>
-                            <h5>Embarque validado correctamente</h5>
-
-                            <div class="qr-meta">
-                                <span class="qr-meta-item">
-                                    <i class="bi bi-truck"></i>
-                                    Embarque: <span id="r-id">-</span>
-                                </span>
-
-                                <span class="qr-meta-item">
-                                    <i class="bi bi-calendar-check"></i>
-                                    QR: <span id="r-fecha">-</span>
-                                </span>
+                    <!-- Pase de ENTRADA -->
+                    <div id="resultadoEntrada" class="qr-result qr-result-ok" style="display:none;" aria-live="polite">
+                        <div class="qr-summary">
+                            <div class="qr-summary-icon"><i class="bi bi-box-arrow-in-right" id="entradaIcono"></i></div>
+                            <div>
+                                <h5 id="entradaTitulo">Pase de entrada</h5>
+                                <div class="qr-meta"><span id="entradaFolio" class="qr-meta-item"></span></div>
                             </div>
                         </div>
+                        <div class="qr-result-body">
+                            <dl id="entradaDatos"></dl>
+                            <div id="entradaConfirmacion">
+                                <label class="cs-check" for="entradaVerificada">
+                                    <input type="checkbox" id="entradaVerificada" />
+                                    <span>Confirmo que el operador, las placas y la documentación coinciden con la unidad.</span>
+                                </label>
+                                <button id="btnEntradaPatio" type="button" class="btn-caseta-primary is-ok" disabled>
+                                    <i class="bi bi-box-arrow-in-right"></i> Registrar entrada a patio
+                                </button>
+                            </div>
+                            <div class="cs-otro"><button type="button" class="cs-btn" data-escanear-otro><i class="bi bi-upc-scan"></i> Escanear otro</button></div>
+                        </div>
                     </div>
 
-                    <div class="qr-result-body">
-                        <div class="section-mini-title">
-                            <h5>
-                                <i class="bi bi-list-check"></i>
-                                Documentos incluidos
-                            </h5>
-
-                            <span id="ordenesCount" class="count-pill">0 registros</span>
+                    <!-- Embarque de SALIDA -->
+                    <div id="resultadoQR" class="qr-result qr-result-ok" aria-live="polite">
+                        <div class="qr-summary">
+                            <div class="qr-summary-icon"><i class="bi bi-truck"></i></div>
+                            <div>
+                                <h5>Embarque validado · puede salir</h5>
+                                <div class="qr-meta">
+                                    <span class="qr-meta-item"><i class="bi bi-truck"></i> Embarque <span id="r-id">-</span></span>
+                                    <span class="qr-meta-item"><i class="bi bi-calendar-check"></i> QR <span id="r-fecha">-</span></span>
+                                </div>
+                            </div>
                         </div>
-
-                        <div class="table-wrap">
-                            <table class="table caseta-table" id="tabla-ordenes">
-                                <thead>
-                                    <tr>
-                                        <th>Tipo</th>
-                                        <th>ID</th>
-                                        <th>Cliente / Sucursal</th>
-                                        <th>Consecutivo</th>
-                                        <th>Ruta</th>
-                                        <th>Presentación</th>
-                                        <th>Entrega</th>
-                                    </tr>
-                                </thead>
-
-                                <tbody></tbody>
-                            </table>
+                        <div class="qr-result-body">
+                            <div class="cs-subhead">
+                                <h5><i class="bi bi-list-check"></i> Documentos que lleva</h5>
+                                <span id="ordenesCount" class="cs-count">0 registros</span>
+                            </div>
+                            <div class="table-wrap">
+                                <table class="caseta-table" id="tabla-ordenes">
+                                    <thead>
+                                        <tr>
+                                            <th>Tipo</th>
+                                            <th>ID</th>
+                                            <th>Cliente / sucursal</th>
+                                            <th>Consecutivo</th>
+                                            <th>Ruta</th>
+                                            <th>Presentación</th>
+                                            <th>Entrega</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                            <div id="acciones" class="acciones-salida"></div>
+                            <div class="cs-otro"><button type="button" class="cs-btn" data-escanear-otro><i class="bi bi-upc-scan"></i> Escanear otro</button></div>
                         </div>
-
-                        <div id="acciones" class="acciones-salida"></div>
                     </div>
                 </div>
-            </div>
-        </section>
-
-        <!-- Panel de embarques -->
-        <section class="caseta-card">
-            <div class="caseta-card-header">
-                <div>
-                    <h3 class="caseta-card-title">
-                        <i class="bi bi-truck-front"></i>
-                        Embarques activos
-                    </h3>
-                    <p class="caseta-hint">
-                        Lista de embarques disponibles para seguimiento desde caseta.
-                    </p>
+            </section>
+            <!-- ===================== UNIDADES DENTRO DE PLANTA ===================== -->
+            <section class="cs-card" id="csAndenes" data-lista="@Url.Action("Datos", "CasetaAndenes")" data-registro="@Url.Action("Registrar", "CasetaAndenes")">
+                <div class="cs-card__head">
+                    <h2 class="cs-card__title"><i class="bi bi-truck"></i><span>Unidades dentro de planta<span class="cs-card__sub">Asignación y confirmación física de andén</span></span></h2>
+                    <button type="button" class="cs-btn" id="csAndenesRefresh"><i class="bi bi-arrow-clockwise"></i> Actualizar</button>
                 </div>
+                <div class="cs-card__body">
+                    <div class="cs-and-bar">
+                        <div class="cs-and-field">
+                            <label for="csAndenesPlanta">Planta de operación</label>
+                            <select id="csAndenesPlanta" class="form-select"></select>
+                        </div>
+                        <div class="cs-and-leyenda" aria-label="Colores de los andenes">
+                            <span>Libre</span>
+                            <span class="ocupado">Ocupado</span>
+                        </div>
+                    </div>
+                    <p id="csAndenesAviso" role="status"><i class="bi bi-info-circle"></i> Consultando unidades…</p>
+                    <div class="cs-and-sub">Andenes</div>
+                    <div id="csAndenesDisponibles" class="cs-anden-grid" aria-label="Estado de los andenes"></div>
+                    <div class="cs-and-sub">Unidades en patio</div>
+                    <div id="csAndenesUnidades"></div>
+                </div>
+            </section>
+        </div>
 
-                <span class="count-pill">
-                    @Model.Count() registro(s)
-                </span>
-            </div>
+        <aside class="cs-side">
+            <!-- ===================== ÚLTIMOS ESCANEOS ===================== -->
+            <section class="cs-card">
+                <div class="cs-card__head">
+                    <h2 class="cs-card__title"><i class="bi bi-clock-history"></i><span>Últimos escaneos<span class="cs-card__sub">De este turno, en este equipo</span></span></h2>
+                </div>
+                <ul class="cs-log" id="csLog">
+                    <li class="cs-vacio" style="display:block"><i class="bi bi-upc"></i>Aún no hay escaneos.</li>
+                </ul>
+            </section>
 
-            <div class="caseta-card-body">
-                @if (Model != null && Model.Any())
+            <!-- ===================== EMBARQUES ACTIVOS ===================== -->
+            <section class="cs-card">
+                <div class="cs-card__head">
+                    <h2 class="cs-card__title"><i class="bi bi-truck-front"></i><span>Embarques activos<span class="cs-card__sub">Seguimiento desde caseta</span></span></h2>
+                    <span class="cs-count">@embarques.Count registro(s)</span>
+                </div>
+                @if (embarques.Any())
                 {
-                    <div class="table-wrap">
-                        <table class="table caseta-table">
-                            <thead>
-                                <tr>
-                                    <th>Embarque</th>
-                                    <th>Fecha</th>
-                                    <th>Estatus</th>
-                                    <th>Salida</th>
-                                </tr>
-                            </thead>
+                    <div class="cs-filtro">
+                        <i class="bi bi-search"></i>
+                        <input type="search" id="csBuscarEmb" placeholder="Buscar embarque o estatus…" aria-label="Buscar embarque" autocomplete="off" />
+                    </div>
+                    <div class="cs-emb" id="csEmbarques">
+                        @foreach (var e in embarques)
+                        {
+                            var validacionesCompletas = e.CalidadAprobada == true && e.DocumentacionAprobada == true && e.DocumentacionCalidadAprobada == true;
 
-                            <tbody>
-                                @foreach (var e in Model)
-                                {
-                                    var validacionesCompletas =
-                                    e.CalidadAprobada == true &&
-                                    e.DocumentacionAprobada == true &&
-                                    e.DocumentacionCalidadAprobada == true;
+                            var estatusTexto =
+                                e.Estatus == 7 && !validacionesCompletas ? "Pendiente de validaciones" :
+                                e.Estatus == 1 ? "Pendiente de validaciones" :
+                                e.Estatus == 7 ? "Liberado para QR" :
+                                e.Estatus == 2 ? "En ruta" :
+                                e.Estatus == 3 ? "En destino" :
+                                e.Estatus == 4 ? "Retrasado" :
+                                e.Estatus == 5 ? "Entregado" :
+                                e.Estatus == 6 ? "Devuelto" :
+                                "Desconocido";
 
-                                    var estatusTexto =
-                                    e.Estatus == 7 && !validacionesCompletas ? "Pendiente de validaciones" :
-                                    e.Estatus == 1 ? "Pendiente de validaciones" :
-                                    e.Estatus == 7 ? "Liberado para QR" :
-                                    e.Estatus == 2 ? "En Ruta" :
-                                    e.Estatus == 3 ? "En Destino" :
-                                    e.Estatus == 4 ? "Retrasado" :
-                                    e.Estatus == 5 ? "Entregado" :
-                                    e.Estatus == 6 ? "Devuelto" :
-                                    "Desconocido";
+                            var estatusClase =
+                                e.Estatus == 7 && !validacionesCompletas ? "status-pendiente" :
+                                e.Estatus == 1 ? "status-pendiente" :
+                                e.Estatus == 7 ? "status-liberado" :
+                                e.Estatus == 2 ? "status-ruta" :
+                                e.Estatus == 3 ? "status-destino" :
+                                e.Estatus == 4 ? "status-retrasado" :
+                                e.Estatus == 5 ? "status-entregado" :
+                                e.Estatus == 6 ? "status-devuelto" :
+                                "status-desconocido";
 
-                                    var estatusClase =
-                                    e.Estatus == 7 && !validacionesCompletas ? "status-pendiente" :
-                                    e.Estatus == 1 ? "status-pendiente" :
-                                    e.Estatus == 7 ? "status-liberado" :
-                                    e.Estatus == 2 ? "status-ruta" :
-                                    e.Estatus == 3 ? "status-destino" :
-                                    e.Estatus == 4 ? "status-retrasado" :
-                                    e.Estatus == 5 ? "status-entregado" :
-                                    e.Estatus == 6 ? "status-devuelto" :
-                                    "status-desconocido";
+                            var folio = string.IsNullOrWhiteSpace(e.Consecutivo) ? $"EMB-{e.Id}" : e.Consecutivo;
 
-                                    <tr>
-                                        <td data-label="Embarque">
-                                            @(string.IsNullOrWhiteSpace(e.Consecutivo) ? $"EMB-{e.Id}" : e.Consecutivo)
-                                        </td>
-
-                                        <td data-label="Fecha">
-                                            @e.FechaCreacion.ToString("yyyy-MM-dd HH:mm")
-                                        </td>
-
-                                        <td data-label="Estatus">
-                                            <span class="status-badge @estatusClase">@estatusTexto</span>
-                                        </td>
-
-                                        <td data-label="Salida">
-                                            @(e.FechaSalida?.ToString("yyyy-MM-dd HH:mm") ?? "-")
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+                            <div class="cs-emb-item" data-texto="@($"{folio} {estatusTexto}".ToLowerInvariant())">
+                                <b>@folio</b>
+                                <span class="status-badge @estatusClase">@estatusTexto</span>
+                                <small>
+                                    Creado @e.FechaCreacion.ToString("dd/MM HH:mm")
+                                    @if (e.FechaSalida.HasValue)
+                                    {
+                                        <text> · Salió @e.FechaSalida.Value.ToString("dd/MM HH:mm")</text>
+                                    }
+                                </small>
+                            </div>
+                        }
+                        <div class="cs-vacio" id="csEmbVacio" hidden><i class="bi bi-search"></i>Ningún embarque coincide.</div>
                     </div>
                 }
                 else
                 {
-                    <div class="empty-state">
-                        <i class="bi bi-inbox"></i>
-                        No hay embarques activos para mostrar.
-                    </div>
+                    <div class="cs-vacio"><i class="bi bi-inbox"></i>No hay embarques activos para mostrar.</div>
                 }
-            </div>
-        </section>
-
+            </section>
+        </aside>
     </div>
+
+    <div id="alertBox" class="caseta-alert-floating" role="status" style="display:none;"></div>
 </div>
 
-@if (!string.IsNullOrEmpty(Context.Request.Query["alert"]))
-{
-    <div id="alertBox" class="alert text-center fw-bold caseta-alert-floating" style="display:none;"></div>
-
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            const type = "@Context.Request.Query["alert"]";
-            const box = document.getElementById("alertBox");
-
-            const mensajes = {
-                "salida-ok": { msg: "Salida registrada correctamente.", clase: "alert-success" },
-                "ya-salida": { msg: "Este embarque ya tenía registrada la salida.", clase: "alert-warning" },
-                "notfound": { msg: "El embarque no existe.", clase: "alert-danger" },
-               "no-calidad": { msg: "El embarque aún no cuenta con todas las validaciones requeridas.", clase: "alert-warning" }
-            };
-
-            if (mensajes[type]) {
-                box.innerText = mensajes[type].msg;
-                box.classList.add(mensajes[type].clase);
-                box.style.display = "block";
-
-                setTimeout(() => box.style.display = "none", 3500);
-            }
-        });
-    </script>
-}
-
 @section Scripts {
-    @* Si Bootstrap Icons ya lo tienes cargado en _Layout2.cshtml, elimina esta línea para no duplicarlo. *@
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
-
     <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            const input = document.getElementById("qrToken");
+        // =====================================================================
+        // Caseta · control de acceso
+        // Entrada: QR con GUID (formato D) → /CasetaEntrada/Consultar y Registrar
+        // Salida:  token del embarque      → /Embarques/ValidarQR y RegistrarSalida
+        // =====================================================================
+        const urlEntradaConsultar = '@Url.Action("Consultar", "CasetaEntrada")';
+        const urlEntradaRegistrar = '@Url.Action("Registrar", "CasetaEntrada")';
 
-            if (input) {
-                input.focus();
+        let casetaOcupada = false;
+        let entradaActual = null;
 
-                input.addEventListener("keydown", function (e) {
-                    if (e.key === "Enter") {
-                        e.preventDefault();
-                        validarQR();
-                    }
+        // ---------- Sonidos del lector (aceptado / rechazado) ----------
+        let _audio = null;
+        function pitido(ok) {
+            try {
+                _audio = _audio || new (window.AudioContext || window.webkitAudioContext)();
+                if (_audio.state === 'suspended') _audio.resume();
+                const t = _audio.currentTime;
+                const notas = ok ? [[988, 0], [1319, .12]] : [[220, 0], [196, .2]];
+                notas.forEach(([f, d]) => {
+                    const o = _audio.createOscillator(), g = _audio.createGain();
+                    o.type = ok ? 'sine' : 'square'; o.frequency.value = f;
+                    g.gain.setValueAtTime(0.0001, t + d);
+                    g.gain.exponentialRampToValueAtTime(ok ? 0.3 : 0.18, t + d + 0.02);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t + d + (ok ? 0.18 : 0.28));
+                    o.connect(g).connect(_audio.destination);
+                    o.start(t + d); o.stop(t + d + 0.3);
                 });
+            } catch { }
+        }
 
-                const token = input.value.trim();
+        // ---------- Bitácora local de escaneos (solo en este equipo) ----------
+        const LOG_MAX = 12;
+        let bitacora = [];
+        try { bitacora = JSON.parse(sessionStorage.getItem('caseta.log') || '[]'); } catch { bitacora = []; }
+        function registrarEnBitacora(tipo, titulo, detalle) {
+            bitacora.unshift({ tipo, titulo, detalle, hora: new Date().toISOString() });
+            bitacora = bitacora.slice(0, LOG_MAX);
+            try { sessionStorage.setItem('caseta.log', JSON.stringify(bitacora)); } catch { }
+            pintarBitacora();
+        }
+        function pintarBitacora() {
+            const ul = document.getElementById('csLog');
+            if (!ul) return;
+            if (!bitacora.length) { ul.innerHTML = '<li class="cs-vacio" style="display:block"><i class="bi bi-upc"></i>Aún no hay escaneos.</li>'; return; }
+            const icono = { ok: 'bi-check-lg', bad: 'bi-x-lg', info: 'bi-box-arrow-right' };
+            ul.innerHTML = bitacora.map(b => `
+                                                <li>
+                                                    <span class="ic ${b.tipo}"><i class="bi ${icono[b.tipo] || 'bi-dot'}"></i></span>
+                                                    <span><b>${escapeHtml(b.titulo)}</b><small>${escapeHtml(b.detalle || '')}</small></span>
+                                                    <time>${new Date(b.hora).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</time>
+                                                </li>`).join('');
+        }
 
-                if (token.length > 0) {
-                    validarQR();
-                }
-            }
-        });
-
+        // ---------- Estado del botón y del campo ----------
         function setLoadingQR(isLoading) {
-            const btn = document.getElementById("btnValidarQR");
-
+            const btn = document.getElementById('btnValidarQR');
             if (!btn) return;
+            document.getElementById('qrToken').readOnly = isLoading;
+            btn.disabled = isLoading;
+            btn.innerHTML = isLoading
+                ? '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Validando…'
+                : '<i class="bi bi-check2-circle"></i> Validar';
+        }
 
-            if (isLoading) {
-                btn.disabled = true;
-                btn.innerHTML = `
-                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                    Validando...
-                `;
-            } else {
-                btn.disabled = false;
-                btn.innerHTML = `
-                    <i class="bi bi-check2-circle"></i>
-                    Validar
-                `;
+        // Deja el campo listo para el siguiente escaneo: el texto queda seleccionado,
+        // así el lector lo reemplaza en vez de pegarlo al final (antes se encimaban los tokens)
+        function listoParaEscanear(limpiar) {
+            const input = document.getElementById('qrToken');
+            if (!input) return;
+            if (limpiar) input.value = '';
+            input.focus({ preventScroll: true });
+            input.select();
+        }
+
+        async function leerEntrada(response) {
+            const data = await response.json().catch(() => null);
+            if (!response.ok || !data?.ok)
+                throw new Error(data?.mensaje || (response.status === 401 || response.status === 403
+                    ? 'La sesión terminó o no tienes permiso. Vuelve a iniciar sesión.'
+                    : `No fue posible validar la entrada (HTTP ${response.status}).`));
+            return data;
+        }
+
+        function puedeEntrar(data) {
+            return data.puedeEntrar === true && String(data.estatus || '').trim().toUpperCase() === 'GENERADO' && !data.fechaEntrada && !data.fechaSalida;
+        }
+
+        // ---------- ENTRADA ----------
+        function mostrarEntrada(data, recienRegistrado = false) {
+            const autorizado = puedeEntrar(data);
+            const rechazado = !autorizado && !recienRegistrado;
+            const panel = document.getElementById('resultadoEntrada');
+            const dl = document.getElementById('entradaDatos');
+            dl.replaceChildren();
+
+            document.getElementById('entradaFolio').textContent = data.folioAcceso ? `Folio ${data.folioAcceso}` : '';
+            panel.classList.toggle('qr-result-error', rechazado);
+            panel.classList.toggle('qr-result-ok', !rechazado);
+            document.getElementById('entradaIcono').className = 'bi ' + (rechazado ? 'bi-x-octagon' : (recienRegistrado ? 'bi-check2-all' : 'bi-box-arrow-in-right'));
+            document.getElementById('entradaTitulo').textContent = rechazado
+                ? 'ACCESO DENEGADO · pase no disponible'
+                : (recienRegistrado ? 'Entrada registrada · la unidad pasa a patio' : 'Pase válido · revisa la unidad');
+
+            // Los datos que el guardia debe comparar contra la unidad van primero y más grandes
+            const campos = [
+                ['Placas tracto', data.placasTracto, 'clave'], ['Operador', data.operador, 'clave'],
+                ['Caja', data.numeroCaja, 'clave'], ['Placas caja', data.placasCaja, 'clave'],
+                ['Fletera', data.fletera], ['Número económico', data.numeroEconomico],
+                ['Folio transporte', data.folioTransporte], ['Planta', data.planta],
+                ['Cita', data.fechaProgramada], ['Vigencia', data.vigenciaHasta],
+                ['Estatus', data.estatus],
+                ['Entrada registrada', data.fechaEntrada], ['Salida registrada', data.fechaSalida],
+                ['Indicaciones', data.observaciones, 'ancho'],
+                ['Validación', recienRegistrado ? 'Entrada registrada correctamente.' : data.mensaje, 'ancho']
+            ];
+            for (const [label, valor, clase] of campos) {
+                if (clase === 'ancho' && !valor) continue;
+                if ((label === 'Entrada registrada' || label === 'Salida registrada') && !valor) continue;
+                const box = document.createElement('div');
+                box.className = 'dato' + (clase ? ' ' + clase : '');
+                const dt = document.createElement('dt'), dd = document.createElement('dd');
+                dt.textContent = label; dd.textContent = valor || '-';
+                box.append(dt, dd);
+                dl.append(box);
+            }
+
+            document.getElementById('entradaConfirmacion').style.display = autorizado && !recienRegistrado ? '' : 'none';
+            document.getElementById('entradaVerificada').checked = false;
+            document.getElementById('btnEntradaPatio').disabled = true;
+            panel.style.display = 'block';
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        async function consultarEntrada(token) {
+            casetaOcupada = true;
+            setLoadingQR(true);
+            try {
+                const data = await leerEntrada(await fetch(`${urlEntradaConsultar}?token=${encodeURIComponent(token)}`, {
+                    cache: 'no-store', headers: { Accept: 'application/json' }
+                }));
+                successFeedback();
+                entradaActual = puedeEntrar(data) ? token : null;
+                mostrarEntrada(data);
+                pitido(!!entradaActual);
+                registrarEnBitacora(entradaActual ? 'ok' : 'bad',
+                    entradaActual ? `Pase válido · ${data.placasTracto || data.folioAcceso || ''}` : `Entrada denegada · ${data.placasTracto || data.folioAcceso || ''}`,
+                    [data.fletera, data.operador].filter(Boolean).join(' · ') || data.mensaje || '');
+            } catch (err) {
+                errorFeedback(err.message);
+            } finally {
+                casetaOcupada = false;
+                setLoadingQR(false);
+                // Si hay que confirmar la entrada, el foco va a la casilla; si no, al lector
+                if (entradaActual) document.getElementById('entradaVerificada').focus({ preventScroll: true });
+                else listoParaEscanear(false);
             }
         }
 
+        document.addEventListener('DOMContentLoaded', () => {
+            const input = document.getElementById('qrToken');
+            const check = document.getElementById('entradaVerificada');
+            const btn = document.getElementById('btnEntradaPatio');
+            const estadoLector = document.getElementById('csEstadoLector');
+
+            // Estado visible del lector: así el guardia sabe si el cursor está en el campo
+            const pintarLector = () => {
+                const listo = document.activeElement === input;
+                estadoLector.classList.toggle('listo', listo);
+                estadoLector.querySelector('span').textContent = listo ? 'Listo para escanear' : 'Haz clic en el campo para escanear';
+            };
+            input.addEventListener('focus', pintarLector);
+            input.addEventListener('blur', pintarLector);
+
+            input.focus();
+            pintarLector();
+
+            input.addEventListener('keydown', e => {
+                if (e.key === 'Enter') { e.preventDefault(); validarQR(); }
+                if (e.key === 'Escape') { e.preventDefault(); listoParaEscanear(true); }
+            });
+
+            // Al teclear o escanear un código nuevo se ocultan los resultados anteriores
+            input.addEventListener('input', () => {
+                entradaActual = null;
+                btn.disabled = true;
+                document.getElementById('resultadoEntrada').style.display = 'none';
+                document.getElementById('resultadoQR').style.display = 'none';
+                document.getElementById('qrErrorBox').style.display = 'none';
+            });
+
+            // Si el lector "escribe" con el foco fuera del campo, se redirige al campo
+            document.addEventListener('keydown', e => {
+                if (casetaOcupada || e.ctrlKey || e.altKey || e.metaKey) return;
+                const t = e.target;
+                if (t === input || t.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+                if (e.key.length === 1 && /[0-9a-z\-]/i.test(e.key)) {
+                    input.value = '';
+                    input.focus();
+                }
+            });
+
+            check.addEventListener('change', () => { btn.disabled = !check.checked || !entradaActual || casetaOcupada; if (check.checked) btn.focus(); });
+
+            btn.addEventListener('click', async () => {
+                if (casetaOcupada || !entradaActual || !check.checked) return;
+                const token = entradaActual;
+                if (input.value.trim() !== token) {
+                    entradaActual = null; errorFeedback('El código cambió. Escanea nuevamente.'); return;
+                }
+                casetaOcupada = true; btn.disabled = true; setLoadingQR(true);
+                const textoBtn = btn.innerHTML;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Registrando…';
+                try {
+                    const csrf = document.querySelector('.csx input[name="__RequestVerificationToken"]').value;
+                    const data = await leerEntrada(await fetch(urlEntradaRegistrar, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json', RequestVerificationToken: csrf },
+                        body: JSON.stringify({ codigoAcceso: token, datosVerificados: true })
+                    }));
+                    entradaActual = null;
+                    mostrarEntrada(data, true);
+                    successFeedback();
+                    pitido(true);
+                    registrarEnBitacora('ok', `Entrada registrada · ${data.placasTracto || data.folioAcceso || ''}`, [data.fletera, data.planta].filter(Boolean).join(' · '));
+                    input.value = '';
+                    window.csRefrescarAndenes?.();
+                } catch (err) {
+                    entradaActual = null;
+                    errorFeedback(err.message + ' Escanea nuevamente para consultar el estado.');
+                } finally {
+                    casetaOcupada = false;
+                    setLoadingQR(false);
+                    btn.innerHTML = textoBtn;
+                    listoParaEscanear(false);
+                }
+            });
+
+            document.querySelectorAll('[data-escanear-otro]').forEach(b => b.addEventListener('click', () => {
+                document.getElementById('resultadoEntrada').style.display = 'none';
+                document.getElementById('resultadoQR').style.display = 'none';
+                entradaActual = null;
+                listoParaEscanear(true);
+            }));
+
+            // Salida: confirmación antes de registrar (antes bastaba un clic)
+            document.getElementById('acciones').addEventListener('click', e => {
+                const a = e.target.closest('a.btn-salida');
+                if (!a) return;
+                if (!confirm(`¿Registrar la SALIDA del embarque ${a.dataset.folio || ''}?\n\nRevisa que la unidad lleve los documentos de la lista.`)) { e.preventDefault(); return; }
+                a.classList.add('is-busy');
+                a.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Registrando salida…';
+                registrarEnBitacora('info', `Salida · ${a.dataset.folio || ''}`, 'Registro enviado');
+            });
+
+            // Buscador de embarques activos
+            const buscar = document.getElementById('csBuscarEmb');
+            buscar?.addEventListener('input', () => {
+                const q = buscar.value.trim().toLowerCase();
+                let visibles = 0;
+                document.querySelectorAll('#csEmbarques .cs-emb-item').forEach(el => {
+                    const ok = !q || el.dataset.texto.includes(q);
+                    el.hidden = !ok;
+                    if (ok) visibles++;
+                });
+                document.getElementById('csEmbVacio').hidden = visibles > 0;
+            });
+
+            // Reloj de la caseta
+            const reloj = document.getElementById('csReloj');
+            const tic = () => { reloj.textContent = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }); };
+            tic(); setInterval(tic, 15000);
+
+            pintarBitacora();
+
+            // Aviso que llega en la URL después de registrar una salida (solo valores conocidos)
+            const tipo = document.querySelector('.csx')?.dataset.alerta || '';
+            const mensajes = {
+                'salida-ok': { msg: 'Salida registrada correctamente.', clase: 'ok', icono: 'bi-check-circle-fill' },
+                'ya-salida': { msg: 'Este embarque ya tenía registrada la salida.', clase: 'warn', icono: 'bi-exclamation-triangle-fill' },
+                'notfound': { msg: 'El embarque no existe.', clase: 'bad', icono: 'bi-x-octagon-fill' },
+                'no-calidad': { msg: 'El embarque aún no cuenta con todas las validaciones requeridas.', clase: 'warn', icono: 'bi-exclamation-triangle-fill' }
+            };
+            if (mensajes[tipo]) {
+                const box = document.getElementById('alertBox');
+                box.innerHTML = `<i class="bi ${mensajes[tipo].icono}"></i><span></span>`;
+                box.querySelector('span').textContent = mensajes[tipo].msg;
+                box.classList.add(mensajes[tipo].clase);
+                box.style.display = 'flex';
+                pitido(mensajes[tipo].clase === 'ok');
+                setTimeout(() => { box.style.display = 'none'; }, 5000);
+                // Se quita el aviso de la URL para que no reaparezca al recargar
+                try { const u = new URL(location.href); u.searchParams.delete('alert'); history.replaceState(null, '', u); } catch { }
+            }
+
+            // Si la página trae un token (por ejemplo, desde un enlace), se valida en automático
+            if (input.value.trim().length > 0) validarQR();
+        });
+
+        // ---------- Validación (entrada o salida) ----------
         function validarQR() {
-            const input = document.getElementById("qrToken");
+            if (casetaOcupada) return;
+            entradaActual = null;
+            document.getElementById('resultadoEntrada').style.display = 'none';
+            document.getElementById('resultadoQR').style.display = 'none';
+            const input = document.getElementById('qrToken');
             const token = input.value.trim();
 
             if (token.length === 0) {
-                errorFeedback("Escanea o ingresa un token para validar.");
+                errorFeedback('Escanea o escribe un token para validar.', false);
                 input.focus();
                 return;
             }
 
+            // El QR de entrada usa GUID con guiones; el de salida conserva su token original.
+            if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) {
+                consultarEntrada(token);
+                return;
+            }
+
+            casetaOcupada = true;
             setLoadingQR(true);
 
-            fetch(`/Embarques/ValidarQR?token=${encodeURIComponent(token)}`)
+            fetch(`/Embarques/ValidarQR?token=${encodeURIComponent(token)}`, { cache: 'no-store' })
                 .then(async r => {
                     if (!r.ok) {
-                        let msg = "El token no existe o no es válido.";
-
+                        let msg = 'El token no existe o no es válido.';
                         try {
                             const serverMsg = await r.text();
-                            if (serverMsg && serverMsg.trim().length > 0) {
-                                msg = serverMsg;
-                            }
+                            // Solo se usa el texto del servidor si es un mensaje corto (no una página HTML de error)
+                            if (serverMsg && serverMsg.trim().length > 0 && serverMsg.length < 300 && !/<html|<!doctype/i.test(serverMsg)) msg = serverMsg.trim();
                         } catch { }
-
                         throw new Error(msg);
                     }
-
-                    return r.json();
+                    const data = await r.json().catch(() => null);
+                    if (!data) throw new Error('La respuesta no es válida. Revisa que la sesión siga activa.');
+                    return data;
                 })
                 .then(data => {
                     successFeedback();
                     mostrarResultado(data);
+                    pitido(true);
+                    registrarEnBitacora('ok', `Salida validada · ${data.embarqueConsecutivo || ''}`,
+                        `${(data.ordenes?.length || 0) + (data.transferencias?.length || 0)} documento(s)`);
                 })
                 .catch(err => {
-                    errorFeedback(err.message || "No se pudo validar el QR.");
+                    errorFeedback(err.message || 'No se pudo validar el QR.');
                 })
                 .finally(() => {
+                    casetaOcupada = false;
                     setLoadingQR(false);
+                    listoParaEscanear(false);
                 });
         }
 
         function escapeHtml(value) {
-            if (value === null || value === undefined) return "-";
-
+            if (value === null || value === undefined) return '-';
             return String(value)
-                .replaceAll("&", "&amp;")
-                .replaceAll("<", "&lt;")
-                .replaceAll(">", "&gt;")
-                .replaceAll('"', "&quot;")
-                .replaceAll("'", "&#039;");
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
         }
 
         function agregarFilaDocumento(tbody, item) {
-            const tr = document.createElement("tr");
-
+            const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td data-label="Tipo">
-                    <span class="doc-type-badge ${item.tipoClase}">${item.tipo}</span>
-                </td>
-                <td data-label="ID">${escapeHtml(item.id)}</td>
-                <td data-label="Cliente / Sucursal">${escapeHtml(item.clienteSucursal)}</td>
-                <td data-label="Consecutivo">${escapeHtml(item.consecutivo)}</td>
-                <td data-label="Ruta">${escapeHtml(item.ruta)}</td>
-                <td data-label="Presentación">${escapeHtml(item.presentacion)}</td>
-                <td data-label="Entrega">${escapeHtml(item.entrega)}</td>
-            `;
-
+                                                <td data-label="Tipo"><span class="doc-type-badge ${item.tipoClase}">${escapeHtml(item.tipo)}</span></td>
+                                                <td data-label="ID">${escapeHtml(item.id)}</td>
+                                                <td data-label="Cliente / sucursal">${escapeHtml(item.clienteSucursal)}</td>
+                                                <td data-label="Consecutivo">${escapeHtml(item.consecutivo)}</td>
+                                                <td data-label="Ruta">${escapeHtml(item.ruta)}</td>
+                                                <td data-label="Presentación">${escapeHtml(item.presentacion)}</td>
+                                                <td data-label="Entrega">${escapeHtml(item.entrega)}</td>`;
             tbody.appendChild(tr);
         }
 
+        // ---------- SALIDA ----------
         function mostrarResultado(data) {
-            const card = document.getElementById("resultadoQR");
-            const tbody = document.querySelector("#tabla-ordenes tbody");
-            const acciones = document.getElementById("acciones");
-            const count = document.getElementById("ordenesCount");
+            const card = document.getElementById('resultadoQR');
+            const tbody = document.querySelector('#tabla-ordenes tbody');
+            const acciones = document.getElementById('acciones');
+            const count = document.getElementById('ordenesCount');
 
-            card.style.display = "block";
-            card.classList.remove("qr-result-error");
-            card.classList.add("qr-result-ok");
+            card.style.display = 'block';
+            card.classList.remove('qr-result-error');
+            card.classList.add('qr-result-ok');
 
-            document.getElementById("r-id").innerText = data.embarqueConsecutivo ?? "-";
-            document.getElementById("r-fecha").innerText = data.qrGenerado ?? "-";
+            document.getElementById('r-id').innerText = data.embarqueConsecutivo ?? '-';
+            document.getElementById('r-fecha').innerText = data.qrGenerado ?? '-';
 
-            tbody.innerHTML = "";
-
+            tbody.innerHTML = '';
             let total = 0;
 
-            if (data.ordenes && data.ordenes.length > 0) {
-                data.ordenes.forEach(o => {
-                    total++;
-
-                    agregarFilaDocumento(tbody, {
-                        tipo: "OV",
-                        tipoClase: "doc-type-ov",
-                        id: o.id,
-                        clienteSucursal: o.cliente,
-                        consecutivo: o.consecutivo,
-                        ruta: o.ruta ?? "-",
-                        presentacion: o.presentacion ?? "-",
-                        entrega: o.fechaEntrega ?? "-"
-                    });
+            (data.ordenes || []).forEach(o => {
+                total++;
+                agregarFilaDocumento(tbody, {
+                    tipo: 'OV', tipoClase: 'doc-type-ov', id: o.id, clienteSucursal: o.cliente,
+                    consecutivo: o.consecutivo, ruta: o.ruta ?? '-', presentacion: o.presentacion ?? '-', entrega: o.fechaEntrega ?? '-'
                 });
-            }
-
-            if (data.transferencias && data.transferencias.length > 0) {
-                data.transferencias.forEach(t => {
-                    total++;
-
-                    agregarFilaDocumento(tbody, {
-                        tipo: "TR",
-                        tipoClase: "doc-type-tr",
-                        id: t.id,
-                        clienteSucursal: t.sucursal ?? "-",
-                        consecutivo: t.consecutivo ?? "-",
-                        ruta: "-",
-                        presentacion: "-",
-                        entrega: t.fechaSolicitud ?? "-"
-                    });
+            });
+            (data.transferencias || []).forEach(t => {
+                total++;
+                agregarFilaDocumento(tbody, {
+                    tipo: 'TR', tipoClase: 'doc-type-tr', id: t.id, clienteSucursal: t.sucursal ?? '-',
+                    consecutivo: t.consecutivo ?? '-', ruta: '-', presentacion: '-', entrega: t.fechaSolicitud ?? '-'
                 });
-            }
+            });
 
-            count.innerText = total === 1 ? "1 registro" : `${total} registros`;
-
+            count.innerText = total === 1 ? '1 registro' : `${total} registros`;
             if (total === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td data-label="Aviso" colspan="7">
-                            No se encontraron órdenes ni transferencias relacionadas.
-                        </td>
-                    </tr>
-                `;
+                tbody.innerHTML = '<tr><td data-label="Aviso" colspan="7">No se encontraron órdenes ni transferencias relacionadas.</td></tr>';
             }
 
-            acciones.innerHTML = `
-                <a href="/Embarques/RegistrarSalida/${encodeURIComponent(data.embarqueId)}" class="btn-salida">
-                    <i class="bi bi-box-arrow-right"></i>
-                    Registrar salida del embarque
-                </a>
-            `;
+            acciones.replaceChildren();
+            if (data.embarqueId !== undefined && data.embarqueId !== null) {
+                const a = document.createElement('a');
+                a.className = 'btn-salida';
+                a.href = `/Embarques/RegistrarSalida/${encodeURIComponent(data.embarqueId)}`;
+                a.dataset.folio = data.embarqueConsecutivo ?? '';
+                a.innerHTML = '<i class="bi bi-box-arrow-right"></i> Registrar salida del embarque';
+                acciones.append(a);
+            }
 
-            setTimeout(() => {
-                card.scrollIntoView({ behavior: "smooth", block: "start" });
-            }, 100);
+            setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
         }
 
         function successFeedback() {
-            const box = document.getElementById("qrErrorBox");
-
-            if (box) {
-                box.style.display = "none";
-                box.innerText = "";
-            }
+            const box = document.getElementById('qrErrorBox');
+            if (box) { box.style.display = 'none'; box.replaceChildren(); }
         }
 
-        function errorFeedback(msg) {
-            const box = document.getElementById("qrErrorBox");
-            const card = document.getElementById("resultadoQR");
+        function errorFeedback(msg, esRechazo = true) {
+            entradaActual = null;
+            document.getElementById('btnEntradaPatio').disabled = true;
+            document.getElementById('entradaVerificada').checked = false;
+            document.getElementById('resultadoEntrada').style.display = 'none';
+            const box = document.getElementById('qrErrorBox');
+            const card = document.getElementById('resultadoQR');
 
             if (box) {
-                box.innerText = msg;
-                box.style.display = "block";
+                box.innerHTML = `<i class="bi ${esRechazo ? 'bi-x-octagon-fill' : 'bi-info-circle-fill'}"></i><div><b>${esRechazo ? 'No autorizado' : 'Falta el código'}</b><span></span></div>`;
+                box.querySelector('span').textContent = msg;
+                box.style.display = 'flex';
             }
-
             if (card) {
-                card.style.display = "none";
-                card.classList.remove("qr-result-ok");
-                card.classList.add("qr-result-error");
+                card.style.display = 'none';
+                card.classList.remove('qr-result-ok');
+                card.classList.add('qr-result-error');
             }
-
-            setTimeout(() => {
-                if (box) {
-                    box.style.display = "none";
-                }
-            }, 3500);
+            if (esRechazo) {
+                pitido(false);
+                registrarEnBitacora('bad', 'Rechazado', msg);
+            }
+            // El rechazo queda visible hasta el siguiente escaneo.
         }
     </script>
+    <script src="@Url.Content("~/js/caseta-andenes.js")" asp-append-version="true"></script>
 }

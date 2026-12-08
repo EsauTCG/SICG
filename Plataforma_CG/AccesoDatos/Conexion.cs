@@ -7,6 +7,7 @@
         private string cadenaSQLPrueba = string.Empty;
         private string cadenaSQLVentasViejo = string.Empty;
         private string cadenaSQLTIFVentas = string.Empty;
+        private readonly string cadenaMeatTIF;
         private string cadenaODBCSAP = string.Empty;
         private string cadenaSQLP1 = string.Empty;
         public Conexion()
@@ -17,6 +18,7 @@
             cadenaSQLPrueba += builder.GetSection("ConnectionStrings:CadenaSQLPrueba").Value;
             cadenaSQLVentasViejo += builder.GetSection("ConnectionStringsVentas:CadenaSQL.OLD").Value;
             cadenaSQLTIFVentas += builder.GetSection("ConnectionStringsVentas:CadenaSQLTIF").Value;
+            cadenaMeatTIF = builder.GetConnectionString("CadenaMeatTIF") ?? string.Empty;
             cadenaSQLP1 += builder.GetSection("ConnectionStrings:CadenaMeatP1").Value;
             //cadenaODBCSAP = "Driver={HDBODBC 64-bit};ServerNode=172.120.80.3:30013;Database=NDB;Uid=SYSTEM;Pwd=B1ADMINhana;";
             //cadenaODBCSAP = "Driver={HDBODBC};ServerNode=172.120.80.3:30013;Database=NDB;Uid=SYSTEM;Pwd=B1ADMINhana;";
@@ -41,6 +43,10 @@
         public string GetCadenaSQLTIFVentas()
         {
             return cadenaSQLTIFVentas;
+        }
+        public string GetCadenaMeatTIF()
+        {
+            return cadenaMeatTIF;
         }
         public string GetCadenaSQLPrue()
         {

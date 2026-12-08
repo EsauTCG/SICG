@@ -9,9 +9,9 @@
 @*
     Inicio en una sola pantalla (sin scroll en escritorio):
     - Arriba: portada de ancho completo con los banners y el saludo.
-    - Abajo: franja con el emblema de SIGO, el mensaje y los cuatro pilares.
+    - Abajo: franja con los cuatro pilares a todo lo ancho.
     La altura se ajusta al espacio real entre el encabezado y el pie del layout.
-    Esta vista ya no usa los archivos inicio-sigo-layout2-home*.css ni el mapa de la canal.
+    Fondo blanco en modo claro; en modo oscuro toma los colores del layout.
 *@
 
 @section Styles {
@@ -49,6 +49,14 @@
                 font-family: "bootstrap-icons" !important;
             }
 
+        /* =====================================================================
+                           FONDO BLANCO DEL INICIO (solo en modo claro y solo en esta vista)
+                           ===================================================================== */
+        body.Home.Inicio:not([data-theme="dark"]) .layout-main-content,
+        body.Home.Inicio:not([data-theme="dark"]) .layout-main-content .layout-container-fluid {
+            background: #fff !important;
+        }
+
         .ih-kicker {
             display: inline-flex;
             align-items: center;
@@ -69,11 +77,11 @@
             }
 
         /* =====================================================================
-                   PORTADA EN 3D
-                   El banner central queda de frente y grande (con su proporción real, sin
-                   recortes raros); los banners vecinos asoman a los lados girados en
-                   perspectiva. El central se inclina siguiendo el mouse, con un brillo.
-                   ===================================================================== */
+                           PORTADA EN 3D
+                           El banner central queda de frente y grande (con su proporción real, sin
+                           recortes raros); los banners vecinos asoman a los lados girados en
+                           perspectiva. El central se inclina siguiendo el mouse, con un brillo.
+                           ===================================================================== */
         .inicio-carousel {
             --ih-pie: clamp(104px, 21%, 138px);
             position: relative;
@@ -359,237 +367,24 @@
             }
 
         /* =====================================================================
-                   FRANJA INFERIOR: emblema · mensaje · pilares
-                   ===================================================================== */
+                           FRANJA INFERIOR: los cuatro pilares a todo lo ancho
+                           ===================================================================== */
         .ih-strip {
-            display: grid;
-            /* La primera columna mide lo mismo que el alto de la franja: el emblema queda cuadrado
-                       y el mensaje empieza después de él, sin encimarse. */
-            grid-template-columns: var(--franja) minmax(230px, 1fr) minmax(0, 2.4fr);
-            gap: 14px;
             height: 100%;
             min-height: 0;
         }
-
-        /* Panel del emblema: cuadrado, del alto de la franja */
-        .ih-emblem-panel {
-            position: relative;
-            overflow: hidden;
-            isolation: isolate;
-            width: 100%;
-            height: 100%;
-            border-radius: 16px;
-            display: grid;
-            place-items: center;
-            background: radial-gradient(70% 60% at 50% 50%, rgba(217,154,91,.2) 0%, transparent 70%), linear-gradient(158deg, var(--c-night-2) 0%, var(--c-night-1) 55%, var(--c-night-3) 100%);
-            box-shadow: 0 18px 40px -26px rgba(35,26,28,.6);
-        }
-
-            .ih-emblem-panel::before {
-                content: "";
-                position: absolute;
-                inset: 0;
-                z-index: -1;
-                background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
-                background-size: 22px 22px;
-                -webkit-mask-image: radial-gradient(60% 60% at 50% 50%, #000, transparent 80%);
-                mask-image: radial-gradient(60% 60% at 50% 50%, #000, transparent 80%);
-            }
-
-        .emblem {
-            position: relative;
-            width: 76%;
-            aspect-ratio: 1 / 1;
-            container-type: inline-size;
-        }
-
-        .em-ring {
-            position: absolute;
-            border-radius: 50%;
-        }
-
-        .em-ring--base {
-            inset: 0;
-            border: 1px solid rgba(255,255,255,.1);
-        }
-
-        .em-ring--glow {
-            inset: 0;
-            background: conic-gradient(from 0deg, transparent 0deg, transparent 40deg, var(--c-cobre-soft) 110deg, transparent 160deg, transparent 360deg);
-            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
-            mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
-            animation: ih-spin 6s linear infinite;
-        }
-
-        .em-ring--ticks {
-            inset: 13%;
-            background: repeating-conic-gradient(rgba(255,255,255,.3) 0deg 1deg, transparent 1deg 7.5deg);
-            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
-            mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
-            animation: ih-spin 60s linear infinite reverse;
-        }
-
-        .em-ring--inner {
-            inset: 25%;
-            border: 1px dashed rgba(232,184,120,.3);
-            animation: ih-spin 28s linear infinite;
-        }
-
-        .em-orbit {
-            position: absolute;
-            inset: 0;
-            animation: ih-spin 40s linear infinite;
-        }
-
-        .em-node {
-            --node: 15cqw;
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            width: var(--node);
-            height: var(--node);
-            margin: calc(var(--node) / -2) 0 0 calc(var(--node) / -2);
-            transform: rotate(var(--a)) translate(49cqw) rotate(calc(-1 * var(--a)));
-        }
-
-            .em-node span {
-                width: 100%;
-                height: 100%;
-                border-radius: 26%;
-                display: grid;
-                place-items: center;
-                font-size: 6.4cqw;
-                color: var(--c-cobre-soft);
-                background: rgba(24,6,8,.9);
-                border: 1px solid rgba(232,184,120,.45);
-                box-shadow: 0 4px 12px rgba(0,0,0,.45);
-                animation: ih-spin 40s linear infinite reverse;
-            }
-
-        .em-core {
-            position: absolute;
-            inset: 30%;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            perspective: 600px;
-            background: radial-gradient(circle at 35% 30%, #5a1f27 0%, #2a0f13 70%);
-            border: 2px solid rgba(232,184,120,.55);
-            box-shadow: 0 0 0 4px rgba(232,184,120,.08), 0 10px 26px rgba(0,0,0,.55);
-            animation: ih-pulse 4s ease-in-out infinite;
-        }
-
-            .em-core img {
-                width: 78%;
-                max-height: 62%;
-                object-fit: contain;
-                filter: drop-shadow(0 3px 8px rgba(0,0,0,.45));
-                animation: ih-coin 6s ease-in-out infinite;
-            }
-
-        @@keyframes ih-spin {
-            to {
-                transform: rotate(360deg);
-            }
-        }
-
-        @@keyframes ih-coin {
-            0% {
-                transform: rotateY(0deg);
-            }
-
-            18% {
-                transform: rotateY(360deg);
-            }
-
-            100% {
-                transform: rotateY(360deg);
-            }
-        }
-
-        @@keyframes ih-pulse {
-            0%, 100% {
-                box-shadow: 0 0 0 4px rgba(232,184,120,.08), 0 10px 26px rgba(0,0,0,.55);
-            }
-
-            50% {
-                box-shadow: 0 0 0 9px rgba(232,184,120,.05), 0 10px 30px rgba(0,0,0,.6);
-            }
-        }
-
-        /* Mensaje */
-        .ih-brief {
-            min-width: 0;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            padding: 2px 4px;
-        }
-
-            .ih-brief h2 {
-                margin: 8px 0 0;
-                font-size: clamp(17px, min(1.35vw, 2.6vh), 24px);
-                font-weight: 700;
-                letter-spacing: -.015em;
-                line-height: 1.2;
-                color: var(--c-ink);
-                display: -webkit-box;
-                -webkit-line-clamp: 2;
-                -webkit-box-orient: vertical;
-                overflow: hidden;
-            }
-
-                .ih-brief h2 em {
-                    font-style: normal;
-                    color: var(--c-tinto);
-                }
-
-            .ih-brief p {
-                margin: 8px 0 0;
-                font-size: 12.5px;
-                line-height: 1.55;
-                color: var(--c-muted);
-                display: -webkit-box;
-                -webkit-line-clamp: 2;
-                -webkit-box-orient: vertical;
-                overflow: hidden;
-            }
-
-        .ih-seals {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-            margin-top: 12px;
-        }
-
-            .ih-seals span {
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                padding: 5px 11px;
-                border-radius: 999px;
-                font-size: 11.5px;
-                font-weight: 600;
-                background: var(--c-surface);
-                border: 1px solid var(--c-line);
-                color: var(--c-ink);
-            }
-
-                .ih-seals span i {
-                    color: var(--c-tinto);
-                }
 
         /* Pilares */
         .ih-pillars {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 12px;
+            height: 100%;
             min-height: 0;
         }
 
         /* Cada pilar con su color institucional:
-                   Producto = tinto · Procesos = azul · Control = verde · Logística = ámbar */
+                           Producto = tinto · Procesos = azul · Control = verde · Logística = ámbar */
         .ih-pillar {
             --p: #8d3e46;
             --p-bg: #f7eced;
@@ -602,6 +397,7 @@
             border-radius: 16px;
             background: linear-gradient(160deg, var(--p-bg) 0%, var(--c-surface) 72%);
             border: 1px solid color-mix(in srgb, var(--p) 22%, var(--c-line));
+            box-shadow: 0 10px 26px -20px rgba(35,26,28,.35);
             display: flex;
             flex-direction: column;
             transition: transform .2s, box-shadow .2s;
@@ -764,7 +560,7 @@
 
         /* ---------- Pantallas con poca altura: se compacta la franja ---------- */
         @@media (max-height: 860px) and (min-width: 1101px) {
-            .ih-pillar p, .ih-brief p {
+            .ih-pillar p {
                 display: none;
             }
         }
@@ -776,24 +572,12 @@
             }
 
                 .carousel-slide.is-active img,
-                .em-ring--glow, .em-ring--ticks, .em-ring--inner, .em-orbit, .em-node span, .em-core, .em-core img,
                 .carousel-dots button.active::after {
                     animation: none !important;
                 }
 
             .carousel-dots button.active::after {
                 width: 100%;
-            }
-        }
-
-        /* ---------- Pantallas medianas: el mensaje se oculta para que quepan los pilares ---------- */
-        @@media (max-width: 1500px) and (min-width: 1101px) {
-            .ih-strip {
-                grid-template-columns: var(--franja) minmax(0, 1fr);
-            }
-
-            .ih-brief {
-                display: none;
             }
         }
 
@@ -811,12 +595,7 @@
             }
 
             .ih-strip {
-                grid-template-columns: 1fr;
                 height: auto;
-            }
-
-            .ih-emblem-panel {
-                display: none;
             }
 
             .ih-pillar {
@@ -842,6 +621,63 @@
                 align-items: flex-start;
             }
         }
+
+        /* =====================================================================
+                           PILARES EN TINTO
+                           Fondo blanco en la página, pero las tarjetas van en el mismo tinto
+                           oscuro de la portada; cada una conserva su color de acento.
+                           ===================================================================== */
+        body .ihx .ih-pillar {
+            --p: #e8939b;
+        }
+
+            body .ihx .ih-pillar.pil-procesos {
+                --p: #8fbbe8;
+            }
+
+            body .ihx .ih-pillar.pil-control {
+                --p: #6fd09c;
+            }
+
+            body .ihx .ih-pillar.pil-logistica {
+                --p: #ecc070;
+            }
+
+        body .ihx .ih-pillar {
+            background: radial-gradient(120% 95% at 0% 0%, color-mix(in srgb, var(--p) 20%, transparent) 0%, transparent 55%), linear-gradient(160deg, #6b2730 0%, #4a1a20 55%, #2e0f14 100%);
+            border: 1px solid color-mix(in srgb, var(--p) 28%, rgba(255,255,255,.08));
+            box-shadow: 0 14px 30px -18px rgba(74,26,32,.65);
+        }
+
+            body .ihx .ih-pillar:hover {
+                border-color: color-mix(in srgb, var(--p) 55%, transparent);
+                box-shadow: 0 20px 38px -18px rgba(74,26,32,.75);
+            }
+
+            body .ihx .ih-pillar .ic {
+                color: #2a0f13;
+                box-shadow: 0 0 0 4px color-mix(in srgb, var(--p) 18%, transparent), 0 8px 18px -8px color-mix(in srgb, var(--p) 80%, transparent);
+            }
+
+            body .ihx .ih-pillar .num {
+                color: color-mix(in srgb, var(--p) 45%, transparent);
+            }
+
+            body .ihx .ih-pillar .wm {
+                opacity: .12;
+            }
+
+            body .ihx .ih-pillar:hover .wm {
+                opacity: .2;
+            }
+
+            body .ihx .ih-pillar h3 {
+                color: #fff;
+            }
+
+            body .ihx .ih-pillar p {
+                color: rgba(255,255,255,.68);
+            }
     </style>
 }
 
@@ -873,33 +709,8 @@
 
     <!-- ================= FRANJA INFERIOR ================= -->
     <section class="ih-strip">
-        <div class="ih-emblem-panel ih-in" style="--d:1" aria-hidden="true">
-            <div class="emblem">
-                <div class="em-ring em-ring--base"></div>
-                <div class="em-ring em-ring--glow"></div>
-                <div class="em-ring em-ring--ticks"></div>
-                <div class="em-ring em-ring--inner"></div>
-                <div class="em-orbit">
-                    <div class="em-node" style="--a:-90deg"><span><i class="bi bi-clipboard2-pulse"></i></span></div>
-                    <div class="em-node" style="--a:-18deg"><span><i class="bi bi-scissors"></i></span></div>
-                    <div class="em-node" style="--a:54deg"><span><i class="bi bi-box-seam"></i></span></div>
-                    <div class="em-node" style="--a:126deg"><span><i class="bi bi-upc-scan"></i></span></div>
-                    <div class="em-node" style="--a:198deg"><span><i class="bi bi-truck"></i></span></div>
-                </div>
-                <div class="em-core">
-                    <img src="~/images/logSIGO.png" alt="" onerror="this.onerror=null;this.src='@Url.Content("~/images/logoCubo.png")';" />
-                </div>
-            </div>
-        </div>
-
-        <div class="ih-brief ih-in" style="--d:2">
-            <span class="ih-kicker">SIGO · Gestión operativa</span>
-            <h2>Toda la operación de Carnes G, <em>en un solo sistema.</em></h2>
-            <p>Ventas, inventario, logística, cobranza y calidad con la misma información. Menos tiempo validando, más tiempo decidiendo.</p>
-        </div>
-
         <div class="ih-pillars">
-            <article class="ih-pillar pil-producto ih-in" style="--d:3">
+            <article class="ih-pillar pil-producto ih-in" style="--d:1">
                 <i class="bi bi-award wm" aria-hidden="true"></i>
                 <span class="num">01</span>
                 <div class="ic"><i class="bi bi-award" aria-hidden="true"></i></div>
@@ -907,7 +718,7 @@
                 <h3 title="Calidad e inocuidad">Calidad e inocuidad</h3>
                 <p>Estrictos controles en cada etapa, de la materia prima a la mesa.</p>
             </article>
-            <article class="ih-pillar pil-procesos ih-in" style="--d:4">
+            <article class="ih-pillar pil-procesos ih-in" style="--d:2">
                 <i class="bi bi-gear-wide-connected wm" aria-hidden="true"></i>
                 <span class="num">02</span>
                 <div class="ic"><i class="bi bi-gear-wide-connected" aria-hidden="true"></i></div>
@@ -915,7 +726,7 @@
                 <h3 title="Operación integrada">Operación integrada</h3>
                 <p>Ventas, inventario y cobranza conectados con SAP Business One.</p>
             </article>
-            <article class="ih-pillar pil-control ih-in" style="--d:5">
+            <article class="ih-pillar pil-control ih-in" style="--d:3">
                 <i class="bi bi-upc-scan wm" aria-hidden="true"></i>
                 <span class="num">03</span>
                 <div class="ic"><i class="bi bi-upc-scan" aria-hidden="true"></i></div>
@@ -923,7 +734,7 @@
                 <h3 title="Trazabilidad total">Trazabilidad total</h3>
                 <p>Cada caja y cada kilo identificados por etiqueta, lote y tarima.</p>
             </article>
-            <article class="ih-pillar pil-logistica ih-in" style="--d:6">
+            <article class="ih-pillar pil-logistica ih-in" style="--d:4">
                 <i class="bi bi-truck wm" aria-hidden="true"></i>
                 <span class="num">04</span>
                 <div class="ic"><i class="bi bi-truck" aria-hidden="true"></i></div>
@@ -1003,11 +814,11 @@
                 slide.setAttribute('role', 'group');
                 slide.setAttribute('aria-roledescription', 'diapositiva');
                 slide.innerHTML = `
-                            <div class="slide-face">
-                                <img src="${esc(src)}" alt="${esc(slide.dataset.titulo || `Banner ${i + 1}`)}"
-                                     onerror="this.onerror=null;this.src='${BANNER_RESPALDO}';">
-                                <span class="slide-shine"></span>
-                            </div>`;
+                                    <div class="slide-face">
+                                        <img src="${esc(src)}" alt="${esc(slide.dataset.titulo || `Banner ${i + 1}`)}"
+                                             onerror="this.onerror=null;this.src='${BANNER_RESPALDO}';">
+                                        <span class="slide-shine"></span>
+                                    </div>`;
                 return slide;
             }
 

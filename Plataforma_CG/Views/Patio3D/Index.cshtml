@@ -1,0 +1,1106 @@
+@{
+    Layout = "~/Views/Shared/_Layout2.cshtml";
+    ViewData["Title"] = "Monitor Patio 3D";
+}
+@section Styles {
+    <style>
+        /* =====================================================================
+                                   MONITOR DE TRANSPORTES 3D · SIGO / CEDIS / CONTROL DE PATIO
+                                   Mismo sistema visual que Mapa de carga. Todo va acotado a #p3: no
+                                   modifica body, main ni el contenedor del layout.
+                                   ===================================================================== */
+        #p3 {
+            --c-tinto: var(--es-tinto, #8d3e46);
+            --c-tinto-deep: var(--es-tinto-deep, #5c2229);
+            --c-tinto-soft: var(--es-tinto-soft, #f7eced);
+            --c-tinto-line: var(--es-tinto-line, #e8d3d6);
+            --c-surface: var(--es-surface, #fff);
+            --c-field: var(--es-field, #fff);
+            --c-head: var(--es-head, #faf7f7);
+            --c-ink: var(--es-ink, #231a1c);
+            --c-muted: var(--es-muted, #76686b);
+            --c-line: var(--es-line, #e6dfe0);
+            --c-line-strong: var(--es-line-strong, #cfc4c6);
+            --c-hover: #fcf9f9;
+            /* Colores de estado (los mismos que usa la escena 3D) */
+            --st-espera: #2f6fb0;
+            --st-patio: #2f8a5b;
+            --st-carga: #d9822b;
+            --st-salida: #7b8087;
+            --ok: #2f7a55;
+            --ok-bg: #e7f3ec;
+            --warn: #9a6410;
+            --warn-bg: #fbf1de;
+            --bad: #b42d2d;
+            --bad-bg: #fbe9e8;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 14px 16px 20px;
+            font-family: var(--es-font, "Poppins", "Segoe UI", system-ui, sans-serif);
+            font-size: 13px;
+            color: var(--c-ink);
+            background: transparent;
+        }
+
+        body[data-theme="dark"] #p3 {
+            --c-hover: #2a2e34;
+            --st-espera: #6fa4dc;
+            --st-patio: #5cc48e;
+            --st-carga: #eda25a;
+            --st-salida: #a3a8ae;
+            --ok: #6cc596;
+            --ok-bg: #1d3328;
+            --warn: #e0b061;
+            --warn-bg: #3a2f1b;
+            --bad: #f08a83;
+            --bad-bg: #3d2223;
+        }
+
+        #p3 *, #p3 *::before, #p3 *::after {
+            box-sizing: border-box;
+        }
+
+        #p3 .bi {
+            font-family: "bootstrap-icons" !important;
+        }
+
+        #p3 h1, #p3 h2, #p3 p {
+            margin: 0;
+        }
+
+        #p3 [hidden] {
+            display: none !important;
+        }
+
+        /* ---------- Encabezado ---------- */
+        #p3 .p3-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        #p3 .p3-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        #p3 .p3-title__icon {
+            width: 42px;
+            height: 42px;
+            flex: none;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            background: var(--c-tinto);
+            color: #fff;
+            font-size: 20px;
+        }
+
+        #p3 .p3-crumb {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: .06em;
+            color: var(--c-muted);
+        }
+
+        #p3 h1 {
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1.2;
+            color: var(--c-ink);
+        }
+
+        #p3 .p3-sub {
+            font-size: 12px;
+            color: var(--c-muted);
+        }
+
+        #p3 .p3-live {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 12px;
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+            background: var(--c-surface);
+        }
+
+        #p3 .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-weight: 700;
+            font-size: 12.5px;
+            color: var(--ok);
+        }
+
+            #p3 .status::before {
+                content: "";
+                width: 9px;
+                height: 9px;
+                border-radius: 50%;
+                background: currentColor;
+                box-shadow: 0 0 0 0 currentColor;
+                animation: p3-pulso 2s infinite;
+            }
+
+            #p3 .status.error {
+                color: var(--bad);
+            }
+
+                #p3 .status.error::before {
+                    animation: none;
+                }
+
+            #p3 .status.pausa {
+                color: var(--c-muted);
+            }
+
+                #p3 .status.pausa::before {
+                    animation: none;
+                }
+
+        #p3 #p3clock {
+            font-size: 11.5px;
+            color: var(--c-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        @@keyframes p3-pulso {
+            0% {
+                box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent);
+            }
+
+            70% {
+                box-shadow: 0 0 0 7px transparent;
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 transparent;
+            }
+        }
+
+        /* ---------- Barra de herramientas ---------- */
+        #p3 .toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        #p3 .p3-seg {
+            display: inline-flex;
+            gap: 2px;
+            padding: 3px;
+            border: 1px solid var(--c-line);
+            border-radius: 9px;
+            background: var(--c-head);
+        }
+
+            #p3 .p3-seg button {
+                height: 32px;
+                padding: 0 14px;
+                border: 0;
+                border-radius: 7px;
+                background: transparent;
+                color: var(--c-muted);
+                font: 600 12.5px var(--es-font, "Poppins", sans-serif);
+                cursor: pointer;
+            }
+
+                #p3 .p3-seg button:hover {
+                    background: var(--c-surface);
+                    color: var(--c-ink);
+                }
+
+                #p3 .p3-seg button[aria-pressed="true"] {
+                    background: var(--c-tinto);
+                    color: #fff;
+                }
+
+        #p3 .p3-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 14px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 8px;
+            background: var(--c-field);
+            color: var(--c-ink);
+            font: 600 12.5px var(--es-font, "Poppins", sans-serif);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+            #p3 .p3-btn i {
+                color: var(--c-tinto);
+            }
+
+            #p3 .p3-btn:hover {
+                background: var(--c-tinto-soft);
+                border-color: var(--c-tinto-line);
+            }
+
+            #p3 .p3-btn:disabled {
+                opacity: .6;
+                cursor: wait;
+            }
+
+        #p3 button:focus-visible {
+            outline: 2px solid var(--c-tinto);
+            outline-offset: 2px;
+        }
+
+        #p3 .p3-legend {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            font-size: 12px;
+            color: var(--c-muted);
+        }
+
+            #p3 .p3-legend span {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+            #p3 .p3-legend i.dot {
+                width: 10px;
+                height: 10px;
+                border-radius: 3px;
+                background: var(--c);
+                font-style: normal;
+            }
+
+        /* ---------- Aviso de llegada ---------- */
+        #p3 .arrival {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: var(--ok-bg);
+            color: var(--ok);
+            border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+            font-weight: 600;
+            animation: p3-entra .35s ease-out;
+        }
+
+            #p3 .arrival i {
+                font-size: 18px;
+            }
+
+        @@keyframes p3-entra {
+            from {
+                opacity: 0;
+                transform: translateY(-6px);
+            }
+        }
+
+        /* ---------- Plantas ---------- */
+        #p3 .plants {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        #p3 .plant {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            background: var(--c-surface);
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        #p3 .plant-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 12px 16px;
+        }
+
+            #p3 .plant-head h2 {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 15px;
+                font-weight: 700;
+                color: var(--c-ink);
+            }
+
+                #p3 .plant-head h2 i {
+                    color: var(--c-tinto);
+                }
+
+            #p3 .plant-head small {
+                font-size: 11.5px;
+                color: var(--c-muted);
+            }
+
+        #p3 .kpis {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            border-top: 1px solid var(--c-line);
+            border-bottom: 1px solid var(--c-line);
+        }
+
+            #p3 .kpis > div {
+                position: relative;
+                padding: 10px 14px 10px 16px;
+                border-right: 1px solid var(--c-line);
+            }
+
+                #p3 .kpis > div:last-child {
+                    border-right: 0;
+                }
+
+                #p3 .kpis > div::before {
+                    content: "";
+                    position: absolute;
+                    left: 0;
+                    top: 10px;
+                    bottom: 10px;
+                    width: 3px;
+                    border-radius: 0 3px 3px 0;
+                    background: var(--c);
+                }
+
+            #p3 .kpis small {
+                display: block;
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--c-muted);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            #p3 .kpis b {
+                display: block;
+                font-size: 24px;
+                font-weight: 700;
+                line-height: 1.15;
+                font-variant-numeric: tabular-nums;
+                color: var(--c-ink);
+            }
+
+                #p3 .kpis b.flash {
+                    animation: p3-flash 1.2s ease-out;
+                }
+
+        @@keyframes p3-flash {
+            0% {
+                color: var(--c);
+                transform: scale(1.15);
+            }
+
+            100% {
+                transform: none;
+            }
+        }
+
+        /* Cuerpo: escena + lista/detalle */
+        #p3 .plant-body {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        #p3 .side {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            border-top: 1px solid var(--c-line);
+            min-height: 0;
+        }
+
+        /* ---------- Escena 3D (igual que Mapa de carga) ---------- */
+        #p3 .scene {
+            position: relative;
+            height: 420px;
+            background: #1b1f27;
+            overflow: hidden;
+        }
+
+            #p3 .scene canvas {
+                position: absolute;
+                inset: 0;
+                display: block;
+                width: 100% !important;
+                height: 100% !important;
+                touch-action: none;
+                outline: none;
+            }
+
+        #p3 .p3-ov {
+            position: absolute;
+            z-index: 5;
+            color: #fff;
+            font-size: 12px;
+        }
+
+        #p3 .p3-views {
+            top: 10px;
+            left: 10px;
+            display: flex;
+            gap: 3px;
+            padding: 4px;
+            border-radius: 10px;
+            background: rgba(15,17,22,.72);
+            border: 1px solid rgba(255,255,255,.12);
+            backdrop-filter: blur(6px);
+        }
+
+            #p3 .p3-views button {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                height: 28px;
+                padding: 0 9px;
+                border: 0;
+                border-radius: 7px;
+                background: transparent;
+                color: rgba(255,255,255,.82);
+                font: 600 11.5px var(--es-font, "Poppins", sans-serif);
+                cursor: pointer;
+            }
+
+                #p3 .p3-views button:hover {
+                    background: rgba(255,255,255,.12);
+                    color: #fff;
+                }
+
+                #p3 .p3-views button.is-on {
+                    background: #8d3e46;
+                    color: #fff;
+                }
+
+        #p3 .p3-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 11px;
+            border-radius: 999px;
+            background: rgba(15,17,22,.72);
+            border: 1px solid rgba(255,255,255,.12);
+            backdrop-filter: blur(6px);
+        }
+
+        #p3 .p3-docks {
+            top: 10px;
+            right: 10px;
+        }
+
+            #p3 .p3-docks b {
+                font-variant-numeric: tabular-nums;
+            }
+
+        #p3 .scene-note {
+            left: 10px;
+            bottom: 10px;
+            max-width: calc(100% - 20px);
+            font-size: 11px;
+            color: rgba(255,255,255,.85);
+            pointer-events: none;
+        }
+
+        #p3 .p3-hover {
+            pointer-events: none;
+            padding: 5px 10px;
+            border-radius: 8px;
+            background: rgba(15,17,22,.85);
+            font-weight: 600;
+            transform: translate(-50%, calc(-100% - 12px));
+            white-space: nowrap;
+        }
+
+        #p3 .p3-msg {
+            inset: 0;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+            text-align: center;
+            background: #1b1f27;
+            color: rgba(255,255,255,.8);
+        }
+
+            #p3 .p3-msg .spin {
+                width: 32px;
+                height: 32px;
+                margin: 0 auto 10px;
+                border: 3px solid rgba(255,255,255,.18);
+                border-top-color: #c56b74;
+                border-radius: 50%;
+                animation: p3-spin .8s linear infinite;
+            }
+
+        @@keyframes p3-spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* ---------- Lista ---------- */
+        #p3 .p3-listcol {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            border-right: 1px solid var(--c-line);
+        }
+
+        #p3 .p3-filtros {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 10px;
+            border-bottom: 1px solid var(--c-line);
+            background: var(--c-head);
+        }
+
+        #p3 .p3-search {
+            position: relative;
+        }
+
+            #p3 .p3-search i {
+                position: absolute;
+                left: 10px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: var(--c-muted);
+                pointer-events: none;
+            }
+
+            #p3 .p3-search input {
+                width: 100%;
+                height: 32px;
+                padding: 0 10px 0 30px;
+                border: 1px solid var(--c-line-strong);
+                border-radius: 7px;
+                background: var(--c-field);
+                color: var(--c-ink);
+                font: 500 12.5px var(--es-font, "Poppins", sans-serif);
+                outline: none;
+            }
+
+                #p3 .p3-search input:focus {
+                    border-color: var(--c-tinto);
+                    box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+                }
+
+        #p3 .p3-chips {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+
+            #p3 .p3-chips button {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                height: 26px;
+                padding: 0 9px;
+                border: 1px solid var(--c-line);
+                border-radius: 999px;
+                background: var(--c-surface);
+                color: var(--c-muted);
+                font: 600 11.5px var(--es-font, "Poppins", sans-serif);
+                cursor: pointer;
+            }
+
+                #p3 .p3-chips button::before {
+                    content: "";
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 50%;
+                    background: var(--c, var(--c-line-strong));
+                }
+
+                #p3 .p3-chips button[data-f="todos"]::before {
+                    display: none;
+                }
+
+                #p3 .p3-chips button[aria-pressed="true"] {
+                    border-color: var(--c, var(--c-tinto));
+                    color: var(--c-ink);
+                    background: color-mix(in srgb, var(--c, var(--c-tinto)) 12%, var(--c-surface));
+                }
+
+                #p3 .p3-chips button b {
+                    font-variant-numeric: tabular-nums;
+                }
+
+        #p3 .list {
+            flex: 1;
+            min-height: 120px;
+            max-height: 330px;
+            overflow: auto;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        #p3 .unit {
+            width: 100%;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 2px 8px;
+            padding: 9px 10px 9px 12px;
+            border: 1px solid var(--c-line);
+            border-left: 4px solid var(--unit);
+            border-radius: 8px;
+            background: var(--c-surface);
+            color: var(--c-ink);
+            text-align: left;
+            font: inherit;
+            cursor: pointer;
+        }
+
+            #p3 .unit:hover {
+                background: var(--c-hover);
+            }
+
+            #p3 .unit[aria-pressed="true"] {
+                border-color: var(--unit);
+                background: color-mix(in srgb, var(--unit) 10%, var(--c-surface));
+                box-shadow: 0 0 0 1px var(--unit);
+            }
+
+            #p3 .unit strong {
+                font-size: 13px;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+                overflow-wrap: anywhere;
+            }
+
+            #p3 .unit .state {
+                align-self: center;
+                padding: 2px 8px;
+                border-radius: 999px;
+                background: color-mix(in srgb, var(--unit) 14%, transparent);
+                color: var(--unit);
+                font-size: 11px;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+
+            #p3 .unit small {
+                grid-column: 1 / -1;
+                display: block;
+                font-size: 11.5px;
+                color: var(--c-muted);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+                #p3 .unit small.warn {
+                    color: var(--warn);
+                    font-weight: 600;
+                }
+
+                #p3 .unit small.bad {
+                    color: var(--bad);
+                    font-weight: 600;
+                }
+
+        #p3 .p3-vacio {
+            padding: 26px 10px;
+            text-align: center;
+            color: var(--c-muted);
+            font-size: 12.5px;
+        }
+
+            #p3 .p3-vacio i {
+                display: block;
+                font-size: 24px;
+                color: var(--c-line-strong);
+                margin-bottom: 4px;
+            }
+
+        /* ---------- Detalle ---------- */
+        #p3 .detail {
+            padding: 12px 14px;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+            #p3 .detail > small {
+                display: block;
+                padding: 22px 6px;
+                text-align: center;
+                color: var(--c-muted);
+            }
+
+        #p3 .p3-det-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+            #p3 .p3-det-head b {
+                font-size: 17px;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+
+            #p3 .p3-det-head .pill {
+                padding: 3px 10px;
+                border-radius: 999px;
+                background: color-mix(in srgb, var(--unit) 14%, transparent);
+                color: var(--unit);
+                font-size: 11.5px;
+                font-weight: 700;
+            }
+
+            #p3 .p3-det-head button {
+                margin-left: auto;
+                width: 28px;
+                height: 28px;
+                border: 1px solid var(--c-line);
+                border-radius: 7px;
+                background: var(--c-surface);
+                color: var(--c-muted);
+                cursor: pointer;
+            }
+
+        #p3 .detail-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px 12px;
+            margin-top: 12px;
+        }
+
+            #p3 .detail-grid div {
+                min-width: 0;
+            }
+
+            #p3 .detail-grid small {
+                display: block;
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--c-muted);
+            }
+
+            #p3 .detail-grid span {
+                display: block;
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+            }
+
+                #p3 .detail-grid span.warn {
+                    color: var(--warn);
+                }
+
+                #p3 .detail-grid span.bad {
+                    color: var(--bad);
+                }
+
+        #p3 .p3-det-foot {
+            margin-top: 12px;
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        /* ---------- Una sola planta: escena grande y lista al lado ---------- */
+        #p3 .plants.single {
+            grid-template-columns: 1fr;
+        }
+
+            #p3 .plants.single .plant-body {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 360px;
+            }
+
+            #p3 .plants.single .scene {
+                height: calc(100dvh - 330px);
+                min-height: 460px;
+            }
+
+            #p3 .plants.single .side {
+                grid-template-columns: 1fr;
+                grid-template-rows: minmax(0, 1fr) auto;
+                border-top: 0;
+                border-left: 1px solid var(--c-line);
+            }
+
+            #p3 .plants.single .p3-listcol {
+                border-right: 0;
+                min-height: 0;
+            }
+
+            #p3 .plants.single .list {
+                max-height: none;
+            }
+
+            #p3 .plants.single .detail {
+                border-top: 1px solid var(--c-line);
+            }
+
+        /* ---------- Pantalla completa (monitor de piso) ---------- */
+        #p3:fullscreen {
+            overflow: auto;
+            padding: 16px 20px;
+            background: var(--es-paper, #f6f4f4);
+        }
+
+        body[data-theme="dark"] #p3:fullscreen {
+            background: var(--es-paper, #16181c);
+        }
+
+        #p3:fullscreen .scene {
+            height: clamp(380px, 52vh, 720px);
+        }
+
+        #p3:fullscreen .plants.single .scene {
+            height: calc(100vh - 250px);
+        }
+
+        @@media (max-width: 1250px) {
+            #p3 .plants {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @@media (max-width: 900px) {
+            #p3 .plants.single .plant-body {
+                grid-template-columns: 1fr;
+            }
+
+            #p3 .plants.single .side {
+                border-left: 0;
+                border-top: 1px solid var(--c-line);
+            }
+
+            #p3 .plants.single .scene {
+                height: 420px;
+                min-height: 0;
+            }
+        }
+
+        @@media (max-width: 640px) {
+            #p3 {
+                padding: 10px 8px;
+            }
+
+                #p3 .kpis {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+
+                    #p3 .kpis > div:nth-child(2) {
+                        border-right: 0;
+                    }
+
+                    #p3 .kpis > div:nth-child(-n+2) {
+                        border-bottom: 1px solid var(--c-line);
+                    }
+
+                #p3 .side {
+                    grid-template-columns: 1fr;
+                }
+
+                #p3 .p3-listcol {
+                    border-right: 0;
+                }
+
+                #p3 .detail {
+                    border-top: 1px solid var(--c-line);
+                }
+
+                #p3 .scene {
+                    height: 340px;
+                }
+
+                #p3 .p3-views button span {
+                    display: none;
+                }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            #p3 .status::before, #p3 .arrival, #p3 .kpis b.flash {
+                animation: none;
+            }
+        }
+
+        /* ---------- Catálogo de andenes: franja debajo de los indicadores ----------
+                   Va fuera de .plant-body para no meterse en la cuadrícula escena | lista
+                   (antes, con una sola planta, ocupaba la columna derecha y se estiraba). */
+        #p3 .p3-dock-list {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            padding: 8px 14px;
+            border-bottom: 1px solid var(--c-line);
+            background: var(--c-head);
+            font-size: 12px;
+            color: var(--c-muted);
+            min-height: 42px;
+        }
+
+            #p3 .p3-dock-list::before {
+                content: "Andenes";
+                margin-right: 4px;
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: .04em;
+                text-transform: uppercase;
+                color: var(--c-muted);
+            }
+
+            #p3 .p3-dock-list span {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                height: 26px;
+                padding: 0 10px;
+                border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent);
+                border-radius: 999px;
+                background: var(--ok-bg);
+                color: var(--ok);
+                font-weight: 600;
+                line-height: 1;
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+            }
+
+                #p3 .p3-dock-list span::before {
+                    content: "";
+                    width: 7px;
+                    height: 7px;
+                    flex: none;
+                    border-radius: 50%;
+                    background: currentColor;
+                }
+
+                #p3 .p3-dock-list span.ocupado {
+                    border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+                    background: var(--warn-bg);
+                    color: var(--warn);
+                }
+
+        @@media (max-width: 640px) {
+            #p3 .p3-dock-list {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+            }
+        }
+    </style>
+}
+
+<div id="p3" data-url="@Url.Action("Datos", "Patio3D")">
+
+    <!-- ===================== ENCABEZADO ===================== -->
+    <header class="p3-head">
+        <div class="p3-title">
+            <span class="p3-title__icon"><i class="bi bi-truck"></i></span>
+            <div>
+                <div class="p3-crumb">SIGO / CEDIS / CONTROL DE PATIO</div>
+                <h1>Monitor de transportes 3D</h1>
+                <p class="p3-sub">Llegadas y permanencia por planta · Solo consulta</p>
+            </div>
+        </div>
+        <div class="p3-live">
+            <span id="p3status" class="status" role="status">Conectando…</span>
+            <small id="p3clock">Sin actualización</small>
+        </div>
+    </header>
+
+    <!-- ===================== HERRAMIENTAS ===================== -->
+    <div class="toolbar">
+        <div class="p3-seg" role="group" aria-label="Planta">
+            <button type="button" data-planta="AMBAS" aria-pressed="true">Ambas plantas</button>
+            <button type="button" data-planta="PLANTA 1" aria-pressed="false">Planta 1</button>
+            <button type="button" data-planta="TIF 776" aria-pressed="false">TIF 776</button>
+        </div>
+        <div class="p3-legend" aria-label="Colores por estado">
+            <span><i class="dot" style="--c:var(--st-espera)"></i>Esperada</span>
+            <span><i class="dot" style="--c:var(--st-patio)"></i>En patio</span>
+            <span><i class="dot" style="--c:var(--st-carga)"></i>Andén / carga</span>
+            <span><i class="dot" style="--c:var(--st-salida)"></i>Salida</span>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" id="p3refresh" class="p3-btn"><i class="bi bi-arrow-clockwise"></i> Actualizar</button>
+            <button type="button" id="p3full" class="p3-btn"><i class="bi bi-arrows-fullscreen"></i> <span>Pantalla completa</span></button>
+        </div>
+    </div>
+
+    <div id="p3arrival" class="arrival" role="status" aria-live="polite" hidden></div>
+
+    <!-- ===================== PLANTAS ===================== -->
+    <div class="plants" id="p3plants">
+        @foreach (var planta in new[] { "PLANTA 1", "TIF 776" })
+        {
+            <section class="plant" data-site="@planta" aria-label="@planta">
+                <div class="plant-head">
+                    <h2><i class="bi bi-building"></i> @planta</h2>
+                    <small data-total>Vista operativa</small>
+                </div>
+
+                <div class="kpis">
+                    <div style="--c:var(--st-espera)"><small>Esperadas</small><b data-k="espera">—</b></div>
+                    <div style="--c:var(--st-patio)"><small>En patio</small><b data-k="patio">—</b></div>
+                    <div style="--c:var(--st-carga)"><small>En andén / carga</small><b data-k="carga">—</b></div>
+                    <div style="--c:var(--st-salida)"><small>Salidas hoy</small><b data-k="salida">—</b></div>
+                </div>
+
+                <div class="p3-dock-list" data-catalogo-andenes aria-label="Estado de los andenes de @planta">Consultando catálogo de andenes…</div>
+
+                <div class="plant-body">
+                    <div class="scene">
+                        <canvas aria-label="Vista 3D del patio de @planta con los transportes" tabindex="0"></canvas>
+
+                        <div class="p3-ov p3-views" role="group" aria-label="Vistas de cámara">
+                            <button type="button" data-vista="general" class="is-on" title="Todo el patio"><i class="bi bi-map"></i> <span>General</span></button>
+                            <button type="button" data-vista="andenes" title="Como la cámara del patio de andenes"><i class="bi bi-camera-video"></i> <span>Andenes</span></button>
+                            <button type="button" data-vista="acceso" title="Caseta de acceso y fila de llegada"><i class="bi bi-sign-turn-right"></i> <span>Acceso</span></button>
+                            <button type="button" data-vista="arriba" title="Vista desde arriba"><i class="bi bi-arrows-fullscreen"></i> <span>Arriba</span></button>
+                        </div>
+                        <div class="p3-ov p3-chip p3-docks" title="Andenes ocupados / total"><i class="bi bi-door-open"></i> Andenes <b data-docks>—</b></div>
+                        <div class="p3-ov p3-chip p3-hover" data-hover hidden></div>
+                        <span class="p3-ov scene-note">Posiciones ilustrativas, no GPS · Solo colocaciones confirmadas en andén</span>
+                        <div class="p3-ov p3-msg" data-msg><div><div class="spin"></div><span>Preparando el patio…</span></div></div>
+                    </div>
+
+                    <div class="side">
+                        <div class="p3-listcol">
+                            <div class="p3-filtros">
+                                <label class="p3-search">
+                                    <i class="bi bi-search"></i>
+                                    <input type="search" data-buscar placeholder="Placas, línea, operador, embarque…" aria-label="Buscar transporte en @planta" autocomplete="off" />
+                                </label>
+                                <div class="p3-chips" role="group" aria-label="Filtrar por estado">
+                                    <button type="button" data-f="todos" aria-pressed="true">Todas <b data-c="todos">0</b></button>
+                                    <button type="button" data-f="carga" aria-pressed="false" style="--c:var(--st-carga)">Andén <b data-c="carga">0</b></button>
+                                    <button type="button" data-f="patio" aria-pressed="false" style="--c:var(--st-patio)">Patio <b data-c="patio">0</b></button>
+                                    <button type="button" data-f="espera" aria-pressed="false" style="--c:var(--st-espera)">Esperadas <b data-c="espera">0</b></button>
+                                    <button type="button" data-f="salida" aria-pressed="false" style="--c:var(--st-salida)">Salidas <b data-c="salida">0</b></button>
+                                </div>
+                            </div>
+                            <div class="list" aria-label="Transportes de @planta"></div>
+                        </div>
+                        <div class="detail" aria-live="polite"><small>Selecciona un transporte para ver su información.</small></div>
+                    </div>
+                </div>
+            </section>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="@Url.Content("~/js/patio3d.js")" asp-append-version="true"></script>
+}

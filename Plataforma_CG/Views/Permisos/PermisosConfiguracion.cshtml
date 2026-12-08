@@ -2,1148 +2,1416 @@
 @{
     ViewBag.Title = "Administración de Permisos";
     Layout = "~/Views/Shared/_Layout2.cshtml";
+
+    var totalVistas = Model.Vistas.Count;
 }
 
-<style>
-    /* ============================================================
-           PERMISOS CONFIGURACIÓN - LIGHT / DARK MODE
-           Esta vista respeta el cambio global del Layout2:
-           body[data-theme="light"] / body[data-theme="dark"]
-        ============================================================ */
-
-    :root {
-        --brand-main: #7a0b0b;
-        --brand-hover: #5c0808;
-        --perm-bg-page: #fdf5f4;
-        --perm-card-bg: #ffffff;
-        --perm-panel-bg: #fcf5f4;
-        --perm-panel-soft: #f8f9fa;
-        --perm-border: #ebdcdb;
-        --perm-border-strong: #e5c8c6;
-        --perm-text: #333333;
-        --perm-text-strong: #111827;
-        --perm-text-muted: #777777;
-        --perm-input-bg: #ffffff;
-        --perm-input-text: #212529;
-        --perm-input-placeholder: #9ca3af;
-        --perm-shadow: 0 4px 6px rgba(0,0,0,0.04);
-        --perm-shadow-strong: 0 12px 28px rgba(0,0,0,0.12);
-        --perm-active-bg: #fff5f5;
-        --perm-active-border: #ffcccc;
-    }
-
-    body[data-theme="dark"] {
-        --brand-main: #b91c1c;
-        --brand-hover: #dc2626;
-        --perm-bg-page: #0f172a;
-        --perm-card-bg: #111827;
-        --perm-panel-bg: #1f2937;
-        --perm-panel-soft: #172033;
-        --perm-border: rgba(255,255,255,0.12);
-        --perm-border-strong: rgba(248,113,113,0.28);
-        --perm-text: #e5e7eb;
-        --perm-text-strong: #f9fafb;
-        --perm-text-muted: #cbd5e1;
-        --perm-input-bg: #0b1220;
-        --perm-input-text: #f9fafb;
-        --perm-input-placeholder: #94a3b8;
-        --perm-shadow: 0 10px 26px rgba(0,0,0,0.32);
-        --perm-shadow-strong: 0 18px 38px rgba(0,0,0,0.48);
-        --perm-active-bg: rgba(185,28,28,0.16);
-        --perm-active-border: rgba(248,113,113,0.45);
-    }
-
-    body {
-        background-color: var(--perm-bg-page);
-        color: var(--perm-text);
-        font-family: 'Segoe UI', Tahoma, sans-serif;
-        font-size: 0.85rem;
-    }
-
-        body[data-theme="dark"] .layout-main-content {
-            background: var(--perm-bg-page) !important;
+@section Styles {
+    <style>
+        /* =====================================================================
+                   ADMINISTRACIÓN DE PERMISOS · SIGO
+                   Mismo sistema visual que el resto de módulos. Todo va acotado a .pmx
+                   y #modalNuevoModulo: ya no cambia :root, body ni el contenedor del layout.
+                   ===================================================================== */
+        .pmx, #modalNuevoModulo {
+            --c-tinto: var(--es-tinto, #8d3e46);
+            --c-tinto-deep: var(--es-tinto-deep, #5c2229);
+            --c-tinto-soft: var(--es-tinto-soft, #f7eced);
+            --c-tinto-line: var(--es-tinto-line, #e8d3d6);
+            --c-surface: var(--es-surface, #fff);
+            --c-field: var(--es-field, #fff);
+            --c-head: var(--es-head, #faf7f7);
+            --c-ink: var(--es-ink, #231a1c);
+            --c-muted: var(--es-muted, #76686b);
+            --c-line: var(--es-line, #e6dfe0);
+            --c-line-strong: var(--es-line-strong, #cfc4c6);
+            --c-row: #f0eaeb;
+            --c-hover: #fcf9f9;
+            --ok: #2f7a55;
+            --ok-bg: #e7f3ec;
+            --warn: #9a6410;
+            --warn-bg: #fbf1de;
+            --bad: #b42d2d;
+            --bad-bg: #fbe9e8;
+            --info: #2f5d86;
+            --info-bg: #e9f0f7;
+            font-family: var(--es-font, "Poppins", "Segoe UI", system-ui, sans-serif);
+            color: var(--c-ink);
         }
 
-            body[data-theme="dark"] .layout-main-content .layout-container-fluid {
-                background: transparent !important;
-                box-shadow: none !important;
+        body[data-theme="dark"] .pmx, body[data-theme="dark"] #modalNuevoModulo {
+            --c-row: #30343b;
+            --c-hover: #2a2e34;
+            --ok: #6cc596;
+            --ok-bg: #1d3328;
+            --warn: #e0b061;
+            --warn-bg: #3a2f1b;
+            --bad: #f08a83;
+            --bad-bg: #3d2223;
+            --info: #8bb8e0;
+            --info-bg: #1e2b38;
+        }
+
+        .pmx {
+            /* Pantalla completa: ocupa todo el ancho y el alto disponible */
+            box-sizing: border-box;
+            width: 100%;
+            max-width: none;
+            margin: 0;
+            padding: 12px 18px 14px;
+            font-size: 13px;
+        }
+
+            .pmx *, .pmx *::before, .pmx *::after {
+                box-sizing: border-box;
             }
 
-    .container-custom {
-        max-width: 1200px;
-        margin: 0 auto;
-        color: var(--perm-text);
-    }
-
-    /* ============================================================
-           BANNER SUPERIOR
-        ============================================================ */
-
-    .top-banner {
-        background: linear-gradient(135deg, #7a0b0b 0%, #5c0808 45%, #240404 100%);
-        color: #ffffff;
-        border-radius: 12px;
-        padding: 1.5rem;
-        margin-bottom: 1rem;
-        box-shadow: var(--perm-shadow);
-        border: 1px solid rgba(255,255,255,0.10);
-    }
-
-    body[data-theme="dark"] .top-banner {
-        background: linear-gradient(135deg, #7f1d1d 0%, #450a0a 45%, #111827 100%);
-        border-color: rgba(248,113,113,0.20);
-        box-shadow: var(--perm-shadow-strong);
-    }
-
-    .top-banner h2,
-    .top-banner p {
-        color: #ffffff !important;
-    }
-
-    .top-banner .btn-outline-light {
-        color: #ffffff !important;
-        border-color: rgba(255,255,255,0.75) !important;
-    }
-
-        .top-banner .btn-outline-light:hover {
-            background: rgba(255,255,255,0.16) !important;
-            color: #ffffff !important;
-        }
-
-    /* ============================================================
-           GRUPOS DE ACCIONES
-        ============================================================ */
-
-    .action-group {
-        background-color: var(--perm-panel-bg);
-        border: 1px solid var(--perm-border-strong);
-        border-radius: 10px;
-        padding: 0.75rem 1.2rem;
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        flex-grow: 1;
-        box-shadow: var(--perm-shadow);
-    }
-
-    body[data-theme="dark"] .action-group {
-        background: linear-gradient(180deg, rgba(31,41,55,0.98), rgba(17,24,39,0.98));
-    }
-
-    .action-label {
-        font-size: 0.75rem;
-        font-weight: 800;
-        color: var(--brand-main);
-        text-transform: uppercase;
-        border-right: 2px solid var(--perm-border-strong);
-        padding-right: 1rem;
-        white-space: nowrap;
-    }
-
-    body[data-theme="dark"] .action-label {
-        color: #fca5a5;
-    }
-
-    .btn-rojo {
-        background-color: var(--perm-card-bg);
-        color: var(--brand-main);
-        border: 1px solid var(--brand-main);
-        padding: 6px 14px;
-        border-radius: 6px;
-        font-size: 0.8rem;
-        font-weight: 700;
-        text-decoration: none;
-        transition: all 0.2s;
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-    }
-
-        .btn-rojo:hover {
-            background-color: var(--brand-main);
-            color: #ffffff;
-            border-color: var(--brand-main);
-            transform: translateY(-1px);
-        }
-
-    body[data-theme="dark"] .btn-rojo {
-        background: rgba(15,23,42,0.92);
-        color: #fca5a5;
-        border-color: rgba(248,113,113,0.55);
-    }
-
-        body[data-theme="dark"] .btn-rojo:hover {
-            background: rgba(185,28,28,0.92);
-            color: #ffffff;
-            border-color: rgba(248,113,113,0.90);
-        }
-
-    /* ============================================================
-           PESTAÑAS
-        ============================================================ */
-
-    .nav-tabs {
-        border-bottom: 2px solid var(--perm-border);
-        margin-bottom: 0;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        overflow-y: hidden;
-        white-space: nowrap;
-    }
-
-        .nav-tabs .nav-link {
-            color: var(--perm-text-muted);
-            font-weight: 700;
-            border: none;
-            padding: 12px 20px;
-            transition: 0.3s;
-            background: transparent;
-            cursor: pointer;
-        }
-
-            .nav-tabs .nav-link:hover {
-                color: var(--brand-main);
-                background: rgba(122,11,11,0.05);
+            .pmx .bi, #modalNuevoModulo .bi {
+                font-family: "bootstrap-icons" !important;
             }
 
-            .nav-tabs .nav-link.active {
-                color: var(--brand-main);
-                border-bottom: 3px solid var(--brand-main);
-                background-color: transparent;
+            .pmx h1, .pmx h2, .pmx h3, .pmx p {
+                margin: 0;
             }
 
-    body[data-theme="dark"] .nav-tabs .nav-link {
-        color: #94a3b8;
-    }
+            .pmx [hidden] {
+                display: none !important;
+            }
 
-        body[data-theme="dark"] .nav-tabs .nav-link:hover {
-            color: #fca5a5;
-            background: rgba(248,113,113,0.08);
+        /* ---------- Encabezado ---------- */
+        /* Solo en esta pantalla: el contenedor del layout deja de limitar el ancho */
+        .container:has(> .pmx), .container-fluid:has(> .pmx), main:has(> .pmx) {
+            max-width: none !important;
+            width: 100% !important;
         }
 
-        body[data-theme="dark"] .nav-tabs .nav-link.active {
-            color: #fca5a5;
-            border-bottom-color: #ef4444;
-        }
-
-    /* ============================================================
-           PANEL CENTRAL
-        ============================================================ */
-
-    .dashboard-panel {
-        background-color: var(--perm-card-bg);
-        border-radius: 0 0 12px 12px;
-        border: 1px solid var(--perm-border);
-        border-top: none;
-        margin-bottom: 1.5rem;
-        box-shadow: var(--perm-shadow);
-        color: var(--perm-text);
-    }
-
-    .tab-content {
-        display: none;
-        animation: fadeIn 0.3s ease;
-    }
-
-        .tab-content.active {
-            display: block;
-        }
-
-    /* Corrige los bg-light que vienen en el HTML */
-    .dashboard-panel .bg-light {
-        background-color: var(--perm-panel-soft) !important;
-        color: var(--perm-text) !important;
-    }
-
-    .dashboard-panel .border,
-    .dashboard-panel .border-secondary,
-    .dashboard-panel .table-responsive.border {
-        border-color: var(--perm-border) !important;
-    }
-
-    /* ============================================================
-           TEXTOS BOOTSTRAP DENTRO DE ESTA VISTA
-        ============================================================ */
-
-    .container-custom .text-dark,
-    .dashboard-panel .text-dark,
-    .modal .text-dark {
-        color: var(--perm-text-strong) !important;
-    }
-
-    .container-custom .text-muted,
-    .dashboard-panel .text-muted,
-    .modal .text-muted {
-        color: var(--perm-text-muted) !important;
-    }
-
-    body[data-theme="dark"] .container-custom .text-secondary,
-    body[data-theme="dark"] .dashboard-panel .text-secondary {
-        color: #cbd5e1 !important;
-    }
-
-    /* ============================================================
-           BOTONES
-        ============================================================ */
-
-    .btn-brand {
-        background-color: var(--brand-main);
-        color: #ffffff;
-        border: none;
-        padding: 6px 16px;
-        border-radius: 20px;
-        font-weight: 600;
-        transition: 0.3s;
-    }
-
-        .btn-brand:hover {
-            background-color: var(--brand-hover);
-            color: #ffffff;
-            transform: translateY(-1px);
-        }
-
-    body[data-theme="dark"] .btn-outline-secondary,
-    body[data-theme="dark"] .btn-outline-dark {
-        color: #e5e7eb !important;
-        border-color: rgba(203,213,225,0.45) !important;
-        background: rgba(15,23,42,0.35) !important;
-    }
-
-        body[data-theme="dark"] .btn-outline-secondary:hover,
-        body[data-theme="dark"] .btn-outline-dark:hover {
-            color: #ffffff !important;
-            background: rgba(185,28,28,0.65) !important;
-            border-color: rgba(248,113,113,0.70) !important;
-        }
-
-    /* ============================================================
-           TABLAS
-        ============================================================ */
-
-    .table-responsive {
-        background: var(--perm-card-bg);
-        border-color: var(--perm-border) !important;
-    }
-
-    .table-custom {
-        color: var(--perm-text);
-        background: var(--perm-card-bg);
-    }
-
-        .table-custom thead th {
-            background-color: var(--perm-panel-bg);
-            color: var(--perm-text-muted);
-            font-weight: 700;
-            text-transform: uppercase;
-            font-size: 0.75rem;
-            border-bottom: 2px solid var(--perm-border);
-            padding: 12px;
-        }
-
-        .table-custom tbody td {
-            background-color: var(--perm-card-bg);
-            color: var(--perm-text);
-            border-color: var(--perm-border);
-        }
-
-        .table-custom tbody tr {
-            border-color: var(--perm-border);
-        }
-
-    body[data-theme="dark"] .table {
-        --bs-table-bg: var(--perm-card-bg);
-        --bs-table-color: var(--perm-text);
-        --bs-table-border-color: var(--perm-border);
-        --bs-table-striped-bg: rgba(255,255,255,0.03);
-        --bs-table-hover-bg: rgba(248,113,113,0.08);
-    }
-
-    body[data-theme="dark"] #bodyModulos tr td {
-        background-color: var(--perm-card-bg) !important;
-        color: var(--perm-text) !important;
-    }
-
-    body[data-theme="dark"] #bodyModulos .form-check-input,
-    body[data-theme="dark"] #bodyModulos input[type="checkbox"] {
-        background-color: #0b1220;
-        border-color: rgba(203,213,225,0.45);
-        accent-color: var(--brand-main);
-    }
-
-    /* ============================================================
-           BUSCADOR / INPUTS / SELECTS
-        ============================================================ */
-
-    .search-input,
-    .form-control,
-    .form-select {
-        background-color: var(--perm-input-bg) !important;
-        color: var(--perm-input-text) !important;
-        border: 1.5px solid var(--perm-border) !important;
-        border-radius: 6px;
-        box-shadow: none !important;
-    }
-
-    .search-input {
-        padding: 0.4rem 1rem;
-        width: 100%;
-        max-width: 350px;
-        transition: 0.2s;
-    }
-
-        .search-input:focus,
-        .form-control:focus,
-        .form-select:focus {
-            outline: none;
-            border-color: var(--brand-main) !important;
-            box-shadow: 0 0 0 0.18rem rgba(185,28,28,0.18) !important;
-        }
-
-        .search-input::placeholder,
-        .form-control::placeholder {
-            color: var(--perm-input-placeholder) !important;
-        }
-
-    body[data-theme="dark"] .form-select {
-        color-scheme: dark;
-    }
-
-        body[data-theme="dark"] .form-select option {
-            background: #111827;
-            color: #f9fafb;
-        }
-
-    /* ============================================================
-           ACORDEÓN DE PERFILES
-        ============================================================ */
-
-    .perfil-item {
-        border: 1px solid var(--perm-border);
-        border-radius: 8px;
-        margin-bottom: 0.75rem;
-        background: var(--perm-card-bg);
-        color: var(--perm-text);
-        overflow: hidden;
-    }
-
-    .perfil-header {
-        padding: 1rem 1.25rem;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        transition: background 0.2s ease, color 0.2s ease;
-    }
-
-        .perfil-header:hover {
-            background: var(--perm-panel-soft);
-        }
-
-    .perfil-item.active .icono {
-        transform: rotate(90deg);
-        color: var(--brand-main) !important;
-    }
-
-    body[data-theme="dark"] .perfil-item.active .icono {
-        color: #fca5a5 !important;
-    }
-
-    .vistas-panel {
-        max-height: 0;
-        overflow: hidden;
-        transition: max-height 0.3s ease;
-        background: var(--perm-panel-soft);
-        border-top: 1px solid transparent;
-    }
-
-    .perfil-item.active .vistas-panel {
-        max-height: 9999px;
-        padding: 1rem;
-        border-top-color: var(--perm-border);
-    }
-
-    .vista-item {
-        border: 1px solid var(--perm-border);
-        border-radius: 6px;
-        padding: 0.75rem 1rem;
-        margin-bottom: 0.5rem;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        background: var(--perm-card-bg);
-        color: var(--perm-text);
-        gap: 1rem;
-        transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-    }
-
-        .vista-item:hover {
-            border-color: var(--perm-border-strong);
-            transform: translateY(-1px);
-        }
-
-        .vista-item.active {
-            border-color: var(--perm-active-border);
-            background: var(--perm-active-bg);
-        }
-
-        .vista-item input[type="checkbox"] {
-            transform: scale(1.3);
-            margin-right: 0.75rem;
-            accent-color: var(--brand-main);
-        }
-
-    body[data-theme="dark"] .vista-item input[type="checkbox"] {
-        accent-color: #ef4444;
-    }
-
-    .vista-item label {
-        color: var(--perm-text-strong) !important;
-    }
-
-    .vista-item span {
-        color: var(--perm-text-muted) !important;
-    }
-
-    /* ============================================================
-           BADGES
-        ============================================================ */
-
-    .badge.bg-secondary {
-        background-color: #6b7280 !important;
-        color: #ffffff !important;
-    }
-
-    body[data-theme="dark"] .badge.bg-secondary {
-        background-color: rgba(248,113,113,0.20) !important;
-        color: #fecaca !important;
-        border: 1px solid rgba(248,113,113,0.35);
-    }
-
-    /* ============================================================
-           MODAL NUEVO MÓDULO
-        ============================================================ */
-
-    #modalNuevoModulo .modal-content {
-        background: var(--perm-card-bg) !important;
-        color: var(--perm-text) !important;
-        border: 1px solid var(--perm-border) !important;
-        box-shadow: var(--perm-shadow-strong) !important;
-    }
-
-    #modalNuevoModulo .modal-header {
-        background: linear-gradient(135deg, var(--brand-main), #3b0707) !important;
-        color: #ffffff !important;
-        border-bottom: 1px solid rgba(255,255,255,0.12) !important;
-    }
-
-    #modalNuevoModulo .modal-title {
-        color: #ffffff !important;
-    }
-
-    #modalNuevoModulo .modal-body {
-        background: var(--perm-card-bg) !important;
-        color: var(--perm-text) !important;
-    }
-
-    #modalNuevoModulo .modal-footer {
-        background: var(--perm-panel-soft) !important;
-        border-top: 1px solid var(--perm-border) !important;
-    }
-
-    #modalNuevoModulo .alert-success {
-        background: rgba(22,163,74,0.12) !important;
-        color: #166534 !important;
-        border-color: rgba(22,163,74,0.30) !important;
-    }
-
-    body[data-theme="dark"] #modalNuevoModulo .alert-success {
-        background: rgba(34,197,94,0.14) !important;
-        color: #bbf7d0 !important;
-        border-color: rgba(34,197,94,0.35) !important;
-    }
-
-    #resultadoNuevoModulo .bg-dark {
-        background: #111827 !important;
-        color: #f9fafb !important;
-        border: 1px solid rgba(255,255,255,0.12);
-    }
-
-    body[data-theme="dark"] #resultadoNuevoModulo .bg-dark {
-        background: #020617 !important;
-    }
-
-    body[data-theme="dark"] #modalNuevoModulo .btn-outline-secondary {
-        color: #e5e7eb !important;
-        border-color: rgba(203,213,225,0.45) !important;
-    }
-
-        body[data-theme="dark"] #modalNuevoModulo .btn-outline-secondary:hover {
-            background: rgba(203,213,225,0.12) !important;
-            color: #ffffff !important;
-        }
-
-    /* ============================================================
-           FIXES EXTRA POR UTILIDADES BOOTSTRAP / INLINE
-        ============================================================ */
-
-    body[data-theme="dark"] .shadow-sm {
-        box-shadow: 0 10px 24px rgba(0,0,0,0.26) !important;
-    }
-
-    body[data-theme="dark"] .rounded {
-        border-color: var(--perm-border) !important;
-    }
-
-    body[data-theme="dark"] small {
-        color: var(--perm-text-muted) !important;
-    }
-
-    body[data-theme="dark"] .opacity-50 {
-        opacity: 0.65 !important;
-    }
-
-    /* Este corrige los labels que traen text-muted y se veían apagados */
-    body[data-theme="dark"] label.fw-bold.text-muted {
-        color: #cbd5e1 !important;
-    }
-
-    /* ============================================================
-           RESPONSIVE
-        ============================================================ */
-
-    @@media (max-width: 992px) {
-        .action-group {
-            flex-direction: column;
-            align-items: stretch;
-            text-align: center;
-        }
-
-        .action-label {
-            border-right: none;
-            border-bottom: 2px solid var(--perm-border-strong);
-            padding-right: 0;
-            padding-bottom: 0.5rem;
-            margin-bottom: 0.5rem;
-        }
-
-        .d-flex.gap-2 {
+        .pm-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
             flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+
+        .pm-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .pm-title__icon {
+            width: 44px;
+            height: 44px;
+            flex: none;
+            border-radius: 11px;
+            display: grid;
+            place-items: center;
+            background: var(--c-tinto);
+            color: #fff;
+            font-size: 21px;
+        }
+
+        .pm-title h1 {
+            font-size: 21px;
+            font-weight: 700;
+            line-height: 1.2;
+            color: var(--c-ink);
+        }
+
+        .pm-title p {
+            margin-top: 2px;
+            font-size: 12.5px;
+            color: var(--c-muted);
+        }
+
+        /* ---------- Botones ---------- */
+        .pm-btn {
+            display: inline-flex;
+            align-items: center;
             justify-content: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 14px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 8px;
+            background: var(--c-field);
+            color: var(--c-ink);
+            font: 600 12.5px var(--es-font, "Poppins", sans-serif);
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background .12s, border-color .12s, color .12s;
         }
 
-        .vista-item {
+            .pm-btn i {
+                color: var(--c-tinto);
+            }
+
+            .pm-btn:hover {
+                background: var(--c-tinto-soft);
+                border-color: var(--c-tinto-line);
+                color: var(--c-ink);
+            }
+
+            .pm-btn:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: 2px;
+            }
+
+            .pm-btn:disabled {
+                opacity: .6;
+                cursor: wait;
+            }
+
+        .pm-btn--primary {
+            background: var(--c-tinto);
+            border-color: var(--c-tinto);
+            color: #fff;
+        }
+
+            .pm-btn--primary i {
+                color: #fff;
+            }
+
+            .pm-btn--primary:hover {
+                background: var(--c-tinto-deep);
+                border-color: var(--c-tinto-deep);
+                color: #fff;
+            }
+
+        .pm-btn--sm {
+            height: 30px;
+            padding: 0 10px;
+            font-size: 12px;
+        }
+
+        .pm-btn--danger i {
+            color: var(--bad);
+        }
+
+        .pm-btn--danger:hover {
+            background: var(--bad-bg);
+            border-color: color-mix(in srgb, var(--bad) 35%, transparent);
+            color: var(--bad);
+        }
+
+        /* Botón Guardar con cambios pendientes */
+        .pm-btn--primary.is-dirty {
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-tinto) 30%, transparent);
+        }
+
+            .pm-btn--primary.is-dirty::after {
+                content: "";
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: #f5c26b;
+            }
+
+        /* ---------- Accesos rápidos ---------- */
+        .pm-actions {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .pm-action {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            background: var(--c-surface);
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+            min-width: 0;
+        }
+
+        .pm-action__icon {
+            width: 36px;
+            height: 36px;
+            flex: none;
+            border-radius: 9px;
+            display: grid;
+            place-items: center;
+            background: var(--c-tinto-soft);
+            color: var(--c-tinto);
+            font-size: 17px;
+        }
+
+        .pm-action__txt {
+            flex: 1;
+            min-width: 0;
+        }
+
+            .pm-action__txt b {
+                display: block;
+                font-size: 13px;
+                font-weight: 700;
+            }
+
+            .pm-action__txt small {
+                display: block;
+                font-size: 11.5px;
+                color: var(--c-muted);
+            }
+
+        .pm-action__btns {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        /* ---------- Pestañas ---------- */
+        .pm-card {
+            background: var(--c-surface);
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .pm-tabs {
+            display: flex;
+            gap: 2px;
+            padding: 0 8px;
+            border-bottom: 1px solid var(--c-line);
+            background: var(--c-head);
+            overflow-x: auto;
+            scrollbar-width: thin;
+            list-style: none;
+            margin: 0;
+        }
+
+            .pm-tabs button {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                gap: 7px;
+                height: 46px;
+                padding: 0 14px;
+                border: 0;
+                background: transparent;
+                color: var(--c-muted);
+                font: 600 12.5px var(--es-font, "Poppins", sans-serif);
+                white-space: nowrap;
+                cursor: pointer;
+            }
+
+                .pm-tabs button:hover {
+                    color: var(--c-ink);
+                }
+
+                .pm-tabs button.active {
+                    color: var(--c-tinto);
+                }
+
+                    .pm-tabs button.active::after {
+                        content: "";
+                        position: absolute;
+                        left: 10px;
+                        right: 10px;
+                        bottom: -1px;
+                        height: 3px;
+                        border-radius: 3px 3px 0 0;
+                        background: var(--c-tinto);
+                    }
+
+                .pm-tabs button:focus-visible {
+                    outline: 2px solid var(--c-tinto);
+                    outline-offset: -2px;
+                }
+
+        .pm-pane {
+            display: none;
+            padding: 16px;
+            animation: pm-entra .2s ease-out;
+        }
+
+            .pm-pane.active {
+                display: block;
+            }
+
+        @@keyframes pm-entra {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+        }
+
+        /* ---------- Barra de filtros ---------- */
+        .pm-toolbar {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 12px;
+            margin-bottom: 14px;
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+            background: var(--c-head);
+        }
+
+        .pm-toolbar__fields {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .pm-toolbar__btns {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .pm-field {
+            display: flex;
             flex-direction: column;
+            gap: 5px;
+            min-width: 220px;
+            flex: 1;
+            max-width: 360px;
+        }
+
+            .pm-field label {
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--c-muted);
+            }
+
+        .pm-input {
+            width: 100%;
+            height: 36px;
+            padding: 0 12px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 8px;
+            background-color: var(--c-field);
+            color: var(--c-ink);
+            font: 500 13px var(--es-font, "Poppins", sans-serif);
+            outline: none;
+        }
+
+            .pm-input:focus {
+                border-color: var(--c-tinto);
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+            }
+
+        select.pm-input {
+            padding-right: 32px;
+            font-weight: 600;
+        }
+
+        body[data-theme="dark"] .pm-input {
+            color-scheme: dark;
+        }
+
+        .pm-search {
+            position: relative;
+        }
+
+            .pm-search i {
+                position: absolute;
+                left: 11px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: var(--c-muted);
+                pointer-events: none;
+            }
+
+            .pm-search .pm-input {
+                padding-left: 32px;
+            }
+
+        .pm-note {
+            display: flex;
             align-items: flex-start;
-        }
-
-            .vista-item > span {
-                padding-left: 2.1rem;
-            }
-    }
-
-    @@media (max-width: 576px) {
-        .container-custom {
-            padding-left: 0.75rem !important;
-            padding-right: 0.75rem !important;
-        }
-
-        .top-banner {
-            padding: 1rem;
-        }
-
-            .top-banner h2 {
-                font-size: 1.25rem;
-            }
-
-        .dashboard-panel {
-            padding: 1rem !important;
-        }
-
-        .nav-tabs .nav-link {
+            gap: 10px;
             padding: 10px 14px;
-            font-size: 0.8rem;
+            margin-bottom: 14px;
+            border-radius: 10px;
+            font-size: 12.5px;
+            line-height: 1.45;
+        }
+
+            .pm-note > i {
+                font-size: 16px;
+                line-height: 1.2;
+            }
+
+            .pm-note.info {
+                background: var(--info-bg);
+                color: var(--info);
+            }
+
+            .pm-note.warn {
+                background: var(--warn-bg);
+                color: var(--warn);
+            }
+
+            .pm-note b {
+                font-weight: 700;
+            }
+
+        /* ---------- Pestaña 1: perfiles y pantallas ---------- */
+        .perfil-item {
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+            margin-bottom: 8px;
+            background: var(--c-surface);
+            overflow: hidden;
         }
 
         .perfil-header {
-            padding: 0.85rem 1rem;
+            width: 100%;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 180px auto;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 16px;
+            border: 0;
+            background: transparent;
+            color: var(--c-ink);
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
         }
 
-            .perfil-header > div {
-                min-width: 0;
+            .perfil-header:hover {
+                background: var(--c-hover);
+            }
+
+            .perfil-header:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: -2px;
             }
 
         .perfil-nombre {
-            display: inline-block;
-            max-width: 100%;
-            word-break: break-word;
+            font-size: 14px;
+            font-weight: 700;
+            overflow-wrap: anywhere;
         }
 
-        .search-input {
-            max-width: 100%;
-        }
-    }
-
-    @@keyframes fadeIn {
-        from {
-            opacity: 0;
-            transform: translateY(5px);
+        .pm-progress {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
         }
 
-        to {
-            opacity: 1;
-            transform: translateY(0);
+            .pm-progress span {
+                font-size: 11.5px;
+                font-weight: 600;
+                color: var(--c-muted);
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .pm-progress i {
+                display: block;
+                height: 6px;
+                border-radius: 999px;
+                background: var(--c-row);
+                overflow: hidden;
+                font-style: normal;
+            }
+
+                .pm-progress i::before {
+                    content: "";
+                    display: block;
+                    height: 100%;
+                    width: var(--p, 0%);
+                    border-radius: inherit;
+                    background: var(--c-tinto);
+                    transition: width .25s;
+                }
+
+        .perfil-header .icono {
+            width: 28px;
+            height: 28px;
+            display: grid;
+            place-items: center;
+            border-radius: 7px;
+            color: var(--c-muted);
+            transition: transform .2s, color .2s;
         }
-    }
 
-
-    /* ============================================================
-       CIERRE DE LOTES POR PERFIL
-       ============================================================ */
-
-    .clp-toolbar {
-        display: grid;
-        grid-template-columns: minmax(240px, 1fr) minmax(180px, 280px) auto;
-        gap: 1rem;
-        align-items: end;
-        background: var(--perm-panel-soft);
-        border: 1px solid var(--perm-border);
-        border-radius: 10px;
-        padding: 1rem;
-        margin-bottom: 1rem;
-    }
-
-    .clp-info {
-        border: 1px solid var(--perm-border);
-        border-left: 4px solid var(--brand-main);
-        background: var(--perm-panel-soft);
-        color: var(--perm-text);
-        border-radius: 8px;
-        padding: .8rem 1rem;
-        margin-bottom: 1rem;
-        font-size: .8rem;
-    }
-
-    .clp-table input[type="checkbox"] {
-        transform: scale(1.25);
-        accent-color: var(--brand-main);
-        cursor: pointer;
-    }
-
-    .clp-table tbody td {
-        vertical-align: middle;
-    }
-
-    .clp-proceso {
-        font-weight: 800;
-        color: var(--perm-text-strong);
-    }
-
-    .clp-tipo {
-        font-size: .72rem;
-        color: var(--perm-text-muted);
-        font-weight: 700;
-    }
-
-    .clp-master-row {
-        background: var(--perm-panel-soft) !important;
-    }
-
-    .clp-master-row th {
-        color: var(--perm-text-strong) !important;
-        border-color: var(--perm-border) !important;
-    }
-
-    body[data-theme="dark"] #bodyCierreLotes tr td {
-        background-color: var(--perm-card-bg) !important;
-        color: var(--perm-text) !important;
-        border-color: var(--perm-border) !important;
-    }
-
-    @@media (max-width: 900px) {
-        .clp-toolbar {
-            grid-template-columns: 1fr;
+        .perfil-item.active {
+            border-color: var(--c-tinto-line);
         }
-    }
 
-</style>
+            .perfil-item.active .perfil-header {
+                background: var(--c-tinto-soft);
+            }
 
-<div class="container-fluid py-4 px-3 px-md-4 container-custom">
+            .perfil-item.active .icono {
+                transform: rotate(90deg);
+                color: var(--c-tinto);
+            }
 
-    <div class="top-banner d-flex justify-content-between align-items-center flex-wrap gap-3 shadow-sm">
-        <div>
-            <h2 class="fw-bold mb-1">Administración de Permisos</h2>
-            <p class="mb-0" style="font-size: 0.85rem; opacity: 0.85;">Control integral de seguridad, vistas y accesos a módulos.</p>
+        .vistas-panel {
+            display: none;
+            padding: 12px 16px 16px;
+            border-top: 1px solid var(--c-line);
+            background: var(--c-head);
+        }
+
+        .perfil-item.active .vistas-panel {
+            display: block;
+        }
+
+        .vistas-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 8px;
+        }
+
+        .vista-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            border: 1px solid var(--c-line);
+            border-radius: 9px;
+            background: var(--c-surface);
+            cursor: pointer;
+            transition: border-color .15s, background .15s;
+        }
+
+            .vista-item:hover {
+                border-color: var(--c-line-strong);
+            }
+
+            .vista-item.active {
+                border-color: color-mix(in srgb, var(--c-tinto) 45%, transparent);
+                background: color-mix(in srgb, var(--c-tinto) 6%, var(--c-surface));
+            }
+
+            .vista-item.is-busy {
+                opacity: .6;
+                pointer-events: none;
+            }
+
+            .vista-item .txt {
+                min-width: 0;
+                flex: 1;
+            }
+
+            .vista-item label {
+                display: block;
+                margin: 0;
+                font-size: 13px;
+                font-weight: 600;
+                color: var(--c-ink);
+                cursor: pointer;
+                overflow-wrap: anywhere;
+            }
+
+            .vista-item .ruta {
+                display: block;
+                font-size: 11px;
+                color: var(--c-muted);
+                font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+                overflow-wrap: anywhere;
+            }
+
+        .vistas-vacio {
+            padding: 14px;
+            text-align: center;
+            color: var(--c-muted);
+            font-size: 12.5px;
+        }
+
+        /* Interruptor (checkbox con forma de switch) */
+        .pm-switch {
+            appearance: none;
+            -webkit-appearance: none;
+            flex: none;
+            width: 38px;
+            height: 22px;
+            margin: 0;
+            border-radius: 999px;
+            background: var(--c-line-strong);
+            position: relative;
+            cursor: pointer;
+            transition: background .15s;
+        }
+
+            .pm-switch::after {
+                content: "";
+                position: absolute;
+                top: 3px;
+                left: 3px;
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: #fff;
+                box-shadow: 0 1px 2px rgba(0,0,0,.25);
+                transition: transform .15s;
+            }
+
+            .pm-switch:checked {
+                background: var(--c-tinto);
+            }
+
+                .pm-switch:checked::after {
+                    transform: translateX(16px);
+                }
+
+            .pm-switch:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: 2px;
+            }
+
+            .pm-switch:disabled {
+                opacity: .5;
+                cursor: wait;
+            }
+
+        /* ---------- Matrices de permisos (tablas) ---------- */
+        .pm-table-wrap {
+            overflow: auto;
+            max-height: calc(100dvh - 360px);
+            min-height: 220px;
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+        }
+
+        .pm-table {
+            width: 100%;
+            min-width: 620px;
+            margin: 0;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 12.5px;
+            color: var(--c-ink);
+        }
+
+            .pm-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                padding: 9px 12px;
+                background: var(--c-head);
+                border-bottom: 1px solid var(--c-line);
+                color: var(--c-muted);
+                font-size: 11.5px;
+                font-weight: 600;
+                text-align: left;
+                white-space: nowrap;
+            }
+
+            .pm-table thead tr.pm-master th {
+                top: 37px;
+                background: var(--c-surface);
+                font-size: 11px;
+                font-weight: 500;
+            }
+
+            .pm-table thead th.c, .pm-table tbody td.c {
+                text-align: center;
+                width: 120px;
+            }
+
+            .pm-table tbody td {
+                padding: 10px 12px;
+                border-bottom: 1px solid var(--c-row);
+                background: var(--c-surface);
+                vertical-align: middle;
+            }
+
+            .pm-table tbody tr:last-child td {
+                border-bottom: 0;
+            }
+
+            .pm-table tbody tr:hover td {
+                background: var(--c-hover);
+            }
+
+            .pm-table tbody tr.is-off td:first-child {
+                color: var(--c-muted);
+            }
+
+        .pm-mod b {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .pm-mod small {
+            display: block;
+            font-size: 11px;
+            color: var(--c-muted);
+            font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+        }
+
+        .pm-table input[type="checkbox"]:not(.pm-switch) {
+            width: 17px;
+            height: 17px;
+            accent-color: var(--c-tinto);
+            cursor: pointer;
+            vertical-align: middle;
+        }
+
+        .pm-empty {
+            padding: 44px 16px !important;
+            text-align: center;
+            color: var(--c-muted);
+        }
+
+            .pm-empty i {
+                display: block;
+                font-size: 30px;
+                color: var(--c-line-strong);
+                margin-bottom: 6px;
+            }
+
+            .pm-empty b {
+                display: block;
+                font-size: 14px;
+                color: var(--c-ink);
+            }
+
+            .pm-empty.error b, .pm-empty.error i {
+                color: var(--bad);
+            }
+
+        .pm-spin {
+            width: 28px;
+            height: 28px;
+            margin: 0 auto 10px;
+            border: 3px solid var(--c-line);
+            border-top-color: var(--c-tinto);
+            border-radius: 50%;
+            animation: pm-girar .8s linear infinite;
+        }
+
+        @@keyframes pm-girar {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .pm-table-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+            font-size: 12px;
+            color: var(--c-muted);
+        }
+
+            .pm-table-foot .dirty {
+                color: var(--warn);
+                font-weight: 700;
+            }
+
+        /* Cierre de lotes */
+        .clp-proceso {
+            font-weight: 700;
+            color: var(--c-ink);
+        }
+
+        .clp-tipo {
+            font-size: 11px;
+            color: var(--c-muted);
+            font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+        }
+
+        /* ---------- Modal de nuevo módulo ---------- */
+        #modalNuevoModulo .modal-content {
+            overflow: hidden;
+            border: 0;
+            border-radius: 14px;
+            background: var(--c-surface);
+            color: var(--c-ink);
+            box-shadow: 0 24px 60px -20px rgba(0,0,0,.45);
+        }
+
+        #modalNuevoModulo .modal-header {
+            padding: 14px 18px;
+            border-bottom: 0;
+            background: var(--c-tinto-deep);
+            color: #fff;
+        }
+
+        #modalNuevoModulo .modal-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        #modalNuevoModulo .modal-footer {
+            border-top: 1px solid var(--c-line);
+            background: var(--c-head);
+        }
+
+        #modalNuevoModulo .form-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c-muted);
+        }
+
+        #modalNuevoModulo .form-control {
+            border-color: var(--c-line-strong);
+            border-radius: 8px;
+            background: var(--c-field);
+            color: var(--c-ink);
+            font-size: 13px;
+        }
+
+            #modalNuevoModulo .form-control:focus {
+                border-color: var(--c-tinto);
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+            }
+
+        #modalNuevoModulo .pm-ok {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            border-radius: 9px;
+            background: var(--ok-bg);
+            color: var(--ok);
+            font-weight: 700;
+        }
+
+        #modalNuevoModulo .pm-code {
+            position: relative;
+            padding: 14px;
+            border-radius: 10px;
+            background: #15171c;
+            color: #e8e8ea;
+            font: 12.5px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace;
+            overflow-x: auto;
+        }
+
+            #modalNuevoModulo .pm-code .com {
+                color: #7fbf8f;
+            }
+
+            #modalNuevoModulo .pm-code .str {
+                color: #f0c27b;
+            }
+
+            #modalNuevoModulo .pm-code button {
+                position: absolute;
+                top: 8px;
+                right: 8px;
+                height: 28px;
+                padding: 0 10px;
+                border: 1px solid rgba(255,255,255,.2);
+                border-radius: 7px;
+                background: rgba(255,255,255,.08);
+                color: #fff;
+                font: 600 11.5px var(--es-font, "Poppins", sans-serif);
+                cursor: pointer;
+            }
+
+        #modalNuevoModulo .pm-clave-prev {
+            margin-top: 6px;
+            font-size: 11.5px;
+            color: var(--c-muted);
+        }
+
+            #modalNuevoModulo .pm-clave-prev code {
+                color: var(--c-tinto);
+                font-weight: 700;
+            }
+
+        /* ---------- Aviso flotante ---------- */
+        .pm-toast {
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            z-index: 2000;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            max-width: min(92vw, 420px);
+            padding: 12px 16px;
+            border-radius: 12px;
+            color: #fff;
+            font: 600 13px var(--es-font, "Poppins", sans-serif);
+            box-shadow: 0 18px 40px -12px rgba(0,0,0,.4);
+            animation: pm-entra .2s ease-out;
+        }
+
+            .pm-toast.ok {
+                background: #237049;
+            }
+
+            .pm-toast.bad {
+                background: #a32323;
+            }
+
+            .pm-toast.warn {
+                background: #9a6410;
+            }
+
+            .pm-toast i {
+                font-size: 17px;
+                line-height: 1.1;
+            }
+
+        /* ---------- Adaptación ---------- */
+        /* En computadora la página llena la ventana y solo hacen scroll las tablas */
+        @@media (min-width: 701px) {
+            .pmx {
+                display: flex;
+                flex-direction: column;
+                height: calc(100dvh - var(--pm-top, 70px));
+                min-height: 520px;
+            }
+
+                .pmx > .pm-head, .pmx > .pm-actions {
+                    flex: none;
+                }
+
+            .pm-card {
+                flex: 1;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .pm-tabs {
+                flex: none;
+            }
+
+            .pm-pane.active {
+                display: flex;
+                flex-direction: column;
+                flex: 1;
+                min-height: 0;
+            }
+
+            .pm-pane > .pm-note, .pm-pane > .pm-toolbar, .pm-pane > .pm-table-foot {
+                flex: none;
+            }
+
+            .pm-pane > .pm-table-wrap {
+                flex: 1;
+                min-height: 160px;
+                max-height: none;
+            }
+
+            #tab-vistas #lista-perfiles {
+                flex: 1;
+                min-height: 0;
+                overflow: auto;
+                padding-right: 4px;
+            }
+
+            .vistas-grid {
+                grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            }
+        }
+
+        @@media (max-width: 1000px) {
+            .pm-actions {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @@media (max-width: 700px) {
+            .pmx {
+                padding: 10px 8px 22px;
+            }
+
+            .pm-head .pm-btn {
+                width: 100%;
+            }
+
+            .pm-action {
+                flex-wrap: wrap;
+            }
+
+            .pm-action__btns {
+                width: 100%;
+                justify-content: stretch;
+            }
+
+                .pm-action__btns .pm-btn {
+                    flex: 1;
+                }
+
+            .pm-pane {
+                padding: 12px;
+            }
+
+            .pm-field {
+                min-width: 0;
+                max-width: none;
+                flex-basis: 100%;
+            }
+
+            .pm-toolbar__btns, .pm-toolbar__btns .pm-btn {
+                width: 100%;
+            }
+
+            .perfil-header {
+                grid-template-columns: minmax(0, 1fr) auto;
+            }
+
+                .perfil-header .pm-progress {
+                    grid-column: 1 / -1;
+                    grid-row: 2;
+                }
+
+            .vistas-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .pm-table-wrap {
+                max-height: none;
+            }
+
+            .pm-toast {
+                left: 12px;
+                right: 12px;
+                bottom: 12px;
+                max-width: none;
+            }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            .pm-pane, .pm-toast {
+                animation: none;
+            }
+        }
+    </style>
+}
+
+<div class="pmx">
+    @* Token para las peticiones de esta página *@
+    <form id="pmTokenForm" hidden>@Html.AntiForgeryToken()</form>
+
+    <!-- ===================== ENCABEZADO ===================== -->
+    <header class="pm-head">
+        <div class="pm-title">
+            <span class="pm-title__icon"><i class="bi bi-shield-lock"></i></span>
+            <div>
+                <h1>Administración de permisos</h1>
+                <p>Control de pantallas, módulos y accesos por perfil y por usuario.</p>
+            </div>
         </div>
-        <div>
-            <button class="btn btn-sm btn-outline-light fw-bold px-3 border-2" onclick="location.href='/Home/Inicio'">
-                <i class="bi bi-door-closed me-1"></i> Salir al Inicio
-            </button>
+        <a href="/Home/Inicio" class="pm-btn"><i class="bi bi-house-door"></i> Salir al inicio</a>
+    </header>
+
+    <!-- ===================== ACCESOS RÁPIDOS ===================== -->
+    <div class="pm-actions">
+        <div class="pm-action">
+            <span class="pm-action__icon"><i class="bi bi-people"></i></span>
+            <div class="pm-action__txt"><b>Perfiles</b><small>@Model.Perfiles.Count() registrados</small></div>
+            <div class="pm-action__btns">
+                <a asp-action="CrearPerfil" class="pm-btn pm-btn--sm"><i class="bi bi-plus-lg"></i> Nuevo</a>
+                <a asp-action="EliminarPerfil" class="pm-btn pm-btn--sm pm-btn--danger"><i class="bi bi-trash"></i> Eliminar</a>
+            </div>
+        </div>
+        <div class="pm-action">
+            <span class="pm-action__icon"><i class="bi bi-window-stack"></i></span>
+            <div class="pm-action__txt"><b>Pantallas</b><small>@totalVistas registradas</small></div>
+            <div class="pm-action__btns">
+                <a asp-action="CrearVista" class="pm-btn pm-btn--sm"><i class="bi bi-plus-lg"></i> Nueva</a>
+                <a asp-action="EditarVista" class="pm-btn pm-btn--sm"><i class="bi bi-pencil"></i> Editar</a>
+                <a asp-action="EliminarVista" class="pm-btn pm-btn--sm pm-btn--danger"><i class="bi bi-trash"></i> Eliminar</a>
+            </div>
+        </div>
+        <div class="pm-action">
+            <span class="pm-action__icon"><i class="bi bi-person-badge"></i></span>
+            <div class="pm-action__txt"><b>Usuarios</b><small>Directorio activo y locales</small></div>
+            <div class="pm-action__btns">
+                <a href="@Url.Action("UsuariosADConfiguracion", "UsuariosAD")" class="pm-btn pm-btn--sm"><i class="bi bi-windows"></i> AD</a>
+                <a href="@Url.Action("UsuariosConfiguracion", "Usuarios")" class="pm-btn pm-btn--sm"><i class="bi bi-database"></i> Locales</a>
+            </div>
         </div>
     </div>
 
-    <div class="d-flex flex-wrap gap-3 mb-4">
-
-        <div class="action-group shadow-sm">
-            <div class="action-label"><i class="fas fa-users-cog me-1"></i> Perfiles</div>
-            <div class="d-flex gap-2">
-                <a asp-action="CrearPerfil" class="btn-rojo"><i class="fas fa-plus"></i> Nuevo</a>
-                <a asp-action="EliminarPerfil" class="btn-rojo"><i class="fas fa-trash"></i> Eliminar</a>
-            </div>
+    <!-- ===================== PESTAÑAS ===================== -->
+    <section class="pm-card">
+        <div class="pm-tabs" id="moduloTabs" role="tablist">
+            <button type="button" role="tab" class="active" data-tab="vistas" onclick="switchTab('vistas', this)"><i class="bi bi-window-stack"></i> Acceso a pantallas</button>
+            <button type="button" role="tab" data-tab="modulos" onclick="switchTab('modulos', this)"><i class="bi bi-sliders"></i> Módulos por perfil</button>
+            <button type="button" role="tab" data-tab="modulosUsuario" onclick="switchTab('modulosUsuario', this)"><i class="bi bi-person-gear"></i> Módulos por usuario</button>
+            <button type="button" role="tab" data-tab="cierrelotes" onclick="switchTab('cierrelotes', this)"><i class="bi bi-box-seam"></i> Cierre de lotes</button>
         </div>
 
-        <div class="action-group shadow-sm">
-            <div class="action-label"><i class="fa-solid fa-users-viewfinder me-1"></i> Pantallas</div>
-            <div class="d-flex gap-2">
-                <a asp-action="CrearVista" class="btn-rojo"><i class="fas fa-plus"></i> Nueva</a>
-                <a asp-action="EditarVista" class="btn-rojo"><i class="fas fa-pen"></i> Editar</a>
-                <a asp-action="EliminarVista" class="btn-rojo"><i class="fas fa-trash"></i> Eliminar</a>
+        <!-- ===================== 1. PANTALLAS ===================== -->
+        <div id="tab-vistas" class="pm-pane active" role="tabpanel">
+            <div class="pm-note info">
+                <i class="bi bi-info-circle"></i>
+                <span>Cada interruptor se guarda <b>al momento</b>. Activa las pantallas que puede abrir cada perfil.</span>
             </div>
-        </div>
 
-        <div class="action-group shadow-sm">
-            <div class="action-label"><i class="bi bi-diagram-3-fill me-1"></i> Usuarios</div>
-            <div class="d-flex gap-2">
-                <a href="@Url.Action("UsuariosADConfiguracion", "UsuariosAD")" class="btn-rojo"><i class="bi bi-windows"></i> AD</a>
-                <a href="@Url.Action("UsuariosConfiguracion", "Usuarios")" class="btn-rojo"><i class="bi bi-database"></i> Locales</a>
-            </div>
-        </div>
-
-    </div>
-
-    <ul class="nav nav-tabs" id="moduloTabs">
-        <li class="nav-item">
-            <button class="nav-link active" onclick="switchTab('vistas', this)">
-                <i class="fa-solid fa-users-viewfinder me-1"></i> Acceso a Pantallas (Vistas)
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link" onclick="switchTab('modulos', this)">
-                <i class="fa-solid fa-sliders me-1"></i> Permisos a Módulos (L/E/E)
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link" onclick="switchTab('modulosUsuario', this)">
-                <i class="fa-solid fa-user-shield me-1"></i> Permisos por Usuario (L/E/E)
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link" onclick="switchTab('cierrelotes', this)">
-                <i class="bi bi-box-seam me-1"></i> Cierre de Lotes
-            </button>
-        </li>
-    </ul>
-
-    <div class="dashboard-panel p-3 p-md-4">
-
-        <div id="tab-vistas" class="tab-content active">
-            <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 bg-light p-3 rounded border">
-                <div>
-                    <label class="fw-bold text-muted mb-1" style="font-size: 0.7rem;">BUSCAR PERFIL</label><br>
-                    <input type="text" id="searchInput" class="search-input" placeholder="Buscar perfil por nombre...">
+            <div class="pm-toolbar">
+                <div class="pm-toolbar__fields">
+                    <div class="pm-field">
+                        <label for="searchInput">Buscar perfil</label>
+                        <div class="pm-search"><i class="bi bi-search"></i><input type="text" id="searchInput" class="pm-input search-input" placeholder="Nombre del perfil…" autocomplete="off"></div>
+                    </div>
+                    <div class="pm-field">
+                        <label for="pmBuscarPantalla">Buscar pantalla</label>
+                        <div class="pm-search"><i class="bi bi-funnel"></i><input type="text" id="pmBuscarPantalla" class="pm-input" placeholder="Nombre, controlador o acción…" autocomplete="off"></div>
+                    </div>
                 </div>
-                <div class="d-flex gap-2 align-items-end">
-                    <button class="btn btn-outline-secondary btn-sm fw-bold px-3" onclick="expandirTodos(true)">Expandir Todos</button>
-                    <button class="btn btn-outline-secondary btn-sm fw-bold px-3" onclick="expandirTodos(false)">Colapsar Todos</button>
+                <div class="pm-toolbar__btns">
+                    <button type="button" class="pm-btn" onclick="expandirTodos(true)"><i class="bi bi-arrows-expand"></i> Expandir todos</button>
+                    <button type="button" class="pm-btn" onclick="expandirTodos(false)"><i class="bi bi-arrows-collapse"></i> Colapsar todos</button>
                 </div>
             </div>
 
             <div id="lista-perfiles">
                 @foreach (var perfil in Model.Perfiles)
                 {
-                    var totalVistas = Model.Vistas.Count;
                     var vistasActivas = Model.Permisos.Count(p => p.PerfilId == perfil.Id);
-                    <div class="perfil-item">
-                        <div class="perfil-header">
-                            <div>
-                                <span class="fw-bold text-dark fs-6 perfil-nombre">@perfil.Nombre</span>
-                                <span class="badge bg-secondary ms-2 rounded-pill">@vistasActivas / @totalVistas activas</span>
-                            </div>
-                            <span class="icono fw-bold text-muted transition-all"><i class="bi bi-chevron-right"></i></span>
-                        </div>
+                    var pct = totalVistas > 0 ? (vistasActivas * 100 / totalVistas) : 0;
+                    <div class="perfil-item" data-total="@totalVistas">
+                        <button type="button" class="perfil-header" aria-expanded="false">
+                            <span class="perfil-nombre">@perfil.Nombre</span>
+                            <span class="pm-progress" style="--p:@(pct)%">
+                                <span><b class="js-activas">@vistasActivas</b> de @totalVistas pantallas</span>
+                                <i></i>
+                            </span>
+                            <span class="icono"><i class="bi bi-chevron-right"></i></span>
+                        </button>
 
                         <div class="vistas-panel">
-                            @foreach (var vista in Model.Vistas)
-                            {
-                                var permiso = Model.Permisos.FirstOrDefault(p => p.PerfilId == perfil.Id && p.VistaId == vista.Id);
-                                <div class="vista-item @(permiso != null ? "active" : "")">
-                                    <div class="d-flex align-items-center">
-                                        <input type="checkbox"
+                            <div class="vistas-grid">
+                                @foreach (var vista in Model.Vistas)
+                                {
+                                    var permiso = Model.Permisos.FirstOrDefault(p => p.PerfilId == perfil.Id && p.VistaId == vista.Id);
+                                    <div class="vista-item @(permiso != null ? "active" : "")" data-texto="@($"{vista.Nombre} {vista.Controlador} {vista.Accion}".ToLowerInvariant())">
+                                        <input type="checkbox" class="pm-switch"
                                                id="chk-@perfil.Id-@vista.Id"
                                                data-permiso-id="@(permiso?.Id ?? 0)"
-                                               @(permiso != null ? "checked" : "")
+                                        @(permiso != null ? "checked" : "")
                                                onchange="togglePermiso(@perfil.Id, @vista.Id, this)">
-                                        <label for="chk-@perfil.Id-@vista.Id" class="mb-0 fw-bold text-dark">@vista.Nombre</label>
+                                        <span class="txt">
+                                            <label for="chk-@perfil.Id-@vista.Id">@vista.Nombre</label>
+                                            <span class="ruta">@vista.Controlador / @vista.Accion</span>
+                                        </span>
                                     </div>
-                                    <span class="text-muted fw-bold" style="font-size: 0.75rem;">@vista.Controlador / @vista.Accion</span>
-                                </div>
-                            }
+                                }
+                            </div>
+                            <div class="vistas-vacio" hidden>Ninguna pantalla coincide con la búsqueda.</div>
                         </div>
                     </div>
                 }
+                <div class="pm-empty" id="pmPerfilesVacio" hidden><i class="bi bi-search"></i><b>Ningún perfil coincide</b></div>
             </div>
         </div>
 
-        <div id="tab-modulos" class="tab-content">
-            <div class="row align-items-end mb-4 bg-light p-3 rounded border mx-0">
-                <div class="col-12 col-md-6 mb-3 mb-md-0">
-                    <label class="fw-bold text-muted mb-1" style="font-size: 0.75rem;">SELECCIONAR PERFIL PARA CONFIGURAR</label>
-                    <select id="selectPerfilModulos" class="form-select border-secondary fw-bold" onchange="cargarPermisosModulos()">
-                        <option value="">-- Elija un perfil de la lista --</option>
-                        @foreach (var perfil in Model.Perfiles)
-                        {
-                            <option value="@perfil.Id">@perfil.Nombre</option>
-                        }
-                    </select>
+        <!-- ===================== 2. MÓDULOS POR PERFIL ===================== -->
+        <div id="tab-modulos" class="pm-pane" role="tabpanel">
+            <div class="pm-toolbar">
+                <div class="pm-toolbar__fields">
+                    <div class="pm-field">
+                        <label for="selectPerfilModulos">Perfil a configurar</label>
+                        <select id="selectPerfilModulos" class="pm-input" onchange="cargarPermisosModulos()">
+                            <option value="">Elige un perfil</option>
+                            @foreach (var perfil in Model.Perfiles)
+                            {
+                                <option value="@perfil.Id">@perfil.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="pm-field">
+                        <label for="pmFiltroModulos">Filtrar módulos</label>
+                        <div class="pm-search"><i class="bi bi-funnel"></i><input type="text" id="pmFiltroModulos" class="pm-input" data-filtra="bodyModulos" placeholder="Nombre o clave…" autocomplete="off"></div>
+                    </div>
                 </div>
-                <div class="col-12 col-md-6 d-flex justify-content-md-end gap-2">
-                    <button class="btn btn-outline-dark btn-sm fw-bold px-3" onclick="abrirModalNuevoModulo()">
-                        <i class="bi bi-plus-square-dotted me-1"></i> Nuevo Módulo
-                    </button>
-                    <button class="btn btn-brand btn-sm px-4 shadow-sm" onclick="guardarPermisosModulos()">
-                        <i class="bi bi-save me-1"></i> Guardar Reglas (L/E/E)
-                    </button>
+                <div class="pm-toolbar__btns">
+                    <button type="button" class="pm-btn" onclick="abrirModalNuevoModulo()"><i class="bi bi-plus-square-dotted"></i> Nuevo módulo</button>
+                    <button type="button" class="pm-btn pm-btn--primary" id="pmGuardarModulos" onclick="guardarPermisosModulos()"><i class="bi bi-save"></i> Guardar reglas</button>
                 </div>
             </div>
 
-            <div class="table-responsive border rounded">
-                <table class="table table-custom align-middle mb-0" id="tablaModulos">
+            <div class="pm-table-wrap">
+                <table class="pm-table" id="tablaModulos">
                     <thead>
                         <tr>
-                            <th>Módulo del Sistema</th>
-                            <th class="text-center" style="width: 150px;">Puede Leer</th>
-                            <th class="text-center" style="width: 150px;">Puede Escribir</th>
-                            <th class="text-center" style="width: 150px;">Puede Eliminar</th>
+                            <th>Módulo del sistema</th>
+                            <th class="c">Leer</th>
+                            <th class="c">Escribir</th>
+                            <th class="c">Eliminar</th>
+                        </tr>
+                        <tr class="pm-master">
+                            <th>Marcar toda la columna</th>
+                            <th class="c"><input type="checkbox" data-master="bodyModulos" data-col=".chk-leer" aria-label="Marcar Leer en todos"></th>
+                            <th class="c"><input type="checkbox" data-master="bodyModulos" data-col=".chk-escribir" aria-label="Marcar Escribir en todos"></th>
+                            <th class="c"><input type="checkbox" data-master="bodyModulos" data-col=".chk-eliminar" aria-label="Marcar Eliminar en todos"></th>
                         </tr>
                     </thead>
                     <tbody id="bodyModulos">
-                        <tr>
-                            <td colspan="4" class="text-center text-muted py-5">
-                                <i class="bi bi-person-lines-fill fs-2 d-block mb-3 opacity-50"></i>
-                                <span class="fw-bold fs-6">Seleccione un perfil arriba</span><br>
-                                <small>Los permisos de módulos se cargarán en esta tabla.</small>
-                            </td>
-                        </tr>
+                        <tr><td colspan="4" class="pm-empty"><i class="bi bi-person-lines-fill"></i><b>Elige un perfil arriba</b>Aquí aparecerán sus permisos por módulo.</td></tr>
                     </tbody>
                 </table>
             </div>
+            <div class="pm-table-foot"><span>Leer = consultar · Escribir = guardar · Eliminar = borrar registros</span><span data-dirty="bodyModulos"></span></div>
         </div>
 
-        <div id="tab-modulosUsuario" class="tab-content">
-            <div class="row align-items-end mb-4 bg-light p-3 rounded border mx-0">
-                <div class="col-12 col-md-6 mb-3 mb-md-0">
-                    <label class="fw-bold text-muted mb-1" style="font-size: 0.75rem;">SELECCIONAR USUARIO PARA CONFIGURAR</label>
-                    <input type="text" id="buscarUsuarioModulos" class="form-control border-secondary mb-2" placeholder="Buscar usuario por nombre o usuario...">
-                    <select id="selectUsuarioModulos" class="form-select border-secondary fw-bold" onchange="cargarPermisosModulosUsuario()">
-                        <option value="">-- Elija un usuario de la lista --</option>
-                    </select>
+        <!-- ===================== 3. MÓDULOS POR USUARIO ===================== -->
+        <div id="tab-modulosUsuario" class="pm-pane" role="tabpanel">
+            <div class="pm-note warn">
+                <i class="bi bi-exclamation-triangle"></i>
+                <span>Los permisos de usuario <b>sobrescriben</b> a los de su perfil. Los módulos que no marques heredan el permiso del perfil.</span>
+            </div>
+
+            <div class="pm-toolbar">
+                <div class="pm-toolbar__fields">
+                    <div class="pm-field">
+                        <label for="buscarUsuarioModulos">Buscar usuario</label>
+                        <div class="pm-search"><i class="bi bi-search"></i><input type="text" id="buscarUsuarioModulos" class="pm-input" placeholder="Nombre o usuario…" autocomplete="off"></div>
+                    </div>
+                    <div class="pm-field">
+                        <label for="selectUsuarioModulos">Usuario a configurar</label>
+                        <select id="selectUsuarioModulos" class="pm-input" onchange="cargarPermisosModulosUsuario()">
+                            <option value="">Elige un usuario</option>
+                        </select>
+                    </div>
+                    <div class="pm-field">
+                        <label for="pmFiltroModulosUsuario">Filtrar módulos</label>
+                        <div class="pm-search"><i class="bi bi-funnel"></i><input type="text" id="pmFiltroModulosUsuario" class="pm-input" data-filtra="bodyModulosUsuario" placeholder="Nombre o clave…" autocomplete="off"></div>
+                    </div>
                 </div>
-                <div class="col-12 col-md-6 d-flex justify-content-md-end gap-2">
-                    <button class="btn btn-outline-dark btn-sm fw-bold px-3" onclick="cargarListaUsuarios()">
-                        <i class="bi bi-arrow-clockwise me-1"></i> Refrescar Usuarios
-                    </button>
-                    <button class="btn btn-outline-dark btn-sm fw-bold px-3" onclick="abrirModalNuevoModulo()">
-                        <i class="bi bi-plus-square-dotted me-1"></i> Nuevo Módulo
-                    </button>
-                    <button class="btn btn-brand btn-sm px-4 shadow-sm" onclick="guardarPermisosModulosUsuario()">
-                        <i class="bi bi-save me-1"></i> Guardar Permisos (L/E/E)
-                    </button>
+                <div class="pm-toolbar__btns">
+                    <button type="button" class="pm-btn" id="pmRefrescarUsuarios" onclick="cargarListaUsuarios()"><i class="bi bi-arrow-clockwise"></i> Refrescar</button>
+                    <button type="button" class="pm-btn" onclick="abrirModalNuevoModulo()"><i class="bi bi-plus-square-dotted"></i> Nuevo módulo</button>
+                    <button type="button" class="pm-btn pm-btn--primary" id="pmGuardarModulosUsuario" onclick="guardarPermisosModulosUsuario()"><i class="bi bi-save"></i> Guardar permisos</button>
                 </div>
             </div>
 
-            <div class="alert alert-warning fw-bold py-2 small mb-3">
-                <i class="bi bi-info-circle me-1"></i>
-                Solo se guardan los módulos que marques; sus permisos <u>sobrescriben</u> a los del perfil. Los módulos sin marcar heredan el permiso del perfil del usuario.
-            </div>
-
-            <div class="table-responsive border rounded">
-                <table class="table table-custom align-middle mb-0" id="tablaModulosUsuario">
+            <div class="pm-table-wrap">
+                <table class="pm-table" id="tablaModulosUsuario">
                     <thead>
                         <tr>
-                            <th>Módulo del Sistema</th>
-                            <th class="text-center" style="width: 150px;">Puede Leer</th>
-                            <th class="text-center" style="width: 150px;">Puede Escribir</th>
-                            <th class="text-center" style="width: 150px;">Puede Eliminar</th>
+                            <th>Módulo del sistema</th>
+                            <th class="c">Leer</th>
+                            <th class="c">Escribir</th>
+                            <th class="c">Eliminar</th>
+                        </tr>
+                        <tr class="pm-master">
+                            <th>Marcar toda la columna</th>
+                            <th class="c"><input type="checkbox" data-master="bodyModulosUsuario" data-col=".chk-leer-u" aria-label="Marcar Leer en todos"></th>
+                            <th class="c"><input type="checkbox" data-master="bodyModulosUsuario" data-col=".chk-escribir-u" aria-label="Marcar Escribir en todos"></th>
+                            <th class="c"><input type="checkbox" data-master="bodyModulosUsuario" data-col=".chk-eliminar-u" aria-label="Marcar Eliminar en todos"></th>
                         </tr>
                     </thead>
                     <tbody id="bodyModulosUsuario">
-                        <tr>
-                            <td colspan="4" class="text-center text-muted py-5">
-                                <i class="bi bi-person-badge-fill fs-2 d-block mb-3 opacity-50"></i>
-                                <span class="fw-bold fs-6">Seleccione un usuario arriba</span><br>
-                                <small>Los permisos de módulos del usuario se cargarán en esta tabla.</small>
-                            </td>
-                        </tr>
+                        <tr><td colspan="4" class="pm-empty"><i class="bi bi-person-badge"></i><b>Elige un usuario arriba</b>Aquí aparecerán sus permisos por módulo.</td></tr>
                     </tbody>
                 </table>
             </div>
+            <div class="pm-table-foot"><span>Leer = consultar · Escribir = guardar · Eliminar = borrar registros</span><span data-dirty="bodyModulosUsuario"></span></div>
         </div>
 
-        <div id="tab-cierrelotes" class="tab-content">
-
-            <div class="clp-info">
-                <b>Permisos exclusivos de Cierre de Lotes.</b>
-                Esta matriz no sustituye los permisos generales del módulo
-                <b>CIERRE_LOTES</b>. Aquí defines qué planta y qué TipoLote puede
-                consultar, cerrar, autorizar o reabrir cada perfil.
-                Los procesos se detectan automáticamente desde la configuración
-                activa de cierre.
+        <!-- ===================== 4. CIERRE DE LOTES ===================== -->
+        <div id="tab-cierrelotes" class="pm-pane" role="tabpanel">
+            <div class="pm-note info">
+                <i class="bi bi-info-circle"></i>
+                <span><b>Permisos exclusivos de Cierre de lotes.</b> No sustituyen los permisos generales del módulo <b>CIERRE_LOTES</b>: aquí defines qué planta y qué tipo de lote puede consultar, cerrar, autorizar o reabrir cada perfil. Los procesos se toman de la configuración activa de cierre.</span>
             </div>
 
-            <div class="clp-toolbar">
-
-                <div>
-                    <label class="fw-bold text-muted mb-1"
-                           style="font-size:.75rem;">
-                        PERFIL
-                    </label>
-
-                    <select id="selectPerfilCierreLotes"
-                            class="form-select border-secondary fw-bold"
-                            onchange="cargarPermisosCierreLotes()">
-                        <option value="">-- Seleccione un perfil --</option>
-
-                        @foreach (var perfil in Model.Perfiles)
-                        {
-                            <option value="@perfil.Id">@perfil.Nombre</option>
-                        }
-                    </select>
+            <div class="pm-toolbar">
+                <div class="pm-toolbar__fields">
+                    <div class="pm-field">
+                        <label for="selectPerfilCierreLotes">Perfil</label>
+                        <select id="selectPerfilCierreLotes" class="pm-input" onchange="cargarPermisosCierreLotes()">
+                            <option value="">Elige un perfil</option>
+                            @foreach (var perfil in Model.Perfiles)
+                            {
+                                <option value="@perfil.Id">@perfil.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="pm-field" style="max-width:220px">
+                        <label for="selectSourceCierreLotes">Planta</label>
+                        <select id="selectSourceCierreLotes" class="pm-input" onchange="cargarPermisosCierreLotes()">
+                            <option value="TIF">TIF</option>
+                            <option value="P1">Planta 1</option>
+                        </select>
+                    </div>
                 </div>
-
-                <div>
-                    <label class="fw-bold text-muted mb-1"
-                           style="font-size:.75rem;">
-                        PLANTA
-                    </label>
-
-                    <select id="selectSourceCierreLotes"
-                            class="form-select border-secondary fw-bold"
-                            onchange="cargarPermisosCierreLotes()">
-                        <option value="TIF">TIF</option>
-                        <option value="P1">Planta 1</option>
-                    </select>
+                <div class="pm-toolbar__btns">
+                    <button type="button" class="pm-btn pm-btn--primary" id="pmGuardarCierre" onclick="guardarPermisosCierreLotes()"><i class="bi bi-save"></i> Guardar permisos</button>
                 </div>
-
-                <div class="d-grid">
-                    <button type="button"
-                            class="btn btn-brand px-4 shadow-sm"
-                            onclick="guardarPermisosCierreLotes()">
-                        <i class="bi bi-save me-1"></i>
-                        Guardar permisos
-                    </button>
-                </div>
-
             </div>
 
-            <div class="table-responsive border rounded">
-                <table class="table table-custom align-middle mb-0 clp-table"
-                       id="tablaCierreLotes">
-
+            <div class="pm-table-wrap">
+                <table class="pm-table clp-table" id="tablaCierreLotes">
                     <thead>
                         <tr>
-                            <th style="min-width:240px;">Proceso / Tipo de lote</th>
-                            <th class="text-center" style="width:110px;">Asignado</th>
-                            <th class="text-center" style="width:120px;">Consultar</th>
-                            <th class="text-center" style="width:110px;">Cerrar</th>
-                            <th class="text-center" style="width:120px;">Autorizar</th>
-                            <th class="text-center" style="width:110px;">Reabrir</th>
+                            <th style="min-width:240px;">Proceso / tipo de lote</th>
+                            <th class="c">Asignado</th>
+                            <th class="c">Consultar</th>
+                            <th class="c">Cerrar</th>
+                            <th class="c">Autorizar</th>
+                            <th class="c">Reabrir</th>
                         </tr>
-
-                        <tr class="clp-master-row">
-                            <th>Seleccionar permisos por columna</th>
-                            <th class="text-center">
-                                <input type="checkbox"
-                                       id="clpTodosAsignados"
-                                       onchange="marcarTodosCierreLotes('asignado', this.checked)">
-                            </th>
-                            <th class="text-center">
-                                <input type="checkbox"
-                                       id="clpTodosConsultar"
-                                       onchange="marcarTodosCierreLotes('consultar', this.checked)">
-                            </th>
-                            <th class="text-center">
-                                <input type="checkbox"
-                                       id="clpTodosCerrar"
-                                       onchange="marcarTodosCierreLotes('cerrar', this.checked)">
-                            </th>
-                            <th class="text-center">
-                                <input type="checkbox"
-                                       id="clpTodosAutorizar"
-                                       onchange="marcarTodosCierreLotes('autorizar', this.checked)">
-                            </th>
-                            <th class="text-center">
-                                <input type="checkbox"
-                                       id="clpTodosReabrir"
-                                       onchange="marcarTodosCierreLotes('reabrir', this.checked)">
-                            </th>
+                        <tr class="pm-master clp-master-row">
+                            <th>Marcar toda la columna</th>
+                            <th class="c"><input type="checkbox" id="clpTodosAsignados" onchange="marcarTodosCierreLotes('asignado', this.checked)" aria-label="Asignar todos"></th>
+                            <th class="c"><input type="checkbox" id="clpTodosConsultar" onchange="marcarTodosCierreLotes('consultar', this.checked)" aria-label="Consultar en todos"></th>
+                            <th class="c"><input type="checkbox" id="clpTodosCerrar" onchange="marcarTodosCierreLotes('cerrar', this.checked)" aria-label="Cerrar en todos"></th>
+                            <th class="c"><input type="checkbox" id="clpTodosAutorizar" onchange="marcarTodosCierreLotes('autorizar', this.checked)" aria-label="Autorizar en todos"></th>
+                            <th class="c"><input type="checkbox" id="clpTodosReabrir" onchange="marcarTodosCierreLotes('reabrir', this.checked)" aria-label="Reabrir en todos"></th>
                         </tr>
                     </thead>
-
                     <tbody id="bodyCierreLotes">
-                        <tr>
-                            <td colspan="6"
-                                class="text-center text-muted py-5">
-                                <i class="bi bi-person-lines-fill fs-2 d-block mb-3 opacity-50"></i>
-                                <span class="fw-bold fs-6">
-                                    Seleccione un perfil y una planta
-                                </span><br>
-                                <small>
-                                    Se mostrarán automáticamente los tipos de lote configurados.
-                                </small>
-                            </td>
-                        </tr>
+                        <tr><td colspan="6" class="pm-empty"><i class="bi bi-person-lines-fill"></i><b>Elige un perfil y una planta</b>Se mostrarán los tipos de lote configurados.</td></tr>
                     </tbody>
-
                 </table>
             </div>
-
+            <div class="pm-table-foot"><span>Al asignar un tipo de lote solo se activa <b>Consultar</b>; los demás permisos se eligen a mano.</span><span data-dirty="bodyCierreLotes"></span></div>
         </div>
-
-    </div>
+    </section>
 </div>
 
-<div class="modal fade" id="modalNuevoModulo" tabindex="-1" data-bs-backdrop="static">
+<!-- ===================== NUEVO MÓDULO ===================== -->
+<div class="modal fade" id="modalNuevoModulo" tabindex="-1" data-bs-backdrop="static" aria-labelledby="pmTituloModulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header text-white" style="background-color: var(--brand-main);">
-                <h6 class="modal-title fw-bold">Registrar Módulo del Sistema</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title" id="pmTituloModulo"><i class="bi bi-plus-square-dotted me-2"></i>Registrar módulo del sistema</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-4">
-
                 <div id="formNuevoModulo">
                     <div class="mb-3">
-                        <label class="form-label text-muted fw-bold small">NOMBRE DEL MÓDULO</label>
-                        <input type="text" class="form-control border-secondary" id="nmNombre" placeholder="Ej. Control de Calidad">
+                        <label class="form-label" for="nmNombre">Nombre del módulo</label>
+                        <input type="text" class="form-control" id="nmNombre" maxlength="120" placeholder="Ej. Control de calidad" autocomplete="off">
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label text-muted fw-bold small">CLAVE INTERNA</label>
-                        <input type="text" class="form-control border-secondary text-uppercase" id="nmClave" placeholder="Ej. CONTROL_CALIDAD">
-                        <small class="text-muted">Se usarán mayúsculas y guiones bajos automáticamente.</small>
+                    <div>
+                        <label class="form-label" for="nmClave">Clave interna</label>
+                        <input type="text" class="form-control text-uppercase" id="nmClave" maxlength="60" placeholder="Ej. CONTROL_CALIDAD" autocomplete="off">
+                        <div class="pm-clave-prev" id="pmClavePrev">Solo mayúsculas, números y guion bajo. Se arma sola a partir del nombre.</div>
                     </div>
                 </div>
 
                 <div id="resultadoNuevoModulo" class="d-none">
-                    <div class="alert alert-success fw-bold text-center mb-3">
-                        Módulo registrado correctamente en la base de datos
-                    </div>
-                    <p class="text-muted small fw-bold mb-2">Copia y pega estas etiquetas en el controlador:</p>
-
-                    <div class="bg-dark text-white p-3 rounded" style="font-family: monospace; font-size: 0.85rem;">
-                        <span class="text-success">// Consultar datos</span><br>
-                        [RevisarPermiso("<span id="lblGeneradaClave1" class="text-warning"></span>", "LEER")]<br><br>
-
-                        <span class="text-success">// Guardar registros</span><br>
-                        [RevisarPermiso("<span id="lblGeneradaClave2" class="text-warning"></span>", "ESCRIBIR")]<br><br>
-
-                        <span class="text-success">// Borrar registros</span><br>
-                        [RevisarPermiso("<span id="lblGeneradaClave3" class="text-warning"></span>", "ELIMINAR")]
+                    <div class="pm-ok"><i class="bi bi-check-circle-fill"></i> Módulo registrado correctamente.</div>
+                    <p class="small mb-2" style="color:var(--c-muted)">Copia estas etiquetas en las acciones del controlador:</p>
+                    <div class="pm-code" id="pmCodigoModulo">
+                        <button type="button" id="pmCopiarCodigo"><i class="bi bi-clipboard"></i> Copiar</button>
+                        <span class="com">// Consultar datos</span><br>
+                        [RevisarPermiso("<span id="lblGeneradaClave1" class="str"></span>", "LEER")]<br><br>
+                        <span class="com">// Guardar registros</span><br>
+                        [RevisarPermiso("<span id="lblGeneradaClave2" class="str"></span>", "ESCRIBIR")]<br><br>
+                        <span class="com">// Borrar registros</span><br>
+                        [RevisarPermiso("<span id="lblGeneradaClave3" class="str"></span>", "ELIMINAR")]
                     </div>
                 </div>
-
             </div>
-            <div class="modal-footer bg-light border-0">
-                <button type="button" class="btn btn-outline-secondary fw-bold" data-bs-dismiss="modal" id="btnCerrarModalModulo">Cancelar</button>
-                <button type="button" class="btn btn-brand fw-bold" onclick="guardarNuevoModulo()" id="btnCrearModulo">Crear Módulo</button>
+            <div class="modal-footer">
+                <button type="button" class="pm-btn" data-bs-dismiss="modal" id="btnCerrarModalModulo">Cancelar</button>
+                <button type="button" class="pm-btn pm-btn--primary" onclick="guardarNuevoModulo()" id="btnCrearModulo"><i class="bi bi-plus-lg"></i> Crear módulo</button>
             </div>
         </div>
     </div>
@@ -1151,618 +1419,12 @@
 
 @section Scripts {
     <script>
-        // Utilidades UI
-        function expandirTodos(expand){
-          document.querySelectorAll(".perfil-item").forEach(i=>{
-            i.classList.toggle("active", !!expand);
-          });
-        }
-
-        // Acordeon Perfiles
-        document.querySelectorAll(".perfil-header").forEach(h => {
-          h.addEventListener("click", () => {
-            const item = h.closest(".perfil-item");
-            const isActive = item.classList.contains("active");
-            document.querySelectorAll(".perfil-item").forEach(i => i.classList.remove("active"));
-            if (!isActive) item.classList.add("active");
-          });
-        });
-
-        // Buscador Pestaña 1
-        const searchInput = document.getElementById("searchInput");
-        searchInput.addEventListener("input", () => {
-          const txt = searchInput.value.toLowerCase();
-          document.querySelectorAll(".perfil-item").forEach(item => {
-            const nombre = item.querySelector(".perfil-nombre").textContent.toLowerCase();
-            item.style.display = nombre.includes(txt) ? "block" : "none";
-          });
-        });
-
-        // Cambio de Pestañas
-        function switchTab(tabId, elemento) {
-            document.querySelectorAll('.nav-link').forEach(t => t.classList.remove('active'));
-            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-
-            elemento.classList.add('active');
-            document.getElementById('tab-' + tabId).classList.add('active');
-        }
-
-        // Guardado AJAX Pestaña 1 (Vistas)
-        function togglePermiso(perfilId, vistaId, checkbox){
-          const asignar = checkbox.checked;
-          const permisoId = checkbox.getAttribute("data-permiso-id");
-          const form = new FormData();
-          let url='';
-
-          if (asignar){
-            url='/Permisos/Asignar';
-            form.append('perfilId', perfilId);
-            form.append('vistaId', vistaId);
-          } else {
-            if (!permisoId || permisoId === "0"){
-              checkbox.checked = true;
-              return;
-            }
-            url='/Permisos/Revocar';
-            form.append('id', permisoId);
-          }
-
-          fetch(url, { method:'POST', body: form })
-            .then(async r => {
-              if (!r.ok) throw new Error("Error");
-              const ct = r.headers.get("content-type")||"";
-              return ct.includes("application/json") ? await r.json() : {};
-            })
-            .then(data => {
-              if (asignar && data && data.id){
-                checkbox.setAttribute("data-permiso-id", data.id);
-                checkbox.closest('.vista-item')?.classList.add('active');
-              } else if (!asignar){
-                checkbox.setAttribute("data-permiso-id","0");
-                checkbox.closest('.vista-item')?.classList.remove('active');
-              }
-            })
-            .catch(err => {
-              alert("Error al actualizar permiso");
-              checkbox.checked = !asignar;
-            });
-        }
-
-        // Cargar tabla Pestaña 2 (Modulos)
-        async function cargarPermisosModulos() {
-            let perfilId = document.getElementById("selectPerfilModulos").value;
-            let tbody = document.getElementById("bodyModulos");
-
-            if (!perfilId) {
-                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-5"><i class="bi bi-person-lines-fill fs-2 d-block mb-3 opacity-50"></i><span class="fw-bold fs-6">Seleccione un perfil arriba</span></td></tr>';
-                return;
-            }
-
-            tbody.innerHTML = '<tr><td colspan="4" class="text-center py-5"><div class="spinner-border text-danger" role="status"></div><div class="mt-2 fw-bold text-muted">Cargando permisos...</div></td></tr>';
-
-            try {
-                let response = await fetch(`/Permisos/ObtenerPermisosPorPerfil?perfilId=${perfilId}`);
-                let permisos = await response.json();
-
-                tbody.innerHTML = "";
-
-                if(permisos.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger py-4 fw-bold">No hay módulos registrados en el sistema.</td></tr>';
-                    return;
-                }
-
-                permisos.forEach(p => {
-                    let tr = document.createElement("tr");
-                    tr.dataset.moduloId = p.moduloId;
-
-                    tr.innerHTML = `
-                        <td class="align-middle fw-bold px-4 border-end">
-                            ${p.nombreModulo} <br>
-                            <small class="text-muted fw-normal">${p.claveModulo}</small>
-                        </td>
-                        <td class="text-center align-middle border-end">
-                            <input type="checkbox" class="chk-leer" style="transform: scale(1.4); accent-color: var(--brand-main);" ${p.puedeLeer ? 'checked' : ''}>
-                        </td>
-                        <td class="text-center align-middle border-end">
-                            <input type="checkbox" class="chk-escribir" style="transform: scale(1.4); accent-color: var(--brand-main);" ${p.puedeEscribir ? 'checked' : ''}>
-                        </td>
-                        <td class="text-center align-middle">
-                            <input type="checkbox" class="chk-eliminar" style="transform: scale(1.4); accent-color: var(--brand-main);" ${p.puedeEliminar ? 'checked' : ''}>
-                        </td>
-                    `;
-                    tbody.appendChild(tr);
-                });
-            } catch (error) {
-                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger py-4 fw-bold">Error de comunicación con el servidor.</td></tr>';
-            }
-        }
-
-        // Guardar Pestaña 2 (Modulos)
-        async function guardarPermisosModulos() {
-            let perfilId = document.getElementById("selectPerfilModulos").value;
-            if (!perfilId) {
-                alert("Por favor, selecciona un perfil primero.");
-                return;
-            }
-
-            let permisosArray = [];
-            let filas = document.querySelectorAll("#bodyModulos tr");
-
-            filas.forEach(tr => {
-                if(tr.dataset.moduloId) {
-                    permisosArray.push({
-                        moduloId: parseInt(tr.dataset.moduloId),
-                        puedeLeer: tr.querySelector(".chk-leer").checked,
-                        puedeEscribir: tr.querySelector(".chk-escribir").checked,
-                        puedeEliminar: tr.querySelector(".chk-eliminar").checked
-                    });
-                }
-            });
-
-            let data = {
-                perfilId: parseInt(perfilId),
-                permisos: permisosArray
-            };
-
-            try {
-                let response = await fetch('/Permisos/GuardarPermisosModulos', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(data)
-                });
-
-                let result = await response.json();
-                if (result.ok) {
-                    alert("Exito: " + result.mensaje);
-                } else {
-                    alert("Error: " + result.mensaje);
-                }
-            } catch(error) {
-                alert("Ocurrio un error al intentar guardar.");
-            }
-        }
-
-
-        // ============================================================
-        // PESTAÑA 3 - CIERRE DE LOTES POR PERFIL
-        // ============================================================
-
-        async function cargarPermisosCierreLotes() {
-
-            const perfilId =
-                document.getElementById("selectPerfilCierreLotes").value;
-
-            const source =
-                document.getElementById("selectSourceCierreLotes").value;
-
-            const tbody =
-                document.getElementById("bodyCierreLotes");
-
-            limpiarChecksMaestrosCierre();
-
-            if (!perfilId) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="6"
-                            class="text-center text-muted py-5">
-                            <i class="bi bi-person-lines-fill fs-2 d-block mb-3 opacity-50"></i>
-                            <span class="fw-bold fs-6">
-                                Seleccione un perfil
-                            </span>
-                        </td>
-                    </tr>`;
-                return;
-            }
-
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="6"
-                        class="text-center py-5">
-                        <div class="spinner-border text-danger"
-                             role="status"></div>
-                        <div class="mt-2 fw-bold text-muted">
-                            Cargando tipos de lote y permisos...
-                        </div>
-                    </td>
-                </tr>`;
-
-            try {
-
-                const url =
-                    `/Permisos/ObtenerPermisosCierreLotes` +
-                    `?perfilId=${encodeURIComponent(perfilId)}` +
-                    `&source=${encodeURIComponent(source)}`;
-
-                const response = await fetch(url);
-
-                const data = await response.json();
-
-                if (!response.ok || !data.ok) {
-                    throw new Error(
-                        data.mensaje ||
-                        "No se pudieron consultar los permisos."
-                    );
-                }
-
-                const tipos =
-                    Array.isArray(data.tipos)
-                        ? data.tipos
-                        : [];
-
-                tbody.innerHTML = "";
-
-                if (tipos.length === 0) {
-                    tbody.innerHTML = `
-                        <tr>
-                            <td colspan="6"
-                                class="text-center text-warning py-5 fw-bold">
-                                No hay tipos de lote activos configurados para ${source}.
-                            </td>
-                        </tr>`;
-                    return;
-                }
-
-                tipos.forEach(item => {
-
-                    const asignado =
-                        !!item.puedeConsultar ||
-                        !!item.puedeCerrar ||
-                        !!item.puedeAutorizar ||
-                        !!item.puedeReabrir;
-
-                    const tr =
-                        document.createElement("tr");
-
-                    tr.dataset.tipoLoteId =
-                        item.tipoLoteId;
-
-                    tr.innerHTML = `
-                        <td class="px-4">
-                            <div class="clp-proceso">
-                                ${escapeHtmlPermisos(item.tipoProceso || `TIPO ${item.tipoLoteId}`)}
-                            </div>
-                            <div class="clp-tipo">
-                                TipoLoteId: ${item.tipoLoteId}
-                            </div>
-                        </td>
-
-                        <td class="text-center border-start">
-                            <input type="checkbox"
-                                   class="clp-asignado"
-                                   ${asignado ? "checked" : ""}
-                                   onchange="cambiarAsignacionCierreLote(this)">
-                        </td>
-
-                        <td class="text-center">
-                            <input type="checkbox"
-                                   class="clp-consultar"
-                                   ${item.puedeConsultar ? "checked" : ""}
-                                   onchange="sincronizarAsignadoCierreLote(this)">
-                        </td>
-
-                        <td class="text-center">
-                            <input type="checkbox"
-                                   class="clp-cerrar"
-                                   ${item.puedeCerrar ? "checked" : ""}
-                                   onchange="sincronizarAsignadoCierreLote(this)">
-                        </td>
-
-                        <td class="text-center">
-                            <input type="checkbox"
-                                   class="clp-autorizar"
-                                   ${item.puedeAutorizar ? "checked" : ""}
-                                   onchange="sincronizarAsignadoCierreLote(this)">
-                        </td>
-
-                        <td class="text-center">
-                            <input type="checkbox"
-                                   class="clp-reabrir"
-                                   ${item.puedeReabrir ? "checked" : ""}
-                                   onchange="sincronizarAsignadoCierreLote(this)">
-                        </td>
-                    `;
-
-                    tbody.appendChild(tr);
-                });
-
-                actualizarChecksMaestrosCierre();
-
-            }
-            catch (error) {
-
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="6"
-                            class="text-center text-danger py-5">
-                            <b>Error al cargar permisos de cierre de lotes.</b><br>
-                            <small>${escapeHtmlPermisos(error.message || "")}</small>
-                        </td>
-                    </tr>`;
-            }
-        }
-
-
-        function cambiarAsignacionCierreLote(checkbox) {
-
-            const tr =
-                checkbox.closest("tr");
-
-            if (!tr)
-                return;
-
-            const consultar =
-                tr.querySelector(".clp-consultar");
-
-            const cerrar =
-                tr.querySelector(".clp-cerrar");
-
-            const autorizar =
-                tr.querySelector(".clp-autorizar");
-
-            const reabrir =
-                tr.querySelector(".clp-reabrir");
-
-            if (checkbox.checked) {
-
-                // Al asignar un TipoLote, por seguridad únicamente
-                // activamos CONSULTAR. Los demás permisos se eligen
-                // explícitamente.
-                consultar.checked = true;
-            }
-            else {
-
-                consultar.checked = false;
-                cerrar.checked = false;
-                autorizar.checked = false;
-                reabrir.checked = false;
-            }
-
-            actualizarChecksMaestrosCierre();
-        }
-
-
-        function sincronizarAsignadoCierreLote(checkbox) {
-
-            const tr =
-                checkbox.closest("tr");
-
-            if (!tr)
-                return;
-
-            const asignado =
-                tr.querySelector(".clp-asignado");
-
-            asignado.checked =
-                tr.querySelector(".clp-consultar").checked ||
-                tr.querySelector(".clp-cerrar").checked ||
-                tr.querySelector(".clp-autorizar").checked ||
-                tr.querySelector(".clp-reabrir").checked;
-
-            actualizarChecksMaestrosCierre();
-        }
-
-
-        function marcarTodosCierreLotes(tipo, checked) {
-
-            const filas =
-                document.querySelectorAll(
-                    "#bodyCierreLotes tr[data-tipo-lote-id]"
-                );
-
-            filas.forEach(tr => {
-
-                if (tipo === "asignado") {
-
-                    const asignado =
-                        tr.querySelector(".clp-asignado");
-
-                    asignado.checked = checked;
-
-                    if (checked) {
-                        tr.querySelector(".clp-consultar").checked = true;
-                    }
-                    else {
-                        tr.querySelector(".clp-consultar").checked = false;
-                        tr.querySelector(".clp-cerrar").checked = false;
-                        tr.querySelector(".clp-autorizar").checked = false;
-                        tr.querySelector(".clp-reabrir").checked = false;
-                    }
-
-                    return;
-                }
-
-                const selector = {
-                    consultar: ".clp-consultar",
-                    cerrar: ".clp-cerrar",
-                    autorizar: ".clp-autorizar",
-                    reabrir: ".clp-reabrir"
-                }[tipo];
-
-                const chk =
-                    selector
-                        ? tr.querySelector(selector)
-                        : null;
-
-                if (chk)
-                    chk.checked = checked;
-
-                sincronizarAsignadoFilaCierre(tr);
-            });
-
-            actualizarChecksMaestrosCierre();
-        }
-
-
-        function sincronizarAsignadoFilaCierre(tr) {
-
-            const asignado =
-                tr.querySelector(".clp-asignado");
-
-            if (!asignado)
-                return;
-
-            asignado.checked =
-                tr.querySelector(".clp-consultar").checked ||
-                tr.querySelector(".clp-cerrar").checked ||
-                tr.querySelector(".clp-autorizar").checked ||
-                tr.querySelector(".clp-reabrir").checked;
-        }
-
-
-        function actualizarChecksMaestrosCierre() {
-
-            const filas =
-                Array.from(
-                    document.querySelectorAll(
-                        "#bodyCierreLotes tr[data-tipo-lote-id]"
-                    )
-                );
-
-            if (filas.length === 0) {
-                limpiarChecksMaestrosCierre();
-                return;
-            }
-
-            const mapa = [
-                ["clpTodosAsignados", ".clp-asignado"],
-                ["clpTodosConsultar", ".clp-consultar"],
-                ["clpTodosCerrar", ".clp-cerrar"],
-                ["clpTodosAutorizar", ".clp-autorizar"],
-                ["clpTodosReabrir", ".clp-reabrir"]
-            ];
-
-            mapa.forEach(([masterId, selector]) => {
-
-                const master =
-                    document.getElementById(masterId);
-
-                const checks =
-                    filas.map(x => x.querySelector(selector));
-
-                const marcados =
-                    checks.filter(x => x && x.checked).length;
-
-                master.checked =
-                    marcados === checks.length &&
-                    checks.length > 0;
-
-                master.indeterminate =
-                    marcados > 0 &&
-                    marcados < checks.length;
-            });
-        }
-
-
-        function limpiarChecksMaestrosCierre() {
-
-            [
-                "clpTodosAsignados",
-                "clpTodosConsultar",
-                "clpTodosCerrar",
-                "clpTodosAutorizar",
-                "clpTodosReabrir"
-            ].forEach(id => {
-
-                const el =
-                    document.getElementById(id);
-
-                if (!el)
-                    return;
-
-                el.checked = false;
-                el.indeterminate = false;
-            });
-        }
-
-
-        async function guardarPermisosCierreLotes() {
-
-            const perfilId =
-                document.getElementById("selectPerfilCierreLotes").value;
-
-            const source =
-                document.getElementById("selectSourceCierreLotes").value;
-
-            if (!perfilId) {
-                alert("Seleccione un perfil.");
-                return;
-            }
-
-            const filas =
-                Array.from(
-                    document.querySelectorAll(
-                        "#bodyCierreLotes tr[data-tipo-lote-id]"
-                    )
-                );
-
-            if (filas.length === 0) {
-                alert("No hay tipos de lote para guardar.");
-                return;
-            }
-
-            const permisos =
-                filas.map(tr => ({
-                    tipoLoteId:
-                        parseInt(tr.dataset.tipoLoteId),
-
-                    puedeConsultar:
-                        tr.querySelector(".clp-consultar").checked,
-
-                    puedeCerrar:
-                        tr.querySelector(".clp-cerrar").checked,
-
-                    puedeAutorizar:
-                        tr.querySelector(".clp-autorizar").checked,
-
-                    puedeReabrir:
-                        tr.querySelector(".clp-reabrir").checked
-                }));
-
-            const data = {
-                perfilId: parseInt(perfilId),
-                source: source,
-                permisos: permisos
-            };
-
-            try {
-
-                const response =
-                    await fetch(
-                        "/Permisos/GuardarPermisosCierreLotes",
-                        {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json"
-                            },
-                            body: JSON.stringify(data)
-                        }
-                    );
-
-                const result =
-                    await response.json();
-
-                if (!response.ok || !result.ok) {
-                    throw new Error(
-                        result.mensaje ||
-                        "No se pudieron guardar los permisos."
-                    );
-                }
-
-                alert(result.mensaje);
-
-                await cargarPermisosCierreLotes();
-            }
-            catch (error) {
-                alert(
-                    "Error al guardar permisos de cierre de lotes: " +
-                    (error.message || "")
-                );
-            }
-        }
-
-
+        // =====================================================================
+        // Administración de permisos
+        // =====================================================================
+
+        // ---------- Utilidades ----------
         function escapeHtmlPermisos(value) {
-
             return String(value ?? "")
                 .replaceAll("&", "&amp;")
                 .replaceAll("<", "&lt;")
@@ -1771,86 +1433,346 @@
                 .replaceAll("'", "&#039;");
         }
 
-
-        // Modal Nuevo Modulo
-        function abrirModalNuevoModulo() {
-            document.getElementById('formNuevoModulo').classList.remove('d-none');
-            document.getElementById('resultadoNuevoModulo').classList.add('d-none');
-            document.getElementById('btnCrearModulo').classList.remove('d-none');
-            document.getElementById('btnCerrarModalModulo').textContent = "Cancelar";
-
-            document.getElementById('nmNombre').value = '';
-            document.getElementById('nmClave').value = '';
-
-            new bootstrap.Modal(document.getElementById('modalNuevoModulo')).show();
+        // CORRECCIÓN: las peticiones POST no enviaban el token de seguridad
+        function tokenPermisos() {
+            return document.querySelector('#pmTokenForm input[name="__RequestVerificationToken"]')?.value || "";
         }
 
-        async function guardarNuevoModulo() {
-            let nombre = document.getElementById('nmNombre').value.trim();
-            let clave = document.getElementById('nmClave').value.trim();
+        async function postPermisos(url, body, json = true) {
+            const headers = { "RequestVerificationToken": tokenPermisos(), "Accept": "application/json" };
+            if (json) headers["Content-Type"] = "application/json";
+            const response = await fetch(url, { method: "POST", headers, body: json ? JSON.stringify(body) : body, credentials: "same-origin" });
+            const ct = response.headers.get("content-type") || "";
+            const data = ct.includes("application/json") ? await response.json().catch(() => ({})) : {};
+            if (!response.ok) {
+                throw new Error(data.mensaje || (response.status === 401 || response.status === 403
+                    ? "Tu sesión terminó o no tienes permiso para esta acción."
+                    : `El servidor respondió ${response.status}.`));
+            }
+            return data;
+        }
 
-            if (!nombre || !clave) {
-                alert("Completa el nombre y la clave.");
+        async function getJsonPermisos(url) {
+            const response = await fetch(url, { cache: "no-store", headers: { "Accept": "application/json" }, credentials: "same-origin" });
+            const data = await response.json().catch(() => null);
+            if (!response.ok || data === null) {
+                throw new Error(data?.mensaje || (response.status === 401 || response.status === 403
+                    ? "Tu sesión terminó o no tienes permiso."
+                    : "Respuesta no válida del servidor."));
+            }
+            return data;
+        }
+
+        // Aviso flotante en lugar de alert()
+        let pmToastTimer = 0;
+        function avisoPermisos(mensaje, tipo = "ok") {
+            document.querySelector(".pm-toast")?.remove();
+            const el = document.createElement("div");
+            el.className = `pm-toast ${tipo}`;
+            el.setAttribute("role", tipo === "bad" ? "alert" : "status");
+            const icono = { ok: "bi-check-circle-fill", bad: "bi-x-octagon-fill", warn: "bi-exclamation-triangle-fill" }[tipo] || "bi-info-circle-fill";
+            el.innerHTML = `<i class="bi ${icono}"></i><span></span>`;
+            el.querySelector("span").textContent = mensaje;
+            document.body.appendChild(el);
+            clearTimeout(pmToastTimer);
+            pmToastTimer = setTimeout(() => el.remove(), tipo === "bad" ? 7000 : 3500);
+        }
+
+        function filaVacia(colspan, icono, titulo, detalle = "", clase = "") {
+            return `<tr><td colspan="${colspan}" class="pm-empty ${clase}"><i class="bi ${icono}"></i><b>${escapeHtmlPermisos(titulo)}</b>${escapeHtmlPermisos(detalle)}</td></tr>`;
+        }
+        function filaCargando(colspan, texto) {
+            return `<tr><td colspan="${colspan}" class="pm-empty"><div class="pm-spin"></div>${escapeHtmlPermisos(texto)}</td></tr>`;
+        }
+
+        function botonOcupado(id, ocupado, textoOcupado) {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            if (ocupado) {
+                btn.dataset.html = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = `<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> ${textoOcupado}`;
+            } else {
+                btn.disabled = false;
+                if (btn.dataset.html) btn.innerHTML = btn.dataset.html;
+            }
+        }
+
+        // ---------- Cambios sin guardar ----------
+        const pmSucio = { bodyModulos: false, bodyModulosUsuario: false, bodyCierreLotes: false };
+        const pmBotonGuardar = { bodyModulos: "pmGuardarModulos", bodyModulosUsuario: "pmGuardarModulosUsuario", bodyCierreLotes: "pmGuardarCierre" };
+        function marcarSucio(tbodyId, sucio) {
+            pmSucio[tbodyId] = sucio;
+            document.getElementById(pmBotonGuardar[tbodyId])?.classList.toggle("is-dirty", sucio);
+            const lbl = document.querySelector(`[data-dirty="${tbodyId}"]`);
+            if (lbl) { lbl.textContent = sucio ? "● Cambios sin guardar" : ""; lbl.className = sucio ? "dirty" : ""; }
+        }
+        function confirmarDescartar(tbodyId) {
+            return !pmSucio[tbodyId] || confirm("Hay cambios sin guardar en esta tabla. ¿Descartarlos?");
+        }
+        window.addEventListener("beforeunload", e => {
+            if (Object.values(pmSucio).some(Boolean)) { e.preventDefault(); e.returnValue = ""; }
+        });
+
+        // =====================================================================
+        // PESTAÑAS
+        // CORRECCIÓN: antes quitaba la clase "active" de TODOS los .nav-link
+        // de la página, incluido el menú del layout.
+        // =====================================================================
+        function switchTab(tabId, elemento) {
+            document.querySelectorAll("#moduloTabs [data-tab]").forEach(t => {
+                const on = t.dataset.tab === tabId;
+                t.classList.toggle("active", on);
+                t.setAttribute("aria-selected", String(on));
+            });
+            document.querySelectorAll(".pmx .pm-pane").forEach(c => c.classList.toggle("active", c.id === "tab-" + tabId));
+            try { history.replaceState(null, "", "#" + tabId); } catch { }
+        }
+
+        // =====================================================================
+        // PESTAÑA 1 · PANTALLAS POR PERFIL
+        // =====================================================================
+        function expandirTodos(expand) {
+            document.querySelectorAll("#lista-perfiles .perfil-item").forEach(i => {
+                if (i.hidden) return;
+                i.classList.toggle("active", !!expand);
+                i.querySelector(".perfil-header")?.setAttribute("aria-expanded", String(!!expand));
+            });
+        }
+
+        document.querySelectorAll("#lista-perfiles .perfil-header").forEach(h => {
+            h.addEventListener("click", () => {
+                const item = h.closest(".perfil-item");
+                const abrir = !item.classList.contains("active");
+                document.querySelectorAll("#lista-perfiles .perfil-item").forEach(i => {
+                    i.classList.remove("active");
+                    i.querySelector(".perfil-header")?.setAttribute("aria-expanded", "false");
+                });
+                if (abrir) { item.classList.add("active"); h.setAttribute("aria-expanded", "true"); }
+            });
+        });
+
+        // Toda la tarjeta de la pantalla activa su interruptor
+        document.getElementById("lista-perfiles").addEventListener("click", e => {
+            const item = e.target.closest(".vista-item");
+            if (!item || e.target.closest("input, label")) return;
+            item.querySelector("input.pm-switch")?.click();
+        });
+
+        function actualizarConteoPerfil(item) {
+            if (!item) return;
+            const total = Number(item.dataset.total) || 0;
+            const activas = item.querySelectorAll(".vista-item input:checked").length;
+            item.querySelector(".js-activas").textContent = activas;
+            item.querySelector(".pm-progress").style.setProperty("--p", (total ? Math.round(activas * 100 / total) : 0) + "%");
+        }
+
+        // Búsqueda de perfiles y de pantallas
+        const searchInput = document.getElementById("searchInput");
+        const buscarPantalla = document.getElementById("pmBuscarPantalla");
+        function filtrarPerfilesYPantallas() {
+            const txtPerfil = searchInput.value.toLowerCase().trim();
+            const txtPantalla = buscarPantalla.value.toLowerCase().trim();
+            let visibles = 0;
+            document.querySelectorAll("#lista-perfiles .perfil-item").forEach(item => {
+                const nombre = item.querySelector(".perfil-nombre").textContent.toLowerCase();
+                const okPerfil = !txtPerfil || nombre.includes(txtPerfil);
+                item.hidden = !okPerfil;
+                if (okPerfil) visibles++;
+
+                let vistas = 0;
+                item.querySelectorAll(".vista-item").forEach(v => {
+                    const ok = !txtPantalla || v.dataset.texto.includes(txtPantalla);
+                    v.hidden = !ok;
+                    if (ok) vistas++;
+                });
+                item.querySelector(".vistas-vacio").hidden = vistas > 0;
+            });
+            document.getElementById("pmPerfilesVacio").hidden = visibles > 0;
+            // Al buscar una pantalla se abren los perfiles para verla
+            if (txtPantalla) expandirTodos(true);
+        }
+        let tBuscar = 0;
+        [searchInput, buscarPantalla].forEach(i => i.addEventListener("input", () => { clearTimeout(tBuscar); tBuscar = setTimeout(filtrarPerfilesYPantallas, 150); }));
+
+        // Guardado inmediato de cada pantalla
+        async function togglePermiso(perfilId, vistaId, checkbox) {
+            const asignar = checkbox.checked;
+            const permisoId = checkbox.getAttribute("data-permiso-id");
+            const item = checkbox.closest(".vista-item");
+            const form = new FormData();
+            let url = "";
+
+            if (asignar) {
+                url = "/Permisos/Asignar";
+                form.append("perfilId", perfilId);
+                form.append("vistaId", vistaId);
+            } else {
+                if (!permisoId || permisoId === "0") {
+                    checkbox.checked = true;
+                    avisoPermisos("No se encontró el permiso a revocar. Recarga la página.", "warn");
+                    return;
+                }
+                url = "/Permisos/Revocar";
+                form.append("id", permisoId);
+            }
+
+            // CORRECCIÓN: se bloquea mientras guarda (un doble clic mandaba dos peticiones)
+            checkbox.disabled = true;
+            item?.classList.add("is-busy");
+            try {
+                const data = await postPermisos(url, form, false);
+                if (asignar && data && data.id) {
+                    checkbox.setAttribute("data-permiso-id", data.id);
+                    item?.classList.add("active");
+                } else if (asignar) {
+                    // El servidor guardó pero no regresó el id: no se podrá revocar sin recargar
+                    item?.classList.add("active");
+                    avisoPermisos("Pantalla asignada. Recarga la página antes de volver a quitarla.", "warn");
+                } else {
+                    checkbox.setAttribute("data-permiso-id", "0");
+                    item?.classList.remove("active");
+                }
+                actualizarConteoPerfil(checkbox.closest(".perfil-item"));
+            } catch (err) {
+                checkbox.checked = !asignar;
+                avisoPermisos("No se pudo actualizar el permiso. " + (err.message || ""), "bad");
+            } finally {
+                checkbox.disabled = false;
+                item?.classList.remove("is-busy");
+            }
+        }
+
+        // =====================================================================
+        // Matrices de módulos (perfil y usuario): columnas maestras y filtro
+        // =====================================================================
+        function actualizarMaestros(tbodyId) {
+            const filas = Array.from(document.querySelectorAll(`#${tbodyId} tr[data-modulo-id]`));
+            document.querySelectorAll(`[data-master="${tbodyId}"]`).forEach(m => {
+                const checks = filas.map(f => f.querySelector(m.dataset.col)).filter(Boolean);
+                const marcados = checks.filter(c => c.checked).length;
+                m.checked = checks.length > 0 && marcados === checks.length;
+                m.indeterminate = marcados > 0 && marcados < checks.length;
+                m.disabled = checks.length === 0;
+            });
+            filas.forEach(f => f.classList.toggle("is-off", !f.querySelector("input:checked")));
+        }
+
+        document.querySelectorAll("[data-master]").forEach(m => {
+            m.disabled = true;
+            m.addEventListener("change", () => {
+                const tbodyId = m.dataset.master;
+                document.querySelectorAll(`#${tbodyId} tr[data-modulo-id]:not([hidden]) ${m.dataset.col}`).forEach(c => { c.checked = m.checked; });
+                actualizarMaestros(tbodyId);
+                marcarSucio(tbodyId, true);
+            });
+        });
+
+        ["bodyModulos", "bodyModulosUsuario"].forEach(id => {
+            document.getElementById(id).addEventListener("change", e => {
+                if (!e.target.matches("input[type=checkbox]")) return;
+                actualizarMaestros(id);
+                marcarSucio(id, true);
+            });
+        });
+
+        document.querySelectorAll("[data-filtra]").forEach(inp => {
+            inp.addEventListener("input", () => {
+                const q = inp.value.toLowerCase().trim();
+                document.querySelectorAll(`#${inp.dataset.filtra} tr[data-modulo-id]`).forEach(tr => {
+                    tr.hidden = q && !tr.dataset.texto.includes(q);
+                });
+            });
+        });
+
+        function filaModulo(p, sufijo) {
+            const tr = document.createElement("tr");
+            tr.dataset.moduloId = p.moduloId;
+            tr.dataset.texto = `${p.nombreModulo || ""} ${p.claveModulo || ""}`.toLowerCase();
+            // CORRECCIÓN: nombre y clave del módulo se escapan (antes se insertaban como HTML)
+            tr.innerHTML = `
+                        <td class="pm-mod"><b>${escapeHtmlPermisos(p.nombreModulo)}</b><small>${escapeHtmlPermisos(p.claveModulo)}</small></td>
+                        <td class="c"><input type="checkbox" class="chk-leer${sufijo}" aria-label="Leer" ${p.puedeLeer ? "checked" : ""}></td>
+                        <td class="c"><input type="checkbox" class="chk-escribir${sufijo}" aria-label="Escribir" ${p.puedeEscribir ? "checked" : ""}></td>
+                        <td class="c"><input type="checkbox" class="chk-eliminar${sufijo}" aria-label="Eliminar" ${p.puedeEliminar ? "checked" : ""}></td>`;
+            return tr;
+        }
+
+        // =====================================================================
+        // PESTAÑA 2 · MÓDULOS POR PERFIL
+        // =====================================================================
+        let perfilModulosActual = "";
+        async function cargarPermisosModulos() {
+            const select = document.getElementById("selectPerfilModulos");
+            const tbody = document.getElementById("bodyModulos");
+
+            if (!confirmarDescartar("bodyModulos")) { select.value = perfilModulosActual; return; }
+            perfilModulosActual = select.value;
+            marcarSucio("bodyModulos", false);
+
+            if (!perfilModulosActual) {
+                tbody.innerHTML = filaVacia(4, "bi-person-lines-fill", "Elige un perfil arriba", "Aquí aparecerán sus permisos por módulo.");
+                actualizarMaestros("bodyModulos");
                 return;
             }
 
-            let data = { Nombre: nombre, Clave: clave };
-
+            tbody.innerHTML = filaCargando(4, "Cargando permisos…");
             try {
-                let response = await fetch('/Permisos/CrearModuloSistema', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(data)
-                });
-
-                let result = await response.json();
-
-                if (result.ok) {
-mostrarEtiquetasGeneradas(result.clave);
-                       if (document.getElementById("selectPerfilModulos").value) {
-                           cargarPermisosModulos();
-                       }
-                       if (document.getElementById("selectUsuarioModulos")?.value) {
-                           cargarPermisosModulosUsuario();
-                       }
+                const permisos = await getJsonPermisos(`/Permisos/ObtenerPermisosPorPerfil?perfilId=${encodeURIComponent(perfilModulosActual)}`);
+                if (select.value !== perfilModulosActual) return;
+                tbody.innerHTML = "";
+                if (!Array.isArray(permisos) || permisos.length === 0) {
+                    tbody.innerHTML = filaVacia(4, "bi-inbox", "No hay módulos registrados en el sistema");
                 } else {
-                    alert("Error: " + result.mensaje);
+                    permisos.forEach(p => tbody.appendChild(filaModulo(p, "")));
                 }
             } catch (error) {
-                alert("Error de red.");
+                tbody.innerHTML = filaVacia(4, "bi-wifi-off", "No se pudieron cargar los permisos", error.message, "error");
+            }
+            document.getElementById("pmFiltroModulos").dispatchEvent(new Event("input"));
+            actualizarMaestros("bodyModulos");
+        }
+
+        async function guardarPermisosModulos() {
+            const perfilId = document.getElementById("selectPerfilModulos").value;
+            if (!perfilId) { avisoPermisos("Selecciona un perfil primero.", "warn"); return; }
+
+            const permisosArray = [];
+            document.querySelectorAll("#bodyModulos tr[data-modulo-id]").forEach(tr => {
+                permisosArray.push({
+                    moduloId: parseInt(tr.dataset.moduloId, 10),
+                    puedeLeer: tr.querySelector(".chk-leer").checked,
+                    puedeEscribir: tr.querySelector(".chk-escribir").checked,
+                    puedeEliminar: tr.querySelector(".chk-eliminar").checked
+                });
+            });
+            if (!permisosArray.length) { avisoPermisos("No hay módulos cargados para guardar.", "warn"); return; }
+
+            botonOcupado("pmGuardarModulos", true, "Guardando…");
+            try {
+                const result = await postPermisos("/Permisos/GuardarPermisosModulos", { perfilId: parseInt(perfilId, 10), permisos: permisosArray });
+                if (result.ok) { avisoPermisos(result.mensaje || "Permisos guardados.", "ok"); marcarSucio("bodyModulos", false); }
+                else avisoPermisos(result.mensaje || "No se pudieron guardar los permisos.", "bad");
+            } catch (error) {
+                avisoPermisos("Ocurrió un error al guardar. " + (error.message || ""), "bad");
+            } finally {
+                botonOcupado("pmGuardarModulos", false);
             }
         }
 
-        function mostrarEtiquetasGeneradas(clave) {
-            document.getElementById('formNuevoModulo').classList.add('d-none');
-            document.getElementById('resultadoNuevoModulo').classList.remove('d-none');
-
-            document.getElementById('btnCrearModulo').classList.add('d-none');
-            document.getElementById('btnCerrarModalModulo').textContent = "Cerrar y Continuar";
-
-            document.getElementById('lblGeneradaClave1').textContent = clave;
-            document.getElementById('lblGeneradaClave2').textContent = clave;
-            document.getElementById('lblGeneradaClave3').textContent = clave;
-        }
-
-        // ============================================================
-        // PESTAÑA: PERMISOS A MÓDULOS POR USUARIO (L/E/E)
-        // ============================================================
-
+        // =====================================================================
+        // PESTAÑA 3 · MÓDULOS POR USUARIO
+        // =====================================================================
         function poblarSelectUsuarios(usuarios) {
             const select = document.getElementById("selectUsuarioModulos");
             if (!select) return;
-
             const valorAnterior = select.value;
-            let html = '<option value="">-- Elija un usuario de la lista --</option>';
-
-            usuarios.forEach(u => {
+            let html = '<option value="">Elige un usuario</option>';
+            (usuarios || []).forEach(u => {
                 const key = escapeHtmlPermisos(u.key);
-                const nombre = escapeHtmlPermisos(u.nombre);
-                const etiqueta = escapeHtmlPermisos(u.key ? `${nombre} (${u.key})` : nombre);
+                const etiqueta = escapeHtmlPermisos(u.key ? `${u.nombre} (${u.key})` : u.nombre);
                 html += `<option value="${key}">${etiqueta}</option>`;
             });
-
             select.innerHTML = html;
             if (valorAnterior) select.value = valorAnterior;
             filtrarUsuarios();
@@ -1860,135 +1782,356 @@ mostrarEtiquetasGeneradas(result.clave);
             const input = document.getElementById("buscarUsuarioModulos");
             const select = document.getElementById("selectUsuarioModulos");
             if (!input || !select) return;
-
             const texto = input.value.toLowerCase().trim();
+            let visibles = 0, ultimo = null;
             Array.from(select.options).forEach(opt => {
                 if (!opt.value) return;
-                opt.hidden = texto ? !opt.text.toLowerCase().includes(texto) : false;
+                const ok = !texto || opt.text.toLowerCase().includes(texto);
+                opt.hidden = !ok;
+                opt.disabled = !ok;   // Safari ignora "hidden" en <option>
+                if (ok) { visibles++; ultimo = opt; }
             });
+            select.options[0].textContent = texto ? `${visibles} usuario(s) coinciden` : "Elige un usuario";
+            // Si la búsqueda deja un solo usuario, se selecciona solo
+            if (texto && visibles === 1 && select.value !== ultimo.value) {
+                select.value = ultimo.value;
+                cargarPermisosModulosUsuario();
+            }
         }
 
         async function cargarListaUsuarios() {
             const select = document.getElementById("selectUsuarioModulos");
             if (!select) return;
-
             const opcionGuardada = select.innerHTML;
+            botonOcupado("pmRefrescarUsuarios", true, "Cargando…");
             try {
-                let response = await fetch('/Permisos/ObtenerListaUsuarios');
-                if (!response.ok) throw new Error();
-
-                let usuarios = await response.json();
+                const usuarios = await getJsonPermisos("/Permisos/ObtenerListaUsuarios");
                 poblarSelectUsuarios(usuarios);
             } catch (error) {
                 select.innerHTML = opcionGuardada;
-                alert("Error al cargar la lista de usuarios.");
+                avisoPermisos("No se pudo cargar la lista de usuarios. " + (error.message || ""), "bad");
+            } finally {
+                botonOcupado("pmRefrescarUsuarios", false);
             }
         }
 
+        let usuarioModulosActual = "";
         async function cargarPermisosModulosUsuario() {
             const select = document.getElementById("selectUsuarioModulos");
             const tbody = document.getElementById("bodyModulosUsuario");
             if (!select || !tbody) return;
 
-            let usuarioKey = select.value;
+            if (!confirmarDescartar("bodyModulosUsuario")) { select.value = usuarioModulosActual; return; }
+            usuarioModulosActual = select.value;
+            marcarSucio("bodyModulosUsuario", false);
 
-            if (!usuarioKey) {
-                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-5"><i class="bi bi-person-badge-fill fs-2 d-block mb-3 opacity-50"></i><span class="fw-bold fs-6">Seleccione un usuario arriba</span></td></tr>';
+            if (!usuarioModulosActual) {
+                tbody.innerHTML = filaVacia(4, "bi-person-badge", "Elige un usuario arriba", "Aquí aparecerán sus permisos por módulo.");
+                actualizarMaestros("bodyModulosUsuario");
                 return;
             }
 
-            tbody.innerHTML = '<tr><td colspan="4" class="text-center py-5"><div class="spinner-border text-danger" role="status"></div><div class="mt-2 fw-bold text-muted">Cargando permisos...</div></td></tr>';
-
+            tbody.innerHTML = filaCargando(4, "Cargando permisos…");
             try {
-                let response = await fetch(`/Permisos/ObtenerPermisosPorUsuario?usuarioKey=${encodeURIComponent(usuarioKey)}`);
-                if (!response.ok) throw new Error();
-
-                let permisos = await response.json();
+                const permisos = await getJsonPermisos(`/Permisos/ObtenerPermisosPorUsuario?usuarioKey=${encodeURIComponent(usuarioModulosActual)}`);
+                if (select.value !== usuarioModulosActual) return;
                 tbody.innerHTML = "";
-
-                if (permisos.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger py-4 fw-bold">No hay módulos registrados en el sistema.</td></tr>';
-                    return;
+                if (!Array.isArray(permisos) || permisos.length === 0) {
+                    tbody.innerHTML = filaVacia(4, "bi-inbox", "No hay módulos registrados en el sistema");
+                } else {
+                    permisos.forEach(p => tbody.appendChild(filaModulo(p, "-u")));
                 }
-
-                permisos.forEach(p => {
-                    let tr = document.createElement("tr");
-                    tr.dataset.moduloId = p.moduloId;
-
-                    const nombreModulo = escapeHtmlPermisos(p.nombreModulo);
-                    const claveModulo = escapeHtmlPermisos(p.claveModulo);
-
-                    tr.innerHTML = `
-                        <td class="align-middle fw-bold px-4 border-end">
-                            ${nombreModulo} <br>
-                            <small class="text-muted fw-normal">${claveModulo}</small>
-                        </td>
-                        <td class="text-center align-middle border-end">
-                            <input type="checkbox" class="chk-leer-u" style="transform: scale(1.4); accent-color: var(--brand-main);" ${p.puedeLeer ? 'checked' : ''}>
-                        </td>
-                        <td class="text-center align-middle border-end">
-                            <input type="checkbox" class="chk-escribir-u" style="transform: scale(1.4); accent-color: var(--brand-main);" ${p.puedeEscribir ? 'checked' : ''}>
-                        </td>
-                        <td class="text-center align-middle">
-                            <input type="checkbox" class="chk-eliminar-u" style="transform: scale(1.4); accent-color: var(--brand-main);" ${p.puedeEliminar ? 'checked' : ''}>
-                        </td>
-                    `;
-                    tbody.appendChild(tr);
-                });
             } catch (error) {
-                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger py-4 fw-bold">Error de comunicación con el servidor.</td></tr>';
+                tbody.innerHTML = filaVacia(4, "bi-wifi-off", "No se pudieron cargar los permisos", error.message, "error");
             }
+            document.getElementById("pmFiltroModulosUsuario").dispatchEvent(new Event("input"));
+            actualizarMaestros("bodyModulosUsuario");
         }
 
         async function guardarPermisosModulosUsuario() {
             const select = document.getElementById("selectUsuarioModulos");
-            if (!select || !select.value) {
-                alert("Por favor, selecciona un usuario primero.");
-                return;
-            }
+            if (!select || !select.value) { avisoPermisos("Selecciona un usuario primero.", "warn"); return; }
 
-            let permisosArray = [];
-            document.querySelectorAll("#bodyModulosUsuario tr").forEach(tr => {
-                if (tr.dataset.moduloId) {
-                    permisosArray.push({
-                        moduloId: parseInt(tr.dataset.moduloId),
-                        puedeLeer: tr.querySelector(".chk-leer-u").checked,
-                        puedeEscribir: tr.querySelector(".chk-escribir-u").checked,
-                        puedeEliminar: tr.querySelector(".chk-eliminar-u").checked
-                    });
-                }
-            });
-
-            if (permisosArray.length === 0) {
-                alert("No hay módulos cargados para guardar.");
-                return;
-            }
-
-            let data = {
-                usuarioKey: select.value,
-                permisos: permisosArray
-            };
-
-            try {
-                let response = await fetch('/Permisos/GuardarPermisosModulosUsuario', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(data)
+            const permisosArray = [];
+            document.querySelectorAll("#bodyModulosUsuario tr[data-modulo-id]").forEach(tr => {
+                permisosArray.push({
+                    moduloId: parseInt(tr.dataset.moduloId, 10),
+                    puedeLeer: tr.querySelector(".chk-leer-u").checked,
+                    puedeEscribir: tr.querySelector(".chk-escribir-u").checked,
+                    puedeEliminar: tr.querySelector(".chk-eliminar-u").checked
                 });
+            });
+            if (!permisosArray.length) { avisoPermisos("No hay módulos cargados para guardar.", "warn"); return; }
 
-                let result = await response.json();
-                if (result.ok) {
-                    alert("Exito: " + result.mensaje);
-                } else {
-                    alert("Error: " + result.mensaje);
-                }
+            botonOcupado("pmGuardarModulosUsuario", true, "Guardando…");
+            try {
+                const result = await postPermisos("/Permisos/GuardarPermisosModulosUsuario", { usuarioKey: select.value, permisos: permisosArray });
+                if (result.ok) { avisoPermisos(result.mensaje || "Permisos del usuario guardados.", "ok"); marcarSucio("bodyModulosUsuario", false); }
+                else avisoPermisos(result.mensaje || "No se pudieron guardar los permisos.", "bad");
             } catch (error) {
-                alert("Ocurrio un error al intentar guardar los permisos del usuario.");
+                avisoPermisos("Ocurrió un error al guardar los permisos del usuario. " + (error.message || ""), "bad");
+            } finally {
+                botonOcupado("pmGuardarModulosUsuario", false);
             }
         }
 
-        // Precarga los usuarios la primera vez que se entra a la vista
+        // =====================================================================
+        // PESTAÑA 4 · CIERRE DE LOTES POR PERFIL
+        // =====================================================================
+        let cierreActual = { perfil: "", source: "TIF" };
+        async function cargarPermisosCierreLotes() {
+            const selPerfil = document.getElementById("selectPerfilCierreLotes");
+            const selSource = document.getElementById("selectSourceCierreLotes");
+            const tbody = document.getElementById("bodyCierreLotes");
+
+            if (!confirmarDescartar("bodyCierreLotes")) {
+                selPerfil.value = cierreActual.perfil; selSource.value = cierreActual.source; return;
+            }
+            cierreActual = { perfil: selPerfil.value, source: selSource.value };
+            marcarSucio("bodyCierreLotes", false);
+            limpiarChecksMaestrosCierre();
+
+            const perfilId = cierreActual.perfil, source = cierreActual.source;
+            if (!perfilId) {
+                tbody.innerHTML = filaVacia(6, "bi-person-lines-fill", "Elige un perfil", "Se mostrarán los tipos de lote configurados.");
+                return;
+            }
+
+            tbody.innerHTML = filaCargando(6, "Cargando tipos de lote y permisos…");
+            try {
+                const data = await getJsonPermisos(`/Permisos/ObtenerPermisosCierreLotes?perfilId=${encodeURIComponent(perfilId)}&source=${encodeURIComponent(source)}`);
+                if (!data.ok) throw new Error(data.mensaje || "No se pudieron consultar los permisos.");
+                if (selPerfil.value !== perfilId || selSource.value !== source) return;
+
+                const tipos = Array.isArray(data.tipos) ? data.tipos : [];
+                tbody.innerHTML = "";
+                if (tipos.length === 0) {
+                    tbody.innerHTML = filaVacia(6, "bi-inbox", `No hay tipos de lote activos para ${source === "P1" ? "Planta 1" : source}`);
+                    return;
+                }
+
+                tipos.forEach(item => {
+                    const asignado = !!item.puedeConsultar || !!item.puedeCerrar || !!item.puedeAutorizar || !!item.puedeReabrir;
+                    const tr = document.createElement("tr");
+                    tr.dataset.tipoLoteId = item.tipoLoteId;
+                    tr.innerHTML = `
+                                <td>
+                                    <div class="clp-proceso">${escapeHtmlPermisos(item.tipoProceso || `Tipo ${item.tipoLoteId}`)}</div>
+                                    <div class="clp-tipo">TipoLoteId ${escapeHtmlPermisos(item.tipoLoteId)}</div>
+                                </td>
+                                <td class="c"><input type="checkbox" class="pm-switch clp-asignado" aria-label="Asignado" ${asignado ? "checked" : ""} onchange="cambiarAsignacionCierreLote(this)"></td>
+                                <td class="c"><input type="checkbox" class="clp-consultar" aria-label="Consultar" ${item.puedeConsultar ? "checked" : ""} onchange="sincronizarAsignadoCierreLote(this)"></td>
+                                <td class="c"><input type="checkbox" class="clp-cerrar" aria-label="Cerrar" ${item.puedeCerrar ? "checked" : ""} onchange="sincronizarAsignadoCierreLote(this)"></td>
+                                <td class="c"><input type="checkbox" class="clp-autorizar" aria-label="Autorizar" ${item.puedeAutorizar ? "checked" : ""} onchange="sincronizarAsignadoCierreLote(this)"></td>
+                                <td class="c"><input type="checkbox" class="clp-reabrir" aria-label="Reabrir" ${item.puedeReabrir ? "checked" : ""} onchange="sincronizarAsignadoCierreLote(this)"></td>`;
+                    tbody.appendChild(tr);
+                });
+                actualizarChecksMaestrosCierre();
+            } catch (error) {
+                tbody.innerHTML = filaVacia(6, "bi-wifi-off", "Error al cargar permisos de cierre de lotes", error.message, "error");
+            }
+        }
+
+        function cambiarAsignacionCierreLote(checkbox) {
+            const tr = checkbox.closest("tr");
+            if (!tr) return;
+            if (checkbox.checked) {
+                // Al asignar un tipo de lote, por seguridad solo se activa CONSULTAR
+                tr.querySelector(".clp-consultar").checked = true;
+            } else {
+                [".clp-consultar", ".clp-cerrar", ".clp-autorizar", ".clp-reabrir"].forEach(s => { tr.querySelector(s).checked = false; });
+            }
+            actualizarChecksMaestrosCierre();
+            marcarSucio("bodyCierreLotes", true);
+        }
+
+        function sincronizarAsignadoCierreLote(checkbox) {
+            const tr = checkbox.closest("tr");
+            if (!tr) return;
+            sincronizarAsignadoFilaCierre(tr);
+            actualizarChecksMaestrosCierre();
+            marcarSucio("bodyCierreLotes", true);
+        }
+
+        function marcarTodosCierreLotes(tipo, checked) {
+            const filas = document.querySelectorAll("#bodyCierreLotes tr[data-tipo-lote-id]");
+            filas.forEach(tr => {
+                if (tipo === "asignado") {
+                    tr.querySelector(".clp-asignado").checked = checked;
+                    if (checked) tr.querySelector(".clp-consultar").checked = true;
+                    else[".clp-consultar", ".clp-cerrar", ".clp-autorizar", ".clp-reabrir"].forEach(s => { tr.querySelector(s).checked = false; });
+                    return;
+                }
+                const selector = { consultar: ".clp-consultar", cerrar: ".clp-cerrar", autorizar: ".clp-autorizar", reabrir: ".clp-reabrir" }[tipo];
+                const chk = selector ? tr.querySelector(selector) : null;
+                if (chk) chk.checked = checked;
+                sincronizarAsignadoFilaCierre(tr);
+            });
+            actualizarChecksMaestrosCierre();
+            if (filas.length) marcarSucio("bodyCierreLotes", true);
+        }
+
+        function sincronizarAsignadoFilaCierre(tr) {
+            const asignado = tr.querySelector(".clp-asignado");
+            if (!asignado) return;
+            asignado.checked = tr.querySelector(".clp-consultar").checked || tr.querySelector(".clp-cerrar").checked
+                || tr.querySelector(".clp-autorizar").checked || tr.querySelector(".clp-reabrir").checked;
+            tr.classList.toggle("is-off", !asignado.checked);
+        }
+
+        function actualizarChecksMaestrosCierre() {
+            const filas = Array.from(document.querySelectorAll("#bodyCierreLotes tr[data-tipo-lote-id]"));
+            if (filas.length === 0) { limpiarChecksMaestrosCierre(); return; }
+            [["clpTodosAsignados", ".clp-asignado"], ["clpTodosConsultar", ".clp-consultar"], ["clpTodosCerrar", ".clp-cerrar"],
+            ["clpTodosAutorizar", ".clp-autorizar"], ["clpTodosReabrir", ".clp-reabrir"]].forEach(([masterId, selector]) => {
+                const master = document.getElementById(masterId);
+                const checks = filas.map(x => x.querySelector(selector));
+                const marcados = checks.filter(x => x && x.checked).length;
+                master.disabled = false;
+                master.checked = marcados === checks.length && checks.length > 0;
+                master.indeterminate = marcados > 0 && marcados < checks.length;
+            });
+            filas.forEach(tr => tr.classList.toggle("is-off", !tr.querySelector(".clp-asignado").checked));
+        }
+
+        function limpiarChecksMaestrosCierre() {
+            ["clpTodosAsignados", "clpTodosConsultar", "clpTodosCerrar", "clpTodosAutorizar", "clpTodosReabrir"].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.checked = false;
+                el.indeterminate = false;
+                el.disabled = true;
+            });
+        }
+
+        async function guardarPermisosCierreLotes() {
+            const perfilId = document.getElementById("selectPerfilCierreLotes").value;
+            const source = document.getElementById("selectSourceCierreLotes").value;
+            if (!perfilId) { avisoPermisos("Selecciona un perfil.", "warn"); return; }
+
+            const filas = Array.from(document.querySelectorAll("#bodyCierreLotes tr[data-tipo-lote-id]"));
+            if (filas.length === 0) { avisoPermisos("No hay tipos de lote para guardar.", "warn"); return; }
+
+            const permisos = filas.map(tr => ({
+                tipoLoteId: parseInt(tr.dataset.tipoLoteId, 10),
+                puedeConsultar: tr.querySelector(".clp-consultar").checked,
+                puedeCerrar: tr.querySelector(".clp-cerrar").checked,
+                puedeAutorizar: tr.querySelector(".clp-autorizar").checked,
+                puedeReabrir: tr.querySelector(".clp-reabrir").checked
+            }));
+
+            botonOcupado("pmGuardarCierre", true, "Guardando…");
+            try {
+                const result = await postPermisos("/Permisos/GuardarPermisosCierreLotes", { perfilId: parseInt(perfilId, 10), source, permisos });
+                if (!result.ok) throw new Error(result.mensaje || "No se pudieron guardar los permisos.");
+                avisoPermisos(result.mensaje || "Permisos de cierre de lotes guardados.", "ok");
+                marcarSucio("bodyCierreLotes", false);
+                await cargarPermisosCierreLotes();
+            } catch (error) {
+                avisoPermisos("Error al guardar permisos de cierre de lotes: " + (error.message || ""), "bad");
+            } finally {
+                botonOcupado("pmGuardarCierre", false);
+            }
+        }
+
+        // =====================================================================
+        // NUEVO MÓDULO
+        // =====================================================================
+        function normalizarClave(txt) {
+            return String(txt || "").normalize("NFD").replace(/[̀-ͯ]/g, "")
+                .toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
+        }
+        let claveEditada = false;
+        document.getElementById("nmNombre").addEventListener("input", e => {
+            if (!claveEditada) document.getElementById("nmClave").value = normalizarClave(e.target.value);
+        });
+        document.getElementById("nmClave").addEventListener("input", e => {
+            claveEditada = true;
+            const pos = e.target.selectionStart;
+            e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+            try { e.target.setSelectionRange(pos, pos); } catch { }
+        });
+
+        function abrirModalNuevoModulo() {
+            document.getElementById("formNuevoModulo").classList.remove("d-none");
+            document.getElementById("resultadoNuevoModulo").classList.add("d-none");
+            document.getElementById("btnCrearModulo").classList.remove("d-none");
+            document.getElementById("btnCerrarModalModulo").textContent = "Cancelar";
+            document.getElementById("nmNombre").value = "";
+            document.getElementById("nmClave").value = "";
+            claveEditada = false;
+            // CORRECCIÓN: antes se creaba una instancia nueva del modal en cada clic
+            bootstrap.Modal.getOrCreateInstance(document.getElementById("modalNuevoModulo")).show();
+        }
+        document.getElementById("modalNuevoModulo").addEventListener("shown.bs.modal", () => {
+            if (!document.getElementById("formNuevoModulo").classList.contains("d-none")) document.getElementById("nmNombre").focus();
+        });
+
+        async function guardarNuevoModulo() {
+            const nombre = document.getElementById("nmNombre").value.trim();
+            const clave = normalizarClave(document.getElementById("nmClave").value);
+            document.getElementById("nmClave").value = clave;
+
+            if (!nombre || !clave) { avisoPermisos("Completa el nombre y la clave.", "warn"); return; }
+
+            botonOcupado("btnCrearModulo", true, "Creando…");
+            try {
+                const result = await postPermisos("/Permisos/CrearModuloSistema", { Nombre: nombre, Clave: clave });
+                if (result.ok) {
+                    mostrarEtiquetasGeneradas(result.clave || clave);
+                    if (document.getElementById("selectPerfilModulos").value && !pmSucio.bodyModulos) cargarPermisosModulos();
+                    if (document.getElementById("selectUsuarioModulos")?.value && !pmSucio.bodyModulosUsuario) cargarPermisosModulosUsuario();
+                } else {
+                    avisoPermisos(result.mensaje || "No se pudo crear el módulo.", "bad");
+                }
+            } catch (error) {
+                avisoPermisos("Error al crear el módulo. " + (error.message || ""), "bad");
+            } finally {
+                botonOcupado("btnCrearModulo", false);
+            }
+        }
+
+        function mostrarEtiquetasGeneradas(clave) {
+            document.getElementById("formNuevoModulo").classList.add("d-none");
+            document.getElementById("resultadoNuevoModulo").classList.remove("d-none");
+            document.getElementById("btnCrearModulo").classList.add("d-none");
+            document.getElementById("btnCerrarModalModulo").textContent = "Cerrar y continuar";
+            ["lblGeneradaClave1", "lblGeneradaClave2", "lblGeneradaClave3"].forEach(id => { document.getElementById(id).textContent = clave; });
+        }
+
+        document.getElementById("pmCopiarCodigo").addEventListener("click", async e => {
+            const clave = document.getElementById("lblGeneradaClave1").textContent;
+            const texto = `// Consultar datos\n[RevisarPermiso("${clave}", "LEER")]\n\n// Guardar registros\n[RevisarPermiso("${clave}", "ESCRIBIR")]\n\n// Borrar registros\n[RevisarPermiso("${clave}", "ELIMINAR")]`;
+            try {
+                await navigator.clipboard.writeText(texto);
+                e.currentTarget.innerHTML = '<i class="bi bi-check2"></i> Copiado';
+            } catch {
+                avisoPermisos("No se pudo copiar; selecciona el texto manualmente.", "warn");
+            }
+        });
+
+        // =====================================================================
+        // Arranque
+        // =====================================================================
         document.getElementById("buscarUsuarioModulos")?.addEventListener("input", filtrarUsuarios);
+        limpiarChecksMaestrosCierre();
         cargarListaUsuarios();
+
+        // Pantalla completa: calcula cuánto ocupa el encabezado del layout
+        function ajustarAltoPermisos() {
+            const raiz = document.querySelector(".pmx");
+            if (!raiz) return;
+            const top = raiz.getBoundingClientRect().top + window.scrollY;
+            raiz.style.setProperty("--pm-top", Math.max(0, Math.round(top)) + "px");
+        }
+        ajustarAltoPermisos();
+        window.addEventListener("resize", () => requestAnimationFrame(ajustarAltoPermisos));
+        window.addEventListener("load", ajustarAltoPermisos);
+
+        // Se recuerda la pestaña abierta (#modulos, #cierrelotes…)
+        (function () {
+            const tab = (location.hash || "").replace("#", "");
+            if (tab && document.getElementById("tab-" + tab)) switchTab(tab);
+        })();
     </script>
 }

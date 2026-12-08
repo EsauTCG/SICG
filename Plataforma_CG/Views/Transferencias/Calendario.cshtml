@@ -16,9 +16,9 @@
 
 <style>
     /* =====================================================================
-           CALENDARIO DE LOGÍSTICA · SIGO — hoja de estilos única
-           Mismo sistema visual que el resto de módulos.
-           ===================================================================== */
+                               CALENDARIO DE LOGÍSTICA · SIGO — hoja de estilos única
+                               Mismo sistema visual que el resto de módulos.
+                               ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -1330,6 +1330,49 @@
             display: none;
         }
     }
+
+    .cap-panel {
+        margin-top: 8px;
+        padding: 8px;
+        border: 1px solid var(--es-line);
+        border-left: 3px solid var(--cap-color);
+        border-radius: 7px;
+        background: var(--cap-bg);
+    }
+
+    .cap-bad {
+        --cap-color: var(--es-bad);
+        --cap-bg: var(--es-bad-bg);
+    }
+
+    .cap-warn {
+        --cap-color: var(--es-warn);
+        --cap-bg: var(--es-warn-bg);
+    }
+
+    .cap-ok {
+        --cap-color: var(--es-ok);
+        --cap-bg: var(--es-ok-bg);
+    }
+
+    .cap-panel .cap-bar {
+        height: 9px;
+        margin: 5px 0;
+    }
+
+        .cap-panel .cap-bar span {
+            background: var(--cap-color);
+        }
+
+    .cap-panel .cap-pct {
+        color: var(--cap-color);
+        font-size: 18px;
+    }
+
+    .cap-panel .cap-state {
+        color: var(--cap-color);
+        font-size: 10px;
+    }
 </style>
 
 <div class="clx calendario-logistica-app">
@@ -1343,6 +1386,7 @@
             </div>
         </div>
         <div class="cl-header__actions">
+            <button type="button" class="btn-light" id="btn-catalogo-rutas" style="display:none;"><i class="bi bi-signpost-split"></i> Catálogo de rutas</button>
             <button type="button" class="btn-light" id="btn-catalogo-transportes" style="display:none;"><i class="bi bi-truck-front"></i> Catálogo de transportes</button>
             <button type="button" class="btn-light" id="btn-exportar-excel"><i class="bi bi-file-earmark-excel" style="color:var(--es-ok)"></i> Excel</button>
             <button type="button" class="btn-main" id="btn-nuevo-folio" style="display:none;"><i class="bi bi-plus-circle"></i> Solicitar transporte</button>
@@ -1445,6 +1489,38 @@
         <span>Carnes G SA de CV</span>
         <span>Módulo: Logística</span>
     </footer>
+</div>
+
+<dialog id="compartir-transporte-dialog" style="width:min(540px,92vw);max-height:85vh;border:1px solid var(--es-line);border-radius:12px;background:var(--es-surface);color:var(--es-ink);padding:20px;z-index:2200">
+    <h3 style="font-size:17px">Compartir transporte</h3>
+    <p id="compartir-transporte-titulo"></p>
+    <p class="form-text">Los vendedores seleccionados podrán ligar sus pedidos al mismo folio. Los pedidos existentes se conservan al retirar acceso.</p>
+    <div id="compartir-transporte-lista" style="max-height:45vh;overflow:auto"></div>
+    <p id="compartir-transporte-info" role="status"></p>
+    <div class="modal-actions"><button type="button" class="btn-light" id="compartir-transporte-cerrar">Cerrar</button><button type="button" class="btn-main" id="compartir-transporte-guardar" disabled>Guardar invitados</button></div>
+</dialog>
+
+<div class="cl-mask" id="modal-catalogo-rutas" role="dialog" aria-modal="true" aria-labelledby="rutas-admin-title">
+    <div class="modal-box" style="width:min(950px,96vw)">
+        <div class="modal-title"><span id="rutas-admin-title"><i class="bi bi-signpost-split"></i> Catálogo de rutas por vendedor</span><button type="button" class="modal-close" id="rutas-admin-cerrar" aria-label="Cerrar">×</button></div>
+        <div class="modal-body">
+            <div class="cl-panel">
+                <div class="cl-panel__body">
+                    <label class="form-label" for="rutas-admin-vendedor">Vendedor</label><select class="form-select" id="rutas-admin-vendedor"></select>
+                    <div id="rutas-admin-form" style="margin-top:12px">
+                        <label class="form-label" for="rutas-admin-nombre">Destino (existente o nuevo)</label>
+                        <input id="rutas-admin-nombre" class="form-control" maxlength="200" list="rutas-admin-opciones" autocomplete="off" />
+                        <datalist id="rutas-admin-opciones"></datalist>
+                        <div class="transportes-form-actions"><button type="button" class="btn-main" id="rutas-admin-guardar">Agregar ruta</button><button type="button" class="btn-light" id="rutas-admin-limpiar">Limpiar</button></div>
+                    </div>
+                    <div class="form-text" id="rutas-admin-info" aria-live="polite"></div>
+                </div>
+            </div>
+            <div class="cl-panel" style="margin-top:12px"><div class="cl-panel__title">Rutas asignadas</div><div class="transportes-table-wrap"><table class="transportes-table"><thead><tr><th>Destino</th><th>Estatus</th><th>Acciones</th></tr></thead><tbody id="rutas-admin-body"></tbody></table></div></div>
+            <div class="transporte-note">Retirar una ruta solo la desactiva para el vendedor seleccionado. Editar sustituye la asignación sin renombrar destinos compartidos ni modificar folios históricos.</div>
+        </div>
+        <div class="modal-actions"><button type="button" class="btn-light" id="rutas-admin-cerrar2">Cerrar</button></div>
+    </div>
 </div>
 
 <!-- ===================== Ventana: ajustar logística ===================== -->
@@ -1551,6 +1627,7 @@
                         </div>
                         @* Botones de cancelación deshabilitados en la versión anterior. Para reactivarlos agrega aquí
                            botones con id="btn-cancelar-fletera" y id="btn-cancelar-registro". *@
+                        <div id="m-auditoria-logistica" class="motivo-box"></div>
                         <div class="motivo-box" id="motivo-info" style="display:none;"></div>
                     </div>
                 </div>
@@ -1561,6 +1638,171 @@
             <button type="button" class="btn-light" id="btn-cancelar2"><i class="bi bi-x-lg"></i> Cerrar</button>
             <button type="button" class="btn-main" id="btn-guardar"><i class="bi bi-check2-square"></i> Guardar logística</button>
         </div>
+    </div>
+</div>
+
+<div class="cl-mask" id="modal-pases" role="dialog" aria-modal="true" aria-labelledby="titulo-pases">
+    <div class="modal-box" style="width:min(850px,96vw)">
+        <div class="modal-title"><span id="titulo-pases"><i class="bi bi-qr-code"></i> Pase de acceso vehicular</span><button type="button" class="modal-close" id="cerrar-pases" aria-label="Cerrar">×</button></div>
+        <div class="modal-body">
+            <div id="pase-resumen" class="cl-panel" style="padding:12px"></div>
+            <!-- CONTROL DE ACCESO VEHICULAR -->
+
+            <div id="m-acceso-vehicular"
+                 class="cl-panel"
+                 style="margin-top:10px;">
+
+                <div class="cl-panel__title">
+                    <i class="bi bi-shield-check"></i>
+                    Control de acceso vehicular
+                </div>
+
+                <div class="cl-panel__body">
+
+                    <div id="pase-resultado"></div>
+                    <details id="pase-captura" open style="margin-top:12px;">
+                        <summary style="cursor:pointer;font-weight:600;color:var(--es-tinto);margin-bottom:10px;">Capturar o sustituir pase</summary>
+                        <div class="modal-grid">
+
+                            <div class="full">
+                                <label class="form-label">
+                                    Planta de ingreso *
+                                </label>
+
+                                <select id="pase-planta"
+                                        class="form-select">
+                                    <option value="">
+                                        Seleccionar planta
+                                    </option>
+                                    <option value="PLANTA 1">
+                                        Planta 1
+                                    </option>
+                                    <option value="TIF 776">
+                                        TIF 776
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div class="full">
+                                <label class="form-label">
+                                    Nombre del operador *
+                                </label>
+
+                                <input id="pase-operador"
+                                       class="form-control"
+                                       maxlength="150"
+                                       autocomplete="off" />
+                            </div>
+
+                            <div>
+                                <label class="form-label">
+                                    Teléfono
+                                </label>
+
+                                <input id="pase-telefono"
+                                       class="form-control"
+                                       maxlength="30"
+                                       type="tel" />
+                            </div>
+
+                            <div>
+                                <label class="form-label">
+                                    Número económico
+                                </label>
+
+                                <input id="pase-economico"
+                                       class="form-control"
+                                       maxlength="50" />
+                            </div>
+
+                            <div>
+                                <label class="form-label">
+                                    Placas tractocamión *
+                                </label>
+
+                                <input id="pase-placas"
+                                       class="form-control"
+                                       maxlength="30" />
+                            </div>
+
+                            <div>
+                                <label class="form-label">
+                                    Número de caja
+                                </label>
+
+                                <input id="pase-caja"
+                                       class="form-control"
+                                       maxlength="50" />
+                            </div>
+
+                            <div>
+                                <label class="form-label">
+                                    Placas de caja
+                                </label>
+
+                                <input id="pase-placas-caja"
+                                       class="form-control"
+                                       maxlength="30" />
+                            </div>
+
+                            <div>
+                                <label class="form-label">
+                                    Fecha de ingreso *
+                                </label>
+
+                                <input id="pase-fecha"
+                                       type="date"
+                                       class="form-control" />
+                            </div>
+
+                            <div>
+                                <label class="form-label">
+                                    Hora de ingreso *
+                                </label>
+
+                                <input id="pase-hora"
+                                       type="time"
+                                       class="form-control" />
+                            </div>
+
+                            <div class="full">
+                                <label class="form-label">
+                                    Indicaciones de acceso
+                                </label>
+
+                                <textarea id="pase-observaciones"
+                                          class="form-control"
+                                          maxlength="1000"
+                                          rows="2"></textarea>
+                            </div>
+
+                            <div class="full">
+
+                                <button type="button"
+                                        id="btn-generar-pase"
+                                        class="btn-main"
+                                        style="width:100%;">
+
+                                    <i class="bi bi-qr-code"></i>
+
+                                    Generar pase QR
+
+                                </button>
+
+                            </div>
+
+                        </div>
+                    </details>
+                    <details id="pase-historial-panel" style="margin-top:12px;">
+                        <summary style="cursor:pointer;font-weight:600;color:var(--es-muted);">Otros pases e historial</summary>
+                        <div id="pases-historial" style="margin-top:8px;"></div>
+                    </details>
+
+                </div>
+
+            </div>
+        </div>
+        <div class="modal-actions"><button type="button" class="btn-light" id="cerrar-pases2">Cerrar</button></div>
     </div>
 </div>
 
@@ -1652,7 +1894,8 @@
                 </div>
                 <div class="full">
                     <label class="form-label" for="sol-destino">Destino</label>
-                    <input type="text" id="sol-destino" class="form-control" maxlength="200" placeholder="Ej. CEDIS TIJUANA, SUCURSAL MEXICALI, CLIENTE…" />
+                    <select id="sol-destino" class="form-select"><option value="">Selecciona una ruta autorizada...</option></select>
+                    <div class="form-text" id="sol-ruta-info"></div>
                 </div>
                 <div>
                     <label class="form-label" for="sol-tipo-viaje">Tipo de viaje</label>
@@ -1751,6 +1994,9 @@
 
 <div class="cl-toasts" id="clToasts" aria-live="polite"></div>
 
+
+
+
 @section Scripts {
     <script>
         (() => {
@@ -1781,9 +2027,11 @@
             // Permisos resueltos desde UsuarioSQL en el servidor.
             // VendedorId > 0  => vendedor: solicita transporte, logística en solo lectura.
             // VendedorId vacío => logística: edición habilitada.
+            let vendedorCompartirActual = 0;
             let puedeEditarLogistica = false;
             let puedeSolicitarTransporte = false;
             let puedeLeerCatalogoTransportes = false;
+            let puedeLeerCatalogoRutas = false;
             let puedeEscribirCatalogoTransportes = false;
             let puedeEliminarCatalogoTransportes = false;
             let catalogoTransportesData = [];
@@ -1917,13 +2165,18 @@
                     const response = await fetch(URL_PERMISOS_LOGISTICA, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
                     const r = await leerJson(response);
                     if (!response.ok || !r || r.ok === false) throw new Error(msgDe(r, response.status));
+                    vendedorCompartirActual = Number(r.vendedorId ?? r.VendedorId ?? 0);
                     puedeEditarLogistica = Boolean(r.puedeEditarLogistica ?? r.PuedeEditarLogistica);
+                    permisoGenerarPase = Boolean(r.puedeEscribirPases ?? r.PuedeEscribirPases);
+                    permisoConsultarPase = Boolean(r.puedeLeerPases ?? r.PuedeLeerPases);
                     puedeSolicitarTransporte = Boolean(r.puedeSolicitarTransporte ?? r.PuedeSolicitarTransporte);
                     puedeLeerCatalogoTransportes = Boolean(r.puedeLeerCatalogoTransportes ?? r.PuedeLeerCatalogoTransportes);
                     puedeEscribirCatalogoTransportes = Boolean(r.puedeEscribirCatalogoTransportes ?? r.PuedeEscribirCatalogoTransportes);
                     puedeEliminarCatalogoTransportes = Boolean(r.puedeEliminarCatalogoTransportes ?? r.PuedeEliminarCatalogoTransportes);
                 } catch (error) {
                     console.error('Permisos logística:', error);
+                    vendedorCompartirActual = 0;
+                    permisoGenerarPase = permisoConsultarPase = false;
                     puedeEditarLogistica = puedeSolicitarTransporte = puedeLeerCatalogoTransportes = puedeEscribirCatalogoTransportes = puedeEliminarCatalogoTransportes = false;
                     toast('danger', 'No se pudieron confirmar tus permisos de logística; la pantalla queda en solo lectura.\n' + (error?.message || ''));
                 }
@@ -1935,6 +2188,7 @@
             function aplicarPermisosModalLogistica() {
                 const soloLectura = !puedeEditarLogistica;
                 [$mFletera, $mDestino, $mTipoViaje, $mEspacioTarimas, $mHoraLlegada, $mObservacionLogistica].forEach(c => { if (c) c.disabled = soloLectura; });
+                if (currentEditItem?.rutaId > 0) { $mDestino.disabled = true; $mTipoViaje.disabled = true; }
                 $btnGuardar.style.display = puedeEditarLogistica ? '' : 'none';
                 $('m-solo-lectura').classList.toggle('show', soloLectura);
             }
@@ -1943,6 +2197,9 @@
             async function cargarVendedorSolicitud() {
                 vendedorSolicitudActual = null;
                 $solVendedorNombre.value = 'Cargando vendedor…';
+                $solDestino.disabled = true;
+                $solDestino.innerHTML = '<option value="">Cargando rutas...</option>';
+                $('sol-ruta-info').textContent = '';
                 try {
                     const response = await fetch(URL_VENDEDORES_FOLIO, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
                     const r = await leerJson(response);
@@ -1951,6 +2208,15 @@
                     const nombre = String(r.vendedor ?? r.Vendedor ?? r.nombre ?? r.Nombre ?? '').trim();
                     if (!id) throw new Error('Tu usuario no tiene un vendedor configurado (UsuarioSQL.VendedorId).');
                     vendedorSolicitudActual = { id, nombre };
+                    $solDestino.innerHTML = '<option value="">Selecciona una ruta...</option>';
+                    for (const ruta of (r.rutas || [])) {
+                        const opt = document.createElement('option');
+                        opt.value = String(ruta.rutaId ?? ruta.RutaId);
+                        opt.textContent = ruta.destino ?? ruta.Destino;
+                        $solDestino.appendChild(opt);
+                    }
+                    $solDestino.disabled = $solDestino.options.length <= 1;
+                    $('sol-ruta-info').textContent = $solDestino.disabled ? 'Sin rutas autorizadas para este vendedor.' : `${$solDestino.options.length - 1} rutas autorizadas.`;
                     $solVendedorNombre.value = nombre || `Vendedor ${id}`;
                     return true;
                 } catch (error) {
@@ -2024,7 +2290,8 @@
                 const fechaEmbarque = ($solFecha.value || '').trim();
                 const tipoTransporteId = Number($solTipoTransporte.value || 0);
                 const kg = Number($solToneladas.value || 0);
-                const destino = ($solDestino.value || '').trim().toUpperCase();
+                const rutaId = Number($solDestino.value || 0);
+                const destino = $solDestino.selectedOptions?.[0]?.textContent || '';
                 const tipoViaje = normalizeTipoViaje($solTipoViaje.value);
                 const sel = $solTipoTransporte.selectedOptions?.[0];
                 const capMax = Number(sel?.dataset?.maximo || 0);
@@ -2035,7 +2302,7 @@
                 if (!tipoTransporteId) return fallo('Selecciona el tipo de transporte.', $solTipoTransporte);
                 if (!Number.isFinite(kg) || kg <= 0) return fallo('Captura los kilogramos solicitados.', $solToneladas);
                 if (capMax > 0 && kg > capMax) return fallo(`La carga (${nf.format(kg)} kg) excede la capacidad máxima del transporte (${nf.format(capMax)} kg).`, $solToneladas);
-                if (!destino) return fallo('Captura el destino del viaje.', $solDestino);
+                if (!rutaId || $solDestino.disabled) return fallo('Selecciona una ruta autorizada.', $solDestino);
                 if (!['TENTATIVO', 'CONFIRMADO'].includes(tipoViaje)) return fallo('Indica si el viaje es tentativo o confirmado.', $solTipoViaje);
                 if (!vendedorSolicitudActual?.id) return fallo('No se pudo identificar el vendedor de tu usuario. Revisa UsuarioSQL.VendedorId.');
 
@@ -2045,7 +2312,7 @@
                     $btnGuardarSolicitudFolio.innerHTML = '<span class="cl-spinner"></span> Generando…';
                     const response = await fetch(URL_CREAR_FOLIO, {
                         method: 'POST', headers: headersJson(),
-                        body: JSON.stringify({ FechaEmbarque: fechaEmbarque, TipoTransporteId: tipoTransporteId, Toneladas: kg, Destino: destino, TipoViaje: tipoViaje })
+                        body: JSON.stringify({ FechaEmbarque: fechaEmbarque, TipoTransporteId: tipoTransporteId, Toneladas: kg, RutaId: rutaId, Destino: destino, TipoViaje: tipoViaje })
                     });
                     const r = await leerJson(response) || {};
                     if (!response.ok || !(r.ok ?? false)) throw new Error(msgDe(r, response.status));
@@ -2106,19 +2373,19 @@
                 const lista = Array.isArray(documentos) ? documentos : [];
                 if (!lista.length) return '<span class="badge-mini">Sin documentos ligados</span>';
                 return `
-                            <div class="log-docs-box ${escapeHtml(claseExtra)}">
-                                <div class="log-docs-head"><span>Tipo</span><span>Documento</span><span>Cliente</span><span style="text-align:right;">Kg</span></div>
-                                ${lista.map(d => {
+                                                                    <div class="log-docs-box ${escapeHtml(claseExtra)}">
+                                                                        <div class="log-docs-head"><span>Tipo</span><span>Documento</span><span>Cliente</span><span style="text-align:right;">Kg</span></div>
+                                                                        ${lista.map(d => {
                     const consecutivo = d.documentoConsecutivo || (d.documentoId ? `#${d.documentoId}` : 'SIN FOLIO');
                     const cliente = d.clienteNombre || d.clienteCodigo || '';
                     return `<div class="log-doc-item" title="${escapeHtml(d.tipoDocumento)} · ${escapeHtml(consecutivo)} · ${escapeHtml(cliente)} · ${nf.format(d.kg || 0)} kg">
-                                        <span class="log-doc-type">${escapeHtml(d.tipoDocumento || 'DOC')}</span>
-                                        <span class="log-doc-folio">${escapeHtml(consecutivo)}</span>
-                                        <span class="log-doc-client">${escapeHtml(cliente || '—')}</span>
-                                        <span class="log-doc-kg">${nf.format(d.kg || 0)}</span>
-                                    </div>`;
+                                                                                <span class="log-doc-type">${escapeHtml(d.tipoDocumento || 'DOC')}</span>
+                                                                                <span class="log-doc-folio">${escapeHtml(consecutivo)}</span>
+                                                                                <span class="log-doc-client">${escapeHtml(cliente || '—')}</span>
+                                                                                <span class="log-doc-kg">${nf.format(d.kg || 0)}</span>
+                                                                            </div>`;
                 }).join('')}
-                            </div>`;
+                                                                    </div>`;
             }
 
             function mapPedidoToItem(x) {
@@ -2128,6 +2395,15 @@
                 const id = Number(pick(x, 'FolioLogisticaId', 'folioLogisticaId', 'Id', 'id') || 0);
                 const item = {
                     id, folioLogisticaId: id, folio, ordenVentaId, tieneOv: ordenVentaId > 0,
+                    vendedorId: Number(pick(x, "VendedorId", "vendedorId") || 0),
+                    rutaId: Number(pick(x, 'RutaId', 'rutaId') || 0),
+                    fechaSolicitud: pick(x, 'FechaSolicitudTransporte', 'fechaSolicitudTransporte'),
+                    usuarioSolicitud: pick(x, 'UsuarioSolicitudTransporte', 'usuarioSolicitudTransporte'),
+                    fechaAsignacion: pick(x, 'FechaAsignacionFletera', 'fechaAsignacionFletera'),
+                    usuarioAsignacion: pick(x, 'UsuarioAsignacionFletera', 'usuarioAsignacionFletera'),
+                    fechaReasignacion: pick(x, 'FechaReasignacionFletera', 'fechaReasignacionFletera'),
+                    usuarioReasignacion: pick(x, 'UsuarioReasignacionFletera', 'usuarioReasignacionFletera'),
+                    segundosRespuesta: x.segundosRespuesta ?? x.SegundosRespuesta ?? null,
                     consecutivo: normalizeText(pick(x, 'Consecutivo', 'consecutivo')) || folio,
                     serie: normalizeText(pick(x, 'Serie', 'serie')),
                     fecha,
@@ -2235,47 +2511,66 @@
             const getMotivoResumen = item => item.motivoCancelacion || item.motivoCancelacionFletera || '';
 
             function capacidadHtml(x) {
-                if (!x.capacidadMaximaKg) return '';
-                const cargado = x.kgCargados || 0;
-                const pct = Math.min(100, Math.round(cargado / x.capacidadMaximaKg * 100));
-                const cls = cargado > x.capacidadMaximaKg ? 'is-bad' : (x.capacidadNominalKg && cargado > x.capacidadNominalKg ? 'is-warn' : '');
-                return `<div class="cap-txt"><span>${nf.format(cargado)} / ${nf.format(x.capacidadMaximaKg)} kg</span><span>Libre ${nf.format(x.kgDisponible || 0)}</span></div>
-                                <div class="cap-bar" title="Capacidad usada del transporte"><span class="${cls}" style="width:${pct}%"></span></div>`;
+                const max = Number(x.capacidadMaximaKg || 0), kg = Number(x.kgCargados || 0);
+                if (!Number.isFinite(max) || max <= 0 || !Number.isFinite(kg) || kg < 0) return '<div class="cap-txt">Capacidad sin definir</div>';
+                const pct = kg / max * 100;
+                const color = pct > 100 || pct < 70 ? 'bad' : pct < 90 ? 'warn' : 'ok';
+                const estado = pct > 100 ? 'EXCESO DE CAPACIDAD' : pct < 70 ? 'BAJA OCUPACIÓN' : pct < 90 ? 'FALTA COMPLETAR' : 'CARGA ÓPTIMA';
+                return `<div class="cap-panel cap-${color}"><div class="cap-txt"><strong>CAPACIDAD UTILIZADA</strong><strong class="cap-pct">${pct.toFixed(2)}%</strong></div>
+                                                            <div class="cap-bar"><span style="width:${Math.min(100, pct)}%"></span></div>
+                                                            <div class="cap-txt">${nf.format(kg)} / ${nf.format(max)} kg</div>
+                                                            <strong class="cap-state">● ${estado}</strong><div class="cap-txt">${kg > max ? 'Excedente' : 'Disponible'}: ${nf.format(Math.abs(max - kg))} kg</div>
+                                                            ${x.capacidadNominalKg > 0 && kg > x.capacidadNominalKg ? '<div class="cap-txt">Supera capacidad nominal</div>' : ''}</div>`;
+            }
+            function fechaAuditoria(s) {
+                if (!s) return 'Sin registro';
+                const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2}:\d{2})/);
+                return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}` : String(s);
+            }
+            function auditoriaHtml(x) {
+                const row = (label, fecha, usuario) => `<div class="embarque-row"><span class="embarque-label">${label}:</span><span>${escapeHtml(fechaAuditoria(fecha))}${usuario ? ' · ' + escapeHtml(usuario) : ''}</span></div>`;
+                const s = x.segundosRespuesta;
+                return row('Solicitado', x.fechaSolicitud, x.usuarioSolicitud) + row('Primera asignación', x.fechaAsignacion, x.usuarioAsignacion) +
+                    (x.fechaReasignacion ? row('Última reasignación', x.fechaReasignacion, x.usuarioReasignacion) : '') +
+                    (s != null && Number(s) >= 0 ? `<div class="embarque-row"><strong>Respuesta: ${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min ${s % 60} s</strong></div>` : '');
             }
 
             function tarjetaHtml(x) {
-                const nDocs = x.documentos?.length || x.cantidadDocumentos || 0;
+                const nDocs = x.cantidadDocumentos || x.documentos?.length || 0;
                 const motivo = getMotivoResumen(x);
                 return `
-                            <div class="embarque-card ${getCardClass(x.estatus)}">
-                                <div class="embarque-head">
-                                    <div style="min-width:0">
-                                        <div class="embarque-folio">${escapeHtml(x.folio || '')}</div>
-                                        <div class="embarque-ruta">${escapeHtml((x.rutas || []).join(', '))}</div>
-                                    </div>
-                                    <div class="embarque-kg" title="Kg planeados en OV">${nf.format(x.kilos)} kg</div>
-                                </div>
-                                <div class="embarque-chips">
-                                    <span class="status-chip ${getChipClass(x.estatus)}">${escapeHtml(x.estatus)}</span>
-                                    ${renderTipoViajeChip(x.tipoViaje)}
-                                </div>
-                                <div class="embarque-row"><span class="embarque-label">Destino:</span> ${escapeHtml(x.destino || 'Sin definir')}</div>
-                                <div class="embarque-row"><span class="embarque-label">Transporte:</span> ${escapeHtml(x.tipoTransporte || 'Sin definir')}</div>
-                                ${capacidadHtml(x)}
-                                <div class="embarque-row" style="margin-top:6px"><span class="embarque-label">Fletera:</span> ${x.fletera ? `<b>${escapeHtml(x.fletera)}</b>` : '<span style="color:var(--es-warn)">Sin asignar</span>'}</div>
-                                ${x.horaLlegadaUnidad || x.espacioTarimas ? `<div class="embarque-row"><span class="embarque-label">Unidad:</span> ${x.horaLlegadaUnidad ? escapeHtml(x.horaLlegadaUnidad) + ' h' : ''}${x.horaLlegadaUnidad && x.espacioTarimas ? ' · ' : ''}${x.espacioTarimas ? nf.format(x.espacioTarimas) + ' tarimas' : ''}</div>` : ''}
-                                <div class="embarque-row"><span class="embarque-label">Vendedor:</span> ${escapeHtml(x.vendedor || 'Sin vendedor')}</div>
-                                ${motivo ? `<div class="embarque-row" style="color:var(--es-bad)"><span class="embarque-label">Motivo:</span> ${escapeHtml(motivo)}</div>` : ''}
-                                ${nDocs
+                                                                    <div class="embarque-card ${getCardClass(x.estatus)}">
+                                                                        <div class="embarque-head">
+                                                                            <div style="min-width:0">
+                                                                                <div class="embarque-folio">${escapeHtml(x.folio || '')}</div>
+                                                                                <div class="embarque-ruta">${escapeHtml((x.rutas || []).join(', '))}</div>
+                                                                            </div>
+                                                                            <div class="embarque-kg" title="Kg planeados en OV">${nf.format(x.kilos)} kg</div>
+                                                                        </div>
+                                                                        <div class="embarque-chips">
+                                                                            <span class="status-chip ${getChipClass(x.estatus)}">${escapeHtml(x.estatus)}</span>
+                                                                            ${renderTipoViajeChip(x.tipoViaje)}
+                                                                        </div>
+                                                                        <div class="embarque-row"><span class="embarque-label">Destino:</span> ${escapeHtml(x.destino || 'Sin definir')}</div>
+                                                                        <div class="embarque-row"><span class="embarque-label">Transporte:</span> ${escapeHtml(x.tipoTransporte || 'Sin definir')}</div>
+                                                                        ${capacidadHtml(x)}
+                                                                        ${auditoriaHtml(x)}
+                                                                        <div class="embarque-row" style="margin-top:6px"><span class="embarque-label">Fletera:</span> ${x.fletera ? `<b>${escapeHtml(x.fletera)}</b>` : '<span style="color:var(--es-warn)">Sin asignar</span>'}</div>
+                                                                        ${x.horaLlegadaUnidad || x.espacioTarimas ? `<div class="embarque-row"><span class="embarque-label">Unidad:</span> ${x.horaLlegadaUnidad ? escapeHtml(x.horaLlegadaUnidad) + ' h' : ''}${x.horaLlegadaUnidad && x.espacioTarimas ? ' · ' : ''}${x.espacioTarimas ? nf.format(x.espacioTarimas) + ' tarimas' : ''}</div>` : ''}
+                                                                        <div class="embarque-row"><span class="embarque-label">Vendedor:</span> ${escapeHtml(x.vendedor || 'Sin vendedor')}</div>
+                                                                        ${motivo ? `<div class="embarque-row" style="color:var(--es-bad)"><span class="embarque-label">Motivo:</span> ${escapeHtml(motivo)}</div>` : ''}
+                                                                        ${nDocs
                         ? `<details class="embarque-docs"><summary>${nf.format(nDocs)} documento${nDocs === 1 ? '' : 's'} ligado${nDocs === 1 ? '' : 's'} · ${nf.format(x.kgCargados || x.kgOrdenVenta || 0)} kg</summary>${renderDocumentosLigados(x.documentos)}</details>`
                         : '<div class="embarque-row"><span class="badge-mini">Aún sin documentos ligados</span></div>'}
-                                <div class="embarque-actions">
-                                    <span class="badge-mini" title="Carga solicitada por venta">Solicitado ${nf.format(x.cargaSolicitadaKg || 0)} kg</span>
-                                    ${x.estatus === 'CANCELADO'
+                                                                        <div class="embarque-actions">
+                                                                            <span class="badge-mini" title="Carga solicitada por venta">Solicitado ${nf.format(x.cargaSolicitadaKg || 0)} kg</span>
+                                                                            ${x.estatus === 'CANCELADO'
                         ? '<span class="status-chip status-cancelado">Transporte cancelado</span>'
                         : `<button type="button" class="mini-btn js-edit" data-id="${x.id}"><i class="bi ${puedeEditarLogistica ? 'bi-pencil-square' : 'bi-eye'}"></i> ${puedeEditarLogistica ? 'Editar' : 'Ver'}</button>`}
-                                </div>
-                            </div>`;
+                                                                            ${vendedorCompartirActual > 0 && x.vendedorId === vendedorCompartirActual && !["CANCELADO", "FLETERA CANCELADA"].includes(x.estatus) ? `<button type="button" class="mini-btn js-compartir" data-id="${x.id}"><i class="bi bi-people"></i> Compartir</button>` : vendedorCompartirActual > 0 && x.vendedorId !== vendedorCompartirActual ? `<span class="badge-mini">Compartido</span>` : ""}
+                                                                            ${permisoConsultarPase ? `<button type="button" class="mini-btn js-pase" data-id="${x.id}"><i class="bi bi-qr-code"></i> Pase QR</button>` : ''}
+                                                                        </div>
+                                                                    </div>`;
             }
 
             function renderBoard() {
@@ -2298,10 +2593,10 @@
                     const lista = porFecha.get(f) || [];
                     const kg = lista.reduce((a, b) => a + Number(b.kilos || 0), 0);
                     html += `<div class="day-head ${f === hoy ? 'is-today' : ''}">
-                                <span class="day-num">${d.getDate()}</span>
-                                <span class="day-name">${nombresDias[d.getDay()]}</span>
-                                <span class="day-count">${lista.length ? `${lista.length} folio${lista.length === 1 ? '' : 's'} · ${nf.format(kg)} kg` : ''}</span>
-                            </div>`;
+                                                                        <span class="day-num">${d.getDate()}</span>
+                                                                        <span class="day-name">${nombresDias[d.getDay()]}</span>
+                                                                        <span class="day-count">${lista.length ? `${lista.length} folio${lista.length === 1 ? '' : 's'} · ${nf.format(kg)} kg` : ''}</span>
+                                                                    </div>`;
                 });
                 visibleDays.forEach(d => {
                     const f = toDateString(d);
@@ -2328,32 +2623,32 @@
                 $tbodyListado.innerHTML = items.map(x => {
                     const clientes = [...new Set((x.documentos || []).map(d => d.clienteNombre || d.clienteCodigo).filter(Boolean))];
                     return `<tr>
-                                <td style="white-space:nowrap">${escapeHtml(fechaCorta(x.fecha))}</td>
-                                <td class="td-docs"><b class="embarque-folio">${escapeHtml(x.folio || '')}</b>${renderDocumentosLigados(x.documentos)}</td>
-                                <td>${escapeHtml(x.serie)}</td>
-                                <td>${clientes.length ? clientes.map(c => `<div>${escapeHtml(c)}</div>`).join('') : escapeHtml(x.cliente || '')}</td>
-                                <td>${escapeHtml(x.destino || 'Sin definir')}</td>
-                                <td>${renderTipoViajeChip(x.tipoViaje)}</td>
-                                <td>${escapeHtml((x.rutas || []).join(', '))}</td>
-                                <td>${escapeHtml(x.vendedor)}</td>
-                                <td>${escapeHtml(x.presentacion)}</td>
-                                <td class="num" title="Solicitado: ${nf.format(x.cargaSolicitadaKg || 0)} kg">${nf.format(x.kilos)}</td>
-                                <td>${x.fletera ? escapeHtml(x.fletera) : '<span style="color:var(--es-warn)">Sin asignar</span>'}</td>
-                                <td><span class="status-chip ${getChipClass(x.estatus)}">${escapeHtml(x.estatus)}</span></td>
-                                <td class="num">${nf.format(x.espacioTarimas || 0)}</td>
-                                <td>${escapeHtml(x.horaLlegadaUnidad || '')}</td>
-                                <td class="td-obs">${escapeHtml(x.observacionLogistica || '')}</td>
-                                <td class="td-obs">${escapeHtml(getMotivoResumen(x))}</td>
-                                <td class="td-actions">
-                                    ${x.estatus === 'CANCELADO'
+                                                                        <td style="white-space:nowrap">${escapeHtml(fechaCorta(x.fecha))}</td>
+                                                                        <td class="td-docs"><b class="embarque-folio">${escapeHtml(x.folio || '')}</b>${renderDocumentosLigados(x.documentos)}</td>
+                                                                        <td>${escapeHtml(x.serie)}</td>
+                                                                        <td>${clientes.length ? clientes.map(c => `<div>${escapeHtml(c)}</div>`).join('') : escapeHtml(x.cliente || '')}</td>
+                                                                        <td>${escapeHtml(x.destino || 'Sin definir')}</td>
+                                                                        <td>${renderTipoViajeChip(x.tipoViaje)}</td>
+                                                                        <td>${escapeHtml((x.rutas || []).join(', '))}</td>
+                                                                        <td>${escapeHtml(x.vendedor)}</td>
+                                                                        <td>${escapeHtml(x.presentacion)}</td>
+                                                                        <td class="num" title="Solicitado: ${nf.format(x.cargaSolicitadaKg || 0)} kg">${nf.format(x.kilos)}</td>
+                                                                        <td>${x.fletera ? escapeHtml(x.fletera) : '<span style="color:var(--es-warn)">Sin asignar</span>'}</td>
+                                                                        <td><span class="status-chip ${getChipClass(x.estatus)}">${escapeHtml(x.estatus)}</span></td>
+                                                                        <td class="num">${nf.format(x.espacioTarimas || 0)}</td>
+                                                                        <td>${escapeHtml(x.horaLlegadaUnidad || '')}</td>
+                                                                        <td class="td-obs">${escapeHtml(x.observacionLogistica || '')}</td>
+                                                                        <td class="td-obs">${escapeHtml(getMotivoResumen(x))}</td>
+                                                                        <td class="td-actions">
+                                                                            ${x.estatus === 'CANCELADO'
                             ? '<span class="status-chip status-cancelado">Cancelado</span>'
                             : puedeEditarLogistica
                                 ? `<button type="button" class="mini-btn js-edit" data-id="${x.id}"><i class="bi bi-pencil-square"></i> Editar</button>
-                                               <button type="button" class="mini-btn js-fletera" data-id="${x.id}" title="Abrir para capturar la fletera"><i class="bi bi-truck"></i> Fletera</button>`
+                                                                                       <button type="button" class="mini-btn js-fletera" data-id="${x.id}" title="Abrir para capturar la fletera"><i class="bi bi-truck"></i> Fletera</button>`
                                 : `<button type="button" class="mini-btn js-edit" data-id="${x.id}"><i class="bi bi-eye"></i> Ver</button>`}
-                                    ${!x.tieneOv ? '<div style="margin-top:4px"><span class="badge-mini">Aún sin OV ligada</span></div>' : ''}
-                                </td>
-                            </tr>`;
+                                                                            ${!x.tieneOv ? '<div style="margin-top:4px"><span class="badge-mini">Aún sin OV ligada</span></div>' : ''}
+                                                                        </td>
+                                                                    </tr>`;
                 }).join('');
             }
 
@@ -2408,8 +2703,434 @@
                 $motivoInfo.textContent = texto;
             }
 
+            // ======================================================
+            // CONTROL DE ACCESO VEHICULAR
+            // ======================================================
+
+            let permisoGenerarPase = false;
+            let permisoConsultarPase = false;
+            let generandoPase = false;
+            let pasesActuales = null;
+            let paseSeleccionado = null;
+            let consultaPasesSec = 0;
+
+            const URL_GENERAR_PASE =
+                '@Url.Action("Generar", "LogisticaPases")';
+
+            const URL_CONSULTAR_PASES =
+                '@Url.Action("Consultar", "LogisticaPases")';
+
+            function actualizarPanelAcceso() {
+
+                const tieneFletera =
+                    (paseItem?.fletera || '').trim().length > 0;
+
+                const mostrar = !!paseFolioId &&
+                    ((tieneFletera && permisoGenerarPase) || permisoConsultarPase);
+
+                $('m-acceso-vehicular').style.display =
+                    mostrar ? '' : 'none';
+
+                const editable =
+                    permisoGenerarPase &&
+                    puedeEditarLogistica && tieneFletera &&
+                    !['CANCELADO', 'FLETERA CANCELADA'].includes(paseItem?.estatus) &&
+                    !generandoPase && paseItem?.tipoViaje === 'CONFIRMADO';
+
+                [
+                    'pase-planta',
+                    'pase-operador',
+                    'pase-telefono',
+                    'pase-economico',
+                    'pase-placas',
+                    'pase-caja',
+                    'pase-placas-caja',
+                    'pase-fecha',
+                    'pase-hora',
+                    'pase-observaciones'
+                ].forEach(id => {
+                    $(id).disabled = !editable;
+                });
+
+                $('btn-generar-pase').style.display = permisoGenerarPase && puedeEditarLogistica && tieneFletera ? '' : 'none';
+                $('btn-generar-pase').disabled = !editable;
+                $('pase-captura').hidden = !(permisoGenerarPase && puedeEditarLogistica && tieneFletera);
+            }
+
+            function limpiarDatosPase() {
+
+                [
+                    'pase-planta',
+                    'pase-operador',
+                    'pase-telefono',
+                    'pase-economico',
+                    'pase-placas',
+                    'pase-caja',
+                    'pase-placas-caja',
+                    'pase-observaciones'
+                ].forEach(id => {
+                    $(id).value = '';
+                });
+
+                $('pase-fecha').value =
+                    paseItem?.fecha || '';
+
+                $('pase-hora').value =
+                    paseItem?.horaLlegadaUnidad || '';
+
+                pasesActuales = null;
+                paseSeleccionado = null;
+                $('pase-captura').open = true;
+                $('pase-historial-panel').open = false;
+                consultaPasesSec++;
+                $('pase-resultado').replaceChildren();
+
+                $('pases-historial').replaceChildren();
+            }
+
+            async function consultarPasesVehiculares() {
+
+                if (!paseFolioId ||
+                    !permisoConsultarPase)
+                    return;
+
+                const folioId = paseFolioId;
+                const sec = ++consultaPasesSec;
+
+                const contenedor =
+                    $('pases-historial');
+
+                try {
+
+                    const response = await fetch(
+                        `${URL_CONSULTAR_PASES}?folioLogisticaId=${folioId}`,
+                        {
+                            cache: 'no-store',
+                            headers: {
+                                'Accept': 'application/json'
+                            }
+                        }
+                    );
+
+                    const data = await leerJson(response);
+
+                    if (!response.ok || !data?.ok)
+                        throw new Error(
+                            `HTTP ${response.status}: ${msgDe(data, response.status)}`
+                        );
+
+                    if (sec !== consultaPasesSec || paseFolioId !== folioId || !$modalPases.classList.contains('show'))
+                        return;
+
+                    pasesActuales = data.pases || [];
+                    const elegido = pasesActuales.find(p => p.folioAcceso === paseSeleccionado && paseDisponible(p))
+                        || pasesActuales.find(paseDisponible)
+                        || pasesActuales.find(p => p.folioAcceso === paseSeleccionado)
+                        || pasesActuales[0];
+                    if (elegido) mostrarPaseQr(elegido);
+                    else {
+                        paseSeleccionado = null;
+                        $('pase-resultado').replaceChildren();
+                        $('pase-captura').open = true;
+                        renderHistorialPases();
+                    }
+
+                } catch (error) {
+                    if (sec !== consultaPasesSec || paseFolioId !== folioId) return;
+                    pasesActuales = null;
+                    contenedor.textContent = 'No se pudo verificar el historial: ' + error.message;
+                    toast('danger', error.message);
+                }
+            }
+
+            function paseDisponible(pase) {
+                return pase.estatus === 'GENERADO' && !!pase.urlQr
+                    && new Date(pase.vigenciaHasta) >= new Date()
+                    && (pase.fletera || '').trim().toUpperCase() === (paseItem?.fletera || '').trim().toUpperCase()
+                    && !['CANCELADO', 'FLETERA CANCELADA'].includes(paseItem?.estatus)
+                    && paseItem?.tipoViaje === 'CONFIRMADO';
+            }
+
+            function renderHistorialPases() {
+                const contenedor = $('pases-historial');
+                contenedor.replaceChildren();
+                const otros = (pasesActuales || []).filter(p => p.folioAcceso !== paseSeleccionado);
+                if (!otros.length) contenedor.textContent = 'No hay otros pases registrados.';
+                for (const pase of otros) {
+                    const div = document.createElement('div');
+                    div.className = 'cl-panel';
+                    div.style.cssText = 'padding:10px;margin-top:8px';
+                    const titulo = document.createElement('strong');
+                    titulo.textContent = `${pase.folioAcceso} · ${pase.planta}`;
+                    const detalle = document.createElement('div');
+                    detalle.textContent = `${pase.operador} | ${pase.placasTracto} · ${pase.estatus}`;
+                    div.append(titulo, detalle);
+                    if (pase.folioAcceso) {
+                        const ver = document.createElement('button');
+                        ver.type = 'button'; ver.className = 'btn-light';
+                        ver.textContent = 'Ver pase';
+                        ver.addEventListener('click', () => mostrarPaseQr(pase));
+                        div.appendChild(ver);
+                    }
+                    contenedor.appendChild(div);
+                }
+            }
+
+            function mostrarPaseQr(pase) {
+                pase = { ...pase, estatus: pase.estatus || 'GENERADO' };
+                paseSeleccionado = pase.folioAcceso;
+                const resultado = $('pase-resultado');
+                resultado.replaceChildren();
+                const tarjeta = document.createElement('div');
+                tarjeta.className = 'cl-panel'; tarjeta.style.padding = '16px';
+                const titulo = document.createElement('strong');
+                titulo.textContent = `PASE DE ACCESO · ${pase.folioAcceso}`;
+                tarjeta.appendChild(titulo);
+                const vigente = paseDisponible(pase);
+                const estado = document.createElement('div');
+                estado.className = 'form-text';
+                estado.textContent = 'Estatus: ' + (pase.estatus || 'GENERADO') + (vigente ? ' · Disponible para ingreso' : ' · Consulta histórica; no habilita una nueva entrada');
+                tarjeta.appendChild(estado);
+                const grid = document.createElement('div');
+                grid.className = 'modal-grid'; grid.style.marginTop = '12px';
+                const fecha = new Date(pase.fechaProgramada);
+                const fechaTexto = Number.isNaN(fecha.getTime()) ? (pase.fechaProgramada || '') : fecha.toLocaleString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+                for (const [etiqueta, dato] of [['Folio de transporte', pase.folioTransporte], ['Fletera', pase.fletera], ['Planta de ingreso', pase.plantaIngreso || pase.planta], ['Operador', pase.operador], ['Placas', pase.placasTracto], ['Ingreso programado', fechaTexto]]) {
+                    const celda = document.createElement('div');
+                    const label = document.createElement('div'); label.className = 'form-label'; label.textContent = etiqueta;
+                    const valor = document.createElement('strong'); valor.textContent = dato || '—';
+                    celda.append(label, valor); grid.appendChild(celda);
+                }
+                tarjeta.appendChild(grid);
+                if (vigente && pase.urlQr) {
+                    const img = document.createElement('img');
+                    img.src = pase.urlQr; img.alt = 'Código QR del pase';
+                    img.style.cssText = 'display:block;width:220px;max-width:100%;margin:16px auto;background:white';
+                    img.onerror = () => { img.alt = 'No se pudo cargar el QR. Verifica vigencia y permisos.'; };
+                    tarjeta.appendChild(img);
+                }
+                if (pase.urlPasePdf) {
+                    const pdf = document.createElement('a');
+                    pdf.href = pase.urlPasePdf; pdf.className = 'btn-main';
+                    pdf.style.cssText = 'display:flex;width:100%;margin-top:8px;white-space:normal;text-align:center;height:auto;min-height:36px;padding:8px';
+                    pdf.textContent = vigente ? 'Descargar pase de acceso PDF' : 'Descargar ficha histórica PDF';
+                    tarjeta.appendChild(pdf);
+                } else {
+                    const aviso = document.createElement('div'); aviso.className = 'form-text';
+                    aviso.textContent = 'La ficha PDF no está disponible. Verifica el controlador de pases.';
+                    tarjeta.appendChild(aviso);
+                }
+                resultado.appendChild(tarjeta);
+                $('pase-captura').open = false;
+                $('pase-historial-panel').open = false;
+                renderHistorialPases();
+            }
+
+            async function generarPaseVehicular() {
+
+                if (generandoPase ||
+                    !permisoGenerarPase ||
+                    !puedeEditarLogistica) {
+                    return;
+                }
+
+                if (!paseFolioId || ['CANCELADO', 'FLETERA CANCELADA'].includes(paseItem?.estatus)) {
+                    toast('warning', 'Selecciona un folio activo.');
+                    return;
+                }
+
+                const planta =
+                    $('pase-planta').value;
+
+                const operador =
+                    $('pase-operador').value.trim();
+
+                const placas =
+                    $('pase-placas').value.trim().toUpperCase();
+
+                const fecha =
+                    $('pase-fecha').value;
+
+                const hora =
+                    $('pase-hora').value;
+
+                if (!planta || !operador ||
+                    !placas || !fecha || !hora) {
+
+                    toast(
+                        'warning',
+                        'Captura planta, operador, placas, fecha y hora.'
+                    );
+
+                    return;
+                }
+
+                if (pasesActuales === null) {
+                    toast('warning', 'No se ha confirmado el historial de pases. Cierra y vuelve a abrir el folio antes de generar.');
+                    return;
+                }
+                if (pasesActuales.some(p => p.planta === planta && p.estatus === 'GENERADO') &&
+                    !window.confirm('Ya existe un pase para esta planta. ¿Deseas sustituirlo por uno nuevo?')) return;
+
+                if (!(paseItem?.fletera || '').trim()) {
+
+                    toast('warning', 'Captura la fletera.');
+
+                    return;
+                }
+
+                if (paseItem?.tipoViaje !== 'CONFIRMADO') {
+
+                    toast(
+                        'warning',
+                        'El viaje debe estar confirmado.'
+                    );
+
+                    return;
+                }
+
+                const token =
+                    document.querySelector(
+                        'input[name="__RequestVerificationToken"]'
+                    )?.value;
+
+                if (!token) {
+                    toast('danger', 'No se encontró el token de seguridad.');
+                    return;
+                }
+
+                const payload = {
+
+                    LogisticaFolioId: paseFolioId,
+
+                    PlantaIngreso: planta,
+
+                    Operador: operador,
+
+                    TelefonoOperador:
+                        $('pase-telefono').value.trim(),
+
+                    NumeroEconomico:
+                        $('pase-economico').value.trim(),
+
+                    PlacasTracto: placas,
+
+                    NumeroCaja:
+                        $('pase-caja').value.trim(),
+
+                    PlacasCaja:
+                        $('pase-placas-caja').value.trim(),
+
+                    FechaProgramada:
+                        `${fecha}T${hora}:00`,
+
+                    Observaciones:
+                        $('pase-observaciones').value.trim()
+                };
+
+                const folioId = paseFolioId;
+
+                const boton = $('btn-generar-pase');
+
+                const original = boton.innerHTML;
+
+                let paseGenerado = false;
+
+                try {
+
+                    generandoPase = true;
+                    actualizarPanelAcceso();
+                    boton.disabled = true;
+
+
+                    boton.innerHTML = 'Generando pase...';
+
+                    const response = await fetch(
+                        URL_GENERAR_PASE,
+                        {
+                            method: 'POST',
+
+                            headers: headersJson(),
+
+                            body: JSON.stringify(payload)
+                        }
+                    );
+
+                    const data = await leerJson(response);
+
+                    if (!response.ok || !data?.ok) {
+
+                        throw new Error(
+                            msgDe(data, response.status)
+                        );
+                    }
+
+                    paseGenerado = true;
+                    toast(
+                        'success',
+                        `Pase ${data.folioAcceso} generado correctamente.`
+                    );
+
+                    if (paseFolioId === folioId) {
+
+                        mostrarPaseQr(data);
+
+                        await consultarPasesVehiculares();
+                    }
+
+                    await renderAll();
+
+                } catch (error) {
+
+                    toast(
+                        'danger',
+                        paseGenerado
+                            ? `Pase generado; no se pudo actualizar la vista: ${error.message}`
+                            : `No se confirmó la generación: ${error.message}. Consulta el historial antes de reintentar.`
+                    );
+
+                } finally {
+
+                    generandoPase = false;
+
+                    boton.disabled = false;
+
+
+                    boton.innerHTML = original;
+                    actualizarPanelAcceso();
+                }
+            }
+
+            $('btn-generar-pase').addEventListener(
+                'click',
+                generarPaseVehicular
+            );
+
+
+            const $modalPases = $('modal-pases');
+            let paseFolioId = null, paseItem = null;
+            function abrirPases(item) {
+                if (!item || generandoPase || !permisoConsultarPase) return;
+                paseItem = item;
+                paseFolioId = item.folioLogisticaId || item.id;
+                $('pase-resumen').textContent = `${item.folio || ''} · ${item.fletera || 'Sin fletera'} · ${item.destino || ''} · ${item.tipoViaje || ''}`;
+                limpiarDatosPase();
+                actualizarPanelAcceso();
+                abrirVentana($modalPases);
+                consultarPasesVehiculares();
+            }
+            function cerrarPases() {
+                if (generandoPase) return;
+                consultaPasesSec++;
+                cerrarVentana($modalPases);
+                paseFolioId = null; paseItem = null;
+            }
+            $('cerrar-pases').addEventListener('click', cerrarPases);
+            $('cerrar-pases2').addEventListener('click', cerrarPases);
+            registrarCierre($modalPases, cerrarPases);
+
             function openModal(item, enfocarFletera = false) {
-                if (!item) return;
+                if (!item || generandoPase) return;
                 currentEditItem = item;
                 currentEditId = item.folioLogisticaId || item.id;
                 const nDocs = item.documentos?.length || 0;
@@ -2433,6 +3154,7 @@
                 $mHoraLlegada.value = item.horaLlegadaUnidad || '';
                 $mObservacionLogistica.value = item.observacionLogistica || '';
                 renderRutas(item.rutas?.length ? item.rutas : ['SIN RUTA']);
+                $('m-auditoria-logistica').innerHTML = capacidadHtml(item) + auditoriaHtml(item);
                 refreshMotivoInfo(item);
                 aplicarPermisosModalLogistica();
                 abrirVentana($modal);
@@ -2440,6 +3162,7 @@
             }
 
             function closeModal() {
+                if (generandoPase) return;
                 cerrarVentana($modal);
                 currentEditId = null;
                 currentEditItem = null;
@@ -2465,6 +3188,7 @@
             }
 
             async function saveModal() {
+                if (generandoPase) return;
                 if (!puedeEditarLogistica) { toast('warning', 'Solo Logística puede modificar estos datos.'); return; }
                 if (Number($mEspacioTarimas.value || 0) < 0) { toast('warning', 'El espacio de tarimas no puede ser negativo.'); $mEspacioTarimas.focus(); return; }
                 const original = $btnGuardar.innerHTML;
@@ -2472,12 +3196,17 @@
                     const payload = buildPayloadFromModal();
                     setLoading(true);
                     $btnGuardar.innerHTML = '<span class="cl-spinner"></span> Guardando…';
+                    const anterior = currentEditItem;
+                    const abrirAcceso = permisoConsultarPase && permisoGenerarPase && payload.Fletera && payload.TipoViaje === 'CONFIRMADO' &&
+                        ((anterior?.fletera || '').trim().toUpperCase() !== payload.Fletera || anterior?.tipoViaje !== 'CONFIRMADO');
+                    const itemPase = { ...anterior, fletera: payload.Fletera, tipoViaje: payload.TipoViaje, estatus: payload.EstatusLogistico, destino: payload.Destino, horaLlegadaUnidad: payload.HoraLlegadaUnidad };
                     await guardarLogisticaRequest(payload);
                     const folio = currentEditItem?.folio || '';
                     currentDate = parseDate($mFecha.value);
                     closeModal();
                     toast('success', `Logística del folio ${folio} guardada.`);
                     await renderAll();
+                    if (abrirAcceso) abrirPases(itemPase);
                 } catch (error) {
                     console.error(error);
                     toast('danger', error.message || 'No se pudo guardar la logística.');
@@ -2567,12 +3296,12 @@
                     const btnEditar = puedeEscribirCatalogoTransportes ? `<button type="button" class="mini-btn js-transporte-editar" data-id="${id}"><i class="bi bi-pencil-square"></i> Editar</button>` : '';
                     const btnEstado = puedeEliminarCatalogoTransportes ? `<button type="button" class="mini-btn js-transporte-estado" data-id="${id}" data-activo="${activo ? '1' : '0'}"><i class="bi ${activo ? 'bi-slash-circle' : 'bi-check-circle'}"></i> ${activo ? 'Inactivar' : 'Reactivar'}</button>` : '';
                     return `<tr data-id="${id}">
-                                <td><b>${escapeHtml(nombre)}</b></td>
-                                <td class="num">${nf.format(nominal)} kg</td>
-                                <td class="num">${nf.format(maxima)} kg</td>
-                                <td class="center"><span class="transporte-status ${activo ? 'activo' : 'inactivo'}">${activo ? 'Activo' : 'Inactivo'}</span></td>
-                                <td class="center"><div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;">${btnEditar}${btnEstado}${!btnEditar && !btnEstado ? '<span class="badge-mini">Solo lectura</span>' : ''}</div></td>
-                            </tr>`;
+                                                                        <td><b>${escapeHtml(nombre)}</b></td>
+                                                                        <td class="num">${nf.format(nominal)} kg</td>
+                                                                        <td class="num">${nf.format(maxima)} kg</td>
+                                                                        <td class="center"><span class="transporte-status ${activo ? 'activo' : 'inactivo'}">${activo ? 'Activo' : 'Inactivo'}</span></td>
+                                                                        <td class="center"><div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;">${btnEditar}${btnEstado}${!btnEditar && !btnEstado ? '<span class="badge-mini">Solo lectura</span>' : ''}</div></td>
+                                                                    </tr>`;
                 }).join('');
             }
 
@@ -2731,7 +3460,52 @@
             $('btn-cerrar-listado2').addEventListener('click', closeListadoModal);
             registrarCierre($modalListado, closeListadoModal);
 
+            const compartirDialog = $('compartir-transporte-dialog');
+            const compartirLista = $('compartir-transporte-lista');
+            const compartirInfo = $('compartir-transporte-info');
+            const compartirGuardar = $('compartir-transporte-guardar');
+            let compartirFolio = 0, compartirSeq = 0, compartiendo = false;
+            async function abrirCompartir(item) {
+                if (!item || item.vendedorId !== vendedorCompartirActual || compartiendo) return;
+                const seq = ++compartirSeq;
+                compartirFolio = item.id;
+                $('compartir-transporte-titulo').textContent = `${item.destino} · ${item.folio}`;
+                compartirLista.replaceChildren(); compartirGuardar.disabled = true;
+                compartirInfo.textContent = 'Consultando vendedores…';
+                if (!compartirDialog.open) compartirDialog.showModal();
+                try {
+                    const r = await fetch('@Url.Action("Consultar", "LogisticaCompartidos")' + '?folioId=' + encodeURIComponent(item.id), { cache: 'no-store', headers: { Accept: 'application/json' } });
+                    const d = await leerJson(r);
+                    if (seq !== compartirSeq || !compartirDialog.open) return;
+                    if (!r.ok || !d?.ok) throw new Error(msgDe(d, r.status));
+                    for (const v of d.vendedores || []) {
+                        const label = document.createElement('label'); label.style.cssText = 'display:flex;gap:10px;padding:9px 0;align-items:center';
+                        const ck = document.createElement('input'); ck.type = 'checkbox'; ck.value = String(v.id); ck.checked = !!v.activo;
+                        label.append(ck, document.createTextNode(v.nombre)); compartirLista.append(label);
+                    }
+                    compartirInfo.textContent = 'Selecciona los vendedores autorizados.';
+                    compartirGuardar.disabled = false;
+                } catch (e) { if (seq === compartirSeq) compartirInfo.textContent = e.message; }
+            }
+            $('compartir-transporte-cerrar').addEventListener('click', () => { if (!compartiendo) compartirDialog.close(); });
+            compartirDialog.addEventListener('cancel', e => { if (compartiendo) e.preventDefault(); });
+            compartirDialog.addEventListener('close', () => { ++compartirSeq; });
+            compartirGuardar.addEventListener('click', async () => {
+                if (compartiendo || compartirGuardar.disabled) return;
+                compartiendo = true; compartirGuardar.disabled = true;
+                try {
+                    const ids = Array.from(compartirLista.querySelectorAll('input:checked'), x => Number(x.value));
+                    const r = await fetch('@Url.Action("Guardar", "LogisticaCompartidos")', { method: 'POST', headers: headersJson(), body: JSON.stringify({ folioId: compartirFolio, vendedorIds: ids }) });
+                    const d = await leerJson(r); if (!r.ok || !d?.ok) throw new Error(msgDe(d, r.status));
+                    compartirDialog.close(); toast('success', 'Vendedores autorizados actualizados.'); await renderAll();
+                } catch (e) { compartirInfo.textContent = e.message; } finally { compartiendo = false; compartirGuardar.disabled = false; }
+            });
+
             $board.addEventListener('click', e => {
+                const compartirBtn = e.target.closest('.js-compartir');
+                if (compartirBtn) { abrirCompartir(buscarItem(compartirBtn.dataset.id)); return; }
+                const paseBtn = e.target.closest('.js-pase');
+                if (paseBtn) { abrirPases(buscarItem(paseBtn.dataset.id)); return; }
                 const editBtn = e.target.closest('.js-edit');
                 if (editBtn) openModal(buscarItem(editBtn.dataset.id));
             });
@@ -2759,13 +3533,108 @@
                 }, 150);
             });
 
+            /* ================= Catálogo de rutas por vendedor ================= */
+            const rutasAdminModal = $('modal-catalogo-rutas');
+            const rutasAdminVendedor = $('rutas-admin-vendedor');
+            const rutasAdminNombre = $('rutas-admin-nombre');
+            const rutasAdminGuardar = $('rutas-admin-guardar');
+            const rutasAdminBody = $('rutas-admin-body');
+            let rutasAdmin = { vendedores: [], rutas: [], asignaciones: [] };
+            let rutasAdminEdit = 0, rutasAdminBusy = false;
+            const rutasAdminUrls = {
+                permisos: '@Url.Action("ObtenerPermisos", "LogisticaRutas")',
+                catalogo: '@Url.Action("Catalogo", "LogisticaRutas")',
+                guardar: '@Url.Action("Guardar", "LogisticaRutas")',
+                estado: '@Url.Action("CambiarEstado", "LogisticaRutas")'
+            };
+            function rutasAdminLimpiar() {
+                rutasAdminEdit = 0;
+                rutasAdminNombre.value = '';
+                rutasAdminGuardar.textContent = 'Agregar ruta';
+            }
+            function rutasAdminPintar() {
+                const vid = Number(rutasAdminVendedor.value);
+                const filas = rutasAdmin.asignaciones.filter(x => Number(x.vendedorId) === vid);
+                $('rutas-admin-form').style.display = rutasAdmin.puedeEscribir ? '' : 'none';
+                $('rutas-admin-info').textContent = `${filas.filter(x => x.activo && x.rutaActiva).length} rutas activas de ${filas.length} asignaciones.`;
+                rutasAdminGuardar.disabled = rutasAdminBusy || !vid || !rutasAdmin.puedeEscribir;
+                rutasAdminBody.innerHTML = filas.map(x => {
+                    const activa = x.activo && x.rutaActiva;
+                    const id = Number(x.id);
+                    const editar = activa && rutasAdmin.puedeEscribir && rutasAdmin.puedeEliminar ? `<button type="button" class="mini-btn" data-ruta-editar="${id}">Editar</button>` : '';
+                    const estado = rutasAdmin.puedeEliminar && (x.activo || (x.rutaActiva && rutasAdmin.puedeEscribir)) ? `<button type="button" class="mini-btn" data-ruta-estado="${id}">${x.activo ? 'Retirar' : 'Reactivar'}</button>` : '';
+                    return `<tr><td>${escapeHtml(x.nombre)}</td><td><span class="transporte-status ${activa ? 'activo' : 'inactivo'}">${activa ? 'Activa' : (!x.rutaActiva ? 'Ruta general inactiva' : 'Inactiva')}</span></td><td>${editar} ${estado}</td></tr>`;
+                }).join('') || '<tr><td colspan="3">Sin rutas asignadas.</td></tr>';
+            }
+            async function rutasAdminRequest(url, payload) {
+                const response = await fetch(url, payload ? { method: 'POST', headers: headersJson(), body: JSON.stringify(payload) } : { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                const r = await leerJson(response);
+                if (!response.ok || !r?.ok) throw new Error(msgDe(r, response.status));
+                return r;
+            }
+            async function cargarPermisosCatalogoRutas() {
+                puedeLeerCatalogoRutas = false;
+                try {
+                    const r = await rutasAdminRequest(rutasAdminUrls.permisos);
+                    puedeLeerCatalogoRutas = r.puedeLeer === true;
+                } catch (error) {
+                    console.error('Permisos catálogo de rutas:', error);
+                }
+                $('btn-catalogo-rutas').style.display = puedeLeerCatalogoRutas ? '' : 'none';
+            }
+            async function rutasAdminCargar() {
+                const anterior = rutasAdminVendedor.value;
+                rutasAdmin = await rutasAdminRequest(rutasAdminUrls.catalogo);
+                rutasAdminVendedor.replaceChildren(new Option('Selecciona vendedor...', ''));
+                for (const v of rutasAdmin.vendedores) rutasAdminVendedor.add(new Option(`${v.nombre} (${v.vendedorId})`, String(v.vendedorId)));
+                rutasAdminVendedor.value = anterior;
+                $('rutas-admin-opciones').replaceChildren(...rutasAdmin.rutas.map(x => new Option(x.nombre, x.nombre)));
+                rutasAdminLimpiar(); rutasAdminPintar();
+            }
+            async function rutasAdminOperacion(url, payload) {
+                if (rutasAdminBusy) return;
+                rutasAdminBusy = true; rutasAdminVendedor.disabled = true; rutasAdminGuardar.disabled = true;
+                try { const r = await rutasAdminRequest(url, payload); toast('success', r.mensaje); await rutasAdminCargar(); }
+                catch (e) { toast('danger', e.message); }
+                finally { rutasAdminBusy = false; rutasAdminVendedor.disabled = false; rutasAdminPintar(); }
+            }
+            $('btn-catalogo-rutas').addEventListener('click', async () => {
+                if (!puedeLeerCatalogoRutas || rutasAdminBusy) return;
+                rutasAdminBusy = true;
+                try { await rutasAdminCargar(); abrirVentana(rutasAdminModal); }
+                catch (e) { toast('danger', e.message); }
+                finally { rutasAdminBusy = false; rutasAdminPintar(); }
+            });
+            const rutasAdminCerrar = () => { if (!rutasAdminBusy) cerrarVentana(rutasAdminModal); };
+            $('rutas-admin-cerrar').addEventListener('click', rutasAdminCerrar);
+            $('rutas-admin-cerrar2').addEventListener('click', rutasAdminCerrar);
+            registrarCierre(rutasAdminModal, rutasAdminCerrar);
+            rutasAdminVendedor.addEventListener('change', () => { rutasAdminLimpiar(); rutasAdminPintar(); });
+            $('rutas-admin-limpiar').addEventListener('click', rutasAdminLimpiar);
+            rutasAdminGuardar.addEventListener('click', () => {
+                const nombre = rutasAdminNombre.value.trim(); const vendedorId = Number(rutasAdminVendedor.value);
+                if (!nombre || !vendedorId) return toast('warning', 'Selecciona vendedor y captura destino.');
+                rutasAdminOperacion(rutasAdminUrls.guardar, { Id: rutasAdminEdit, VendedorId: vendedorId, Nombre: nombre });
+            });
+            rutasAdminBody.addEventListener('click', e => {
+                if (rutasAdminBusy) return;
+                const b = e.target.closest('[data-ruta-editar],[data-ruta-estado]'); if (!b) return;
+                const x = rutasAdmin.asignaciones.find(a => Number(a.id) === Number(b.dataset.rutaEditar || b.dataset.rutaEstado)); if (!x) return;
+                if (b.dataset.rutaEditar) { rutasAdminEdit = Number(x.id); rutasAdminNombre.value = x.nombre; rutasAdminGuardar.textContent = 'Actualizar asignación'; rutasAdminNombre.focus(); return; }
+                if (!confirm(`${x.activo ? 'Retirar' : 'Reactivar'} ${x.nombre} para este vendedor?`)) return;
+                rutasAdminOperacion(rutasAdminUrls.estado, { Id: Number(x.id), Activo: !x.activo });
+            });
+
             /* ================= Inicio ================= */
             (async function inicializarCalendarioLogistica() {
                 renderRutas(['SIN RUTA']);
                 actualizarPreviewTipoViaje($solTipoViaje, $solTipoViajePreview);
                 await cargarPermisosLogisticaActual();
+                await cargarPermisosCatalogoRutas();
                 await renderAll();
             })();
         })();
     </script>
+
+
 }

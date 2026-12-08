@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
@@ -142,6 +142,12 @@ namespace Plataforma_CG.Controllers
             bool esLogistica =
                 !tieneVendedorId;
 
+            var (puedeLeerPases, puedeEscribirPases, puedeEliminarPases) =
+                await PermisosHelper.ObtenerPermisoEfectivoAsync(
+                    _db,
+                    new[] { login, username, usernameEmail },
+                    "LOGISTICA_PASES");
+
             return Json(
                 new
                 {
@@ -169,6 +175,10 @@ namespace Plataforma_CG.Controllers
 
                     puedeEditarLogistica =
                         !tieneVendedorId,
+
+                    puedeLeerPases = esLogistica && puedeLeerPases,
+                    puedeEscribirPases = esLogistica && puedeEscribirPases,
+                    puedeEliminarPases = esLogistica && puedeEliminarPases,
 
                     puedeLeerCatalogoTransportes =
                         esLogistica &&
@@ -1006,6 +1016,8 @@ SELECT @@ROWCOUNT;";
                         .FirstOrDefaultAsync(ct);
 
 
+                if (usuarioSql == null) return Forbid();
+
                 int? vendedorFiltro =
                     usuarioSql?.VendedorId.HasValue == true &&
                     usuarioSql.VendedorId.Value > 0
@@ -1080,7 +1092,16 @@ WHERE
 
 SELECT
     f.Id AS FolioLogisticaId,
+    CAST(CASE WHEN @VendedorId IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId=f.Id) THEN 1 ELSE 0 END AS bit) AS OcultarCabeceraComercial,
     f.Folio,
+    ISNULL(f.RutaId, 0) AS RutaId,
+    f.FechaRegistro AS FechaSolicitudTransporte,
+    f.UsuarioRegistro AS UsuarioSolicitudTransporte,
+    f.FechaAsignacionFletera,
+    f.UsuarioAsignacionFletera,
+    f.FechaReasignacionFletera,
+    f.UsuarioReasignacionFletera,
+    DATEDIFF(SECOND, f.FechaRegistro, f.FechaAsignacionFletera) AS SegundosRespuesta,
 
     /* Primera OV activa únicamente para conservar compatibilidad
        con la vista actual. El total real está en los campos
@@ -1468,6 +1489,8 @@ SELECT
             WHERE
                 d.LogisticaFolioId = f.Id
                 AND d.Activo = 1
+                AND (@VendedorId IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId=f.Id)
+                     OR (d.TipoDocumento='OV' AND EXISTS (SELECT 1 FROM dbo.OrdenVenta ovPropia WHERE ovPropia.Id=d.DocumentoId AND ovPropia.VendedorId=@VendedorId)))
 
             ORDER BY
                 d.Id
@@ -1705,6 +1728,7 @@ WHERE
         @VendedorId IS NULL
         OR
         f.VendedorId = @VendedorId
+        OR EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId = f.Id AND fc.VendedorId = @VendedorId AND fc.Activo = 1)
     )
 
 ORDER BY
@@ -1779,6 +1803,7 @@ ORDER BY
                     await rd.ReadAsync(ct)
                 )
                 {
+                    bool ocultarCabecera = GetBool(rd, "OcultarCabeceraComercial");
                     lista.Add(
                         new
                         {
@@ -1793,6 +1818,14 @@ ORDER BY
                                     rd,
                                     "FolioLogisticaId"
                                 ),
+                            RutaId = GetInt(rd, "RutaId"),
+                            FechaSolicitudTransporte = (DateTime?)Convert.ToDateTime(rd["FechaSolicitudTransporte"]),
+                            UsuarioSolicitudTransporte = GetString(rd, "UsuarioSolicitudTransporte"),
+                            FechaAsignacionFletera = rd["FechaAsignacionFletera"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(rd["FechaAsignacionFletera"]),
+                            UsuarioAsignacionFletera = GetString(rd, "UsuarioAsignacionFletera"),
+                            FechaReasignacionFletera = rd["FechaReasignacionFletera"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(rd["FechaReasignacionFletera"]),
+                            UsuarioReasignacionFletera = GetString(rd, "UsuarioReasignacionFletera"),
+                            SegundosRespuesta = rd["SegundosRespuesta"] == DBNull.Value ? (int?)null : Convert.ToInt32(rd["SegundosRespuesta"]),
 
                             Folio =
                                 GetString(
@@ -1801,37 +1834,37 @@ ORDER BY
                                 ),
 
                             OrdenVentaId =
-                                GetInt(
+                                ocultarCabecera ? 0 : GetInt(
                                     rd,
                                     "OrdenVentaId"
                                 ),
 
                             Consecutivo =
-                                GetString(
+                                ocultarCabecera ? "" : GetString(
                                     rd,
                                     "Consecutivo"
                                 ),
 
                             Serie =
-                                GetString(
+                                ocultarCabecera ? "" : GetString(
                                     rd,
                                     "Serie"
                                 ),
 
                             NombreSerie =
-                                GetString(
+                                ocultarCabecera ? "" : GetString(
                                     rd,
                                     "NombreSerie"
                                 ),
 
                             Sucursal =
-                                GetString(
+                                ocultarCabecera ? "" : GetString(
                                     rd,
                                     "Sucursal"
                                 ),
 
                             SucursalId =
-                                GetString(
+                                ocultarCabecera ? "" : GetString(
                                     rd,
                                     "SucursalId"
                                 ),
@@ -1849,25 +1882,25 @@ ORDER BY
                                 ),
 
                             HoraEmbarque =
-                                GetString(
+                                ocultarCabecera ? "" : GetString(
                                     rd,
                                     "HoraEmbarque"
                                 ),
 
                             Cliente =
-                                GetString(
+                                ocultarCabecera ? "" : GetString(
                                     rd,
                                     "ClienteNombre"
                                 ),
 
                             ClienteCodigo =
-                                GetString(
+                                ocultarCabecera ? "" : GetString(
                                     rd,
                                     "ClienteCodigo"
                                 ),
 
                             ClienteNombre =
-                                GetString(
+                                ocultarCabecera ? "" : GetString(
                                     rd,
                                     "ClienteNombre"
                                 ),
@@ -1897,19 +1930,19 @@ ORDER BY
                                 ),
 
                             Ruta =
-                                GetString(
+                                ocultarCabecera ? GetString(rd, "Destino") : GetString(
                                     rd,
                                     "Ruta"
                                 ),
 
                             Presentacion =
-                                GetString(
+                                ocultarCabecera ? "" : GetString(
                                     rd,
                                     "Presentacion"
                                 ),
 
                             Observacion =
-                                GetString(
+                                ocultarCabecera ? "" : GetString(
                                     rd,
                                     "Observacion"
                                 ),
@@ -1981,13 +2014,13 @@ ORDER BY
                                 ),
 
                             OtrosPedidos =
-                                GetDecimal(
+                                ocultarCabecera ? 0m : GetDecimal(
                                     rd,
                                     "OtrosPedidos"
                                 ),
 
                             Credito =
-                                GetDecimal(
+                                ocultarCabecera ? 0m : GetDecimal(
                                     rd,
                                     "Credito"
                                 ),
@@ -2350,22 +2383,33 @@ END;
 /* ============================================================
    ACTUALIZAR SOLAMENTE DATOS DEL VIAJE / TRANSPORTE
    ============================================================ */
+SET XACT_ABORT ON;
+BEGIN TRAN;
+DECLARE @Ahora DATETIME2(0) = SYSDATETIME();
+DECLARE @Anterior NVARCHAR(150), @Primera DATETIME2(0), @AntesCancelada BIT, @AntesCancelado BIT;
+SELECT @Anterior = Fletera, @Primera = FechaAsignacionFletera,
+       @AntesCancelada = CanceladoFletera, @AntesCancelado = Cancelado
+FROM dbo.LogisticaFolio WITH (UPDLOCK, HOLDLOCK) WHERE Id = @FolioId;
+DECLARE @Cambio BIT = CASE WHEN @Cancelado = 0 AND @CanceladoFletera = 0
+    AND NULLIF(LTRIM(RTRIM(@Fletera)), '') IS NOT NULL
+    AND (ISNULL(@Anterior, '') <> @Fletera OR @AntesCancelada = 1 OR @AntesCancelado = 1)
+    THEN 1 ELSE 0 END;
+-- No inventar primera asignación de folios históricos que ya tenían fletera.
+DECLARE @EsPrimera BIT = CASE WHEN @Cambio = 1 AND @Primera IS NULL
+    AND NULLIF(LTRIM(RTRIM(@Anterior)), '') IS NULL
+    AND ISNULL(@AntesCancelada, 0) = 0 AND ISNULL(@AntesCancelado, 0) = 0
+    AND NOT EXISTS (SELECT 1 FROM dbo.LogisticaFolioHistorial WHERE LogisticaFolioId = @FolioId AND Movimiento IN ('ASIGNACION','REASIGNACION','CANCELACION_FLETERA'))
+    THEN 1 ELSE 0 END;
 UPDATE dbo.LogisticaFolio
 SET
-    Destino =
-        COALESCE(
-            NULLIF(
-                @Destino,
-                ''
-            ),
-            Destino
-        ),
-
-    TipoViaje =
-        COALESCE(
-            @TipoViaje,
-            TipoViaje
-        ),
+    Destino = CASE WHEN RutaId IS NOT NULL THEN COALESCE(DestinoSolicitado, Destino)
+                   ELSE COALESCE(NULLIF(@Destino, ''), Destino) END,
+    TipoViaje = CASE WHEN RutaId IS NOT NULL THEN COALESCE(TipoViajeSolicitado, TipoViaje)
+                     ELSE COALESCE(@TipoViaje, TipoViaje) END,
+    FechaAsignacionFletera = CASE WHEN @EsPrimera = 1 THEN @Ahora ELSE FechaAsignacionFletera END,
+    UsuarioAsignacionFletera = CASE WHEN @EsPrimera = 1 THEN @Usuario ELSE UsuarioAsignacionFletera END,
+    FechaReasignacionFletera = CASE WHEN @Cambio = 1 AND @EsPrimera = 0 THEN @Ahora ELSE FechaReasignacionFletera END,
+    UsuarioReasignacionFletera = CASE WHEN @Cambio = 1 AND @EsPrimera = 0 THEN @Usuario ELSE UsuarioReasignacionFletera END,
 
     Fletera =
         @Fletera,
@@ -2404,7 +2448,21 @@ WHERE
     Id = @FolioId;
 
 
-SELECT @@ROWCOUNT;
+DECLARE @Afectados INT = @@ROWCOUNT;
+IF @Afectados = 1 AND (@Cambio = 1 OR (@Cancelado = 1 AND ISNULL(@AntesCancelado, 0) = 0)
+    OR (@CanceladoFletera = 1 AND ISNULL(@AntesCancelada, 0) = 0)
+    OR (NULLIF(@Anterior, '') IS NOT NULL AND NULLIF(@Fletera, '') IS NULL))
+BEGIN
+    INSERT INTO dbo.LogisticaFolioHistorial
+        (LogisticaFolioId, Movimiento, ValorAnterior, ValorNuevo, Observacion, Usuario, FechaHora)
+    VALUES (@FolioId, CASE WHEN @Cancelado = 1 THEN 'CANCELACION'
+        WHEN @CanceladoFletera = 1 THEN 'CANCELACION_FLETERA'
+        WHEN @EsPrimera = 1 THEN 'ASIGNACION'
+        WHEN @Cambio = 1 THEN 'REASIGNACION' ELSE 'RETIRO_FLETERA' END,
+        @Anterior, @Fletera, COALESCE(NULLIF(@MotivoCancelacion, ''), NULLIF(@MotivoCancelacionFletera, ''), @ObservacionLogistica), @Usuario, @Ahora);
+END;
+COMMIT;
+SELECT @Afectados;
 ";
 
 
@@ -2842,6 +2900,8 @@ SELECT @@ROWCOUNT;
                     .FirstOrDefaultAsync();
 
 
+            if (usuarioSql == null) return Forbid();
+
             int? vendedorFiltro =
                 usuarioSql?.VendedorId.HasValue == true &&
                 usuarioSql.VendedorId.Value > 0
@@ -2880,19 +2940,19 @@ SELECT
         ISNULL(f.Folio, ''),
 
     OrdenVenta =
-        COALESCE(
+        CASE WHEN @VendedorId IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId=f.Id) THEN '' ELSE COALESCE(
             NULLIF(LTRIM(RTRIM(f.OrdenVentaConsecutivo)), ''),
             NULLIF(LTRIM(RTRIM(ov.Consecutivo)), ''),
             ''
-        ),
+        ) END,
 
     Cliente =
-        COALESCE(
+        CASE WHEN @VendedorId IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId=f.Id) THEN '' ELSE COALESCE(
             NULLIF(LTRIM(RTRIM(f.ClienteNombre)), ''),
             NULLIF(LTRIM(RTRIM(cs.Nombrecliente)), ''),
             NULLIF(LTRIM(RTRIM(ov.Cliente)), ''),
             'SIN OV LIGADA'
-        ),
+        ) END,
 
     Vendedor =
         COALESCE(
@@ -2958,18 +3018,18 @@ SELECT
         ),
 
     Ruta =
-        COALESCE(
+        CASE WHEN @VendedorId IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId=f.Id) THEN ISNULL(f.Destino, '') ELSE COALESCE(
             NULLIF(LTRIM(RTRIM(f.Ruta)), ''),
             NULLIF(LTRIM(RTRIM(ov.Ruta)), ''),
             ''
-        ),
+        ) END,
 
     Presentacion =
-        COALESCE(
+        CASE WHEN @VendedorId IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId=f.Id) THEN '' ELSE COALESCE(
             NULLIF(LTRIM(RTRIM(f.Presentacion)), ''),
             NULLIF(LTRIM(RTRIM(ov.Presentacion)), ''),
             ''
-        ),
+        ) END,
 
     ObservacionLogistica =
         ISNULL(f.ObservacionLogistica, '')
@@ -3016,6 +3076,7 @@ WHERE
     (
         @VendedorId IS NULL
         OR f.VendedorId = @VendedorId
+        OR EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId = f.Id AND fc.VendedorId = @VendedorId AND fc.Activo = 1)
     )
 
     AND

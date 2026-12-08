@@ -9,11 +9,11 @@
 
 <style>
     /* =====================================================================
-           AUTORIZACIÓN DE PRECIO · SIGO — hoja de estilos única
-           CORRECCIÓN: la versión anterior modificaba html, body y el contenedor del
-           layout (anchos, márgenes, pie de página) y cambiaba la fuente de toda la
-           página. Ahora todo queda dentro de .ap-app y de sus ventanas.
-           ===================================================================== */
+               AUTORIZACIÓN DE PRECIO · SIGO — hoja de estilos única
+               CORRECCIÓN: la versión anterior modificaba html, body y el contenedor del
+               layout (anchos, márgenes, pie de página) y cambiaba la fuente de toda la
+               página. Ahora todo queda dentro de .ap-app y de sus ventanas.
+               ===================================================================== */
     .ap-app, .ap-modal {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -1066,7 +1066,7 @@
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <div><h5 class="modal-title" id="ovPrecioTitulo"><i class="bi bi-receipt me-2"></i>Detalle de <span id="ovPrecioFolio"></span></h5><div class="sub" id="ovPrecioSub"></div></div>
+                <div><h5 class="modal-title" id="ovPrecioTitulo"><i class="bi bi-receipt me-2"></i>Detalle de <span id="ovPrecioFolio"></span></h5><div class="sub" id="ovPrecioSub"></div><div class="sub" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px;opacity:1"><span><i class="bi bi-truck me-1"></i>Fecha de embarque: <b id="ovPrecioFechaEmbarque">—</b></span><span><i class="bi bi-calendar-event me-1"></i>Fecha de entrega: <b id="ovPrecioFechaEntrega">—</b></span></div></div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
@@ -1307,15 +1307,15 @@
                     const aut = r.total - r.pend;
                     const nueva = !primeraCarga && !ovsPrevias.has(r.ovId);
                     return `<tr class="${r.pend ? 'row-danger' : 'row-ok'} ${nueva ? 'is-new' : ''}" data-ov="${r.ovId}">
-                        <td><b>${esc(r.folio)}</b></td>
-                        <td>${esc(r.serie)}</td>
-                        <td class="wrap" title="${esc(r.cli)}"><b>${esc(r.cli)}</b></td>
-                        <td class="wrap" title="${esc(r.vend)}">${esc(r.vend)}</td>
-                        <td class="c" data-copy="${r.total}">${r.total}<div class="ap-prog" title="${aut} de ${r.total} sin pendiente"><span style="width:${r.total ? aut / r.total * 100 : 0}%"></span></div></td>
-                        <td class="num ${r.imp > 0 ? 'text-danger' : ''}" data-copy="${r.imp.toFixed(2)}">${r.imp > 0 ? fmtMx(r.imp) : '—'}</td>
-                        <td class="c">${r.pend ? `<span class="badge-danger">${r.pend} pendiente(s)</span>` : '<span class="badge-ok">Sin pendientes</span>'}</td>
-                        <td class="c no-copy"><button type="button" class="pm-btn sm ${r.pend ? 'pm-btn-primary' : ''}" data-ver-ov="${r.ovId}" data-folio="${esc(r.folio)}"><i class="bi bi-eye"></i> Revisar</button></td>
-                    </tr>`;
+                                <td><b>${esc(r.folio)}</b></td>
+                                <td>${esc(r.serie)}</td>
+                                <td class="wrap" title="${esc(r.cli)}"><b>${esc(r.cli)}</b></td>
+                                <td class="wrap" title="${esc(r.vend)}">${esc(r.vend)}</td>
+                                <td class="c" data-copy="${r.total}">${r.total}<div class="ap-prog" title="${aut} de ${r.total} sin pendiente"><span style="width:${r.total ? aut / r.total * 100 : 0}%"></span></div></td>
+                                <td class="num ${r.imp > 0 ? 'text-danger' : ''}" data-copy="${r.imp.toFixed(2)}">${r.imp > 0 ? fmtMx(r.imp) : '—'}</td>
+                                <td class="c">${r.pend ? `<span class="badge-danger">${r.pend} pendiente(s)</span>` : '<span class="badge-ok">Sin pendientes</span>'}</td>
+                                <td class="c no-copy"><button type="button" class="pm-btn sm ${r.pend ? 'pm-btn-primary' : ''}" data-ver-ov="${r.ovId}" data-folio="${esc(r.folio)}"><i class="bi bi-eye"></i> Revisar</button></td>
+                            </tr>`;
                 }).join('');
                 ovsPrevias = new Set(filas.map(r => r.ovId));
                 primeraCarga = false;
@@ -1353,11 +1353,21 @@
             }
             window.abrirModalOVPrecio = abrirModalOVPrecio;
 
+            // Formato de fecha sin conversiones de zona horaria.
+            function formatoFechaOV(valor) {
+                const fecha = String(valor ?? '').trim();
+                const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|T| )/.exec(fecha);
+                if (m && m[1] !== '0001') return `${m[3]}/${m[2]}/${m[1]}`;
+                return '—';
+            }
+
             function pintarDetalle() {
                 if (!ovAbierta) return;
                 const lineas = cacheLineas.filter(x => Number(x.ovId) === ovAbierta.ovId);
                 const f = lineas[0] || {};
                 $('ovPrecioSub').textContent = [f.clienteNombre ?? f.clienteId, f.vendedor ? 'Vendedor: ' + f.vendedor : '', f.serie ? 'Serie ' + f.serie : ''].filter(Boolean).join(' · ');
+                $('ovPrecioFechaEmbarque').textContent = formatoFechaOV(f.fechaEmbarque);
+                $('ovPrecioFechaEntrega').textContent = formatoFechaOV(f.fechaEntrega || f.fechaCompleta);
                 const tb = $('tbodyPartidasOVPrecio');
                 if (!lineas.length) {
                     tb.innerHTML = '<tr><td colspan="11" class="ap-empty"><i class="bi bi-check2-circle" style="color:var(--es-ok)"></i>Esta orden ya no tiene partidas en revisión.</td></tr>';
@@ -1372,21 +1382,21 @@
                 tb.innerHTML = lineas.map((it, i) => {
                     const id = Number(it.lineaId ?? 0), p = esPendiente(it), d = difKg(it), desc = descDe(it), imp = impactoDe(it);
                     return `<tr class="${p ? 'is-pend' : ''}" data-linea-id="${id}">
-                        <td>${i + 1}</td>
-                        <td class="ap-sku">${esc(skuDe(it))}</td>
-                        <td><b style="font-weight:600">${esc(it.producto ?? '-')}</b></td>
-                        <td class="num">${fmtKg(kgDe(it))}</td>
-                        <td class="num">${fmtMx(it.precioLista)}</td>
-                        <td class="num"><b>${fmtMx(it.precioOV)}</b></td>
-                        <td class="num ${d > 0 ? 'text-danger' : 'text-success'}">${fmtMx(d)}</td>
-                        <td class="num ${desc > 0 ? 'text-danger' : ''}">${desc > 0 ? fmtPct(desc) : '—'}</td>
-                        <td class="num ${imp > 0 ? 'text-danger' : ''}">${imp > 0 ? fmtMx(imp) : '—'}</td>
-                        <td class="c">${p ? '<span class="badge-danger">Por autorizar</span>' : '<span class="badge-ok">En lista o autorizada</span>'}</td>
-                        <td class="c no-copy"><div class="acc">
-                            ${p ? `<button type="button" class="pm-btn sm pm-btn-success" data-autorizar="${id}" title="Autorizar este precio" aria-label="Autorizar"><i class="bi bi-check-lg"></i></button>` : ''}
-                            <button type="button" class="pm-btn sm" data-editar="${id}" title="Editar el precio OV" aria-label="Editar precio"><i class="bi bi-pencil"></i></button>
-                        </div></td>
-                    </tr>`;
+                                <td>${i + 1}</td>
+                                <td class="ap-sku">${esc(skuDe(it))}</td>
+                                <td><b style="font-weight:600">${esc(it.producto ?? '-')}</b></td>
+                                <td class="num">${fmtKg(kgDe(it))}</td>
+                                <td class="num">${fmtMx(it.precioLista)}</td>
+                                <td class="num"><b>${fmtMx(it.precioOV)}</b></td>
+                                <td class="num ${d > 0 ? 'text-danger' : 'text-success'}">${fmtMx(d)}</td>
+                                <td class="num ${desc > 0 ? 'text-danger' : ''}">${desc > 0 ? fmtPct(desc) : '—'}</td>
+                                <td class="num ${imp > 0 ? 'text-danger' : ''}">${imp > 0 ? fmtMx(imp) : '—'}</td>
+                                <td class="c">${p ? '<span class="badge-danger">Por autorizar</span>' : '<span class="badge-ok">En lista o autorizada</span>'}</td>
+                                <td class="c no-copy"><div class="acc">
+                                    ${p ? `<button type="button" class="pm-btn sm pm-btn-success" data-autorizar="${id}" title="Autorizar este precio" aria-label="Autorizar"><i class="bi bi-check-lg"></i></button>` : ''}
+                                    <button type="button" class="pm-btn sm" data-editar="${id}" title="Editar el precio OV" aria-label="Editar precio"><i class="bi bi-pencil"></i></button>
+                                </div></td>
+                            </tr>`;
                 }).join('');
                 const kg = lineas.reduce((s, x) => s + kgDe(x), 0), impT = lineas.reduce((s, x) => s + impactoDe(x), 0);
                 $('tfootPartidasOVPrecio').innerHTML = `<tr><th colspan="3" class="num">Total</th><th class="num">${fmtKg(kg)}</th><th colspan="4"></th><th class="num text-danger">${impT > 0 ? fmtMx(impT) : '—'}</th><th colspan="2"></th></tr>`;
@@ -1515,18 +1525,18 @@
                     const totalDif = data.reduce((s, x) => s + num(x.diferencia), 0);
                     $('histPrecioResumen').textContent = `${data.length} autorización(es) · diferencia acumulada ${fmtMx(totalDif)}`;
                     tb.innerHTML = data.map(x => `<tr>
-                        <td><b>${esc(x.ordenVentaConsecutivo ?? '-')}</b></td>
-                        <td>${esc(x.clienteNombre ?? '-')}</td>
-                        <td>${esc(x.productoCodigo ?? '-')}</td>
-                        <td>${esc(x.productoNombre ?? '-')}</td>
-                        <td class="num">${fmtMx(x.precioLista)}</td>
-                        <td class="num">${fmtMx(x.precioOVAntes)}</td>
-                        <td class="num hist-precio"><b>${fmtMx(x.precioAutorizado)}</b></td>
-                        <td class="num text-danger">${fmtMx(x.diferencia)}</td>
-                        <td>${esc(x.usuario ?? '-')}</td>
-                        <td style="font-size:11.5px">${esc(x.motivo ?? '-')}</td>
-                        <td style="font-size:11.5px">${x.fechaRegistro ? new Date(x.fechaRegistro).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : '-'}</td>
-                    </tr>`).join('');
+                                <td><b>${esc(x.ordenVentaConsecutivo ?? '-')}</b></td>
+                                <td>${esc(x.clienteNombre ?? '-')}</td>
+                                <td>${esc(x.productoCodigo ?? '-')}</td>
+                                <td>${esc(x.productoNombre ?? '-')}</td>
+                                <td class="num">${fmtMx(x.precioLista)}</td>
+                                <td class="num">${fmtMx(x.precioOVAntes)}</td>
+                                <td class="num hist-precio"><b>${fmtMx(x.precioAutorizado)}</b></td>
+                                <td class="num text-danger">${fmtMx(x.diferencia)}</td>
+                                <td>${esc(x.usuario ?? '-')}</td>
+                                <td style="font-size:11.5px">${esc(x.motivo ?? '-')}</td>
+                                <td style="font-size:11.5px">${x.fechaRegistro ? new Date(x.fechaRegistro).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : '-'}</td>
+                            </tr>`).join('');
                 } catch (e) {
                     console.error(e);
                     tb.innerHTML = '<tr><td colspan="11" class="ap-empty text-danger">No se pudo consultar el histórico.</td></tr>';

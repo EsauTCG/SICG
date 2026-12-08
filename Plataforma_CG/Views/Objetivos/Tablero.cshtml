@@ -3,476 +3,1230 @@
 @{
     Layout = "~/Views/Shared/_Layout2.cshtml";
     ViewData["Title"] = "Gestión de Objetivos";
+
+    int _porVencer = Convert.ToInt32(ViewBag.ObjetivosPorVencer ?? 0);
+
+    var _texto = ViewBag.FiltroTexto as string ?? "";
+    var _areaSel = ViewBag.FiltroArea as string ?? "";
+    var _tipoSel = ViewBag.FiltroTipo as string ?? "";
+    var _estadoSel = ViewBag.FiltroEstado as string ?? "";
+    var _vigSel = ViewBag.FiltroVigencia as string ?? "";
+    var _perSel = ViewBag.FiltroPeriodo as string ?? "";
+    var _vendSel = ViewBag.FiltroVendedor as string ?? "";
+    var _desdeSel = ViewBag.FiltroDesde as string ?? "";
+    var _hastaSel = ViewBag.FiltroHasta as string ?? "";
+
+    int _filtrosActivos = new[] { _texto, _areaSel, _tipoSel, _estadoSel, _vigSel, _perSel, _vendSel, _desdeSel, _hastaSel }
+        .Count(x => !string.IsNullOrWhiteSpace(x));
+
+    // Paginación
+    int _pagina = Convert.ToInt32(ViewBag.Pagina ?? 1);
+    int _totalPaginas = Math.Max(1, Convert.ToInt32(ViewBag.TotalPaginas ?? 1));
+    int _total = Convert.ToInt32(ViewBag.TotalRegistros ?? 0);
+    int _pageSize = Convert.ToInt32(ViewBag.PageSize ?? 50);
+    int _desde = _total == 0 ? 0 : ((_pagina - 1) * _pageSize) + 1;
+    int _hasta = Math.Min(_pagina * _pageSize, _total);
+    bool _sinAnterior = _pagina <= 1;
+    bool _sinSiguiente = _pagina >= _totalPaginas;
+
+    // 0 = puntos suspensivos (las páginas reales empiezan en 1)
+    var _items = new List<int>();
+    if (_totalPaginas <= 7)
+    {
+        for (int i = 1; i <= _totalPaginas; i++) { _items.Add(i); }
+    }
+    else
+    {
+        _items.Add(1);
+        int _ini = Math.Max(2, _pagina - 1);
+        int _fin = Math.Min(_totalPaginas - 1, _pagina + 1);
+        if (_ini > 2) { _items.Add(0); }
+        for (int i = _ini; i <= _fin; i++) { _items.Add(i); }
+        if (_fin < _totalPaginas - 1) { _items.Add(0); }
+        _items.Add(_totalPaginas);
+    }
+
+    var hoy = DateTime.Today;
 }
 
-<style>
-    body, main {
-        padding: 0 !important;
-        margin: 0 !important;
-    }
+@section Styles {
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" />
+    <style>
+        /* =====================================================================
+                   GESTIÓN DE OBJETIVOS · SIGO
+                   Mismo sistema visual que el resto de módulos. Ya no modifica body, main
+                   ni .container-fluid del layout: los estilos van acotados a .obx y a las
+                   ventanas de esta vista (.obx-modal).
+                   ===================================================================== */
+        .obx, .obx-modal {
+            --c-tinto: var(--es-tinto, #8d3e46);
+            --c-tinto-deep: var(--es-tinto-deep, #5c2229);
+            --c-tinto-soft: var(--es-tinto-soft, #f7eced);
+            --c-tinto-line: var(--es-tinto-line, #e8d3d6);
+            --c-surface: var(--es-surface, #fff);
+            --c-field: var(--es-field, #fff);
+            --c-head: var(--es-head, #faf7f7);
+            --c-ink: var(--es-ink, #231a1c);
+            --c-muted: var(--es-muted, #76686b);
+            --c-line: var(--es-line, #e6dfe0);
+            --c-line-strong: var(--es-line-strong, #cfc4c6);
+            --c-row: #f0eaeb;
+            --c-hover: #fcf9f9;
+            --ok: #2f7a55;
+            --ok-bg: #e7f3ec;
+            --warn: #9a6410;
+            --warn-bg: #fbf1de;
+            --bad: #b42d2d;
+            --bad-bg: #fbe9e8;
+            --info: #2f5d86;
+            --info-bg: #e9f0f7;
+            --neutral: #5f6368;
+            --neutral-bg: #efecec;
+            font-family: var(--es-font, "Poppins", "Segoe UI", system-ui, sans-serif);
+            color: var(--c-ink);
+        }
 
-    .container-fluid {
-        padding-left: 0 !important;
-        padding-right: 0 !important;
-    }
+        body[data-theme="dark"] .obx, body[data-theme="dark"] .obx-modal {
+            --c-row: #30343b;
+            --c-hover: #2a2e34;
+            --ok: #6cc596;
+            --ok-bg: #1d3328;
+            --warn: #e0b061;
+            --warn-bg: #3a2f1b;
+            --bad: #f08a83;
+            --bad-bg: #3d2223;
+            --info: #8bb8e0;
+            --info-bg: #1e2b38;
+            --neutral: #c3c8cf;
+            --neutral-bg: #2c3036;
+        }
 
-    .top-banner {
-        background: linear-gradient(180deg,#b30000 0%,#8b0000 100%) !important;
-        color: white;
-        padding: 1.5rem 2rem;
-        box-shadow: 0 4px 12px rgba(0,0,0,.15);
-    }
+        .obx {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 14px 16px 22px;
+            font-size: 13px;
+        }
 
-    .table-custom th {
-        background: linear-gradient(180deg,#b30000 0%,#8b0000 100%) !important;
-        color: white !important;
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        vertical-align: middle;
-        border-bottom: none;
-    }
+            .obx *, .obx-modal * {
+                box-sizing: border-box;
+            }
 
-    .table-custom td {
-        vertical-align: middle;
-        font-size: 0.85rem;
-    }
+            .obx .bi, .obx-modal .bi {
+                font-family: "bootstrap-icons" !important;
+            }
 
-    /* Renderizado eficiente con tablas muy grandes: evita repintados por fila */
-    #tbodyObjetivos {
-        content-visibility: auto;
-        contain-intrinsic-size: auto 800px;
-    }
+        /* ---------- Encabezado ---------- */
+        .ob-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
 
-    /* ===================== PAGINACION ===================== */
-    .pag-obj {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: .5rem 1rem;
-        padding: .6rem .9rem;
-        border-top: 1px solid var(--bs-border-color, #dee2e6);
-        background: var(--bs-tertiary-bg, #f8f9fa);
-        border-radius: 0 0 .375rem .375rem;
-    }
+        .ob-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
 
-    .pag-obj__info {
-        font-size: .8rem;
-        color: var(--bs-secondary-color, #6c757d);
-        white-space: nowrap;
-    }
-    .pag-obj__info strong { color: var(--bs-body-color, #212529); }
+        .ob-title__icon {
+            width: 40px;
+            height: 40px;
+            flex: none;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            background: var(--c-tinto);
+            color: #fff;
+            font-size: 19px;
+        }
 
-    .pag-obj__controls {
-        display: flex;
-        align-items: center;
-        gap: .5rem;
-        flex-wrap: wrap;
-    }
+        .ob-title h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1.15;
+            color: var(--c-ink);
+        }
 
-    .pag-obj__pages { display: flex; gap: .2rem; list-style: none; margin: 0; padding: 0; }
+        .ob-title p {
+            margin: 2px 0 0;
+            font-size: 12px;
+            color: var(--c-muted);
+        }
 
-    .pag-obj__btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 2rem;
-        height: 2rem;
-        padding: 0 .35rem;
-        font-size: .8rem;
-        border: 1px solid var(--bs-border-color, #dee2e6);
-        border-radius: .3rem;
-        background: var(--bs-body-bg, #fff);
-        color: var(--bs-body-color, #212529);
-        cursor: pointer;
-        transition: background .12s ease, color .12s ease, border-color .12s ease;
-        user-select: none;
-    }
-    .pag-obj__btn:hover:not(:disabled):not(.is-active) {
-        background: #b30000;
-        border-color: #b30000;
-        color: #fff;
-    }
-    .pag-obj__btn:disabled { opacity: .4; cursor: not-allowed; }
+        .ob-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
 
-    .pag-obj__btn.is-active {
-        background: linear-gradient(180deg,#b30000 0%,#8b0000 100%);
-        border-color: #8b0000;
-        color: #fff;
-        font-weight: 700;
-        box-shadow: 0 1px 4px rgba(179,0,0,.35);
-    }
+        /* ---------- Botones ---------- */
+        .ob-btn {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 14px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 7px;
+            background: var(--c-field);
+            color: var(--c-ink);
+            font: 600 12.5px/1 var(--es-font, "Poppins", sans-serif);
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background .12s, border-color .12s, color .12s;
+        }
 
-    .pag-obj__gap {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 1.6rem;
-        height: 2rem;
-        font-size: .8rem;
-        color: var(--bs-secondary-color, #6c757d);
-    }
+            .ob-btn i {
+                color: var(--c-tinto);
+            }
 
-    .pag-obj__size {
-        width: auto;
-        min-width: 4.2rem;
-        font-size: .8rem;
-        padding: .2rem 1.6rem .2rem .5rem;
-    }
+            .ob-btn:hover {
+                background: var(--c-tinto-soft);
+                border-color: var(--c-tinto-line);
+                color: var(--c-ink);
+            }
 
-    .pag-obj__jump {
-        display: flex;
-        align-items: center;
-        gap: .3rem;
-        font-size: .8rem;
-        color: var(--bs-secondary-color, #6c757d);
-    }
-    .pag-obj__jump input {
-        width: 3.6rem;
-        height: 2rem;
-        text-align: center;
-        font-size: .8rem;
-        border: 1px solid var(--bs-border-color, #dee2e6);
-        border-radius: .3rem;
-        background: var(--bs-body-bg, #fff);
-        color: var(--bs-body-color, #212529);
-        padding: 0 .25rem;
-    }
+            .ob-btn:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: 2px;
+            }
 
-    body[data-theme="dark"] .pag-obj { background: #1f2429; border-top-color: #343a40; }
-    body[data-theme="dark"] .pag-obj__btn { background: #2b3138; border-color: #495057; color: #dee2e6; }
-    body[data-theme="dark"] .pag-obj__jump input { background: #2b3138; border-color: #495057; color: #dee2e6; }
-    body[data-theme="dark"] .pag-obj__info strong { color: #f8f9fa; }
-</style>
+            .ob-btn:disabled {
+                opacity: .6;
+                cursor: wait;
+            }
 
-<div class="container-fluid p-0">
+        .ob-btn--primary {
+            background: var(--c-tinto);
+            border-color: var(--c-tinto);
+            color: #fff;
+        }
 
-    <!-- Encabezado superior -->
-    <div class="top-banner d-flex justify-content-between align-items-center">
-        <div>
-            <h3 class="fw-bold mb-1">Gestión de Objetivos</h3>
-            <p class="mb-0" style="opacity: 0.9; font-size: 0.85rem;">Configuración y listado de metas operativas por área.</p>
+            .ob-btn--primary i {
+                color: #fff;
+            }
+
+            .ob-btn--primary:hover {
+                background: var(--c-tinto-deep);
+                border-color: var(--c-tinto-deep);
+                color: #fff;
+            }
+
+        .ob-btn--sm {
+            height: 30px;
+            padding: 0 10px;
+            font-size: 12px;
+            border-radius: 6px;
+        }
+
+        .ob-badge {
+            position: absolute;
+            top: -7px;
+            right: -7px;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 999px;
+            border: 2px solid var(--c-surface);
+            display: inline-grid;
+            place-items: center;
+            background: var(--bad);
+            color: #fff;
+            font-size: 10.5px;
+            font-weight: 700;
+        }
+
+        /* ---------- Avisos ---------- */
+        .ob-alert {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid;
+        }
+
+            .ob-alert.ok {
+                background: var(--ok-bg);
+                color: var(--ok);
+                border-color: color-mix(in srgb, var(--ok) 30%, transparent);
+            }
+
+            .ob-alert.bad {
+                background: var(--bad-bg);
+                color: var(--bad);
+                border-color: color-mix(in srgb, var(--bad) 30%, transparent);
+            }
+
+            .ob-alert span {
+                flex: 1;
+            }
+
+            .ob-alert button {
+                border: 0;
+                background: none;
+                color: inherit;
+                font-size: 16px;
+                line-height: 1;
+                cursor: pointer;
+                opacity: .7;
+            }
+
+        /* ---------- Tarjeta de filtros + tabla ---------- */
+        .ob-card {
+            background: var(--c-surface);
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .ob-filters {
+            display: grid;
+            grid-template-columns: minmax(240px, 2fr) repeat(4, minmax(140px, 1fr));
+            gap: 10px;
+            padding: 12px 14px;
+        }
+
+        .ob-filters--2 {
+            grid-template-columns: repeat(4, minmax(140px, 1fr)) minmax(240px, 2fr);
+            padding-top: 0;
+            align-items: end;
+        }
+
+        .ob-field label {
+            display: block;
+            margin: 0 0 5px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c-muted);
+            white-space: nowrap;
+        }
+
+        .ob-input {
+            width: 100%;
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 7px;
+            background-color: var(--c-field);
+            color: var(--c-ink);
+            font: 500 13px/1.2 var(--es-font, "Poppins", sans-serif);
+            outline: none;
+        }
+
+            .ob-input:focus {
+                border-color: var(--c-tinto);
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+            }
+
+            .ob-input.has-value {
+                border-color: var(--c-tinto);
+                background-color: var(--c-tinto-soft);
+                font-weight: 600;
+            }
+
+        body[data-theme="dark"] .ob-input {
+            color-scheme: dark;
+        }
+
+        .ob-search {
+            position: relative;
+        }
+
+            .ob-search > i {
+                position: absolute;
+                left: 11px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: var(--c-muted);
+                pointer-events: none;
+            }
+
+            .ob-search .ob-input {
+                padding-left: 32px;
+                padding-right: 64px;
+            }
+
+            .ob-search kbd {
+                position: absolute;
+                right: 8px;
+                top: 50%;
+                transform: translateY(-50%);
+                padding: 2px 6px;
+                border-radius: 5px;
+                background: var(--c-head);
+                border: 1px solid var(--c-line);
+                color: var(--c-muted);
+                font: 600 10.5px var(--es-font, "Poppins", sans-serif);
+                pointer-events: none;
+            }
+
+        .ob-quick {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .ob-seg {
+            display: inline-flex;
+            gap: 2px;
+            padding: 3px;
+            background: var(--c-head);
+            border: 1px solid var(--c-line);
+            border-radius: 8px;
+        }
+
+            .ob-seg button {
+                height: 28px;
+                padding: 0 10px;
+                border: 0;
+                border-radius: 6px;
+                background: transparent;
+                color: var(--c-muted);
+                font: 600 12px var(--es-font, "Poppins", sans-serif);
+                cursor: pointer;
+            }
+
+                .ob-seg button:hover {
+                    background: var(--c-surface);
+                    color: var(--c-ink);
+                }
+
+                .ob-seg button.is-on {
+                    background: var(--c-tinto);
+                    color: #fff;
+                }
+
+        /* Filtros activos */
+        .ob-chips {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            padding: 8px 14px;
+            border-top: 1px solid var(--c-row);
+            background: var(--c-head);
+            font-size: 12px;
+        }
+
+            .ob-chips .lbl {
+                color: var(--c-muted);
+                margin-right: 2px;
+            }
+
+        .ob-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 4px 3px 10px;
+            border-radius: 999px;
+            background: var(--c-tinto-soft);
+            color: var(--c-tinto);
+            border: 1px solid var(--c-tinto-line);
+            font-weight: 600;
+        }
+
+            .ob-chip button {
+                width: 18px;
+                height: 18px;
+                padding: 0;
+                display: grid;
+                place-items: center;
+                border: 0;
+                border-radius: 50%;
+                background: transparent;
+                color: inherit;
+                cursor: pointer;
+            }
+
+                .ob-chip button:hover {
+                    background: var(--c-tinto);
+                    color: #fff;
+                }
+
+        /* ---------- Tabla ---------- */
+        .ob-table-wrap {
+            overflow: auto;
+            max-height: calc(100dvh - 330px);
+            min-height: 220px;
+            border-top: 1px solid var(--c-line);
+        }
+
+        .ob-table {
+            width: 100%;
+            min-width: 960px;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 12.5px;
+        }
+
+            .ob-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                padding: 9px 12px;
+                background: var(--c-head);
+                border-bottom: 1px solid var(--c-line);
+                color: var(--c-muted);
+                font-size: 11.5px;
+                font-weight: 600;
+                text-align: left;
+                white-space: nowrap;
+            }
+
+            .ob-table tbody td {
+                padding: 10px 12px;
+                border-bottom: 1px solid var(--c-row);
+                background: var(--c-surface);
+                vertical-align: middle;
+                color: var(--c-ink);
+            }
+
+            .ob-table tbody tr {
+                cursor: pointer;
+            }
+
+                .ob-table tbody tr:hover > td {
+                    background: var(--c-hover);
+                }
+
+                .ob-table tbody tr:last-child td {
+                    border-bottom: 0;
+                }
+
+        .ob-folio {
+            font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+            font-weight: 700;
+            color: var(--c-tinto);
+        }
+
+        .ob-tipo {
+            font-weight: 600;
+        }
+
+        .ob-area {
+            display: inline-block;
+            max-width: 220px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: var(--neutral-bg);
+            color: var(--c-ink);
+            font-size: 11.5px;
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ob-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 6px;
+            border: 1px solid var(--c-line);
+            background: var(--c-head);
+            color: var(--c-muted);
+            font-size: 11.5px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .ob-vig b {
+            display: block;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .ob-vig small {
+            display: block;
+            color: var(--c-muted);
+            font-size: 11.5px;
+            white-space: nowrap;
+        }
+
+            .ob-vig small.warn {
+                color: var(--warn);
+                font-weight: 600;
+            }
+
+            .ob-vig small.bad {
+                color: var(--bad);
+                font-weight: 600;
+            }
+
+        .ob-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            background: var(--neutral-bg);
+            color: var(--neutral);
+        }
+
+            .ob-status::before {
+                content: "";
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: currentColor;
+            }
+
+            .ob-status.activo {
+                background: var(--ok-bg);
+                color: var(--ok);
+            }
+
+            .ob-status.pendiente {
+                background: var(--warn-bg);
+                color: var(--warn);
+            }
+
+            .ob-status.cancelado {
+                background: var(--bad-bg);
+                color: var(--bad);
+            }
+
+        .ob-empty {
+            padding: 44px 16px;
+            text-align: center;
+            color: var(--c-muted);
+        }
+
+            .ob-empty i {
+                display: block;
+                font-size: 30px;
+                color: var(--c-line-strong);
+                margin-bottom: 8px;
+            }
+
+            .ob-empty b {
+                display: block;
+                font-size: 14px;
+                color: var(--c-ink);
+                margin-bottom: 2px;
+            }
+
+        /* ---------- Paginación (también la usa la bitácora) ---------- */
+        .pag-obj {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: .5rem 1rem;
+            padding: 10px 14px;
+            border-top: 1px solid var(--c-line, #e6dfe0);
+            background: var(--c-head, #faf7f7);
+        }
+
+        .pag-obj__info {
+            font-size: 12px;
+            color: var(--c-muted, #76686b);
+            white-space: nowrap;
+        }
+
+            .pag-obj__info strong {
+                color: var(--c-ink, #231a1c);
+            }
+
+        .pag-obj__controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .pag-obj__pages {
+            display: flex;
+            gap: 3px;
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .pag-obj__btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 32px;
+            height: 32px;
+            padding: 0 8px;
+            font: 600 12px var(--es-font, "Poppins", sans-serif);
+            border: 1px solid var(--c-line-strong, #cfc4c6);
+            border-radius: 7px;
+            background: var(--c-field, #fff);
+            color: var(--c-ink, #231a1c);
+            cursor: pointer;
+            user-select: none;
+        }
+
+            .pag-obj__btn:hover:not(:disabled):not(.is-active) {
+                background: var(--c-tinto-soft, #f7eced);
+                border-color: var(--c-tinto-line, #e8d3d6);
+            }
+
+            .pag-obj__btn:disabled {
+                opacity: .4;
+                cursor: not-allowed;
+            }
+
+            .pag-obj__btn.is-active {
+                background: var(--c-tinto, #8d3e46);
+                border-color: var(--c-tinto, #8d3e46);
+                color: #fff;
+            }
+
+        .pag-obj__gap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 22px;
+            height: 32px;
+            color: var(--c-muted, #76686b);
+        }
+
+        .pag-obj__jump {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--c-muted, #76686b);
+        }
+
+            .pag-obj__jump input, .pag-obj__jump select {
+                height: 32px;
+                padding: 0 8px;
+                border: 1px solid var(--c-line-strong, #cfc4c6);
+                border-radius: 7px;
+                background: var(--c-field, #fff);
+                color: var(--c-ink, #231a1c);
+                font: 600 12px var(--es-font, "Poppins", sans-serif);
+            }
+
+            .pag-obj__jump input {
+                width: 62px;
+                text-align: center;
+            }
+
+        /* ---------- Ventanas de esta vista ---------- */
+        .obx-modal .modal-content {
+            overflow: hidden;
+            border: 0;
+            border-radius: 14px;
+            background: var(--c-surface);
+            color: var(--c-ink);
+            box-shadow: 0 24px 60px -20px rgba(0,0,0,.45);
+        }
+
+        .obx-modal .modal-header.ob-mh {
+            padding: 14px 18px;
+            border-bottom: 0;
+            background: var(--c-tinto-deep);
+            color: #fff;
+        }
+
+            .obx-modal .modal-header.ob-mh .modal-title {
+                font-size: 15px;
+                font-weight: 600;
+                color: #fff;
+            }
+
+            .obx-modal .modal-header.ob-mh small {
+                display: block;
+                font-size: 12px;
+                color: rgba(255,255,255,.75);
+            }
+
+        .obx-modal .form-control, .obx-modal .form-select {
+            border-color: var(--c-line-strong);
+            border-radius: 7px;
+            background-color: var(--c-field);
+            color: var(--c-ink);
+            font-family: inherit;
+            font-size: 13px;
+        }
+
+            .obx-modal .form-control:focus, .obx-modal .form-select:focus {
+                border-color: var(--c-tinto);
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+            }
+
+        .obx-modal .form-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c-muted);
+        }
+
+        .obx-modal .input-group-text {
+            background: var(--c-head);
+            border-color: var(--c-line-strong);
+            color: var(--c-muted);
+        }
+
+        .ob-mfilters {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+            background: var(--c-head);
+        }
+
+            .ob-mfilters .span2 {
+                grid-column: span 2;
+            }
+
+        .ob-steps {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 0 0 14px;
+            padding: 0;
+            list-style: none;
+        }
+
+            .ob-steps li {
+                flex: 1 1 180px;
+                display: flex;
+                gap: 10px;
+                align-items: flex-start;
+                padding: 10px 12px;
+                border: 1px solid var(--c-line);
+                border-radius: 10px;
+                font-size: 12.5px;
+                line-height: 1.4;
+            }
+
+            .ob-steps .n {
+                width: 24px;
+                height: 24px;
+                flex: none;
+                border-radius: 50%;
+                display: grid;
+                place-items: center;
+                background: var(--c-tinto);
+                color: #fff;
+                font-size: 12px;
+                font-weight: 700;
+            }
+
+        .ob-drop {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 22px 16px;
+            border: 2px dashed var(--c-line-strong);
+            border-radius: 12px;
+            background: var(--c-head);
+            text-align: center;
+            color: var(--c-muted);
+            cursor: pointer;
+            transition: border-color .15s, background .15s;
+        }
+
+            .ob-drop:hover, .ob-drop.is-over {
+                border-color: var(--c-tinto);
+                background: var(--c-tinto-soft);
+            }
+
+            .ob-drop i {
+                font-size: 28px;
+                color: var(--ok);
+            }
+
+            .ob-drop b {
+                color: var(--c-ink);
+                font-size: 13.5px;
+            }
+
+            .ob-drop .file {
+                margin-top: 4px;
+                font-weight: 600;
+                color: var(--c-tinto);
+            }
+
+        .ob-renovar {
+            padding: 14px;
+            margin-bottom: 14px;
+            border: 1px solid var(--c-tinto-line);
+            border-radius: 12px;
+            background: var(--c-tinto-soft);
+        }
+
+        /* Select2 dentro de las ventanas */
+        .select2-container--bootstrap-5 .select2-selection {
+            min-height: 31px !important;
+            border: 1px solid var(--es-line-strong, #cfc4c6) !important;
+            border-radius: 7px !important;
+            background-color: var(--es-field, #fff) !important;
+        }
+
+        .select2-container--bootstrap-5 .select2-selection__rendered {
+            line-height: 25px !important;
+            font-size: 13px !important;
+            padding-left: .75rem !important;
+            color: var(--es-ink, #231a1c) !important;
+        }
+
+        .select2-container--bootstrap-5 .select2-dropdown {
+            font-size: 13px !important;
+            background-color: var(--es-surface, #fff) !important;
+            border-color: var(--es-line-strong, #cfc4c6) !important;
+        }
+
+        .select2-container--bootstrap-5 .select2-search__field {
+            background-color: var(--es-field, #fff) !important;
+            color: var(--es-ink, #231a1c) !important;
+            border: 1px solid var(--es-line-strong, #cfc4c6) !important;
+        }
+
+        .select2-container--bootstrap-5 .select2-results__option {
+            color: var(--es-ink, #231a1c) !important;
+        }
+
+        .select2-container--bootstrap-5 .select2-results__option--highlighted[aria-selected] {
+            background-color: var(--es-tinto, #8d3e46) !important;
+            color: #fff !important;
+        }
+
+        .select2-container, .select2-dropdown {
+            z-index: 99999 !important;
+        }
+
+        /* ---------- Adaptación ---------- */
+        @@media (max-width: 1200px) {
+            .ob-filters, .ob-filters--2 {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+                .ob-filters .ob-field:first-child, .ob-filters--2 .ob-quick {
+                    grid-column: 1 / -1;
+                }
+        }
+
+        @@media (max-width: 760px) {
+            .obx {
+                padding: 10px 8px;
+            }
+
+            .ob-actions, .ob-actions .ob-btn {
+                width: 100%;
+            }
+
+            .ob-filters, .ob-filters--2 {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .ob-mfilters {
+                grid-template-columns: 1fr 1fr;
+            }
+
+                .ob-mfilters .span2 {
+                    grid-column: 1 / -1;
+                }
+
+            .ob-table-wrap {
+                max-height: none;
+            }
+
+            .pag-obj {
+                justify-content: center;
+            }
+        }
+    </style>
+}
+
+<div class="obx">
+
+    <!-- ===================== ENCABEZADO ===================== -->
+    <header class="ob-header">
+        <div class="ob-title">
+            <span class="ob-title__icon"><i class="bi bi-bullseye"></i></span>
+            <div>
+                <h1>Gestión de objetivos</h1>
+                <p>Configuración y seguimiento de metas operativas por área.</p>
+            </div>
         </div>
-        <div>
-            <button type="button" class="btn btn-outline-light fw-bold shadow-sm me-2" data-bs-toggle="modal" data-bs-target="#modalBitacora">
-                Bitácora
+        <div class="ob-actions">
+            <button type="button" class="ob-btn" data-bs-toggle="modal" data-bs-target="#modalBitacora">
+                <i class="bi bi-clock-history"></i> Bitácora
             </button>
-            <button type="button" id="btnVerVencimientos" class="btn btn-outline-light fw-bold shadow-sm me-2 position-relative" data-bs-toggle="modal" data-bs-target="#modalVencimientos">
-                <i class="bi bi-hourglass-split me-1"></i> Vencimientos
-                @{
-                    int _porVencer = Convert.ToInt32(ViewBag.ObjetivosPorVencer ?? 0);
-                    if (_porVencer > 0)
-                    {
-                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="badgeVencimientos">@_porVencer</span>
-                    }
+            <button type="button" id="btnVerVencimientos" class="ob-btn" data-bs-toggle="modal" data-bs-target="#modalVencimientos">
+                <i class="bi bi-hourglass-split"></i> Vencimientos
+                @if (_porVencer > 0)
+                {
+                    <span class="ob-badge" id="badgeVencimientos">@_porVencer</span>
                 }
             </button>
-            <button type="button" class="btn btn-outline-light fw-bold shadow-sm me-2" data-bs-toggle="modal" data-bs-target="#modalCargarExcel">
-                <i class="bi bi-file-earmark-excel me-1"></i> Cargar Excel
+            <button type="button" class="ob-btn" data-bs-toggle="modal" data-bs-target="#modalCargarExcel">
+                <i class="bi bi-file-earmark-excel"></i> Cargar Excel
             </button>
-            <a href="@Url.Action("Nuevo", "Objetivos")" class="btn btn-light fw-bold text-danger shadow-sm">
-                <i class="bi bi-plus-circle-fill me-1"></i> Crear Nuevo Objetivo
+            <a href="@Url.Action("Nuevo", "Objetivos")" class="ob-btn ob-btn--primary">
+                <i class="bi bi-plus-lg"></i> Nuevo objetivo
             </a>
         </div>
-    </div>
+    </header>
 
     @if (TempData["ErrorObjetivos"] != null)
     {
-        <div class="alert alert-danger alert-dismissible fade show mx-3 shadow-sm mt-3">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorObjetivos"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <div class="ob-alert bad" role="alert">
+            <i class="bi bi-exclamation-triangle-fill"></i><span>@TempData["ErrorObjetivos"]</span>
+            <button type="button" aria-label="Cerrar aviso" onclick="this.parentElement.remove()">×</button>
         </div>
     }
     @if (TempData["OkObjetivos"] != null)
     {
-        <div class="alert alert-success alert-dismissible fade show mx-3 shadow-sm mt-3">
-            <i class="bi bi-check-circle-fill me-2"></i>@TempData["OkObjetivos"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <div class="ob-alert ok" role="status">
+            <i class="bi bi-check-circle-fill"></i><span>@TempData["OkObjetivos"]</span>
+            <button type="button" aria-label="Cerrar aviso" onclick="this.parentElement.remove()">×</button>
         </div>
     }
 
-    <!-- Contenedor unificado: Filtros + Tabla -->
-    <div class="card border-0 shadow-sm mx-3 mt-3 mb-0" style="border-radius: 0.375rem;">
+    <!-- ===================== FILTROS + TABLA ===================== -->
+    <section class="ob-card">
 
-        <!-- Barra de filtros integrada -->
-        <div class="card-header bg-white border-bottom-0 pt-3 pb-2 px-3" style="border-top-left-radius: 0.375rem; border-top-right-radius: 0.375rem;">
-            <!-- Fila 1: Filtros principales -->
-            <div class="row g-2 mb-2">
-                <div class="col-lg-4 col-md-12">
-                    <label class="form-label fw-bold text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 0.5px;">BUSCAR</label>
-                    <div class="input-group input-group-sm shadow-sm">
-                        <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-                        <input type="text" id="filtroTexto" class="form-control border-start-0" placeholder="Folio, tipo, descripción, SKU, CC, proveedor..." value="@ViewBag.FiltroTexto" />
-                    </div>
-                </div>
-
-                <div class="col-lg-2 col-md-3 col-sm-6">
-                    <label class="form-label fw-bold text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 0.5px;">ÁREA</label>
-                    <select id="filtroArea" class="form-select form-select-sm shadow-sm">
-                        <option value="">Todas</option>
-                        @if (ViewBag.Perfiles != null)
-                        {
-                            var _areaSel = ViewBag.FiltroArea as string ?? "";
-                            foreach (var p in ViewBag.Perfiles)
-                            {
-                                if (_areaSel == p.Nombre)
-                                {
-                                    <option value="@p.Nombre" selected>@p.Nombre</option>
-                                }
-                                else
-                                {
-                                    <option value="@p.Nombre">@p.Nombre</option>
-                                }
-                            }
-                        }
-                    </select>
-                </div>
-
-                <div class="col-lg-2 col-md-3 col-sm-6">
-                    <label class="form-label fw-bold text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 0.5px;">TIPO DE OBJETIVO</label>
-                    @{
-                        var _tipoSel = ViewBag.FiltroTipo as string ?? "";
-                    }
-                    <select id="filtroTipo" class="form-select form-select-sm shadow-sm">
-                        <option value="">Todos</option>
-                        @if (ViewBag.TiposFiltro != null)
-                        {
-                            foreach (var t in ViewBag.TiposFiltro)
-                            {
-                                if (_tipoSel == t.Nombre)
-                                {
-                                    <option value="@t.Nombre" selected>@t.Nombre</option>
-                                }
-                                else
-                                {
-                                    <option value="@t.Nombre">@t.Nombre</option>
-                                }
-                            }
-                        }
-                    </select>
-                </div>
-
-                <div class="col-lg-2 col-md-3 col-sm-6">
-                    <label class="form-label fw-bold text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 0.5px;">ESTADO</label>
-                    @{
-                        var _estadoSel = ViewBag.FiltroEstado as string ?? "";
-                    }
-                    <select id="filtroEstado" class="form-select form-select-sm shadow-sm">
-                        <option value="" selected="@(_estadoSel == "")">Todos</option>
-                        <option value="Pendiente" selected="@(_estadoSel == "Pendiente")">Pendientes</option>
-                        <option value="Activo" selected="@(_estadoSel == "Activo")">Activos</option>
-                        <option value="Inactivo" selected="@(_estadoSel == "Inactivo")">Inactivos</option>
-                        <option value="Cancelado" selected="@(_estadoSel == "Cancelado")">Cancelados</option>
-                    </select>
-                </div>
-
-                <div class="col-lg-2 col-md-3 col-sm-6">
-                    <label class="form-label fw-bold text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 0.5px;">VIGENCIA</label>
-                    @{
-                        var _vigSel = ViewBag.FiltroVigencia as string ?? "";
-                    }
-                    <select id="filtroVigencia" class="form-select form-select-sm shadow-sm">
-                        <option value="" selected="@(_vigSel == "")">Cualquiera</option>
-                        <option value="vigente" selected="@(_vigSel == "vigente")">Vigentes</option>
-                        <option value="porvencer" selected="@(_vigSel == "porvencer")">Vencen en 30 días</option>
-                        <option value="vencido" selected="@(_vigSel == "vencido")">Ya vencidos</option>
-                    </select>
+        <div class="ob-filters">
+            <div class="ob-field">
+                <label for="filtroTexto">Buscar</label>
+                <div class="ob-search">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="filtroTexto" class="ob-input" placeholder="Folio, tipo, descripción, SKU, CC, proveedor..." value="@_texto" autocomplete="off" />
+                    <kbd>Enter</kbd>
                 </div>
             </div>
 
-            <!-- Fila 2: Filtros secundarios y botones -->
-            <div class="row g-2 align-items-end">
-                <div class="col-lg-2 col-md-3 col-sm-6">
-                    <label class="form-label fw-bold text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 0.5px;">PERIODO</label>
-                    @{
-                        var _perSel = ViewBag.FiltroPeriodo as string ?? "";
-                    }
-                    <select id="filtroPeriodo" class="form-select form-select-sm shadow-sm">
-                        <option value="">Todos</option>
-                        @if (ViewBag.PeriodosFiltro != null)
+            <div class="ob-field">
+                <label for="filtroArea">Área</label>
+                <select id="filtroArea" class="ob-input">
+                    <option value="">Todas</option>
+                    @if (ViewBag.Perfiles != null)
+                    {
+                        foreach (var p in ViewBag.Perfiles)
                         {
-                            foreach (var pe in ViewBag.PeriodosFiltro)
-                            {
-                                if (_perSel == pe)
-                                {
-                                    <option value="@pe" selected>@pe</option>
-                                }
-                                else
-                                {
-                                    <option value="@pe">@pe</option>
-                                }
-                            }
+                            string nombre = p.Nombre;
+                            <option value="@nombre" selected="@(_areaSel == nombre)">@nombre</option>
                         }
-                    </select>
-                </div>
-
-                <div class="col-lg-2 col-md-3 col-sm-6">
-                    <label class="form-label fw-bold text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 0.5px;">VENDEDOR</label>
-                    @{
-                        var _vendSel = ViewBag.FiltroVendedor as string ?? "";
                     }
-                    <select id="filtroVendedor" class="form-select form-select-sm shadow-sm">
-                        <option value="">Todos</option>
-                        @if (ViewBag.VendedoresFiltro != null)
+                </select>
+            </div>
+
+            <div class="ob-field">
+                <label for="filtroTipo">Tipo de objetivo</label>
+                <select id="filtroTipo" class="ob-input">
+                    <option value="">Todos</option>
+                    @if (ViewBag.TiposFiltro != null)
+                    {
+                        foreach (var t in ViewBag.TiposFiltro)
                         {
-                            foreach (var v in ViewBag.VendedoresFiltro)
-                            {
-                                if (_vendSel == v.Id.ToString())
-                                {
-                                    <option value="@v.Id" selected>@v.Nombre</option>
-                                }
-                                else
-                                {
-                                    <option value="@v.Id">@v.Nombre</option>
-                                }
-                            }
+                            string nombre = t.Nombre;
+                            <option value="@nombre" selected="@(_tipoSel == nombre)">@nombre</option>
                         }
-                    </select>
-                </div>
+                    }
+                </select>
+            </div>
 
-                <div class="col-lg-2 col-md-3 col-sm-6">
-                    <label class="form-label fw-bold text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 0.5px;">VIGENTE DESDE</label>
-                    <input type="date" id="filtroDesde" class="form-control form-control-sm shadow-sm" value="@ViewBag.FiltroDesde" />
-                </div>
+            <div class="ob-field">
+                <label for="filtroEstado">Estado</label>
+                <select id="filtroEstado" class="ob-input">
+                    <option value="" selected="@(_estadoSel == "")">Todos</option>
+                    <option value="Pendiente" selected="@(_estadoSel == "Pendiente")">Pendientes</option>
+                    <option value="Activo" selected="@(_estadoSel == "Activo")">Activos</option>
+                    <option value="Inactivo" selected="@(_estadoSel == "Inactivo")">Inactivos</option>
+                    <option value="Cancelado" selected="@(_estadoSel == "Cancelado")">Cancelados</option>
+                </select>
+            </div>
 
-                <div class="col-lg-2 col-md-3 col-sm-6">
-                    <label class="form-label fw-bold text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 0.5px;">VIGENTE HASTA</label>
-                    <input type="date" id="filtroHasta" class="form-control form-control-sm shadow-sm" value="@ViewBag.FiltroHasta" />
-                </div>
-
-                <!-- Botones de Acción (Rangos y Limpiar) -->
-                <div class="col-lg-4 col-md-12 d-flex justify-content-between align-items-center mt-2 mt-lg-0">
-                    <div class="btn-group btn-group-sm shadow-sm" role="group">
-                        <button type="button" class="btn btn-outline-secondary py-1" onclick="setRangoFiltros(0, 0);" style="font-size: 0.75rem;">Hoy</button>
-                        <button type="button" class="btn btn-outline-secondary py-1" onclick="setRangoFiltros(-7, 0);" style="font-size: 0.75rem;">7d</button>
-                        <button type="button" class="btn btn-outline-secondary py-1" onclick="setRangoFiltros(-30, 0);" style="font-size: 0.75rem;">30d</button>
-                        <button type="button" class="btn btn-outline-secondary py-1" onclick="setRangoFiltros(-30, 30);" style="font-size: 0.75rem;">Mes</button>
-                    </div>
-                    <button type="button" id="btnLimpiarFiltros" class="btn btn-sm btn-light border text-muted fw-bold shadow-sm">
-                        Limpiar Filtros
-                    </button>
-                </div>
+            <div class="ob-field">
+                <label for="filtroVigencia">Vigencia</label>
+                <select id="filtroVigencia" class="ob-input">
+                    <option value="" selected="@(_vigSel == "")">Cualquiera</option>
+                    <option value="vigente" selected="@(_vigSel == "vigente")">Vigentes</option>
+                    <option value="porvencer" selected="@(_vigSel == "porvencer")">Vencen en 30 días</option>
+                    <option value="vencido" selected="@(_vigSel == "vencido")">Ya vencidos</option>
+                </select>
             </div>
         </div>
 
-        <!-- Tabla principal -->
-    <div class="card rounded-0 border-0 shadow-sm mx-3">
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover table-custom mb-0" id="tablaObjetivos">
+        <div class="ob-filters ob-filters--2">
+            <div class="ob-field">
+                <label for="filtroPeriodo">Periodo</label>
+                <select id="filtroPeriodo" class="ob-input">
+                    <option value="">Todos</option>
+                    @if (ViewBag.PeriodosFiltro != null)
+                    {
+                        foreach (var pe in ViewBag.PeriodosFiltro)
+                        {
+                            string per = pe?.ToString() ?? "";
+                            <option value="@per" selected="@(_perSel == per)">@per</option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <div class="ob-field">
+                <label for="filtroVendedor">Vendedor</label>
+                <select id="filtroVendedor" class="ob-input">
+                    <option value="">Todos</option>
+                    @if (ViewBag.VendedoresFiltro != null)
+                    {
+                        foreach (var v in ViewBag.VendedoresFiltro)
+                        {
+                            string id = v.Id.ToString();
+                            string nombre = v.Nombre;
+                            <option value="@id" selected="@(_vendSel == id)">@nombre</option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <div class="ob-field">
+                <label for="filtroDesde">Vigente desde</label>
+                <input type="date" id="filtroDesde" class="ob-input" value="@_desdeSel" />
+            </div>
+
+            <div class="ob-field">
+                <label for="filtroHasta">Vigente hasta</label>
+                <input type="date" id="filtroHasta" class="ob-input" value="@_hastaSel" />
+            </div>
+
+            <div class="ob-quick">
+                <div class="ob-seg" role="group" aria-label="Rangos rápidos de fechas">
+                    <button type="button" data-rango="hoy">Hoy</button>
+                    <button type="button" data-rango="7">Últimos 7 días</button>
+                    <button type="button" data-rango="30">Últimos 30 días</button>
+                    <button type="button" data-rango="mes">Este mes</button>
+                </div>
+                <button type="button" id="btnLimpiarFiltros" class="ob-btn ob-btn--sm" @(_filtrosActivos == 0 ? "disabled" : "")>
+                    <i class="bi bi-eraser"></i> Limpiar
+                </button>
+            </div>
+        </div>
+
+        <!-- Filtros activos -->
+        <div class="ob-chips" id="obChips" @(_filtrosActivos == 0 ? "hidden" : "")>
+            <span class="lbl"><i class="bi bi-funnel"></i> Filtros activos:</span>
+        </div>
+
+        <!-- Tabla -->
+        <div class="ob-table-wrap">
+            @if (Model != null && Model.Any())
+            {
+                <table class="ob-table" id="tablaObjetivos">
                     <thead>
                         <tr>
-                            <th class="ps-4">ID</th>
-                            <th>Área / Perfil</th>
-                            <th>Tipo de Objetivo</th>
+                            <th>Folio</th>
+                            <th>Área / perfil</th>
+                            <th>Tipo de objetivo</th>
                             <th>Periodo</th>
                             <th>Vigencia</th>
-                            <th class="text-center">Métricas</th>
+                            <th>Métricas</th>
                             <th>Estado</th>
-                            <th class="text-center pe-4">Acciones</th>
+                            <th style="text-align:right">Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="tbodyObjetivos">
-                        @if (Model != null && Model.Any())
+                        @foreach (var item in Model)
                         {
-                            foreach (var item in Model)
-                            {
-                                <tr class="fila-objetivo">
-                                    <td class="ps-4 fw-bold text-muted">#@item.ID</td>
-                                    <td class="col-area"><span class="badge bg-secondary">@item.NombrePerfil</span></td>
-                                    <td class="fw-bold">@item.NombreTipoObjetivo</td>
-                                    <td><span class="badge border border-secondary text-secondary"><i class="bi bi-calendar-range me-1"></i>@item.Tipo_Periodo_Cumplimiento</span></td>
-                                    <td>
-                                        <small class="d-block text-muted">Desde: <strong>@item.Fecha_Desde.ToString("dd/MMM/yyyy")</strong></small>
-                                        <small class="d-block text-muted">Hasta: <strong>@(item.Fecha_Hasta?.ToString("dd/MMM/yyyy") ?? "Sin límite")</strong></small>
-                                    </td>
-                                    <td class="text-center">
-                                        @if (item.ValoresConfigurados != null && item.ValoresConfigurados.Any())
+                            var estado = item.Estado ?? "";
+                            var claseEstado = estado == "Activo" ? "activo" : estado == "Pendiente" ? "pendiente" : estado == "Cancelado" ? "cancelado" : "";
+                            int? diasRestantes = item.Fecha_Hasta.HasValue ? (int?)(item.Fecha_Hasta.Value.Date - hoy).TotalDays : null;
+                            int metricas = item.ValoresConfigurados?.Count ?? 0;
+
+                            <tr class="fila-objetivo" data-id="@item.ID" tabindex="0" title="Ver detalle del objetivo #@item.ID">
+                                <td><span class="ob-folio">#@item.ID</span></td>
+                                <td class="col-area"><span class="ob-area" title="@item.NombrePerfil">@item.NombrePerfil</span></td>
+                                <td class="ob-tipo">@item.NombreTipoObjetivo</td>
+                                <td><span class="ob-tag"><i class="bi bi-calendar-range"></i>@item.Tipo_Periodo_Cumplimiento</span></td>
+                                <td class="ob-vig">
+                                    <b>@item.Fecha_Desde.ToString("dd/MM/yyyy") – @(item.Fecha_Hasta?.ToString("dd/MM/yyyy") ?? "sin límite")</b>
+                                    @if (diasRestantes.HasValue && (estado == "Activo" || estado == "Pendiente"))
+                                    {
+                                        if (diasRestantes < 0)
                                         {
-                                            <span class="badge border border-secondary text-secondary">@item.ValoresConfigurados.Count métrica(s)</span>
+                                            <small class="bad"><i class="bi bi-exclamation-circle"></i> Venció hace @Math.Abs(diasRestantes.Value) día(s)</small>
+                                        }
+                                        else if (diasRestantes <= 30)
+                                        {
+                                            <small class="warn"><i class="bi bi-hourglass-split"></i> Vence en @diasRestantes día(s)</small>
                                         }
                                         else
                                         {
-                                            <span class="text-muted fst-italic" style="font-size: 0.75rem;">Sin valores</span>
+                                            <small>Quedan @diasRestantes días</small>
                                         }
-                                    </td>
-                                    <td class="col-estado">
-                                        @if (item.Estado == "Activo")
-                                        {
-                                            <span class="badge bg-success">Activo</span>
-                                        }
-                                        else if (item.Estado == "Pendiente")
-                                        {
-                                            <span class="badge bg-warning text-dark">Pendiente</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-secondary">@item.Estado</span>
-                                        }
-                                    </td>
-                                    <td class="text-center pe-4">
-                                        <!-- Botón Modificado: Ahora llama a JS en vez de abrir un ID quemado -->
-                                        <button type="button" class="btn btn-sm btn-outline-primary shadow-sm" onclick="cargarDetalleObjetivo(@item.ID)" title="Ver Detalles">
-                                            <i class="bi bi-eye-fill"></i> Ver
-                                        </button>
-                                    </td>
-                                </tr>
-                            }
-                        }
-                        else
-                        {
-                            <tr id="filaVacia">
-                                <td colspan="8" class="text-center py-5 text-muted">
-                                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
-                                    Aún no hay objetivos registrados.
+                                    }
+                                </td>
+                                <td>
+                                    @if (metricas > 0)
+                                    {
+                                        <span class="ob-tag"><i class="bi bi-sliders2"></i>@metricas métrica(s)</span>
+                                    }
+                                    else
+                                    {
+                                        <span style="color:var(--c-muted);font-style:italic;font-size:12px;">Sin valores</span>
+                                    }
+                                </td>
+                                <td class="col-estado"><span class="ob-status @claseEstado">@(string.IsNullOrWhiteSpace(estado) ? "Sin estado" : estado)</span></td>
+                                <td style="text-align:right">
+                                    <button type="button" class="ob-btn ob-btn--sm js-ver" data-id="@item.ID" title="Ver detalle">
+                                        <i class="bi bi-eye"></i> Ver
+                                    </button>
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
-            </div>
-        </div>
-
-        @* ============ PAGINACION (integrada en la tarjeta de la tabla) ============ *@
-        @{
-            int _pagina = Convert.ToInt32(ViewBag.Pagina ?? 1);
-            int _totalPaginas = Convert.ToInt32(ViewBag.TotalPaginas ?? 1);
-            int _total = Convert.ToInt32(ViewBag.TotalRegistros ?? 0);
-            int _pageSize = Convert.ToInt32(ViewBag.PageSize ?? 50);
-            int _desde = _total == 0 ? 0 : ((_pagina - 1) * _pageSize) + 1;
-            int _hasta = Math.Min(_pagina * _pageSize, _total);
-            bool _sinAnterior = _pagina <= 1;
-            bool _sinSiguiente = _pagina >= _totalPaginas;
-
-            // 0 = elipsis (nunca es una pagina real, estas empiezan en 1)
-            var _items = new List<int>();
-            if (_totalPaginas <= 7)
-            {
-                for (int i = 1; i <= _totalPaginas; i++) { _items.Add(i); }
             }
             else
             {
-                _items.Add(1);
-                int _ini = Math.Max(2, _pagina - 1);
-                int _fin = Math.Min(_totalPaginas - 1, _pagina + 1);
-                if (_ini > 2) { _items.Add(0); }
-                for (int i = _ini; i <= _fin; i++) { _items.Add(i); }
-                if (_fin < _totalPaginas - 1) { _items.Add(0); }
-                _items.Add(_totalPaginas);
+                <div class="ob-empty" id="filaVacia">
+                    <i class="bi bi-inbox"></i>
+                    @if (_filtrosActivos > 0)
+                    {
+                        <b>Ningún objetivo coincide con los filtros</b>
+                        <span>Ajusta o limpia los filtros para ver más resultados.</span>
+                    }
+                    else
+                    {
+                        <b>Aún no hay objetivos registrados</b>
+                        <span>Crea uno nuevo o súbelos desde Excel.</span>
+                    }
+                </div>
             }
-        }
+        </div>
+
+        <!-- Paginación -->
         @if (_total > 0)
         {
             <div class="pag-obj">
                 <div class="pag-obj__info">
-                    Mostrando <strong>@_desde</strong>&ndash;<strong>@_hasta</strong>
-                    de <strong>@_total.ToString("N0")</strong> objetivo(s)
+                    Mostrando <strong>@_desde</strong>–<strong>@_hasta</strong> de <strong>@_total.ToString("N0")</strong> objetivo(s)
                 </div>
 
                 <div class="pag-obj__controls">
                     <div class="pag-obj__jump">
                         <label class="mb-0" for="selPageSize">Filas</label>
-                        <select id="selPageSize" class="form-select form-select-sm pag-obj__size">
+                        <select id="selPageSize">
                             @foreach (var opt in new[] { 25, 50, 100, 200 })
                             {
                                 <option value="@opt" selected="@(_pageSize == opt)">@opt</option>
@@ -481,156 +1235,132 @@
                     </div>
 
                     <ul class="pag-obj__pages" id="paginadorObjetivos">
-                        <li>
-                            <button type="button" class="pag-obj__btn" data-pag="1" title="Primera página" aria-label="Primera página" disabled="@_sinAnterior">
-                                <i class="bi bi-chevron-bar-left"></i>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" class="pag-obj__btn" data-pag="@(_pagina - 1)" title="Anterior" aria-label="Anterior" disabled="@_sinAnterior">
-                                <i class="bi bi-chevron-left"></i>
-                            </button>
-                        </li>
-
+                        <li><button type="button" class="pag-obj__btn" data-pag="1" title="Primera página" aria-label="Primera página" disabled="@_sinAnterior"><i class="bi bi-chevron-bar-left"></i></button></li>
+                        <li><button type="button" class="pag-obj__btn" data-pag="@(_pagina - 1)" title="Anterior" aria-label="Anterior" disabled="@_sinAnterior"><i class="bi bi-chevron-left"></i></button></li>
                         @foreach (var it in _items)
                         {
                             if (it == 0)
                             {
-                                <li><span class="pag-obj__gap">&hellip;</span></li>
+                                <li><span class="pag-obj__gap">…</span></li>
                             }
                             else
                             {
-                                <li>
-                                    <button type="button" class="pag-obj__btn @(it == _pagina ? "is-active" : "")"
-                                            data-pag="@it" title="Página @it"
-                                            aria-current="@(it == _pagina ? "page" : "false")">@it</button>
-                                </li>
+                                <li><button type="button" class="pag-obj__btn @(it == _pagina ? "is-active" : "")" data-pag="@it" title="Página @it" aria-current="@(it == _pagina ? "page" : "false")">@it</button></li>
                             }
                         }
-
-                        <li>
-                            <button type="button" class="pag-obj__btn" data-pag="@(_pagina + 1)" title="Siguiente" aria-label="Siguiente" disabled="@_sinSiguiente">
-                                <i class="bi bi-chevron-right"></i>
-                            </button>
-                        </li>
-                        <li>
-                            <button type="button" class="pag-obj__btn" data-pag="@_totalPaginas" title="Última página" aria-label="Última página" disabled="@_sinSiguiente">
-                                <i class="bi bi-chevron-bar-right"></i>
-                            </button>
-                        </li>
+                        <li><button type="button" class="pag-obj__btn" data-pag="@(_pagina + 1)" title="Siguiente" aria-label="Siguiente" disabled="@_sinSiguiente"><i class="bi bi-chevron-right"></i></button></li>
+                        <li><button type="button" class="pag-obj__btn" data-pag="@_totalPaginas" title="Última página" aria-label="Última página" disabled="@_sinSiguiente"><i class="bi bi-chevron-bar-right"></i></button></li>
                     </ul>
 
                     <div class="pag-obj__jump">
                         <label class="mb-0" for="txtIrPagina">Ir a</label>
-                        <input type="number" id="txtIrPagina" class="form-control form-control-sm" min="1" max="@_totalPaginas" value="@_pagina" />
+                        <input type="number" id="txtIrPagina" min="1" max="@_totalPaginas" value="@_pagina" />
                         <span class="d-none d-md-inline">de @_totalPaginas.ToString("N0")</span>
                     </div>
                 </div>
             </div>
         }
-    </div>
+    </section>
 </div>
 
-<!-- ========================================================================= -->
-<!-- MODAL MAESTRO: Carga dinámica (Reemplaza los 5,000 modales del foreach) -->
-<!-- ========================================================================= -->
-<div class="modal fade" id="modalMaestro" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content shadow-lg border-0" id="contenedorModalMaestro">
-            <!-- El contenido HTML (Detalle o Edición) se inyectará aquí mediante AJAX -->
-            <div class="modal-body text-center py-5">
-                <div class="spinner-border text-danger" role="status">
-                    <span class="visually-hidden">Cargando...</span>
-                </div>
-                <p class="mt-2 text-muted">Cargando información del objetivo...</p>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Token antifalsificacion para las peticiones AJAX de esta pagina -->
+<!-- Token antifalsificación para las peticiones de esta página -->
 @Html.AntiForgeryToken()
 
-<!-- Modal Vencimientos -->
-<div class="modal fade" id="modalVencimientos" tabindex="-1" aria-hidden="true">
+<!-- ===================== VENTANA MAESTRA (detalle / edición por AJAX) ===================== -->
+<div class="modal fade obx-modal" id="modalMaestro" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header text-white" style="background: linear-gradient(180deg,#b30000 0%,#8b0000 100%);">
-                <h5 class="modal-title fw-bold"><i class="bi bi-hourglass-split me-2"></i>Objetivos por vencer</h5>
+        <div class="modal-content" id="contenedorModalMaestro"></div>
+    </div>
+</div>
+
+<!-- ===================== VENCIMIENTOS ===================== -->
+<div class="modal fade obx-modal" id="modalVencimientos" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header ob-mh">
+                <div>
+                    <h5 class="modal-title"><i class="bi bi-hourglass-split me-2"></i>Objetivos por vencer</h5>
+                    <small>Renueva el periodo o cierra los que ya no aplican.</small>
+                </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-3">
 
-                <!-- Formulario de renovacion: se muestra encima del listado, sin apilar modales -->
-                <div id="vencimientosForm" class="d-none">
-                    <div class="alert alert-primary small">
-                        <i class="bi bi-info-circle me-1"></i>
+                <!-- Renovación: se muestra sobre el listado, sin apilar ventanas -->
+                <div id="vencimientosForm" class="ob-renovar d-none">
+                    <div class="mb-2" style="font-size:12.5px;">
+                        <i class="bi bi-arrow-repeat me-1" style="color:var(--c-tinto)"></i>
                         Renovando el objetivo <strong>#<span id="renovarFolio"></span></strong>.
-                        Se creará uno <strong>nuevo</strong> en estado <strong>Pendiente</strong> con las metas copiadas;
-                        el objetivo vigente no se modifica.
+                        Se creará uno <strong>nuevo</strong> en estado <strong>Pendiente</strong> con las metas copiadas; el objetivo actual no se modifica.
                     </div>
                     <div class="row g-3">
-                        <div class="col-6">
-                            <label class="form-label fw-bold text-muted" style="font-size:0.8rem;">Fecha Desde</label>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="renovarDesde">Fecha desde</label>
                             <input type="date" id="renovarDesde" class="form-control form-control-sm" />
                         </div>
-                        <div class="col-6">
-                            <label class="form-label fw-bold text-muted" style="font-size:0.8rem;">Fecha Hasta</label>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="renovarHasta">Fecha hasta</label>
                             <input type="date" id="renovarHasta" class="form-control form-control-sm" />
                         </div>
                     </div>
                     <div class="form-text" id="renovarSugerencia"></div>
                     <div class="d-flex gap-2 justify-content-end mt-3">
-                        <button type="button" id="btnCancelarRenovar" class="btn btn-outline-secondary btn-sm">
-                            <i class="bi bi-arrow-left me-1"></i> Volver al listado
-                        </button>
-                        <button type="button" id="btnConfirmarRenovar" class="btn btn-primary btn-sm fw-bold shadow-sm">
-                            <i class="bi bi-check-lg me-1"></i> Crear nuevo objetivo
-                        </button>
+                        <button type="button" id="btnCancelarRenovar" class="ob-btn ob-btn--sm"><i class="bi bi-arrow-left"></i> Volver al listado</button>
+                        <button type="button" id="btnConfirmarRenovar" class="ob-btn ob-btn--sm ob-btn--primary"><i class="bi bi-check-lg"></i> Crear nuevo objetivo</button>
                     </div>
-                    <hr class="my-3" />
                 </div>
 
-                <div id="vencimientosResultado">
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-danger" role="status"><span class="visually-hidden">Cargando...</span></div>
-                    </div>
-                </div>
+                <div id="vencimientosResultado"></div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Modal Bitácora -->
-<div class="modal fade" id="modalBitacora" tabindex="-1" aria-hidden="true">
+<!-- ===================== BITÁCORA ===================== -->
+<div class="modal fade obx-modal" id="modalBitacora" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header text-white" style="background: linear-gradient(180deg,#b30000 0%,#8b0000 100%);">
-                <h5 class="modal-title fw-bold"><i class="bi bi-clock-history me-2"></i>Bitacora de Objetivos</h5>
+        <div class="modal-content">
+            <div class="modal-header ob-mh">
+                <div>
+                    <h5 class="modal-title"><i class="bi bi-clock-history me-2"></i>Bitácora de objetivos</h5>
+                    <small>Quién creó, modificó o autorizó cada objetivo y cuándo.</small>
+                </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-3">
 
-                @* ---------- FILTROS ---------- *@
-                <div class="row g-2 mb-2">
-                    <div class="col-xl-4 col-md-6">
+                <div class="ob-mfilters">
+                    <div class="span2">
+                        <label class="form-label mb-1" for="filtroLogTexto">Buscar</label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text"><i class="bi bi-search"></i></span>
-                            <input type="text" id="filtroLogTexto" class="form-control" placeholder="Folio, Ã¡rea, tipo, estado o usuario..." />
+                            <input type="text" id="filtroLogTexto" class="form-control" placeholder="Folio, área, tipo, estado o usuario..." autocomplete="off" />
                         </div>
                     </div>
-                    <div class="col-xl-2 col-md-3">
+                    <div>
+                        <label class="form-label mb-1" for="filtroLogEstado">Estado</label>
                         <select id="filtroLogEstado" class="form-select form-select-sm">
-                            <option value="">Todos los estados</option>
+                            <option value="">Todos</option>
                             <option value="Activo">Activo</option>
                             <option value="Pendiente">Pendiente</option>
                             <option value="Cancelado">Cancelado</option>
                             <option value="Inactivo">Inactivo</option>
                         </select>
                     </div>
-                    <div class="col-xl-3 col-md-3">
+                    <div>
+                        <label class="form-label mb-1" for="filtroLogActividad">Actividad</label>
+                        <select id="filtroLogActividad" class="form-select form-select-sm">
+                            <option value="">Cualquiera</option>
+                            <option value="modificados">Con modificación</option>
+                            <option value="sinmodificar">Sin modificar</option>
+                            <option value="autorizados">Con autorización</option>
+                            <option value="sinautorizar">Sin autorizar</option>
+                        </select>
+                    </div>
+                    <div class="span2">
+                        <label class="form-label mb-1" for="filtroLogPerfil">Área</label>
                         <select id="filtroLogPerfil" class="form-select form-select-sm">
-                            <option value="">Todas las Areas</option>
+                            <option value="">Todas las áreas</option>
                             @{
                                 var perfilesLog = ViewBag.Perfiles as IEnumerable<dynamic>;
                                 if (perfilesLog != null)
@@ -643,9 +1373,10 @@
                             }
                         </select>
                     </div>
-                    <div class="col-xl-3 col-md-6">
+                    <div class="span2">
+                        <label class="form-label mb-1" for="filtroLogTipo">Tipo de objetivo</label>
                         <select id="filtroLogTipo" class="form-select form-select-sm">
-                            <option value="">Todos los tipos de objetivo</option>
+                            <option value="">Todos los tipos</option>
                             @{
                                 var tiposLog = ViewBag.TiposObjetivoLog as IEnumerable<dynamic>;
                                 if (tiposLog != null)
@@ -658,90 +1389,72 @@
                             }
                         </select>
                     </div>
-                </div>
-
-                <div class="row g-2 mb-3 align-items-center">
-                    <div class="col-xl-2 col-md-3">
-                        <select id="filtroLogCampoFecha" class="form-select form-select-sm" title="Campo de fecha a filtrar">
-                            <option value="creacion">Fecha de creacion</option>
-                            <option value="modificacion">Fecha de modificacion</option>
-                            <option value="aprobacion">Fecha de aprobacion</option>
+                    <div>
+                        <label class="form-label mb-1" for="filtroLogCampoFecha">Fecha de</label>
+                        <select id="filtroLogCampoFecha" class="form-select form-select-sm">
+                            <option value="creacion">Creación</option>
+                            <option value="modificacion">Modificación</option>
+                            <option value="aprobacion">Aprobación</option>
                         </select>
                     </div>
-                    <div class="col-xl-2 col-md-3">
-                        <input type="date" id="filtroLogDesde" class="form-control form-control-sm" title="Desde" />
+                    <div>
+                        <label class="form-label mb-1" for="filtroLogDesde">Desde</label>
+                        <input type="date" id="filtroLogDesde" class="form-control form-control-sm" />
                     </div>
-                    <div class="col-xl-2 col-md-3">
-                        <input type="date" id="filtroLogHasta" class="form-control form-control-sm" title="Hasta" />
+                    <div>
+                        <label class="form-label mb-1" for="filtroLogHasta">Hasta</label>
+                        <input type="date" id="filtroLogHasta" class="form-control form-control-sm" />
                     </div>
-                    <div class="col-xl-2 col-md-3">
-                        <select id="filtroLogActividad" class="form-select form-select-sm" title="Actividad">
-                            <option value="">Cualquier actividad</option>
-                            <option value="modificados">Con modificacion</option>
-                            <option value="sinmodificar">Sin modificar</option>
-                            <option value="autorizados">Con autorizacion</option>
-                            <option value="sinautorizar">Sin autorizar</option>
-                        </select>
-                    </div>
-                    <div class="col-xl-2 col-md-6">
-                        <div class="btn-group btn-group-sm w-100" role="group" aria-label="Rangos rÃ¡pidos">
-                            <button type="button" class="btn btn-outline-secondary btn-preset" data-dias="0">Hoy</button>
-                            <button type="button" class="btn btn-outline-secondary btn-preset" data-dias="7">7 dias</button>
-                            <button type="button" class="btn btn-outline-secondary btn-preset" data-dias="30">30 dias</button>
-                            <button type="button" class="btn btn-outline-secondary btn-preset" data-dias="90">90 dias</button>
+                    <div class="d-flex align-items-end gap-2" style="flex-wrap:wrap">
+                        <div class="ob-seg" role="group" aria-label="Rangos rápidos">
+                            <button type="button" class="btn-preset" data-dias="0">Hoy</button>
+                            <button type="button" class="btn-preset" data-dias="7">7 d</button>
+                            <button type="button" class="btn-preset" data-dias="30">30 d</button>
+                            <button type="button" class="btn-preset" data-dias="90">90 d</button>
                         </div>
-                    </div>
-                    <div class="col-xl-2 col-md-6 text-md-end">
-                        <button type="button" id="btnLimpiarLog" class="btn btn-sm btn-outline-secondary w-100">
-                            <i class="bi bi-x-circle me-1"></i> Limpiar filtros
-                        </button>
+                        <button type="button" id="btnLimpiarLog" class="ob-btn ob-btn--sm" title="Limpiar filtros"><i class="bi bi-eraser"></i></button>
                     </div>
                 </div>
 
-                @* ---------- RESULTADOS (AJAX) ---------- *@
-                <div id="bitacoraResultado">
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-danger" role="status">
-                            <span class="visually-hidden">Cargando...</span>
-                        </div>
-                    </div>
-                </div>
+                <div id="bitacoraResultado"></div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- MODAL CARGA MASIVA DESDE EXCEL -->
-<div class="modal fade" id="modalCargarExcel" tabindex="-1" aria-hidden="true">
+<!-- ===================== CARGA MASIVA DESDE EXCEL ===================== -->
+<div class="modal fade obx-modal" id="modalCargarExcel" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header text-white" style="background: linear-gradient(180deg,#b30000 0%,#8b0000 100%);">
-                <h5 class="modal-title fw-bold"><i class="bi bi-file-earmark-excel me-2"></i>Carga Masiva de Objetivos</h5>
+        <div class="modal-content">
+            <div class="modal-header ob-mh">
+                <div>
+                    <h5 class="modal-title"><i class="bi bi-file-earmark-excel me-2"></i>Carga masiva de objetivos</h5>
+                    <small>Una fila por meta, solo archivos .xlsx.</small>
+                </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-4">
-                <div class="alert alert-info small mb-3">
-                    <i class="bi bi-info-circle-fill me-1"></i>
-                    Descarga la plantilla, llénala <strong>una fila por meta</strong> y súbela.
-                    Al procesar: si el objetivo todavía está <strong>Pendiente</strong> se actualiza;
-                    si ya está <strong>Activo / cumplido</strong> <strong>NO se toca</strong> (se omite); y los nuevos se insertan.
-                    El archivo solo se acepta en formato <strong>.xlsx</strong>.
-                </div>
-                <div class="mb-3">
-                    <a href="@Url.Action("DescargarPlantillaObjetivos", "Objetivos")" class="btn btn-outline-danger btn-sm shadow-sm">
-                        <i class="bi bi-download me-1"></i> Descargar Plantilla (.xlsx)
-                    </a>
-                </div>
+                <ol class="ob-steps">
+                    <li><span class="n">1</span><span>Descarga la plantilla y llénala con <strong>una fila por meta</strong>.</span></li>
+                    <li><span class="n">2</span><span>Los objetivos <strong>Pendientes</strong> se actualizan y los nuevos se insertan.</span></li>
+                    <li><span class="n">3</span><span>Los objetivos <strong>Activos o cumplidos no se tocan</strong>; se omiten.</span></li>
+                </ol>
+
+                <a href="@Url.Action("DescargarPlantillaObjetivos", "Objetivos")" class="ob-btn ob-btn--sm mb-3">
+                    <i class="bi bi-download"></i> Descargar plantilla (.xlsx)
+                </a>
+
                 <form id="formCargaObjetivos" enctype="multipart/form-data" method="post">
-                    <div class="mb-3">
-                        <label for="archivoObjetivos" class="form-label fw-bold text-muted" style="font-size: 0.85rem;">Archivo Excel</label>
-                        <input type="file" class="form-control" id="archivoObjetivos" name="archivo" accept=".xlsx" />
-                    </div>
-                    <div class="d-flex justify-content-end gap-2">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-danger fw-bold shadow-sm" id="btnCargarObjetivos">
-                            <i class="bi bi-upload me-1"></i> Cargar Objetivos
-                        </button>
+                    <label class="ob-drop" for="archivoObjetivos" id="obDrop">
+                        <i class="bi bi-file-earmark-spreadsheet"></i>
+                        <b>Arrastra aquí el archivo o haz clic para elegirlo</b>
+                        <span>Formato .xlsx</span>
+                        <span class="file" id="obDropNombre"></span>
+                    </label>
+                    <input type="file" class="d-none" id="archivoObjetivos" name="archivo" accept=".xlsx" />
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                        <button type="button" class="ob-btn" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="ob-btn ob-btn--primary" id="btnCargarObjetivos"><i class="bi bi-upload"></i> Cargar objetivos</button>
                     </div>
                 </form>
                 <div id="resultadoCargaObjetivos" class="mt-3"></div>
@@ -750,187 +1463,213 @@
     </div>
 </div>
 
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" />
-
-<style>
-    .select2-container--bootstrap-5 .select2-selection {
-        min-height: 31px !important;
-        border: 1px solid var(--border-color, #ced4da) !important;
-        border-radius: 0.25rem !important;
-        background-color: var(--input-bg, #fff) !important;
-    }
-
-    .select2-container--bootstrap-5 .select2-selection__rendered {
-        line-height: 25px !important;
-        font-size: 0.85rem !important;
-        padding-left: 0.75rem !important;
-        color: var(--text-main, #4a4a4a) !important;
-    }
-
-    .select2-container--bootstrap-5 .select2-dropdown {
-        font-size: 0.85rem !important;
-        background-color: var(--bg-card, #fff) !important;
-        border-color: var(--border-color, #ced4da) !important;
-    }
-
-    .select2-container--bootstrap-5 .select2-search__field {
-        background-color: var(--input-bg, #fff) !important;
-        color: var(--text-main, #4a4a4a) !important;
-        border: 1px solid var(--border-color, #ced4da) !important;
-    }
-
-    .select2-container--bootstrap-5 .select2-results__option {
-        color: var(--text-main, #4a4a4a) !important;
-    }
-
-    .select2-container--bootstrap-5 .select2-results__option--highlighted[aria-selected] {
-        background-color: #8b0000 !important;
-        color: white !important;
-    }
-
-    .select2-container, .select2-dropdown {
-        z-index: 99999 !important;
-    }
-</style>
-
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
     <script>
-        // Funciones Globales para Carga Dinámica de Modales
-        function cargarDetalleObjetivo(id) {
-            $('#contenedorModalMaestro').html('<div class="modal-body text-center py-5"><div class="spinner-border text-danger" role="status"></div><p class="mt-2 text-muted">Cargando detalle...</p></div>');
-            $('#modalMaestro').modal('show');
+        // ======================================================================
+        // Funciones globales: las vistas parciales de detalle y edición las llaman
+        // (cargarEditarObjetivo, cerrarModalMaestro, iniciarSelect2).
+        // ======================================================================
+        const OB_SPINNER = (texto) => `<div class="modal-body text-center py-5"><div class="spinner-border" style="color:var(--c-tinto,#8d3e46)" role="status"></div><p class="mt-2 mb-0" style="color:var(--c-muted,#76686b)">${texto}</p></div>`;
+        const OB_ERROR = (texto) => `<div class="modal-body p-4 text-center"><i class="bi bi-exclamation-triangle fs-1" style="color:var(--bad,#b42d2d)"></i><h5 class="mt-3">No se pudo cargar</h5><p>${texto}</p><button type="button" class="ob-btn" data-bs-dismiss="modal">Cerrar</button></div>`;
 
-            $.get('@Url.Action("VistaParcialDetalle", "Objetivos")/' + id, function (data) {
-                $('#contenedorModalMaestro').html(data);
-            }).fail(function () {
-                $('#contenedorModalMaestro').html('<div class="modal-body p-4 text-center"><i class="bi bi-exclamation-triangle text-danger fs-1"></i><h5 class="mt-3">Error</h5><p>No se pudo cargar la información del objetivo.</p><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>');
-            });
+        function escObj(v) {
+            return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function modalMaestro() {
+            return bootstrap.Modal.getOrCreateInstance(document.getElementById('modalMaestro'));
+        }
+
+        function cargarDetalleObjetivo(id) {
+            $('#contenedorModalMaestro').html(OB_SPINNER('Cargando detalle del objetivo…'));
+            modalMaestro().show();
+            $.get('@Url.Action("VistaParcialDetalle", "Objetivos")/' + encodeURIComponent(id))
+                .done(data => $('#contenedorModalMaestro').html(data))
+                .fail(() => $('#contenedorModalMaestro').html(OB_ERROR('No se pudo cargar la información del objetivo.')));
         }
 
         function cargarEditarObjetivo(id) {
-            $('#contenedorModalMaestro').html('<div class="modal-body text-center py-5"><div class="spinner-border text-danger" role="status"></div><p class="mt-2 text-muted">Cargando formulario de edición...</p></div>');
-
-            $.get('@Url.Action("VistaParcialEditar", "Objetivos")/' + id, function (data) {
-                $('#contenedorModalMaestro').html(data);
-                // Al guardar se regresa a esta misma URL con sus filtros y pagina.
-                // Solo ruta + query: IsLocalUrl rechaza URLs absolutas.
-                $('#formEditarObjetivo input[name="URLRetorno"]')
-                    .val(window.location.pathname + window.location.search);
-                // Inicializar Select2 al inyectar el HTML de edición
-                iniciarSelect2();
-            }).fail(function () {
-                $('#contenedorModalMaestro').html('<div class="modal-body p-4 text-center"><i class="bi bi-exclamation-triangle text-danger fs-1"></i><h5 class="mt-3">Error</h5><p>No se pudo cargar el formulario.</p><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>');
-            });
+            $('#contenedorModalMaestro').html(OB_SPINNER('Cargando formulario de edición…'));
+            $.get('@Url.Action("VistaParcialEditar", "Objetivos")/' + encodeURIComponent(id))
+                .done(function (data) {
+                    $('#contenedorModalMaestro').html(data);
+                    // Al guardar se regresa a esta misma URL con sus filtros y página (solo ruta + query).
+                    $('#formEditarObjetivo input[name="URLRetorno"]').val(window.location.pathname + window.location.search);
+                    iniciarSelect2();
+                })
+                .fail(() => $('#contenedorModalMaestro').html(OB_ERROR('No se pudo cargar el formulario.')));
         }
 
-        // Cierra el modal maestro y limpia su contenido
+        // CORRECCIÓN: antes se agregaba un manejador nuevo en cada cierre (se acumulaban)
         function cerrarModalMaestro() {
-            $('#modalMaestro').modal('hide');
-            $('#modalMaestro').on('hidden.bs.modal', function () {
-                $('#contenedorModalMaestro').html('');
-            });
+            $('#modalMaestro').one('hidden.bs.modal', () => $('#contenedorModalMaestro').html(''));
+            modalMaestro().hide();
         }
 
-        // Esta función inicializa Select2 (se debe llamar tras cargar la vista parcial de Editar)
         function iniciarSelect2() {
             if (!$.fn.select2) return;
             $('.select2-buscar').each(function () {
-                var $select = $(this);
-                if ($select.hasClass("select2-hidden-accessible")) return;
-                var $modal = $select.closest('.modal');
-                $select.select2({
-                    theme: 'bootstrap-5',
-                    width: '100%',
-                    dropdownParent: $modal.length ? $modal : $(document.body)
-                });
+                const $select = $(this);
+                if ($select.hasClass('select2-hidden-accessible')) return;
+                const $modal = $select.closest('.modal');
+                $select.select2({ theme: 'bootstrap-5', width: '100%', dropdownParent: $modal.length ? $modal : $(document.body) });
             });
         }
 
-        $(document).ready(function () {
+        function fmtFecha(d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
 
-            // Token antifalsificacion en las peticiones POST de esta pagina
-            var _tokenCsrf = $('input[name="__RequestVerificationToken"]').first().val();
-            if (_tokenCsrf) {
-                $.ajaxSetup({ headers: { 'RequestVerificationToken': _tokenCsrf } });
-            }
+        $(function () {
+            'use strict';
 
-            // 2. Filtros de la tabla principal: se resuelven en el servidor para que
-            // busquen en TODOS los registros (no solo la pagina actual) y no se pierdan al paginar.
+            // Token antifalsificación en todas las peticiones AJAX de esta página
+            const tokenCsrf = $('input[name="__RequestVerificationToken"]').first().val();
+            if (tokenCsrf) $.ajaxSetup({ headers: { 'RequestVerificationToken': tokenCsrf } });
+
+            // ===================== FILTROS DEL TABLERO =====================
+            // Se resuelven en el servidor para buscar en todos los registros, no solo en la página.
+            const FILTROS = [
+                ['filtroTexto', 'qTexto', 'Búsqueda'],
+                ['filtroArea', 'qArea', 'Área'],
+                ['filtroTipo', 'qTipo', 'Tipo'],
+                ['filtroEstado', 'qEstado', 'Estado'],
+                ['filtroVigencia', 'qVigencia', 'Vigencia'],
+                ['filtroPeriodo', 'qPeriodo', 'Periodo'],
+                ['filtroVendedor', 'qVendedor', 'Vendedor'],
+                ['filtroDesde', 'qDesde', 'Desde'],
+                ['filtroHasta', 'qHasta', 'Hasta']
+            ];
+
             function urlTablero(pagina) {
-                var params = new URLSearchParams();
+                const params = new URLSearchParams();
                 params.set('pagina', pagina || 1);
-                params.set('pageSize', $('#selPageSize').val() || 50);
-                if ($('#filtroTexto').val()) params.set('qTexto', $('#filtroTexto').val());
-                if ($('#filtroArea').val()) params.set('qArea', $('#filtroArea').val());
-                if ($('#filtroEstado').val()) params.set('qEstado', $('#filtroEstado').val());
-                if ($('#filtroTipo').val()) params.set('qTipo', $('#filtroTipo').val());
-                if ($('#filtroPeriodo').val()) params.set('qPeriodo', $('#filtroPeriodo').val());
-                if ($('#filtroVendedor').val()) params.set('qVendedor', $('#filtroVendedor').val());
-                if ($('#filtroDesde').val()) params.set('qDesde', $('#filtroDesde').val());
-                if ($('#filtroHasta').val()) params.set('qHasta', $('#filtroHasta').val());
-                if ($('#filtroVigencia').val()) params.set('qVigencia', $('#filtroVigencia').val());
+                params.set('pageSize', $('#selPageSize').val() || @_pageSize);
+                FILTROS.forEach(([id, param]) => {
+                    const v = ($('#' + id).val() || '').trim();
+                    if (v) params.set(param, v);
+                });
                 return '@Url.Action("Tablero", "Objetivos")?' + params.toString();
             }
 
+            let navegando = false;
             function aplicarFiltrosTablero() {
+                // CORRECCIÓN: no se permite una fecha final anterior a la inicial
+                const d = $('#filtroDesde').val(), h = $('#filtroHasta').val();
+                if (d && h && h < d) { alert('La fecha "hasta" no puede ser anterior a la fecha "desde".'); $('#filtroHasta').focus(); return; }
+                if (navegando) return;
+                navegando = true;
                 window.location.href = urlTablero(1);
             }
 
-            // Rangos rapidos de fechas (dias hacia atras / hacia adelante)
-            function setRangoFiltros(diasAtras, diasAdelante) {
-                var hoy = new Date();
-                var fmt = function (d) {
-                    return d.getFullYear() + '-' +
-                        ('0' + (d.getMonth() + 1)).slice(-2) + '-' +
-                        ('0' + d.getDate()).slice(-2);
-                };
-                var d1 = new Date(hoy); d1.setDate(hoy.getDate() + (diasAtras || 0));
-                var d2 = new Date(hoy); d2.setDate(hoy.getDate() + (diasAdelante || 0));
-                $('#filtroDesde').val(fmt(d1));
-                $('#filtroHasta').val(fmt(d2));
-                aplicarFiltrosTablero();
-            }
+            // Filtros con valor resaltados
+            FILTROS.forEach(([id]) => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('has-value', !!el.value);
+            });
 
-            $('#filtroTexto').on('input', function () {
-                clearTimeout(window._timerTablero);
-                window._timerTablero = setTimeout(aplicarFiltrosTablero, 400);
+            // Etiquetas de filtros activos, cada una se puede quitar por separado
+            const $chips = $('#obChips');
+            FILTROS.forEach(([id, , etiqueta]) => {
+                const el = document.getElementById(id);
+                if (!el || !el.value) return;
+                const texto = el.tagName === 'SELECT' ? el.options[el.selectedIndex]?.text : el.value;
+                $chips.append(`<span class="ob-chip">${escObj(etiqueta)}: ${escObj(texto)} <button type="button" data-quitar="${id}" aria-label="Quitar filtro ${escObj(etiqueta)}"><i class="bi bi-x"></i></button></span>`);
+            });
+            $chips.on('click', '[data-quitar]', function () {
+                $('#' + $(this).data('quitar')).val('');
+                aplicarFiltrosTablero();
+            });
+
+            // CORRECCIÓN: la búsqueda se aplica con Enter o al salir del campo
+            // (antes recargaba la página mientras se seguía escribiendo y se perdía el texto)
+            const textoInicial = $('#filtroTexto').val();
+            $('#filtroTexto').on('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); aplicarFiltrosTablero(); }
+                if (e.key === 'Escape' && this.value) { this.value = ''; aplicarFiltrosTablero(); }
+            }).on('blur', function () {
+                if (this.value !== textoInicial) aplicarFiltrosTablero();
             });
 
             $('#filtroArea, #filtroEstado, #filtroTipo, #filtroPeriodo, #filtroVendedor, #filtroVigencia, #filtroDesde, #filtroHasta')
                 .on('change', aplicarFiltrosTablero);
 
-            $('#btnLimpiarFiltros').click(function () {
-                $('#filtroTexto').val('');
-                $('#filtroArea').val('');
-                $('#filtroEstado').val('');
-                $('#filtroTipo').val('');
-                $('#filtroPeriodo').val('');
-                $('#filtroVendedor').val('');
-                $('#filtroDesde').val('');
-                $('#filtroHasta').val('');
-                $('#filtroVigencia').val('');
+            // CORRECCIÓN: los rangos rápidos no funcionaban (la función no era accesible desde el botón)
+            // y "Mes" tomaba 30 días atrás y 30 adelante; ahora es del 1 al último día del mes.
+            $('.ob-seg [data-rango]').on('click', function () {
+                const r = $(this).data('rango');
+                const hoy = new Date();
+                let d1 = new Date(hoy), d2 = new Date(hoy);
+                if (r === 'mes') {
+                    d1 = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+                    d2 = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+                } else if (r !== 'hoy') {
+                    d1.setDate(hoy.getDate() - Number(r));
+                }
+                $('#filtroDesde').val(fmtFecha(d1));
+                $('#filtroHasta').val(fmtFecha(d2));
+                aplicarFiltrosTablero();
+            });
+
+            // Marca el rango rápido que coincide con las fechas actuales
+            (function () {
+                const d = $('#filtroDesde').val(), h = $('#filtroHasta').val();
+                if (!d || !h) return;
+                const hoy = new Date();
+                const casos = {
+                    hoy: [fmtFecha(hoy), fmtFecha(hoy)],
+                    7: [fmtFecha(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 7)), fmtFecha(hoy)],
+                    30: [fmtFecha(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 30)), fmtFecha(hoy)],
+                    mes: [fmtFecha(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), fmtFecha(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0))]
+                };
+                Object.entries(casos).forEach(([k, [a, b]]) => { if (a === d && b === h) $(`.ob-seg [data-rango="${k}"]`).addClass('is-on'); });
+            })();
+
+            $('#btnLimpiarFiltros').on('click', function () {
+                FILTROS.forEach(([id]) => $('#' + id).val(''));
                 window.location.href = urlTablero(1);
             });
 
-            // 3. Bitácora: filtros y tabla se resuelven en el servidor
-            var urlBitacora = '@Url.Action("VistaParcialBitacora", "Objetivos")';
-            var bitacoraReq = null;
+            // ===================== TABLA: clic en el renglón abre el detalle =====================
+            $('#tbodyObjetivos').on('click', 'tr.fila-objetivo', function (e) {
+                if ($(e.target).closest('a, input, select').length) return;
+                cargarDetalleObjetivo($(this).data('id'));
+            }).on('keydown', 'tr.fila-objetivo', function (e) {
+                if (e.key === 'Enter') cargarDetalleObjetivo($(this).data('id'));
+            });
+
+            // ===================== PAGINACIÓN =====================
+            function irAPaginaObjetivos(pag) {
+                const totalPaginas = parseInt($('#txtIrPagina').attr('max'), 10) || 1;
+                pag = Math.min(Math.max(parseInt(pag, 10) || 1, 1), totalPaginas);
+                window.location.href = urlTablero(pag);
+            }
+
+            $('#selPageSize').on('change', () => irAPaginaObjetivos(1));
+            $('#paginadorObjetivos').on('click', '.pag-obj__btn', function () {
+                if (this.disabled) return;
+                irAPaginaObjetivos($(this).data('pag'));
+            });
+            $('#txtIrPagina').on('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); irAPaginaObjetivos($(this).val()); }
+            });
+
+            // ===================== BITÁCORA =====================
+            const urlBitacora = '@Url.Action("VistaParcialBitacora", "Objetivos")';
+            const CARGANDO = '<div class="text-center py-5"><div class="spinner-border" style="color:var(--c-tinto)" role="status"><span class="visually-hidden">Cargando...</span></div></div>';
+            let bitacoraReq = null;
 
             function paramsBitacora(pagina) {
-                var desde = $('#filtroLogDesde').val();
-                var hasta = $('#filtroLogHasta').val();
-
                 return {
                     texto: $('#filtroLogTexto').val() || '',
                     estado: $('#filtroLogEstado').val() || '',
                     idPerfil: $('#filtroLogPerfil').val() || '',
                     idTipo: $('#filtroLogTipo').val() || '',
                     campoFecha: $('#filtroLogCampoFecha').val() || 'creacion',
-                    desde: desde || '',
-                    hasta: hasta || '',
+                    desde: $('#filtroLogDesde').val() || '',
+                    hasta: $('#filtroLogHasta').val() || '',
                     actividad: $('#filtroLogActividad').val() || '',
                     pagina: pagina || 1,
                     pageSize: 25
@@ -938,103 +1677,84 @@
             }
 
             function cargarBitacora(pagina) {
-                var $destino = $('#bitacoraResultado');
+                const $destino = $('#bitacoraResultado');
+                if (bitacoraReq) bitacoraReq.abort();   // evita respuestas fuera de orden
+                $destino.html(CARGANDO);
 
-                // Se cancela la petición anterior para evitar respuestas fuera de orden
-                if (bitacoraReq) { bitacoraReq.abort(); }
-
-                $destino.html('<div class="text-center py-5"><div class="spinner-border text-danger" role="status"><span class="visually-hidden">Cargando...</span></div></div>');
-
-                bitacoraReq = $.ajax({
-                    url: urlBitacora,
-                    type: 'GET',
-                    data: paramsBitacora(pagina),
-                    dataType: 'html'
-                }).always(function (data, status) {
-                    if (status === 'abort') return;
-                    bitacoraReq = null;
-                    $destino.html(data);
-                });
+                // CORRECCIÓN: si el servidor falla ahora se muestra un aviso (antes aparecía "[object Object]")
+                bitacoraReq = $.ajax({ url: urlBitacora, type: 'GET', data: paramsBitacora(pagina), dataType: 'html' })
+                    .done(html => $destino.html(html))
+                    .fail((xhr, status) => {
+                        if (status === 'abort') return;
+                        $destino.html('<div class="ob-alert bad"><i class="bi bi-exclamation-triangle-fill"></i><span>No se pudo cargar la bitácora. Intenta de nuevo.</span></div>');
+                    })
+                    .always((_, status) => { if (status !== 'abort') bitacoraReq = null; });
             }
 
-            // Se carga la primera vez que se abre el modal
             $('#modalBitacora').on('show.bs.modal', function () {
                 if ($('#bitacoraResultado').data('cargada')) return;
                 $('#bitacoraResultado').data('cargada', true);
                 cargarBitacora(1);
             });
 
+            let tLog = 0;
             $('#filtroLogTexto').on('input', function () {
-                clearTimeout(window._timerLog);
-                window._timerLog = setTimeout(function () { cargarBitacora(1); }, 350);
+                clearTimeout(tLog);
+                tLog = setTimeout(() => cargarBitacora(1), 350);
             });
 
             $('#filtroLogEstado, #filtroLogPerfil, #filtroLogTipo, #filtroLogCampoFecha, #filtroLogActividad, #filtroLogDesde, #filtroLogHasta')
-                .on('change', function () { cargarBitacora(1); });
+                .on('change', function () {
+                    $('.btn-preset').removeClass('is-on');
+                    cargarBitacora(1);
+                });
 
-            // Rangos rápidos: hoy, últimos 7/30/90 días
             $(document).on('click', '.btn-preset', function () {
-                var dias = parseInt($(this).data('dias'), 10) || 0;
-                var hoy = new Date();
-                var ini = new Date(hoy.getTime());
+                const dias = parseInt($(this).data('dias'), 10) || 0;
+                const hoy = new Date();
+                const ini = new Date(hoy.getTime());
                 ini.setDate(ini.getDate() - dias);
-
-                $('#filtroLogDesde').val(formatoFechaLog(ini));
-                $('#filtroLogHasta').val(formatoFechaLog(hoy));
+                $('#filtroLogDesde').val(fmtFecha(ini));
+                $('#filtroLogHasta').val(fmtFecha(hoy));
+                $('.btn-preset').removeClass('is-on');
+                $(this).addClass('is-on');
                 cargarBitacora(1);
             });
 
-            function formatoFechaLog(d) {
-                var m = String(d.getMonth() + 1).padStart(2, '0');
-                var dd = String(d.getDate()).padStart(2, '0');
-                return d.getFullYear() + '-' + m + '-' + dd;
-            }
-
-            $('#btnLimpiarLog').click(function () {
-                $('#filtroLogTexto').val('');
-                $('#filtroLogEstado').val('');
-                $('#filtroLogPerfil').val('');
-                $('#filtroLogTipo').val('');
+            $('#btnLimpiarLog').on('click', function () {
+                $('#filtroLogTexto, #filtroLogEstado, #filtroLogPerfil, #filtroLogTipo, #filtroLogDesde, #filtroLogHasta, #filtroLogActividad').val('');
                 $('#filtroLogCampoFecha').val('creacion');
-                $('#filtroLogDesde').val('');
-                $('#filtroLogHasta').val('');
-                $('#filtroLogActividad').val('');
+                $('.btn-preset').removeClass('is-on');
                 cargarBitacora(1);
             });
 
-            // Paginación de la bitácora (el contenido se reemplaza en cada request)
             $(document).on('click', '#paginadorBitacora .pag-obj__btn', function () {
                 if (this.disabled) return;
                 cargarBitacora($(this).data('pag'));
             });
 
             // ===================== VENCIMIENTOS =====================
-            var urlVencimientos = '@Url.Action("VistaParcialVencimientos", "Objetivos")';
-            var urlRenovar = '@Url.Action("RenovarObjetivo", "Objetivos")';
-            var urlInactivo = '@Url.Action("MarcarInactivo", "Objetivos")';
-            var objetivoARenovar = null;
+            const urlVencimientos = '@Url.Action("VistaParcialVencimientos", "Objetivos")';
+            const urlRenovar = '@Url.Action("RenovarObjetivo", "Objetivos")';
+            const urlInactivo = '@Url.Action("MarcarInactivo", "Objetivos")';
+            let objetivoARenovar = null;
 
             function cargarVencimientos() {
-                $('#vencimientosResultado').html(
-                    '<div class="text-center py-5"><div class="spinner-border text-danger" role="status"><span class="visually-hidden">Cargando...</span></div></div>');
-
+                $('#vencimientosResultado').html(CARGANDO);
                 $.get(urlVencimientos)
                     .done(function (html) {
                         $('#vencimientosResultado').html(html);
                         actualizarBadgeVencimientos($('#vencimientosResultado tr[id^="filaVenc_"]').length);
                     })
-                    .fail(function () {
-                        $('#vencimientosResultado').html(
-                            '<div class="alert alert-danger py-2 small">No se pudieron cargar los vencimientos.</div>');
-                    });
+                    .fail(() => $('#vencimientosResultado').html('<div class="ob-alert bad"><i class="bi bi-exclamation-triangle-fill"></i><span>No se pudieron cargar los vencimientos.</span></div>'));
             }
 
-            // Mantiene el contador del encabezado al dia sin recargar la pagina
+            // Mantiene el contador del encabezado sin recargar la página
             function actualizarBadgeVencimientos(total) {
-                var $badge = $('#badgeVencimientos');
+                let $badge = $('#badgeVencimientos');
                 if (total > 0) {
                     if (!$badge.length) {
-                        $badge = $('<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="badgeVencimientos"></span>');
+                        $badge = $('<span class="ob-badge" id="badgeVencimientos"></span>');
                         $('#btnVerVencimientos').append($badge);
                     }
                     $badge.text(total);
@@ -1048,8 +1768,6 @@
                 cargarVencimientos();
             });
 
-            // Botones del listado de vencimientos (el contenido llega por AJAX, asi que
-            // se delegan en document en lugar de usar onclick inline).
             $(document).on('click', '#vencimientosResultado [data-accion="renovar"]', function () {
                 abrirRenovar($(this).data('id'), $(this).data('desde'), $(this).data('hasta'));
             });
@@ -1058,21 +1776,25 @@
                 marcarInactivoVencimiento($(this).data('id'), $(this).data('dias'));
             });
 
-            // Abre el formulario con el siguiente periodo sugerido, sobre el mismo modal
             function abrirRenovar(id, desde, hasta) {
                 objetivoARenovar = id;
                 $('#renovarFolio').text(id);
                 $('#renovarDesde').val(desde);
                 $('#renovarHasta').val(hasta);
-
-                var d1 = new Date(desde), d2 = new Date(hasta);
-                var duracion = Math.round((d2 - d1) / 86400000) + 1;
-                $('#renovarSugerencia').text('Periodo sugerido: ' + duracion + ' días (misma duración que el actual). Puedes ajustarlo.');
-
+                actualizarSugerencia();
                 $('#vencimientosResultado').addClass('d-none');
-                $('#vencimientosForm').removeClass('d-none');
-                $('#vencimientosForm')[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
+                $('#vencimientosForm').removeClass('d-none')[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
+                $('#renovarDesde').trigger('focus');
             }
+
+            // CORRECCIÓN: la duración se calcula sin desfase de zona horaria y se actualiza al cambiar las fechas
+            function actualizarSugerencia() {
+                const d = $('#renovarDesde').val(), h = $('#renovarHasta').val();
+                if (!d || !h) { $('#renovarSugerencia').text(''); return; }
+                const dur = Math.round((new Date(h + 'T00:00:00') - new Date(d + 'T00:00:00')) / 86400000) + 1;
+                $('#renovarSugerencia').text(dur > 0 ? `Periodo de ${dur} día(s). Puedes ajustarlo.` : 'La fecha final es anterior a la inicial.');
+            }
+            $('#renovarDesde, #renovarHasta').on('change', actualizarSugerencia);
 
             function cerrarFormRenovar() {
                 $('#vencimientosForm').addClass('d-none');
@@ -1080,273 +1802,150 @@
                 objetivoARenovar = null;
             }
 
-            $('#btnCancelarRenovar').click(cerrarFormRenovar);
+            $('#btnCancelarRenovar').on('click', cerrarFormRenovar);
 
-            $('#btnConfirmarRenovar').click(function () {
-                var id = objetivoARenovar;
-                var desde = $('#renovarDesde').val();
-                var hasta = $('#renovarHasta').val();
+            $('#btnConfirmarRenovar').on('click', function () {
+                const id = objetivoARenovar;
+                const desde = $('#renovarDesde').val();
+                const hasta = $('#renovarHasta').val();
 
                 if (!id) { alert('No se ha seleccionado ningún objetivo.'); return; }
-                if (!desde || !hasta) {
-                    alert('Indica las dos fechas.');
-                    return;
-                }
-                if (hasta < desde) {
-                    alert('La fecha final no puede ser anterior a la inicial.');
-                    return;
-                }
+                if (!desde || !hasta) { alert('Indica las dos fechas.'); return; }
+                if (hasta < desde) { alert('La fecha final no puede ser anterior a la inicial.'); return; }
 
-                var $btn = $(this).prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Guardando...');
+                const $btn = $(this).prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Guardando…');
 
                 $.post(urlRenovar, { id: id, nuevaDesde: desde, nuevaHasta: hasta })
                     .done(function (r) {
-                        if (r.success) {
-                            cerrarFormRenovar();
-                            alert(r.message);
-                            cargarVencimientos();
-                        } else {
-                            alert(r.message);
-                        }
+                        alert(r.message);
+                        if (r.success) { cerrarFormRenovar(); cargarVencimientos(); }
                     })
-                    .fail(function (xhr) {
-                        alert('No se pudo crear el nuevo objetivo.\n\n' + (xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : ''));
-                    })
-                    .always(function () {
-                        $btn.prop('disabled', false).html('<i class="bi bi-check-lg me-1"></i> Crear nuevo objetivo');
-                    });
+                    .fail(xhr => alert('No se pudo crear el nuevo objetivo.\n\n' + (xhr.responseJSON?.message || '')))
+                    .always(() => $btn.prop('disabled', false).html('<i class="bi bi-check-lg"></i> Crear nuevo objetivo'));
             });
 
             function marcarInactivoVencimiento(id, dias) {
-
                 dias = parseInt(dias, 10);
                 if (isNaN(dias)) dias = 0;
 
                 if (dias < 0) {
-                    // El periodo ya concluyo: confirmacion simple
-                    var msgVencido = '¿Marcar el objetivo #' + id + ' como Inactivo?\n\n'
-                        + 'Su periodo ya vencio hace ' + Math.abs(dias) + ' dia(s).\n'
-                        + 'Se conservara todo su historial y sus metas.';
-                    if (!confirm(msgVencido)) return;
+                    const msg = `¿Marcar el objetivo #${id} como Inactivo?\n\nSu periodo venció hace ${Math.abs(dias)} día(s).\nSe conservan su historial y sus metas.`;
+                    if (!confirm(msg)) return;
                 } else {
-                    // Aun le quedan dias: se advierte que el periodo termina de inmediato
-                    var plural = dias === 1 ? 'dia' : 'dias';
-                    var msgVigente = 'ATENCION: el objetivo #' + id + ' TODAVIA esta vigente.\n\n'
-                        + 'Le quedan ' + dias + ' ' + plural + ' para vencer.\n'
-                        + 'Si lo pasas a Inactivo ahora, su periodo termina de inmediato y '
-                        + 'dejara de contar para los KPI.\n\n'
+                    const msg = `ATENCIÓN: el objetivo #${id} TODAVÍA está vigente.\n\nLe quedan ${dias} ${dias === 1 ? 'día' : 'días'} para vencer.\n`
+                        + 'Si lo pasas a Inactivo ahora, su periodo termina de inmediato y deja de contar para los KPI.\n\n'
                         + '¿Seguro que quieres cerrarlo antes de tiempo?';
-                    if (!confirm(msgVigente)) return;
-                    if (!confirm('Ultima confirmacion: ¿pasar a Inactivo el objetivo #' + id + '?')) return;
+                    if (!confirm(msg)) return;
+                    if (!confirm(`Última confirmación: ¿pasar a Inactivo el objetivo #${id}?`)) return;
                 }
 
                 $.post(urlInactivo, { id: id })
                     .done(function (r) {
-                        if (r.success) {
-                            alert(r.message);
-                            cargarVencimientos();
-                        } else {
-                            alert(r.message);
-                        }
+                        alert(r.message);
+                        if (r.success) cargarVencimientos();
                     })
-                    .fail(function (xhr) {
-                        alert('No se pudo marcar como Inactivo.\n\n' + (xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : ''));
-                    });
+                    .fail(xhr => alert('No se pudo marcar como Inactivo.\n\n' + (xhr.responseJSON?.message || '')));
             }
 
-            // 4. Lógica dinámica para agregar y eliminar Metas (Delegada al body porque el modal es dinámico)
-                    var contadorMetaGlobal = 1000;
+            // ===================== METAS DEL FORMULARIO DE EDICIÓN =====================
+            // Delegado al documento porque el formulario llega por AJAX.
+            let contadorMetaGlobal = 1000;
 
-                    $(document).on('click', '.btnAgregarMeta', function () {
+            $(document).on('click', '.btnAgregarMeta', function () {
+                const $tbody = $('#' + $(this).attr('data-tbody'));
+                if (!$tbody.length) return;
 
-                        var tbodyId = $(this).attr('data-tbody');
-                        var $tbody = $('#' + tbodyId);
-
-                        if (!$tbody.length) return;
-
-                        // Obtener las opciones de las métricas existentes
-                        var $catalogoOrigen = $tbody.find('.catalogo-editar').first();
-
-                        if (!$catalogoOrigen.length ||
-                            $catalogoOrigen.find('option').length <= 1) {
-
-                            alert('No fue posible cargar el catálogo de métricas.');
-                            return;
-                        }
-
-                        // Clave única para el Model Binder de ASP.NET Core
-                        var clave = 'n' + (++contadorMetaGlobal);
-
-                        var tr = `
-                        <tr class="fila-meta">
-
-                            <td class="align-middle text-start ps-3">
-
-                                <input type="hidden"
-                                       name="ValoresConfigurados.Index"
-                                       value="${clave}" />
-
-                                <input type="hidden"
-                                       name="ValoresConfigurados[${clave}].ID"
-                                       value="0" />
-
-                                <select
-                                    name="ValoresConfigurados[${clave}].ID_Catalogo_ValorObjetivo"
-                                    class="form-select form-select-sm catalogo-editar">
-                                </select>
-
-                                <input type="hidden"
-                                       name="ValoresConfigurados[${clave}].Tipo_Valor"
-                                       class="tipo-valor-editar"
-                                       value="" />
-
-                                <input type="hidden"
-                                       name="ValoresConfigurados[${clave}].Unidad_Medida"
-                                       class="unidad-medida-editar"
-                                       value="" />
-                            </td>
-
-                            <td class="align-middle">
-                                <span class="unidad-visible-editar"></span>
-                            </td>
-
-                            <td>
-                                <input type="number"
-                                       step="0.01"
-                                       name="ValoresConfigurados[${clave}].Valor_Minimo"
-                                       class="form-control form-control-sm text-center"
-                                       placeholder="0.00" />
-                            </td>
-
-                            <td>
-                                <input type="number"
-                                       step="0.01"
-                                       name="ValoresConfigurados[${clave}].Valor_Maximo"
-                                       class="form-control form-control-sm text-center"
-                                       placeholder="0.00" />
-                            </td>
-
-                            <td>
-                                <input type="number"
-                                       step="0.01"
-                                       name="ValoresConfigurados[${clave}].Valor_Objetivo"
-                                       class="form-control form-control-sm text-center fw-bold text-danger"
-                                       placeholder="0.00" />
-                            </td>
-
-                            <td class="align-middle">
-                                <button type="button"
-                                        class="btn btn-outline-danger btn-sm btnEliminarMeta"
-                                        title="Eliminar meta">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </td>
-
-                        </tr>`;
-
-                        // Crear fila
-                        var $filaNueva = $(tr);
-
-                        // Copiar las opciones reales del catálogo
-                        var $selectNuevo = $filaNueva.find('.catalogo-editar');
-
-                        $selectNuevo.append(
-                            $catalogoOrigen.find('option').clone()
-                        );
-
-                        // Quitar cualquier selección heredada
-                        $selectNuevo.find('option').prop('selected', false);
-
-                        // Dejar el selector vacío
-                        $selectNuevo.val('');
-
-                        // Agregar al formulario
-                        $tbody.append($filaNueva);
-                    });
-
-                    $(document).on('click', '.btnEliminarMeta', function () {
-
-                        var $tbody = $(this).closest('tbody');
-
-                        if ($tbody.find('tr').length <= 1) {
-                            return;
-                        }
-
-                        if (confirm('¿Eliminar esta meta?')) {
-                            $(this).closest('tr').remove();
-                        }
-                    });
-            // Auto-llenado de Unidad al cambiar métrica (Delegado)
-            $(document).on("change", ".catalogo-editar", function (e) {
-                const select = e.target;
-                const opcion = select.options[select.selectedIndex];
-                const fila = select.closest("tr");
-                if (!fila) return;
-
-                const tipoValor = fila.querySelector(".tipo-valor-editar");
-                const unidadMedida = fila.querySelector(".unidad-medida-editar");
-                const unidadVisible = fila.querySelector(".unidad-visible-editar");
-
-                if (!opcion || !opcion.value) {
-                    if (tipoValor) tipoValor.value = "";
-                    if (unidadMedida) unidadMedida.value = "";
-                    if (unidadVisible) unidadVisible.textContent = "";
+                const $catalogoOrigen = $tbody.find('.catalogo-editar').first();
+                if (!$catalogoOrigen.length || $catalogoOrigen.find('option').length <= 1) {
+                    alert('No fue posible cargar el catálogo de métricas.');
                     return;
                 }
 
-                const nombre = opcion.textContent.replace(/\s*\([^)]*\)\s*$/, "").trim();
-                const unidad = opcion.dataset.unidad || "";
+                // Clave única para el enlace de modelos de ASP.NET Core
+                const clave = 'n' + (++contadorMetaGlobal);
 
+                const $fila = $(`
+                            <tr class="fila-meta">
+                                <td class="align-middle text-start ps-3">
+                                    <input type="hidden" name="ValoresConfigurados.Index" value="${clave}" />
+                                    <input type="hidden" name="ValoresConfigurados[${clave}].ID" value="0" />
+                                    <select name="ValoresConfigurados[${clave}].ID_Catalogo_ValorObjetivo" class="form-select form-select-sm catalogo-editar"></select>
+                                    <input type="hidden" name="ValoresConfigurados[${clave}].Tipo_Valor" class="tipo-valor-editar" value="" />
+                                    <input type="hidden" name="ValoresConfigurados[${clave}].Unidad_Medida" class="unidad-medida-editar" value="" />
+                                </td>
+                                <td class="align-middle"><span class="unidad-visible-editar"></span></td>
+                                <td><input type="number" step="0.01" name="ValoresConfigurados[${clave}].Valor_Minimo" class="form-control form-control-sm text-center" placeholder="0.00" /></td>
+                                <td><input type="number" step="0.01" name="ValoresConfigurados[${clave}].Valor_Maximo" class="form-control form-control-sm text-center" placeholder="0.00" /></td>
+                                <td><input type="number" step="0.01" name="ValoresConfigurados[${clave}].Valor_Objetivo" class="form-control form-control-sm text-center fw-bold" style="color:var(--c-tinto)" placeholder="0.00" /></td>
+                                <td class="align-middle"><button type="button" class="btn btn-outline-danger btn-sm btnEliminarMeta" title="Eliminar meta"><i class="bi bi-trash"></i></button></td>
+                            </tr>`);
+
+                const $select = $fila.find('.catalogo-editar');
+                $select.append($catalogoOrigen.find('option').clone());
+                $select.find('option').prop('selected', false);
+                $select.val('');
+                $tbody.append($fila);
+                $select.trigger('focus');
+            });
+
+            $(document).on('click', '.btnEliminarMeta', function () {
+                const $tbody = $(this).closest('tbody');
+                // CORRECCIÓN: antes no hacía nada y no avisaba por qué
+                if ($tbody.find('tr').length <= 1) { alert('El objetivo debe conservar al menos una meta.'); return; }
+                if (confirm('¿Eliminar esta meta?')) $(this).closest('tr').remove();
+            });
+
+            // Al cambiar la métrica se llena su unidad
+            $(document).on('change', '.catalogo-editar', function () {
+                const opcion = this.options[this.selectedIndex];
+                const fila = this.closest('tr');
+                if (!fila) return;
+                const tipoValor = fila.querySelector('.tipo-valor-editar');
+                const unidadMedida = fila.querySelector('.unidad-medida-editar');
+                const unidadVisible = fila.querySelector('.unidad-visible-editar');
+                const vacia = !opcion || !opcion.value;
+                const nombre = vacia ? '' : opcion.textContent.replace(/\s*\([^)]*\)\s*$/, '').trim();
+                const unidad = vacia ? '' : (opcion.dataset.unidad || '');
                 if (tipoValor) tipoValor.value = nombre;
                 if (unidadMedida) unidadMedida.value = unidad;
                 if (unidadVisible) unidadVisible.textContent = unidad;
             });
 
-            // 5. Paginacion (navegacion del servidor, conservando los filtros activos)
-            function irAPaginaObjetivos(pag) {
-                var totalPaginas = parseInt($('#txtIrPagina').attr('max'), 10) || 1;
-                pag = Math.min(Math.max(parseInt(pag, 10) || 1, 1), totalPaginas);
-                window.location.href = urlTablero(pag);
+            // ===================== CARGA MASIVA DESDE EXCEL =====================
+            const $archivo = $('#archivoObjetivos');
+            const drop = document.getElementById('obDrop');
+
+            function mostrarArchivo() {
+                const f = $archivo[0].files[0];
+                $('#obDropNombre').text(f ? `${f.name} · ${(f.size / 1024).toFixed(0)} KB` : '');
+                $('#resultadoCargaObjetivos').html('');
             }
+            $archivo.on('change', mostrarArchivo);
 
-            $('#selPageSize').on('change', function () {
-                irAPaginaObjetivos(1);
+            ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('is-over'); }));
+            ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('is-over'); }));
+            drop.addEventListener('drop', e => {
+                if (e.dataTransfer?.files?.length) { $archivo[0].files = e.dataTransfer.files; mostrarArchivo(); }
             });
 
-            $('#paginadorObjetivos').on('click', '.pag-obj__btn', function () {
-                if (this.disabled) return;
-                irAPaginaObjetivos($(this).data('pag'));
+            $('#modalCargarExcel').on('hidden.bs.modal', function () {
+                $archivo.val('');
+                mostrarArchivo();
             });
 
-            $('#txtIrPagina').on('keydown', function (e) {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    irAPaginaObjetivos($(this).val());
-                }
-            });
-
-            // ================================================================
-            // CARGA MASIVA DE OBJETIVOS DESDE EXCEL
-            // ================================================================
             $('#formCargaObjetivos').on('submit', function (e) {
                 e.preventDefault();
+                const $res = $('#resultadoCargaObjetivos');
+                const archivo = $archivo[0].files[0];
+                if (!archivo) { $res.html('<div class="ob-alert bad"><i class="bi bi-exclamation-circle"></i><span>Selecciona un archivo .xlsx.</span></div>'); return; }
+                if (!/\.xlsx$/i.test(archivo.name)) { $res.html('<div class="ob-alert bad"><i class="bi bi-exclamation-circle"></i><span>Solo se aceptan archivos .xlsx.</span></div>'); return; }
 
-                var archivo = $('#archivoObjetivos')[0].files[0];
-                if (!archivo) {
-                    $('#resultadoCargaObjetivos').html('<div class="alert alert-warning py-2 mb-0">Selecciona un archivo .xlsx.</div>');
-                    return;
-                }
-                if (!/\.xlsx$/i.test(archivo.name)) {
-                    $('#resultadoCargaObjetivos').html('<div class="alert alert-danger py-2 mb-0">Solo se aceptan archivos .xlsx.</div>');
-                    return;
-                }
+                const $btn = $('#btnCargarObjetivos');
+                const textoOriginal = $btn.html();
+                $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Procesando…');
+                $res.html('');
 
-                var btn = $('#btnCargarObjetivos');
-                var textoOriginal = btn.html();
-                btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Procesando...');
-                $('#resultadoCargaObjetivos').html('');
-
-                var fd = new FormData();
+                const fd = new FormData();
                 fd.append('archivo', archivo);
 
                 $.ajax({
@@ -1354,27 +1953,26 @@
                     type: 'POST',
                     data: fd,
                     processData: false,
-                    contentType: false,
-                    success: function (r) {
-                        btn.prop('disabled', false).html(textoOriginal);
-                        if (r.ok) {
-                            var mensaje = r.mensaje + ' <button type="button" class="btn btn-sm btn-primary ms-2" onclick="location.reload()">Recargar Tablero</button>';
-                            $('#resultadoCargaObjetivos').html('<div class="alert alert-success py-2 mb-0">' + mensaje + '</div>');
-                            if (r.errores && r.errores.length) {
-                                var lista = '<ul class="mb-0 ps-3" style="max-height:150px;overflow:auto;">';
-                                r.errores.forEach(function (err) { lista += '<li>' + err + '</li>'; });
-                                lista += '</ul>';
-                                $('#resultadoCargaObjetivos').append('<div class="alert alert-warning mt-2 py-2 mb-0"><strong>' + r.errores.length + ' fila(s) con error:</strong>' + lista + '</div>');
-                            }
-                            $('#archivoObjetivos').val('');
-                        } else {
-                            $('#resultadoCargaObjetivos').html('<div class="alert alert-danger py-2 mb-0">' + (r.mensaje || 'No se pudo procesar el archivo.') + '</div>');
+                    contentType: false
+                }).done(function (r) {
+                    // CORRECCIÓN: los mensajes y errores del archivo se muestran como texto (antes se
+                    // insertaban como HTML y un valor del Excel podía alterar la pantalla)
+                    if (r.ok) {
+                        $res.html(`<div class="ob-alert ok"><i class="bi bi-check-circle-fill"></i><span>${escObj(r.mensaje)}</span>
+                                           <button type="button" class="ob-btn ob-btn--sm ob-btn--primary" style="font-size:12px" onclick="location.reload()">Recargar tablero</button></div>`);
+                        if (r.errores && r.errores.length) {
+                            const lista = r.errores.map(err => `<li>${escObj(err)}</li>`).join('');
+                            $res.append(`<div class="ob-alert bad mt-2" style="flex-direction:column"><strong>${r.errores.length} fila(s) con error:</strong><ul class="mb-0 ps-3" style="max-height:160px;overflow:auto;">${lista}</ul></div>`);
                         }
-                    },
-                    error: function () {
-                        btn.prop('disabled', false).html(textoOriginal);
-                        $('#resultadoCargaObjetivos').html('<div class="alert alert-danger py-2 mb-0">Error al comunicarse con el servidor.</div>');
+                        $archivo.val('');
+                        $('#obDropNombre').text('');
+                    } else {
+                        $res.html(`<div class="ob-alert bad"><i class="bi bi-exclamation-triangle-fill"></i><span>${escObj(r.mensaje || 'No se pudo procesar el archivo.')}</span></div>`);
                     }
+                }).fail(function () {
+                    $res.html('<div class="ob-alert bad"><i class="bi bi-wifi-off"></i><span>Error al comunicarse con el servidor.</span></div>');
+                }).always(function () {
+                    $btn.prop('disabled', false).html(textoOriginal);
                 });
             });
         });

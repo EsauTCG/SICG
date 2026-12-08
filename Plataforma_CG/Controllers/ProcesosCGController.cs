@@ -8293,6 +8293,56 @@ VALUES
         }
 
 
+        // Consulta de avance físico: no modifica FechaInventario ni existencias.
+        [HttpGet("AvanceInventarioCamaras")]
+        [Microsoft.AspNetCore.Authorization.Authorize]
+        public async Task<IActionResult> AvanceInventarioCamaras(
+            string planta = "P1", [FromQuery] string[]? camaras = null,
+            DateTime? desde = null, DateTime? hasta = null,
+            CancellationToken ct = default)
+        {
+            if (planta != "P1" && planta != "TIF")
+                return BadRequest(new { ok = false, mensaje = "Planta inválida." });
+            var seleccion = (camaras ?? Array.Empty<string>())
+                .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if (seleccion.Length == 0 || seleccion.Length > 200)
+                return BadRequest(new { ok = false, mensaje = "Selecciona entre 1 y 200 cámaras." });
+            var inicio = (desde ?? DateTime.Today).Date;
+            var fin = (hasta ?? inicio).Date;
+            if (inicio < new DateTime(2002, 1, 1) || fin < inicio || fin > DateTime.Today)
+                return BadRequest(new { ok = false, mensaje = "Rango de fechas inválido." });
+            var cs = GetMeatConnectionString(planta);
+            if (string.IsNullOrWhiteSpace(cs))
+                return StatusCode(500, new { ok = false, mensaje = "No existe conexión para la planta." });
+            var dbCommercia = planta == "TIF" ? "TIF_CommerciaNet" : "CommerciaNet";
+            var sql = $@"
+SELECT p.ProduccionId, p.CodigoEtiqueta, p.Articulo AS Sku,
+       p.Almacen AS AlmacenId, a.Nombre AS Almacen,
+       p.PesoNeto AS Kg, p.FechaInventario,
+       CAST(CASE WHEN p.FechaInventario >= @Inicio
+                  AND p.FechaInventario < @FinExclusivo
+                 THEN 1 ELSE 0 END AS bit) AS Inventariado
+FROM dbo.Produccion p
+INNER JOIN {dbCommercia}.dbo.Almacen a ON a.AlmacenId = p.Almacen
+WHERE p.Estatus = 1 AND a.Calle <> '.' AND a.Nombre IN @Camaras
+ORDER BY a.Nombre, p.Articulo, p.CodigoEtiqueta;";
+            try
+            {
+                using var cn = new SqlConnection(cs);
+                var rows = (await cn.QueryAsync(new CommandDefinition(sql,
+                    new { Inicio = inicio, FinExclusivo = fin.AddDays(1), Camaras = seleccion },
+                    commandTimeout: 60, cancellationToken: ct))).ToList();
+                return Json(new { ok = true, rows });
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error consultando avance inventario {Planta}", planta);
+                return StatusCode(500, new { ok = false, mensaje = "No se pudo consultar el avance de inventario." });
+            }
+        }
+
         [HttpGet("ObtenerCamaras")]
         public async Task<IActionResult> ObtenerCamaras(string planta = "P1")
         {
@@ -8352,6 +8402,7 @@ ORDER BY Nombre;";
 
         private sealed class DetalleCamaraInventarioRow
         {
+            public long ProduccionId { get; set; }
             public DateTime? Fecha { get; set; }
             public string CodigoEtiqueta { get; set; } = "";
             public string Sku { get; set; } = "";
@@ -8455,7 +8506,7 @@ WHERE
                     new CommandDefinition(
                         sql,
                         new { Codigos = lote },
-                        commandTimeout: 60
+                        commandTimeout: 60, cancellationToken: HttpContext.RequestAborted
                     )
                 );
 
@@ -8526,9 +8577,9 @@ WHERE
             using var cnTif = new SqlConnection(csTif);
 
             var codigos = await cnTif.QueryAsync<string>(
-                sql,
+                new CommandDefinition(sql,
                 new { EtiquetacionId = etiquetacionId },
-                commandTimeout: 120);
+                commandTimeout: 120, cancellationToken: HttpContext.RequestAborted));
 
             foreach (var codigo in codigos)
             {
@@ -8580,7 +8631,7 @@ WHERE
         public async Task<IActionResult> InventarioCamaras(
             string planta = "P1",
             string camara = "",
-            int? etiquetacionId = null)
+            int? etiquetacionId = null, [FromQuery] string[]? camaras = null)
         {
             try
             {
@@ -8598,6 +8649,11 @@ WHERE
                 }
 
                 camara = (camara ?? "").Trim();
+                var seleccion = (camaras ?? Array.Empty<string>())
+                    .Concat(new[] { camara }).Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                if (seleccion.Length > 200)
+                    return BadRequest(new { ok = false, mensaje = "Demasiadas cámaras." });
 
                 /*
                  * REGLA:
@@ -8613,7 +8669,7 @@ WHERE
                  * 3) Si no hay cámara ni etiquetación:
                  *      no hace consulta global pesada.
                  */
-                if (string.IsNullOrWhiteSpace(camara) &&
+                if (seleccion.Length == 0 &&
                     !etiquetacionId.HasValue)
                 {
                     return Json(new
@@ -8696,29 +8752,51 @@ GROUP BY
     Prod.Estatus;";
 
                 using var cn = new SqlConnection(cs);
-                await cn.OpenAsync();
+                await cn.OpenAsync(HttpContext.RequestAborted);
 
                 var cajas = new List<InventarioCamaraBaseRow>();
+                if (!etiquetacionId.HasValue || (planta == "TIF" && seleccion.Length > 0))
+                {
+                    var baseFiltrada = sqlBase.Replace("{FILTRO}", "AND alm.Nombre IN @Camaras").TrimEnd().TrimEnd(';');
+                    var filtroEtqSql = etiquetacionId.HasValue ? @"
+                        CROSS APPLY (SELECT TOP (1) pel.EtiquetacionId
+                            FROM dbo.ProduccionEtiquetacionLog pel
+                            WHERE pel.CodigoEtiqueta = q.CodigoEtiqueta
+                            ORDER BY pel.FechaHoraEvento DESC, pel.LogId DESC) e
+                        WHERE e.EtiquetacionId = @EtiquetacionId" : "";
+                    var sqlResumen = $@"SELECT Almacen, Sku, Nombre, LineaId, Estatus,
+                        COUNT(*) AS Cajas, SUM(Kg) AS Kg,
+                        CAST(ROUND(AVG(CAST(Kg AS decimal(28,6))),2) AS decimal(28,2)) AS Prom,
+                        '-' AS Fecha, '-' AS Ubic, @EtiquetacionId AS EtiquetacionId
+                        FROM ({baseFiltrada}) q
+                        {filtroEtqSql}
+                        GROUP BY Almacen, Sku, Nombre, LineaId, Estatus
+                        ORDER BY Almacen, Nombre;";
+                    var resumen = (await cn.QueryAsync(new CommandDefinition(sqlResumen,
+                        new { Camaras = seleccion, PrefijoCanal = prefijoCanal, EtiquetacionId = etiquetacionId },
+                        commandTimeout: 120, cancellationToken: HttpContext.RequestAborted))).ToList();
+                    return Json(new { ok = true, servidor = cn.DataSource, bd = cn.Database, planta, camara, camaras = seleccion, camaraLen = camara.Length, etiquetacionId, origenEtiquetacion = "TIF", busquedaGlobalEtiquetacion = false, total = resumen.Count, rows = resumen });
+                }
 
                 // ============================================================
                 // CASO A: una o varias llamadas por cámara concreta.
                 // No se toca ProduccionEtiquetacionLog aquí.
                 // ============================================================
-                if (!string.IsNullOrWhiteSpace(camara))
+                if (seleccion.Length > 0)
                 {
                     var sqlCamara = sqlBase.Replace(
                         "{FILTRO}",
-                        "AND alm.Nombre = @Camara");
+                        "AND alm.Nombre IN @Camaras");
 
                     var rowsCamara =
                         await cn.QueryAsync<InventarioCamaraBaseRow>(
-                            sqlCamara,
+                            new CommandDefinition(sqlCamara,
                             new
                             {
-                                Camara = camara,
+                                Camaras = seleccion,
                                 PrefijoCanal = prefijoCanal
                             },
-                            commandTimeout: 120);
+                            commandTimeout: 120, cancellationToken: HttpContext.RequestAborted));
 
                     cajas.AddRange(rowsCamara);
                 }
@@ -8767,13 +8845,13 @@ GROUP BY
 
                         var rowsLote =
                             await cn.QueryAsync<InventarioCamaraBaseRow>(
-                                sqlCodigos,
+                                new CommandDefinition(sqlCodigos,
                                 new
                                 {
                                     Codigos = lote,
                                     PrefijoCanal = prefijoCanal
                                 },
-                                commandTimeout: 120);
+                                commandTimeout: 120, cancellationToken: HttpContext.RequestAborted));
 
                         cajas.AddRange(rowsLote);
                     }
@@ -8791,7 +8869,7 @@ GROUP BY
                         etiquetacionId,
                         origenEtiquetacion = "TIF",
                         busquedaGlobalEtiquetacion =
-                            string.IsNullOrWhiteSpace(camara) &&
+                            seleccion.Length == 0 &&
                             etiquetacionId.HasValue,
                         total = 0,
                         rows = Array.Empty<object>()
@@ -8893,7 +8971,7 @@ GROUP BY
                     // true cuando el usuario no seleccionó cámara y buscó
                     // directamente por etiquetación en toda la planta.
                     busquedaGlobalEtiquetacion =
-                        string.IsNullOrWhiteSpace(camara) &&
+                        seleccion.Length == 0 &&
                         etiquetacionId.HasValue,
 
                     total = rows.Count,
@@ -9015,7 +9093,7 @@ OUTER APPLY
         ON col.ColectorId = pel.EtiquetacionId
        AND col.SistemaId = 'eti'
 
-    WHERE pel.ProduccionId = Prod.ProduccionId
+    WHERE pel.CodigoEtiqueta = Prod.CodigoEtiqueta
 
     ORDER BY
         pel.FechaHoraEvento DESC,
@@ -9025,6 +9103,7 @@ OUTER APPLY
 
                 var sql = $@"
 SELECT
+    Prod.ProduccionId AS ProduccionId,
     CONVERT(date, Prod.FechaProduccion) AS Fecha,
     Prod.CodigoEtiqueta,
 
@@ -9174,6 +9253,7 @@ WHERE
     AND alm.Nombre = @Camara
 
 GROUP BY
+    Prod.ProduccionId,
     Prod.CodigoEtiqueta,
     Prod.FechaProduccion,
     Prod.Articulo,
@@ -9246,7 +9326,7 @@ ORDER BY
         [HttpGet("DetalleCamaraCompleta")]
         public async Task<IActionResult> DetalleCamaraCompleta(
             string planta = "P1",
-            string camara = "")
+            string camara = "", [FromQuery] string[]? camaras = null, int? etiquetacionId = null)
         {
             try
             {
@@ -9263,7 +9343,12 @@ ORDER BY
 
                 camara = (camara ?? "").Trim();
 
-                if (string.IsNullOrWhiteSpace(camara))
+                var seleccion = (camaras ?? Array.Empty<string>()).Concat(new[] { camara })
+                    .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                if (seleccion.Length > 200)
+                    return BadRequest(new { ok = false, mensaje = "Demasiadas cámaras." });
+                if (seleccion.Length == 0)
                     return Json(new
                     {
                         ok = false,
@@ -9316,7 +9401,7 @@ OUTER APPLY
         ON col.ColectorId = pel.EtiquetacionId
        AND col.SistemaId = 'eti'
 
-    WHERE pel.ProduccionId = Prod.ProduccionId
+    WHERE pel.CodigoEtiqueta = Prod.CodigoEtiqueta
 
     ORDER BY
         pel.FechaHoraEvento DESC,
@@ -9326,6 +9411,7 @@ OUTER APPLY
 
                 var sql = $@"
 SELECT
+    Prod.ProduccionId AS ProduccionId,
     CONVERT(date, Prod.FechaProduccion) AS Fecha,
     Prod.CodigoEtiqueta,
 
@@ -9451,9 +9537,11 @@ OUTER APPLY
 
 WHERE
     Prod.Estatus = 1
-    AND alm.Nombre = @Camara
+    AND alm.Nombre IN @Camaras
+    {(planta == "TIF" && etiquetacionId.HasValue ? "AND etq.EtiquetacionId = @EtiquetacionId" : "")}
 
 GROUP BY
+    Prod.ProduccionId,
     Prod.CodigoEtiqueta,
     Prod.FechaProduccion,
     Prod.Articulo,
@@ -9475,13 +9563,14 @@ ORDER BY
 
                 var rows = (
                     await cnSql.QueryAsync<DetalleCamaraInventarioRow>(
-                        sql,
+                        new CommandDefinition(sql,
                         new
                         {
-                            Camara = camara,
+                            Camaras = seleccion,
+                            EtiquetacionId = etiquetacionId,
                             PrefijoCanal = prefijoCanal
                         },
-                        commandTimeout: 120
+                        commandTimeout: 120, cancellationToken: HttpContext.RequestAborted)
                     )
                 ).ToList();
 
@@ -9491,11 +9580,15 @@ ORDER BY
                     await AplicarEtiquetacionOrigenTifAsync(rows);
                 }
 
+                if (etiquetacionId.HasValue)
+                    rows = rows.Where(x => x.EtiquetacionId == etiquetacionId.Value).ToList();
+
                 return Json(new
                 {
                     ok = true,
                     planta,
                     camara,
+                    camaras = seleccion,
                     origenEtiquetacion = "TIF",
                     total = rows.Count,
                     rows

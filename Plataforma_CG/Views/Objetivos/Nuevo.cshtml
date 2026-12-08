@@ -2,544 +2,1253 @@
 
 @{
     Layout = "~/Views/Shared/_Layout2.cshtml";
-    ViewData["Title"] = "Nuevo Objetivo";
+    ViewData["Title"] = "Nuevo objetivo";
 
-    // Obtenemos los datos de sesion para filtrar la vista
+    // Datos de sesión para filtrar la vista
     bool esAdmin = User.IsInRole("Administrador") || User.IsInRole("Sistemas");
     string miPerfilId = User.FindFirst("PerfilId")?.Value;
+    bool puedeConfigurarTipos = ViewBag.PuedeEliminarObjetivos == true;
+    bool puedeConfigurarValores = User.IsInRole("Administrador");
 }
 
-<style>
-    :root {
-        --brand-main: #8b0000;
-        --bg-page: #e9edf2;
-    }
-
-    body, main {
-        padding: 0 !important;
-        margin: 0 !important;
-    }
-
-    .container-fluid{
-        padding-left: 0 !important;
-        padding-right: 0 !important;
-    }
-
-    .top-banner {
-        background: linear-gradient(180deg, #b30000 0%, #8b0000 100%) !important;
-        color: white;
-        padding: 1.5rem 2rem;
-        box-shadow: 0 4px 12px rgba(0,0,0,.15);
-    }
-
-    .section-title {
-         background: linear-gradient(180deg,#b30000 0%,#8b0000 100%);
-        color: #fff;
-        font-size: 0.75rem;
-        font-weight: 700;
-        letter-spacing: 0.5px;
-        text-transform: uppercase;
-        padding: 0.55rem 0.85rem;
-        border-radius: 0.375rem;
-        margin-bottom: 1rem;
-    }
-
-        #formNuevoObjetivo .form-control,
-    #formNuevoObjetivo .form-select {
-        box-shadow: 0 .125rem .25rem rgba(0,0,0,.075);
-    }
-
-    #formNuevoObjetivo .form-label {
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.5px;
-        text-transform: uppercase;
-        color: #6c757d;
-
-    }
-
-    /* Acordeon y controles del modal Configurar Tipos en rojo corporativo */
-    #accordionTipos .accordion-button:not(.collapsed) {
-        background-color: #fdecec;
-        color: #8b0000;
-        box-shadow: inset 0 -1px 0 rgba(0,0,0,.125);
-    }
-
-        #accordionTipos .accordion-button:not(.collapsed)::after {
-            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%238b0000'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+@section Styles {
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <style>
+        /* =====================================================================
+                   NUEVO OBJETIVO · SIGO
+                   Mismo sistema visual que el resto de módulos. Ya no modifica body, main
+                   ni .container-fluid del layout: todo va acotado a .onx y .onx-modal.
+                   ===================================================================== */
+        .onx, .onx-modal {
+            --c-tinto: var(--es-tinto, #8d3e46);
+            --c-tinto-deep: var(--es-tinto-deep, #5c2229);
+            --c-tinto-soft: var(--es-tinto-soft, #f7eced);
+            --c-tinto-line: var(--es-tinto-line, #e8d3d6);
+            --c-surface: var(--es-surface, #fff);
+            --c-field: var(--es-field, #fff);
+            --c-head: var(--es-head, #faf7f7);
+            --c-ink: var(--es-ink, #231a1c);
+            --c-muted: var(--es-muted, #76686b);
+            --c-line: var(--es-line, #e6dfe0);
+            --c-line-strong: var(--es-line-strong, #cfc4c6);
+            --ok: #2f7a55;
+            --ok-bg: #e7f3ec;
+            --warn: #9a6410;
+            --warn-bg: #fbf1de;
+            --bad: #b42d2d;
+            --bad-bg: #fbe9e8;
+            --info: #2f5d86;
+            --info-bg: #e9f0f7;
+            font-family: var(--es-font, "Poppins", "Segoe UI", system-ui, sans-serif);
+            color: var(--c-ink);
         }
 
-    #accordionTipos .accordion-button:focus,
-    #accordionTipos .form-check-input:focus,
-    #buscarTipoConfig:focus {
-        border-color: #b30000;
-        box-shadow: 0 0 0 .2rem rgba(139,0,0,.25);
-    }
-
-    #accordionTipos .form-check-input:checked {
-        background-color: #8b0000;
-        border-color: #8b0000;
-    }
-
-        #accordionTipos .form-check-input:checked[type="checkbox"]:disabled {
-            background-color: #8b0000;
-            border-color: #8b0000;
+        body[data-theme="dark"] .onx, body[data-theme="dark"] .onx-modal {
+            --ok: #6cc596;
+            --ok-bg: #1d3328;
+            --warn: #e0b061;
+            --warn-bg: #3a2f1b;
+            --bad: #f08a83;
+            --bad-bg: #3d2223;
+            --info: #8bb8e0;
+            --info-bg: #1e2b38;
         }
 
-    #accordionTipos .form-switch .form-check-input:focus:not(:checked) {
-        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23b30000'/%3e%3c/svg%3e");
-    }
+        .onx {
+            padding: 14px 16px 26px;
+            font-size: 13px;
+        }
 
-    /* Modal de SKU por encima del modal de configuracion de tipos (modales apilados) */
-    #modalSkuObjetivo { z-index: 1085; }
-</style>
+            .onx *, .onx-modal * {
+                box-sizing: border-box;
+            }
 
-<div class="container-fluid p-0">
-    <!-- Banner Superior -->
-    <div class="top-banner d-flex justify-content-between align-items-center">
-        <div>
-            <h3 class="fw-bold mb-1"><i class="bi bi-plus-circle-dotted me-2"></i>Crear Nuevo Objetivo</h3>
-            <p class="mb-0" style="opacity: 0.9; font-size: 0.85rem;">Configura las metas y métricas esperadas para un área.</p>
+            .onx .bi, .onx-modal .bi {
+                font-family: "bootstrap-icons" !important;
+            }
+
+        /* ---------- Encabezado ---------- */
+        .on-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .on-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .on-title__icon {
+            width: 40px;
+            height: 40px;
+            flex: none;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            background: var(--c-tinto);
+            color: #fff;
+            font-size: 19px;
+        }
+
+        .on-title h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1.15;
+            color: var(--c-ink);
+        }
+
+        .on-title p {
+            margin: 2px 0 0;
+            font-size: 12px;
+            color: var(--c-muted);
+        }
+
+        .on-crumb {
+            font-size: 11.5px;
+            color: var(--c-muted);
+            margin-bottom: 2px;
+        }
+
+            .on-crumb a {
+                color: var(--c-tinto);
+                text-decoration: none;
+                font-weight: 600;
+            }
+
+        /* ---------- Botones ---------- */
+        .on-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 14px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 7px;
+            background: var(--c-field);
+            color: var(--c-ink);
+            font: 600 12.5px/1 var(--es-font, "Poppins", sans-serif);
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background .12s, border-color .12s, color .12s;
+        }
+
+            .on-btn i {
+                color: var(--c-tinto);
+            }
+
+            .on-btn:hover {
+                background: var(--c-tinto-soft);
+                border-color: var(--c-tinto-line);
+                color: var(--c-ink);
+            }
+
+            .on-btn:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: 2px;
+            }
+
+            .on-btn:disabled {
+                opacity: .6;
+                cursor: wait;
+            }
+
+        .on-btn--primary {
+            background: var(--c-tinto);
+            border-color: var(--c-tinto);
+            color: #fff;
+        }
+
+            .on-btn--primary i {
+                color: #fff;
+            }
+
+            .on-btn--primary:hover {
+                background: var(--c-tinto-deep);
+                border-color: var(--c-tinto-deep);
+                color: #fff;
+            }
+
+        .on-btn--sm {
+            height: 30px;
+            padding: 0 10px;
+            font-size: 12px;
+            border-radius: 6px;
+        }
+
+        .on-btn--ghost {
+            background: transparent;
+            border-color: transparent;
+        }
+
+        .on-btn--danger i {
+            color: var(--bad);
+        }
+
+        .on-btn--danger:hover {
+            background: var(--bad-bg);
+            border-color: color-mix(in srgb, var(--bad) 35%, transparent);
+        }
+
+        .on-btn--block {
+            width: 100%;
+        }
+
+        /* ---------- Distribución ---------- */
+        .on-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 300px;
+            gap: 14px;
+            align-items: start;
+        }
+
+        .on-main {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .on-card {
+            background: var(--c-surface);
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+        }
+
+        .on-card__head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--c-line);
+        }
+
+        .on-card__title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--c-ink);
+        }
+
+            .on-card__title .n {
+                width: 24px;
+                height: 24px;
+                flex: none;
+                border-radius: 50%;
+                display: grid;
+                place-items: center;
+                background: var(--c-tinto-soft);
+                color: var(--c-tinto);
+                font-size: 12px;
+                font-weight: 700;
+                border: 1px solid var(--c-tinto-line);
+            }
+
+            .on-card__title small {
+                display: block;
+                font-size: 11.5px;
+                font-weight: 400;
+                color: var(--c-muted);
+            }
+
+        .on-card__body {
+            padding: 14px 16px;
+        }
+
+        /* ---------- Campos ---------- */
+        .onx .form-label, .onx-modal .form-label {
+            margin: 0 0 5px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c-muted);
+        }
+
+        .onx .req {
+            color: var(--c-tinto);
+        }
+
+        .onx .form-control, .onx .form-select, .onx-modal .form-control, .onx-modal .form-select {
+            min-height: 34px;
+            border-color: var(--c-line-strong);
+            border-radius: 7px;
+            background-color: var(--c-field);
+            color: var(--c-ink);
+            font-family: inherit;
+            font-size: 13px;
+            box-shadow: none;
+        }
+
+            .onx .form-control:focus, .onx .form-select:focus, .onx-modal .form-control:focus, .onx-modal .form-select:focus {
+                border-color: var(--c-tinto);
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+            }
+
+            .onx .form-select:disabled {
+                background-color: var(--c-head);
+                color: var(--c-muted);
+            }
+
+        body[data-theme="dark"] .onx .form-control, body[data-theme="dark"] .onx .form-select {
+            color-scheme: dark;
+        }
+
+        .onx .form-text {
+            font-size: 11.5px;
+            color: var(--c-muted);
+        }
+
+        .onx .is-invalid {
+            border-color: var(--bad) !important;
+        }
+
+        .onx .text-danger.field-validation-error {
+            font-size: 11.5px;
+        }
+
+        /* El resumen de validación de ASP.NET solo se ve cuando hay errores
+                   (antes aparecía un recuadro rojo vacío) */
+        .onx .validation-summary-valid {
+            display: none !important;
+        }
+
+        .onx .validation-summary-errors {
+            border-radius: 10px;
+            font-size: 12.5px;
+        }
+
+            .onx .validation-summary-errors ul {
+                margin: 0;
+                padding-left: 18px;
+            }
+
+        .on-scope-empty {
+            display: none;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: var(--c-head);
+            color: var(--c-muted);
+            font-size: 12px;
+        }
+
+        /* ---------- Metas ---------- */
+        .on-metas-head, .valor-row {
+            display: grid;
+            grid-template-columns: minmax(200px, 2.4fr) repeat(3, minmax(110px, 1fr)) 38px;
+            gap: 8px;
+            align-items: end;
+        }
+
+        .on-metas-head {
+            padding: 0 0 6px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--c-muted);
+        }
+
+        .valor-row {
+            padding: 8px 0;
+            border-top: 1px dashed var(--c-line);
+        }
+
+            .valor-row:first-child {
+                border-top: 0;
+            }
+
+            .valor-row .form-label {
+                display: none;
+            }
+
+            .valor-row .input-group-text {
+                min-width: 0;
+                max-width: 90px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                padding: 0 8px;
+                font-size: 11px;
+                font-weight: 600;
+                background: var(--c-head);
+                border-color: var(--c-line-strong);
+                color: var(--c-muted);
+            }
+
+                .valor-row .input-group-text:empty {
+                    display: none;
+                }
+
+            .valor-row .input-group > .form-control:not(:last-child) {
+                border-top-right-radius: 0;
+                border-bottom-right-radius: 0;
+            }
+
+            .valor-row input[name$=".Valor_Objetivo"] {
+                font-weight: 700;
+                color: var(--c-tinto);
+            }
+
+            .valor-row .btn-eliminar-valor {
+                width: 38px;
+                height: 34px;
+                padding: 0;
+                display: grid;
+                place-items: center;
+                border: 1px solid var(--c-line-strong);
+                border-radius: 7px;
+                background: var(--c-field);
+                color: var(--c-muted);
+            }
+
+                .valor-row .btn-eliminar-valor:hover {
+                    background: var(--bad-bg);
+                    color: var(--bad);
+                    border-color: color-mix(in srgb, var(--bad) 35%, transparent);
+                }
+
+            .valor-row.has-error .form-control, .valor-row.has-error .form-select {
+                border-color: var(--bad);
+            }
+
+        .on-row-msg {
+            grid-column: 1 / -1;
+            font-size: 11.5px;
+            color: var(--bad);
+            font-weight: 600;
+        }
+
+        /* ---------- Resumen lateral ---------- */
+        .on-side {
+            position: sticky;
+            top: 12px;
+        }
+
+        .on-summary dl {
+            margin: 0;
+        }
+
+        .on-summary .it {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 7px 0;
+            border-bottom: 1px solid var(--c-line);
+            font-size: 12.5px;
+        }
+
+            .on-summary .it:last-child {
+                border-bottom: 0;
+            }
+
+        .on-summary dt {
+            font-weight: 500;
+            color: var(--c-muted);
+        }
+
+        .on-summary dd {
+            margin: 0;
+            font-weight: 600;
+            text-align: right;
+            color: var(--c-ink);
+            overflow-wrap: anywhere;
+            font-variant-numeric: tabular-nums;
+        }
+
+            .on-summary dd.vacio {
+                color: var(--c-line-strong);
+                font-weight: 500;
+            }
+
+        .on-checks {
+            list-style: none;
+            margin: 12px 0 0;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: var(--c-head);
+            font-size: 12px;
+        }
+
+            .on-checks li {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+                padding: 3px 0;
+                color: var(--c-muted);
+            }
+
+                .on-checks li i {
+                    color: var(--c-line-strong);
+                }
+
+                .on-checks li.ok {
+                    color: var(--c-ink);
+                }
+
+                    .on-checks li.ok i {
+                        color: var(--ok);
+                    }
+
+        .on-side__actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 14px 16px;
+            border-top: 1px solid var(--c-line);
+        }
+
+        .on-note {
+            margin-top: 10px;
+            font-size: 11.5px;
+            color: var(--c-muted);
+            line-height: 1.45;
+        }
+
+        /* ---------- Ventanas ---------- */
+        .onx-modal .modal-content {
+            overflow: hidden;
+            border: 0;
+            border-radius: 14px;
+            background: var(--c-surface);
+            color: var(--c-ink);
+            box-shadow: 0 24px 60px -20px rgba(0,0,0,.45);
+        }
+
+        .onx-modal .modal-header.on-mh {
+            padding: 14px 18px;
+            border-bottom: 0;
+            background: var(--c-tinto-deep);
+            color: #fff;
+        }
+
+            .onx-modal .modal-header.on-mh .modal-title {
+                font-size: 15px;
+                font-weight: 600;
+                color: #fff;
+            }
+
+            .onx-modal .modal-header.on-mh small {
+                display: block;
+                font-size: 12px;
+                color: rgba(255,255,255,.75);
+                font-weight: 400;
+            }
+
+        .onx-modal .modal-header.on-mh--warn {
+            background: var(--warn-bg);
+            color: var(--warn);
+        }
+
+            .onx-modal .modal-header.on-mh--warn .modal-title {
+                color: var(--warn);
+            }
+
+            .onx-modal .modal-header.on-mh--warn small {
+                color: var(--c-muted);
+            }
+
+        .onx-modal .modal-body {
+            background: var(--c-surface);
+        }
+
+        .onx-modal .modal-footer {
+            border-top: 1px solid var(--c-line);
+            background: var(--c-head);
+        }
+
+        .on-msg {
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12.5px;
+        }
+
+            .on-msg.bad {
+                background: var(--bad-bg);
+                color: var(--bad);
+            }
+
+            .on-msg.warn {
+                background: var(--warn-bg);
+                color: var(--warn);
+            }
+
+            .on-msg.info {
+                background: var(--info-bg);
+                color: var(--info);
+            }
+
+        /* Acordeón de tipos */
+        #accordionTipos .accordion-item {
+            border-color: var(--c-line);
+            background: var(--c-surface);
+            color: var(--c-ink);
+        }
+
+        #accordionTipos .accordion-button {
+            font-size: 13px;
+            background: var(--c-surface);
+            color: var(--c-ink);
+        }
+
+            #accordionTipos .accordion-button:not(.collapsed) {
+                background-color: var(--c-tinto-soft);
+                color: var(--c-tinto);
+                box-shadow: inset 0 -1px 0 var(--c-tinto-line);
+            }
+
+                #accordionTipos .accordion-button:not(.collapsed)::after {
+                    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%238d3e46'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+                }
+
+            #accordionTipos .accordion-button:focus {
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+            }
+
+        .onx-modal .form-check-input:checked {
+            background-color: var(--c-tinto);
+            border-color: var(--c-tinto);
+        }
+
+        .onx-modal .form-check-input:focus {
+            border-color: var(--c-tinto);
+            box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+        }
+
+        .onx-modal .form-switch .form-check-input:focus:not(:checked) {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%238d3e46'/%3e%3c/svg%3e");
+        }
+
+        .on-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 9px;
+            margin-left: 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: var(--c-head);
+            border: 1px solid var(--c-line);
+            color: var(--c-muted);
+        }
+
+            .on-pill.ok {
+                background: var(--ok-bg);
+                color: var(--ok);
+                border-color: transparent;
+            }
+
+            .on-pill.bad {
+                background: var(--bad-bg);
+                color: var(--bad);
+                border-color: transparent;
+            }
+
+        .on-count {
+            display: inline-grid;
+            place-items: center;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 6px;
+            margin-left: 4px;
+            border-radius: 999px;
+            background: var(--c-tinto);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        /* SKU */
+        #modalSkuObjetivo {
+            z-index: 1085;
+        }
+
+        #listaSkuObjetivo {
+            max-height: 45vh;
+            overflow: auto;
+            padding: 4px;
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+            background: var(--c-surface);
+        }
+
+            #listaSkuObjetivo .sku-obj-item {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin: 0;
+                padding: 6px 8px 6px 34px;
+                border-radius: 6px;
+                font-size: 12.5px;
+                cursor: pointer;
+            }
+
+                #listaSkuObjetivo .sku-obj-item:hover {
+                    background: var(--c-head);
+                }
+
+                #listaSkuObjetivo .sku-obj-item:has(:checked) {
+                    background: var(--c-tinto-soft);
+                }
+
+        /* Coincidencias */
+        .on-coin {
+            padding: 12px 14px;
+            margin-bottom: 10px;
+            border: 1px solid var(--c-line);
+            border-left: 4px solid var(--warn);
+            border-radius: 10px;
+            background: var(--c-surface);
+        }
+
+            .on-coin h6 {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin: 0 0 4px;
+                font-size: 13.5px;
+                font-weight: 700;
+            }
+
+            .on-coin p {
+                margin: 0 0 8px;
+                font-size: 12.5px;
+                color: var(--c-muted);
+            }
+
+        .on-bars {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin: 6px 0;
+        }
+
+        .on-bar span {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11.5px;
+            color: var(--c-muted);
+        }
+
+            .on-bar span b {
+                color: var(--c-ink);
+                font-variant-numeric: tabular-nums;
+            }
+
+        .on-bar i {
+            display: block;
+            height: 6px;
+            margin-top: 3px;
+            border-radius: 999px;
+            background: var(--c-line);
+            overflow: hidden;
+        }
+
+            .on-bar i::before {
+                content: "";
+                display: block;
+                height: 100%;
+                width: var(--p, 0%);
+                background: var(--warn);
+                border-radius: inherit;
+            }
+
+        .on-coin .dif {
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+            .on-coin .dif.ok {
+                color: var(--ok);
+            }
+
+            .on-coin .dif.muted {
+                color: var(--c-muted);
+            }
+
+        /* Select2 */
+        .onx .select2-container .select2-selection--single {
+            height: 34px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 7px;
+            background: var(--c-field);
+        }
+
+            .onx .select2-container .select2-selection--single .select2-selection__rendered {
+                line-height: 32px;
+                padding-left: 10px;
+                font-size: 13px;
+                color: var(--c-ink);
+            }
+
+            .onx .select2-container .select2-selection--single .select2-selection__arrow {
+                height: 32px;
+            }
+
+        .onx .select2-container--focus .select2-selection--single, .onx .select2-container--open .select2-selection--single {
+            border-color: var(--c-tinto);
+            box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+        }
+
+        .onx .select2-container--disabled .select2-selection--single {
+            background: var(--c-head);
+        }
+
+        .select2-dropdown {
+            border-color: var(--es-line-strong, #cfc4c6);
+            background: var(--es-surface, #fff);
+            color: var(--es-ink, #231a1c);
+            font-size: 13px;
+        }
+
+        .select2-search__field {
+            background: var(--es-field, #fff);
+            color: var(--es-ink, #231a1c);
+        }
+
+        .select2-results__option--highlighted[aria-selected], .select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
+            background: var(--es-tinto, #8d3e46) !important;
+            color: #fff !important;
+        }
+
+        /* ---------- Adaptación ---------- */
+        @@media (max-width: 1100px) {
+            .on-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .on-side {
+                position: static;
+            }
+        }
+
+        @@media (max-width: 760px) {
+            .onx {
+                padding: 10px 8px;
+            }
+
+            .on-header .on-btn {
+                width: 100%;
+            }
+
+            .on-metas-head {
+                display: none;
+            }
+
+            .valor-row {
+                grid-template-columns: 1fr 1fr;
+                padding: 12px 0;
+            }
+
+                .valor-row > :first-child {
+                    grid-column: 1 / -1;
+                }
+
+                .valor-row .form-label {
+                    display: block;
+                }
+
+            .on-bars {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+}
+
+<div class="onx">
+
+    <!-- ===================== ENCABEZADO ===================== -->
+    <header class="on-header">
+        <div class="on-title">
+            <span class="on-title__icon"><i class="bi bi-plus-circle-dotted"></i></span>
+            <div>
+                <div class="on-crumb"><a href="@Url.Action("Tablero", "Objetivos")">Gestión de objetivos</a> / Nuevo</div>
+                <h1>Crear nuevo objetivo</h1>
+                <p>Configura las metas y métricas esperadas para un área.</p>
+            </div>
         </div>
-        <div>
-            <a href="@Url.Action("Tablero", "Objetivos")" class="btn btn-outline-light fw-bold shadow-sm">
-                <i class="bi bi-arrow-left me-1"></i> Volver al Tablero
-            </a>
-        </div>
-    </div>
+        <a href="@Url.Action("Tablero", "Objetivos")" class="on-btn">
+            <i class="bi bi-arrow-left"></i> Volver al tablero
+        </a>
+    </header>
 
-    <div class="card border-0 shadow-sm mx-3 mt-3 mb-4" style="border-radius: 0.375rem;">
-        <div class="card-body p-3 p-md-4">
+    <form asp-action="GuardarNuevo" asp-controller="Objetivos" method="post" id="formNuevoObjetivo" novalidate>
+        <div asp-validation-summary="All" class="alert alert-danger py-2 mb-3"></div>
 
-        
+        <div class="on-grid">
+            <div class="on-main">
 
-    <!-- Formulario -->
-    <form asp-action="GuardarNuevo" asp-controller="Objetivos" method="post" id="formNuevoObjetivo">
-        <div asp-validation-summary="All" class="alert alert-danger py-2" style="font-size: 0.85rem;"></div>
-
-        <div class="section-title d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-clipboard-data me-1"></i>Datos del objetivo</span>
-
-                    @if (ViewBag.PuedeEliminarObjetivos == true)
-                    {
-                        <div class="d-flex gap-2">
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-light shadow-sm"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#modalConfigTipos"
-                                    style="font-size: 0.70rem; padding: 0.1rem 0.5rem;">
-                                <i class="bi bi-gear"></i> Configurar Tipos
+                <!-- ===================== 1. DATOS DEL OBJETIVO ===================== -->
+                <section class="on-card">
+                    <div class="on-card__head">
+                        <h2 class="on-card__title"><span class="n">1</span><span>Datos del objetivo<small>Área, tipo de indicador y vigencia.</small></span></h2>
+                        @if (puedeConfigurarTipos)
+                        {
+                            <button type="button" class="on-btn on-btn--sm" data-bs-toggle="modal" data-bs-target="#modalConfigTipos">
+                                <i class="bi bi-gear"></i> Configurar tipos
                             </button>
-                           
-                        </div>
-                    }
-        </div>
-
-        <div class="row g-3">
-
-            <!-- PERFIL (Filtrado por Rol) -->
-            <div class="col-md-6">
-                <label asp-for="ID_Perfil" class="form-label">
-                    Perfil *
-                </label>
-
-                <select asp-for="ID_Perfil" class="form-select form-select-sm" id="comboArea" required>
-                    @if (esAdmin)
-                    {
-                        <option value="">-- Selecciona el perfil --</option>
-                    }
-
-                    @if (ViewBag.Perfiles != null)
-                    {
-                        foreach (var p in ViewBag.Perfiles)
-                        {
-                            // Solo muestra el perfil si es Admin, o si el ID coincide con el del usuario logueado
-                            if (esAdmin || p.Id.ToString() == miPerfilId)
-                            {
-                                if (!esAdmin)
-                                {
-                                    <option value="@p.Id" selected>@p.Nombre</option>
-                                }
-                                else
-                                {
-                                    <option value="@p.Id">@p.Nombre</option>
-                                }
-                            }
                         }
-                    }
-                </select>
-            </div>
-
-            <!-- Tipo de Objetivo con Boton para Modal -->
-            <div class="col-md-6">
-                    <label asp-for="ID_Tipo_Objetivo" class="form-label mb-0">Tipo de Objetivo *</label>
-                    
-
-                <select asp-for="ID_Tipo_Objetivo" class="form-select form-select-sm" id="tipoObjetivo" required disabled>
-                    <option value="">-- Esperando área... --</option>
-                </select>
-            </div>
-
-
-            <!-- PERIODO DE CUMPLIMIENTO -->
-            <div class="col-md-4">
-                <label asp-for="Tipo_Periodo_Cumplimiento" class="form-label">
-                    Periodo de cumplimiento
-                </label>
-
-                <select asp-for="Tipo_Periodo_Cumplimiento" class="form-select form-select-sm" required>
-                    <option value="">Seleccione un periodo</option>
-                    <option value="Diario">Diario</option>
-                    <option value="Semanal">Semanal</option>
-                    <option value="Mensual">Mensual</option>
-                    <option value="Trimestral">Trimestral</option>
-                    <option value="Anual">Anual</option>
-                </select>
-            </div>
-
-            <!-- Fecha desde -->
-            <div class="col-md-4">
-                <label asp-for="Fecha_Desde" class="form-label">Fecha Desde</label>
-                <input asp-for="Fecha_Desde" type="date" class="form-control form-control-sm" />
-            </div>
-
-            <!-- Fecha hasta -->
-            <div class="col-md-4">
-                <label asp-for="Fecha_Hasta" class="form-label">Fecha Hasta</label>
-                <input asp-for="Fecha_Hasta" type="date" class="form-control form-control-sm" />
-            </div>
-
-            <!-- CLIENTE -->
-            <div class="col-md-6 campo-tipo" data-campo="Cliente">
-                <label asp-for="ID_Cliente" class="form-label">Cliente</label>
-                <select asp-for="ID_Cliente" class="form-select form-select-sm select2-buscar" id="cliente">
-                    <option value="">-- Selecciona un Cliente --</option>
-                    @if (ViewBag.Clientes != null)
-                    {
-                        foreach (var c in ViewBag.Clientes)
-                        {
-                            <option value="@c.Cliente">@c.Nombrecliente</option>
-                        }
-                    }
-                </select>
-            </div>
-
-            <!-- VENDEDOR -->
-            <div class="col-md-6 campo-tipo" data-campo="Vendedor">
-                <label asp-for="UsuarioID_Vendedor" class="form-label">Vendedor</label>
-                <select asp-for="UsuarioID_Vendedor" class="form-select form-select-sm select2-buscar" id="vendedor">
-                    <option value="">-- Selecciona un Vendedor --</option>
-                    @if (ViewBag.Vendedores != null)
-                    {
-                        foreach (var v in ViewBag.Vendedores)
-                        {
-                            if (ViewBag.MiUsuarioId != null && v.Id.ToString() == ViewBag.MiUsuarioId.ToString())
-                            {
-                                <option value="@v.Id" selected>@v.Nombre</option>
-                            }
-                            else
-                            {
-                                <option value="@v.Id">@v.Nombre</option>
-                            }
-                        }
-                    }
-                </select>
-            </div>
-
-            <!-- PROVEEDOR -->
-            <div class="col-md-6 campo-tipo" data-campo="Proveedor">
-                <label asp-for="Proveedor" class="form-label">Proveedor</label>
-                <input asp-for="Proveedor" class="form-control form-control-sm" placeholder="Proveedor" />
-            </div>
-
-            <!-- SKU -->
-            <div class="col-md-6 campo-tipo" data-campo="SKU">
-                <label asp-for="SKU" class="form-label">SKU</label>
-                <select asp-for="SKU" class="form-select form-select-sm select2-buscar" id="sku">
-                    <option value="">-- Selecciona un SKU --</option>
-                    @if (ViewBag.Articulos != null)
-                    {
-                        foreach (var a in ViewBag.Articulos)
-                        {
-                            <option value="@a.ProductoCodigo">@a.ProductoCodigo - @a.ProductoNombre</option>
-                        }
-                    }
-                </select>
-            </div>
-
-            <!-- CUENTA CONTABLE -->
-            <div class="col-md-6 campo-tipo" data-campo="CC">
-                <label asp-for="CC" class="form-label">Cuenta Contable</label>
-                <input asp-for="CC" class="form-control form-control-sm" placeholder="Cuenta Contable" />
-            </div>
-
-            <!-- LINEA -->
-            <div class="col-md-6 campo-tipo" data-campo="Linea">
-                <label asp-for="Linea" class="form-label">Línea</label>
-                <select asp-for="Linea" class="form-select form-select-sm">
-                    <option value="">Sin línea / No aplica</option>
-                    <option value="VG">VG</option>
-                    <option value="NOV">NOV</option>
-                    <option value="VR">VR</option>
-                    <option value="RES">RES</option>
-                </select>
-            </div>
-
-            <!-- DESCRIPCIÓN -->
-            <div class="col-12">
-                <label asp-for="Descripcion_Objetivo" class="form-label">Descripción / Notas</label>
-                <textarea asp-for="Descripcion_Objetivo" class="form-control form-control-sm" rows="3" placeholder="Detalles específicos sobre cómo se medirá este objetivo..."></textarea>
-            </div>
-        </div>
-
-        <!-- SECCION META / VALORES -->
-        <div class="mt-4">
-            <div class="section-title d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-speedometer2 me-1"></i>Metas / Valores</span>
-
-                        @if (User.IsInRole("Administrador"))
-                    {
-                        <button type="button"
-                                class="btn btn-sm btn-outline-light shadow-sm"
-                                data-bs-toggle="modal"
-                                data-bs-target="#modalNuevoValorObjetivo"
-                                style="font-size: 0.70rem; padding: 0.1rem 0.5rem;">
-                            <i class="bi bi-plus-lg"></i> Configurar valor
-                        </button>
-                    }
-            </div>
-
-
-            <div id="valoresContainer">
-                <!-- FILA DE VALORES -->
-                <div class="row g-2 align-items-end valor-row mb-2">
-                    <div class="col-md-4">
-                        <label class="form-label">¿Qué se mide?</label>
-
-                        <select name="ValoresConfigurados[0].ID_Catalogo_ValorObjetivo"
-                                class="form-select form-select-sm catalogo-sm">
-
-                                <option value="">Seleccione una métrica</option>
-
-                                @if (ViewBag.CatalogoValores != null)
-                                {
-                                    foreach (var item in ViewBag.CatalogoValores)
+                    </div>
+                    <div class="on-card__body">
+                        <div class="row g-3">
+                            <!-- PERFIL (filtrado por rol) -->
+                            <div class="col-md-6">
+                                <label asp-for="ID_Perfil" class="form-label">Perfil / área <span class="req">*</span></label>
+                                <select asp-for="ID_Perfil" class="form-select" id="comboArea" required>
+                                    @if (esAdmin)
                                     {
-                                        <option value="@item.ID"
-                                            data-unidad="@item.Unidad_Medida">
-                                            @item.Nombre (@item.Unidad_Medida)
-                                        </option>
+                                        <option value="">Selecciona el perfil</option>
                                     }
-                                }
-                            </select>
+                                    @if (ViewBag.Perfiles != null)
+                                    {
+                                        foreach (var p in ViewBag.Perfiles)
+                                        {
+                                            // Solo muestra el perfil si es administrador, o si coincide con el del usuario
+                                            if (esAdmin || p.Id.ToString() == miPerfilId)
+                                            {
+                                                if (!esAdmin)
+                                                {
+                                                    <option value="@p.Id" selected>@p.Nombre</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="@p.Id">@p.Nombre</option>
+                                                }
+                                            }
+                                        }
+                                    }
+                                </select>
+                            </div>
 
-                            <input type="hidden"
-                                   name="ValoresConfigurados[0].Tipo_Valor"
-                                   class="tipo-valor" />
+                            <!-- TIPO DE OBJETIVO -->
+                            <div class="col-md-6">
+                                <label asp-for="ID_Tipo_Objetivo" class="form-label">Tipo de objetivo <span class="req">*</span></label>
+                                <select asp-for="ID_Tipo_Objetivo" class="form-select" id="tipoObjetivo" required disabled>
+                                    <option value="">Primero elige el área</option>
+                                </select>
+                                <div class="form-text" id="ayudaTipo">La lista depende del área seleccionada.</div>
+                            </div>
 
-                            <input type="hidden"
-                                   name="ValoresConfigurados[0].Unidad_Medida"
-                                   class="unidad-medida" />
+                            <!-- PERIODO DE CUMPLIMIENTO -->
+                            <div class="col-md-4">
+                                <label asp-for="Tipo_Periodo_Cumplimiento" class="form-label">Periodo de cumplimiento <span class="req">*</span></label>
+                                <select asp-for="Tipo_Periodo_Cumplimiento" class="form-select" required>
+                                    <option value="">Selecciona un periodo</option>
+                                    <option value="Diario">Diario</option>
+                                    <option value="Semanal">Semanal</option>
+                                    <option value="Mensual">Mensual</option>
+                                    <option value="Trimestral">Trimestral</option>
+                                    <option value="Anual">Anual</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label asp-for="Fecha_Desde" class="form-label">Vigente desde <span class="req">*</span></label>
+                                <input asp-for="Fecha_Desde" type="date" class="form-control" required />
+                            </div>
+
+                            <div class="col-md-4">
+                                <label asp-for="Fecha_Hasta" class="form-label">Vigente hasta</label>
+                                <input asp-for="Fecha_Hasta" type="date" class="form-control" />
+                                <div class="form-text">Vacío = sin fecha límite.</div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label">Mínimo</label>
-                        <input type="number" name="ValoresConfigurados[0].Valor_Minimo" class="form-control form-control-sm" step="0.01" placeholder="0.00" />
+                </section>
+
+                <!-- ===================== 2. ALCANCE ===================== -->
+                <section class="on-card">
+                    <div class="on-card__head">
+                        <h2 class="on-card__title"><span class="n">2</span><span>Alcance<small>Los campos visibles dependen del tipo de objetivo.</small></span></h2>
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label">Máximo</label>
-                        <input type="number" name="ValoresConfigurados[0].Valor_Maximo" class="form-control form-control-sm" step="0.01" placeholder="0.00" />
+                    <div class="on-card__body">
+                        <div class="row g-3">
+                            <!-- CLIENTE -->
+                            <div class="col-md-6 campo-tipo" data-campo="Cliente">
+                                <label asp-for="ID_Cliente" class="form-label">Cliente</label>
+                                <select asp-for="ID_Cliente" class="form-select select2-buscar" id="cliente">
+                                    <option value="">Selecciona un cliente</option>
+                                    @if (ViewBag.Clientes != null)
+                                    {
+                                        foreach (var c in ViewBag.Clientes)
+                                        {
+                                            <option value="@c.Cliente">@c.Nombrecliente</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+
+                            <!-- VENDEDOR -->
+                            <div class="col-md-6 campo-tipo" data-campo="Vendedor">
+                                <label asp-for="UsuarioID_Vendedor" class="form-label">Vendedor</label>
+                                <select asp-for="UsuarioID_Vendedor" class="form-select select2-buscar" id="vendedor">
+                                    <option value="">Selecciona un vendedor</option>
+                                    @if (ViewBag.Vendedores != null)
+                                    {
+                                        foreach (var v in ViewBag.Vendedores)
+                                        {
+                                            if (ViewBag.MiUsuarioId != null && v.Id.ToString() == ViewBag.MiUsuarioId.ToString())
+                                            {
+                                                <option value="@v.Id" selected>@v.Nombre</option>
+                                            }
+                                            else
+                                            {
+                                                <option value="@v.Id">@v.Nombre</option>
+                                            }
+                                        }
+                                    }
+                                </select>
+                            </div>
+
+                            <!-- PROVEEDOR -->
+                            <div class="col-md-6 campo-tipo" data-campo="Proveedor">
+                                <label asp-for="Proveedor" class="form-label">Proveedor</label>
+                                <input asp-for="Proveedor" class="form-control" placeholder="Nombre del proveedor" />
+                            </div>
+
+                            <!-- SKU -->
+                            <div class="col-md-6 campo-tipo" data-campo="SKU">
+                                <label asp-for="SKU" class="form-label">SKU</label>
+                                <select asp-for="SKU" class="form-select select2-buscar" id="sku">
+                                    <option value="">Selecciona un SKU</option>
+                                    @if (ViewBag.Articulos != null)
+                                    {
+                                        foreach (var a in ViewBag.Articulos)
+                                        {
+                                            <option value="@a.ProductoCodigo">@a.ProductoCodigo - @a.ProductoNombre</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+
+                            <!-- CUENTA CONTABLE -->
+                            <div class="col-md-6 campo-tipo" data-campo="CC">
+                                <label asp-for="CC" class="form-label">Cuenta contable</label>
+                                <input asp-for="CC" class="form-control" placeholder="Cuenta contable" />
+                            </div>
+
+                            <!-- LÍNEA -->
+                            <div class="col-md-6 campo-tipo" data-campo="Linea">
+                                <label asp-for="Linea" class="form-label">Línea</label>
+                                <select asp-for="Linea" class="form-select">
+                                    <option value="">Sin línea / no aplica</option>
+                                    <option value="VG">VG</option>
+                                    <option value="NOV">NOV</option>
+                                    <option value="VR">VR</option>
+                                    <option value="RES">RES</option>
+                                </select>
+                            </div>
+
+                            <div class="col-12">
+                                <div class="on-scope-empty" id="alcanceVacio"><i class="bi bi-info-circle me-1"></i>Este tipo de objetivo no usa cliente, vendedor, proveedor, SKU, cuenta ni línea.</div>
+                            </div>
+
+                            <!-- DESCRIPCIÓN -->
+                            <div class="col-12">
+                                <label asp-for="Descripcion_Objetivo" class="form-label">Descripción / notas</label>
+                                <textarea asp-for="Descripcion_Objetivo" class="form-control" rows="3" placeholder="Detalles específicos sobre cómo se medirá este objetivo..."></textarea>
+                            </div>
+                        </div>
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label">Objetivo</label>
-                        <input type="number" name="ValoresConfigurados[0].Valor_Objetivo" class="form-control form-control-sm" step="0.01" placeholder="0.00" />
+                </section>
+
+                <!-- ===================== 3. METAS ===================== -->
+                <section class="on-card">
+                    <div class="on-card__head">
+                        <h2 class="on-card__title"><span class="n">3</span><span>Metas y valores<small>Qué se mide y en qué rango se considera cumplido.</small></span></h2>
+                        @if (puedeConfigurarValores)
+                        {
+                            <button type="button" class="on-btn on-btn--sm" data-bs-toggle="modal" data-bs-target="#modalNuevoValorObjetivo">
+                                <i class="bi bi-plus-lg"></i> Nueva métrica
+                            </button>
+                        }
                     </div>
-                    <div class="col-md-1">
-                        <button type="button" class="btn btn-outline-danger btn-sm w-100 btn-eliminar-valor" title="Eliminar valor">
-                            <i class="bi bi-trash"></i>
+                    <div class="on-card__body">
+                        <div class="on-metas-head" aria-hidden="true">
+                            <span>¿Qué se mide?</span><span>Mínimo</span><span>Máximo</span><span>Objetivo</span><span></span>
+                        </div>
+
+                        <div id="valoresContainer">
+                            <div class="valor-row">
+                                <div>
+                                    <label class="form-label">¿Qué se mide?</label>
+                                    <select name="ValoresConfigurados[0].ID_Catalogo_ValorObjetivo" class="form-select catalogo-sm" aria-label="Métrica">
+                                        <option value="">Selecciona una métrica</option>
+                                        @if (ViewBag.CatalogoValores != null)
+                                        {
+                                            foreach (var item in ViewBag.CatalogoValores)
+                                            {
+                                                <option value="@item.ID" data-unidad="@item.Unidad_Medida">@item.Nombre (@item.Unidad_Medida)</option>
+                                            }
+                                        }
+                                    </select>
+                                    <input type="hidden" name="ValoresConfigurados[0].Tipo_Valor" class="tipo-valor" />
+                                    <input type="hidden" name="ValoresConfigurados[0].Unidad_Medida" class="unidad-medida" />
+                                </div>
+                                <div>
+                                    <label class="form-label">Mínimo</label>
+                                    <div class="input-group">
+                                        <input type="number" name="ValoresConfigurados[0].Valor_Minimo" class="form-control" step="0.01" placeholder="0.00" aria-label="Mínimo" />
+                                        <span class="input-group-text u-txt"></span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="form-label">Máximo</label>
+                                    <div class="input-group">
+                                        <input type="number" name="ValoresConfigurados[0].Valor_Maximo" class="form-control" step="0.01" placeholder="0.00" aria-label="Máximo" />
+                                        <span class="input-group-text u-txt"></span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="form-label">Objetivo</label>
+                                    <div class="input-group">
+                                        <input type="number" name="ValoresConfigurados[0].Valor_Objetivo" class="form-control" step="0.01" placeholder="0.00" aria-label="Objetivo" />
+                                        <span class="input-group-text u-txt"></span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <button type="button" class="btn-eliminar-valor" title="Quitar meta" aria-label="Quitar meta"><i class="bi bi-trash"></i></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <template id="plantillaValor">
+                            <div class="valor-row">
+                                <div>
+                                    <label class="form-label">¿Qué se mide?</label>
+                                    <select name="ValoresConfigurados[__INDEX__].ID_Catalogo_ValorObjetivo" class="form-select catalogo-sm" aria-label="Métrica">
+                                        <option value="">Selecciona una métrica</option>
+                                    </select>
+                                    <input type="hidden" name="ValoresConfigurados[__INDEX__].Tipo_Valor" class="tipo-valor" />
+                                    <input type="hidden" name="ValoresConfigurados[__INDEX__].Unidad_Medida" class="unidad-medida" />
+                                </div>
+                                <div>
+                                    <label class="form-label">Mínimo</label>
+                                    <div class="input-group">
+                                        <input type="number" name="ValoresConfigurados[__INDEX__].Valor_Minimo" class="form-control" step="0.01" placeholder="0.00" aria-label="Mínimo" />
+                                        <span class="input-group-text u-txt"></span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="form-label">Máximo</label>
+                                    <div class="input-group">
+                                        <input type="number" name="ValoresConfigurados[__INDEX__].Valor_Maximo" class="form-control" step="0.01" placeholder="0.00" aria-label="Máximo" />
+                                        <span class="input-group-text u-txt"></span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="form-label">Objetivo</label>
+                                    <div class="input-group">
+                                        <input type="number" name="ValoresConfigurados[__INDEX__].Valor_Objetivo" class="form-control" step="0.01" placeholder="0.00" aria-label="Objetivo" />
+                                        <span class="input-group-text u-txt"></span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <button type="button" class="btn-eliminar-valor" title="Quitar meta" aria-label="Quitar meta"><i class="bi bi-trash"></i></button>
+                                </div>
+                            </div>
+                        </template>
+
+                        <div class="mt-3">
+                            <button type="button" id="btnAgregarValor" class="on-btn on-btn--sm">
+                                <i class="bi bi-plus-circle"></i> Agregar meta
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ===================== RESUMEN LATERAL ===================== -->
+            <aside class="on-side">
+                <div class="on-card on-summary">
+                    <div class="on-card__head">
+                        <h2 class="on-card__title"><i class="bi bi-card-checklist" style="color:var(--c-tinto)"></i> Resumen</h2>
+                    </div>
+                    <div class="on-card__body">
+                        <dl>
+                            <div class="it"><dt>Área</dt><dd id="resArea" class="vacio">—</dd></div>
+                            <div class="it"><dt>Tipo</dt><dd id="resTipo" class="vacio">—</dd></div>
+                            <div class="it"><dt>Periodo</dt><dd id="resPeriodo" class="vacio">—</dd></div>
+                            <div class="it"><dt>Vigencia</dt><dd id="resVigencia" class="vacio">—</dd></div>
+                            <div class="it"><dt>Metas</dt><dd id="resMetas" class="vacio">—</dd></div>
+                        </dl>
+                        <ul class="on-checks" id="resChecks">
+                            <li data-check="area"><i class="bi bi-check-circle-fill"></i> Área seleccionada</li>
+                            <li data-check="tipo"><i class="bi bi-check-circle-fill"></i> Tipo de objetivo</li>
+                            <li data-check="periodo"><i class="bi bi-check-circle-fill"></i> Periodo y vigencia</li>
+                            <li data-check="metas"><i class="bi bi-check-circle-fill"></i> Al menos una meta</li>
+                        </ul>
+                        <p class="on-note">Al guardar, el sistema revisa si ya existe un objetivo parecido y te lo muestra antes de crearlo. El nuevo objetivo queda en estado <b>Pendiente</b> hasta su autorización.</p>
+                    </div>
+                    <div class="on-side__actions">
+                        <button type="submit" class="on-btn on-btn--primary on-btn--block" id="btnGuardarObjetivo">
+                            <i class="bi bi-save"></i> Guardar objetivo
                         </button>
+                        <a asp-action="Tablero" asp-controller="Objetivos" class="on-btn on-btn--block">
+                            <i class="bi bi-x-circle"></i> Cancelar
+                        </a>
                     </div>
                 </div>
+            </aside>
+        </div>
+
+        <input type="hidden" id="confirmarCoincidencia" name="confirmarCoincidencia" value="false" />
+    </form>
+</div>
+
+<!-- ===================== COINCIDENCIAS ===================== -->
+<div class="modal fade onx-modal" id="modalCoincidenciasObjetivos" tabindex="-1" aria-labelledby="tituloModalCoincidencias" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header on-mh on-mh--warn">
+                <div>
+                    <h5 class="modal-title" id="tituloModalCoincidencias"><i class="bi bi-exclamation-triangle me-2"></i>Posibles coincidencias</h5>
+                    <small>Encontramos objetivos con características similares al que intentas registrar.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-
-            <template id="plantillaValor">
-    <div class="row g-2 align-items-end valor-row mb-2">
-
-        <div class="col-md-4">
-            <label class="form-label">¿Qué se mide?</label>
-
-            <select name="ValoresConfigurados[__INDEX__].ID_Catalogo_ValorObjetivo"
-                    class="form-select form-select-sm catalogo-sm">
-
-                <option value="">Seleccione una métrica</option>
-
-                @if (ViewBag.CatalogoValores != null)
-                {
-                    foreach (var item in ViewBag.CatalogoValores)
-                    {
-                        <option value="@item.ID"
-                                data-unidad="@item.Unidad_Medida">
-                            @item.Nombre (@item.Unidad_Medida)
-                        </option>
-                    }
-                }
-            </select>
-
-            <input type="hidden"
-                   name="ValoresConfigurados[__INDEX__].Tipo_Valor"
-                   class="tipo-valor" />
-
-            <input type="hidden"
-                   name="ValoresConfigurados[__INDEX__].Unidad_Medida"
-                   class="unidad-medida" />
-        </div>
-
-        <div class="col-md-2">
-            <label class="form-label">Mínimo</label>
-            <input type="number"
-                   name="ValoresConfigurados[__INDEX__].Valor_Minimo"
-                   class="form-control form-control-sm"
-                   step="0.01"
-                   placeholder="0.00" />
-        </div>
-
-        <div class="col-md-2">
-            <label class="form-label">Máximo</label>
-            <input type="number"
-                   name="ValoresConfigurados[__INDEX__].Valor_Maximo"
-                   class="form-control form-control-sm"
-                   step="0.01"
-                   placeholder="0.00" />
-        </div>
-
-        <div class="col-md-2">
-            <label class="form-label">Objetivo</label>
-            <input type="number"
-                   name="ValoresConfigurados[__INDEX__].Valor_Objetivo"
-                   class="form-control form-control-sm"
-                   step="0.01"
-                   placeholder="0.00" />
-        </div>
-
-        <div class="col-md-1">
-            <button type="button"
-                    class="btn btn-outline-danger btn-sm w-100 btn-eliminar-valor"
-                    title="Eliminar valor">
-                <i class="bi bi-trash"></i>
-            </button>
-        </div>
-
-    </div>
-</template>
-
-            <!-- Agregar valor -->
-            <div class="mt-3">
-                <button type="button" id="btnAgregarValor" class="btn btn-outline-danger btn-sm">
-                    <i class="bi bi-plus-circle me-1"></i> Agregar valor
+            <div class="modal-body">
+                <div id="listaCoincidenciasObjetivos"></div>
+                <div class="on-msg info mt-2">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Puedes regresar y modificar los datos, o continuar con la creación del objetivo bajo tu criterio.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="on-btn" data-bs-dismiss="modal"><i class="bi bi-pencil"></i> Revisar datos</button>
+                <button type="button" class="on-btn on-btn--primary" id="btnConfirmarObjetivoDuplicado">
+                    <i class="bi bi-check-circle"></i> Crear bajo mi criterio
                 </button>
             </div>
         </div>
-
-        <!-- Botonera -->
-        <div class="mt-4 d-flex justify-content-end gap-2">
-            <a asp-action="Tablero" asp-controller="Objetivos" class="btn btn-secondary">
-                <i class="bi bi-x-circle me-1"></i> Cancelar
-            </a>
-            <button type="submit" class="btn btn-danger">
-                <i class="bi bi-save me-1"></i> Guardar Objetivo
-            </button>
-        </div>
-
-        <input type="hidden"
-            id="confirmarCoincidencia"
-            name="confirmarCoincidencia"
-            value="false" />
-    </form>
-
-    <!-- Modal de coicidencias de objetivos -->
-    <div class="modal fade"
-        id="modalCoincidenciasObjetivos"
-        tabindex="-1"
-        aria-labelledby="tituloModalCoincidencias"
-        aria-hidden="true">
-
-        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
-
-                <div class="modal-header bg-warning-subtle">
-
-                    <h5 class="modal-title" id="tituloModalCoincidencias">
-                        <i class="bi bi-exclamation-triangle me-2"></i>
-                        Posibles Coincidencias detectadas
-                    </h5>
-
-                    <button type="button"
-                        class="btn-closed"
-                        data-bs-dismiss="modal"
-                        aria-label="Cerrar"></button>
-                </div>
-
-                <div class="modal-body">
-
-                    <p class="mb-3">
-                        Encontramos objetivos con características similares
-                        al que intentas registrar
-                    </p>
-
-                    <div id="listaCoincidenciasObjetivos"></div>
-
-                    <div class="alert alert-loght border mt-3 mb-0">
-                        <small>
-                            Puedes regresar y modificar los datos o continuar 
-                            con la creación del objetivo bajo tu creiterio
-                        </small>
-                    </div>
-
-                </div>
-
-                <div class="modal-footer">
-
-                    <button type="button"
-                        class="btn btn-secondary"
-                        data-bs-dismiss="modal">
-                        Revisar datos 
-                    </button>
-
-                    <button type="button"
-                        class="btn btn-danger"
-                                    id="btnConfirmarObjetivoDuplicado">
-                        <i class="bi bi-check-circle me-1"></i>
-                        Crear bajo mi criterio
-                    </button>
-
-                </div>
-
-            </div>
-        </div>
     </div>
-
 </div>
-</div>
-    </div>
 
-
-
-<!-- Modal para Crear Nuevo KPI -->
-<div class="modal fade" id="modalNuevoKpi" tabindex="-1" aria-hidden="true">
+<!-- ===================== NUEVO TIPO (KPI) ===================== -->
+<div class="modal fade onx-modal" id="modalNuevoKpi" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header text-white" style="background: linear-gradient(180deg,#b30000 0%,#8b0000 100%);">
-                <h6 class="modal-title fw-bold"><i class="bi bi-graph-up-arrow me-2"></i>Registrar Nuevo KPI</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        <div class="modal-content">
+            <div class="modal-header on-mh">
+                <h6 class="modal-title"><i class="bi bi-graph-up-arrow me-2"></i>Registrar nuevo tipo de objetivo</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body p-4 bg-light">
+            <div class="modal-body p-4">
                 <div class="mb-3">
-                    <label class="form-label fw-bold" style="font-size: 0.85rem;">Área del KPI *</label>
-                    <select id="kpiPerfil" class="form-select form-select-sm" required>
+                    <label class="form-label" for="kpiPerfil">Área <span class="req" style="color:var(--c-tinto)">*</span></label>
+                    <select id="kpiPerfil" class="form-select" required>
                         @if (esAdmin)
                         {
-                            <option value="">-- Selecciona el área --</option>
+                            <option value="">Selecciona el área</option>
                         }
-
                         @if (ViewBag.Perfiles != null)
                         {
                             foreach (var p in ViewBag.Perfiles)
@@ -560,162 +1269,132 @@
                     </select>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-bold" style="font-size: 0.85rem;">Nombre del Indicador *</label>
-                    <input type="text" id="kpiNombre" class="form-control form-control-sm" placeholder="Ej. Rotación de Personal" required />
+                    <label class="form-label" for="kpiNombre">Nombre del indicador <span style="color:var(--c-tinto)">*</span></label>
+                    <input type="text" id="kpiNombre" class="form-control" maxlength="150" placeholder="Ej. Rotación de personal" required />
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-bold" style="font-size: 0.85rem;">Descripción de lo que mide</label>
-                    <textarea id="kpiDesc" class="form-control form-control-sm" rows="2" placeholder="Opcional..."></textarea>
+                <div>
+                    <label class="form-label" for="kpiDesc">Descripción de lo que mide</label>
+                    <textarea id="kpiDesc" class="form-control" rows="2" maxlength="500" placeholder="Opcional..."></textarea>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-danger btn-sm fw-bold" id="btnGuardarKpi">
-                    <i class="bi bi-save me-1"></i> Guardar y Usar
+                <button type="button" class="on-btn on-btn--sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="on-btn on-btn--sm on-btn--primary" id="btnGuardarKpi">
+                    <i class="bi bi-save"></i> Guardar y usar
                 </button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Modal para configurar Tipos de Objetivo -->
-<div class="modal fade" id="modalConfigTipos" tabindex="-1" aria-hidden="true">
+<!-- ===================== CONFIGURAR TIPOS ===================== -->
+<div class="modal fade onx-modal" id="modalConfigTipos" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header text-white" style="background: linear-gradient(180deg,#b30000 0%,#8b0000 100%);">
-                <h6 class="modal-title fw-bold"><i class="bi bi-gear me-2"></i>Configurar Tipos de Objetivo</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        <div class="modal-content">
+            <div class="modal-header on-mh">
+                <div>
+                    <h6 class="modal-title"><i class="bi bi-gear me-2"></i>Configurar tipos de objetivo</h6>
+                    <small>Nombre, estado, campos del formulario y SKU aplicables.</small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body p-3 bg-light">
-                <input type="text" id="buscarTipoConfig" class="form-control form-control-sm mb-3" placeholder="Buscar tipo o perfil..." />
-                <div id="msgConfigTipos" class="alert alert-danger py-2 small d-none"></div>
+            <div class="modal-body p-3">
+                <div class="input-group mb-3">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="text" id="buscarTipoConfig" class="form-control" placeholder="Buscar tipo o perfil..." autocomplete="off" />
+                </div>
+                <div id="msgConfigTipos" class="on-msg bad mb-2 d-none"></div>
                 <div class="accordion" id="accordionTipos"></div>
             </div>
-
             <div class="modal-footer d-flex justify-content-between">
-
-                <button type="button"
-                    class="btn btn-danger btn-sm"
-                    id="btnAbrirNuevoTipo">
-                    <i class="bi bi-plus-lg me-1"></i>
-                    Crear Nuevo
+                <button type="button" class="on-btn on-btn--sm on-btn--primary" id="btnAbrirNuevoTipo">
+                    <i class="bi bi-plus-lg"></i> Crear nuevo
                 </button>
-
-                <button type="button" 
-                    class="btn btn-outline-secondary btn-sm" 
-                    data-bs-dismiss="modal">
-                    Cerrar
-                </button>
+                <button type="button" class="on-btn on-btn--sm" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Modal para elegir los SKU que apareceran como seleccionables en un tipo de objetivo -->
-<div class="modal fade" id="modalSkuObjetivo" tabindex="-1" aria-hidden="true">
+<!-- ===================== SKU APLICABLES ===================== -->
+<div class="modal fade onx-modal" id="modalSkuObjetivo" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header text-white" style="background: linear-gradient(180deg,#b30000 0%,#8b0000 100%);">
-                <h6 class="modal-title fw-bold"><i class="bi bi-upc-scan me-2"></i>SKU aplicables al objetivo</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body p-3 bg-light">
-                <div class="small text-muted mb-2">Tipo: <span class="fw-bold text-dark" id="skuTipoNombre"></span></div>
-
-                <div class="alert alert-warning py-2 small mb-2">
-                    Si no seleccionas ninguno, el formulario mostrará <b>todos</b> los SKU.
+        <div class="modal-content">
+            <div class="modal-header on-mh">
+                <div>
+                    <h6 class="modal-title"><i class="bi bi-upc-scan me-2"></i>SKU aplicables al objetivo</h6>
+                    <small>Tipo: <b id="skuTipoNombre"></b></small>
                 </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="on-msg warn mb-2">Si no seleccionas ninguno, el formulario mostrará <b>todos</b> los SKU.</div>
 
                 <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-                    <input type="text" id="buscarSkuObjetivo" class="form-control form-control-sm" style="max-width: 320px;" placeholder="Buscar SKU o descripción..." />
-                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSkuTodos">Todos</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSkuNinguno">Ninguno</button>
-                    <span class="ms-auto small fw-bold text-dark"><span id="skuContador">0</span> seleccionados</span>
+                    <div class="input-group" style="max-width: 340px;">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" id="buscarSkuObjetivo" class="form-control" placeholder="Buscar SKU o descripción..." autocomplete="off" />
+                    </div>
+                    <button type="button" class="on-btn on-btn--sm" id="btnSkuTodos" title="Marca los SKU visibles">Todos</button>
+                    <button type="button" class="on-btn on-btn--sm" id="btnSkuNinguno" title="Desmarca los SKU visibles">Ninguno</button>
+                    <span class="ms-auto small fw-semibold"><span id="skuContador">0</span> seleccionados</span>
                 </div>
 
-                <div id="msgSkuObjetivo" class="alert alert-danger py-2 small d-none"></div>
+                <div id="msgSkuObjetivo" class="on-msg bad mb-2 d-none"></div>
 
-                <div id="listaSkuObjetivo" class="border rounded bg-white p-2" style="max-height: 45vh; overflow: auto;">
+                <div id="listaSkuObjetivo">
                     @if (ViewBag.Articulos != null)
                     {
                         foreach (var a in ViewBag.Articulos)
                         {
-                            <label class="form-check sku-obj-item mb-1" data-texto="@a.ProductoCodigo @a.ProductoNombre">
+                            <label class="form-check sku-obj-item" data-texto="@a.ProductoCodigo @a.ProductoNombre">
                                 <input class="form-check-input chk-sku-obj" type="checkbox" value="@a.ProductoCodigo" />
-                                <span class="form-check-label small ms-1">@a.ProductoCodigo - @a.ProductoNombre</span>
+                                <span class="form-check-label">@a.ProductoCodigo - @a.ProductoNombre</span>
                             </label>
                         }
                     }
                 </div>
             </div>
             <div class="modal-footer">
-                <span class="small text-success fw-bold me-auto" id="skuGuardadoOk"></span>
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-danger btn-sm fw-bold" id="btnGuardarSkuObjetivo">
-                    <i class="bi bi-save me-1"></i> Guardar
+                <span class="small fw-semibold me-auto" style="color:var(--ok)" id="skuGuardadoOk"></span>
+                <button type="button" class="on-btn on-btn--sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="on-btn on-btn--sm on-btn--primary" id="btnGuardarSkuObjetivo">
+                    <i class="bi bi-save"></i> Guardar
                 </button>
             </div>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="modalNuevoValorObjetivo" tabindex="-1" aria-hidden="true">
+<!-- ===================== NUEVA MÉTRICA DEL CATÁLOGO ===================== -->
+<div class="modal fade onx-modal" id="modalNuevoValorObjetivo" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-
-            <div class="modal-header text-white"
-                style="background: linear-gradient(180deg,#b30000 0%,#8b0000 100%);">
-
-                <h6 class="modal-title fw-bold">
-                    <i class="bi bi-sliders me-2"></i>
-                    Configurar Valor de Objetivo
-                </h6>
-
-                <button type="button"
-                        class="btn-close btn-close-white"
-                        data-bs-dismiss="modal">
-                </button>
+        <div class="modal-content">
+            <div class="modal-header on-mh">
+                <h6 class="modal-title"><i class="bi bi-sliders me-2"></i>Nueva métrica del catálogo</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-
-            <div class="modal-body p-4 bg-light">
-
+            <div class="modal-body p-4">
                 <div class="mb-3">
-                    <label class="form-label fw-bold"
-                            style="font-size: 0.85rem;">
-                        Nombre *
-                    </label>
-
-                    <input type="text"
-                            id="valorObjetivoNombre"
-                            class="form-control form-control-sm"
-                            placeholder="Ej. Peso por Caja"
-                            required />
+                    <label class="form-label" for="valorObjetivoNombre">Nombre <span style="color:var(--c-tinto)">*</span></label>
+                    <input type="text" id="valorObjetivoNombre" class="form-control" maxlength="150" placeholder="Ej. Peso por caja" required />
                 </div>
-
                 <div class="mb-3">
-                    <label class="form-label fw-bold"
-                            style="font-size: 0.85rem;">
-                        Unidad de medida *
-                    </label>
-
-                    <select id="valorObjetivoUnidad"
-                            class="form-select form-select-sm"
-                            required>
-                        <option value="">-- Selecciona una unidad --</option>
-
+                    <label class="form-label" for="valorObjetivoUnidad">Unidad de medida <span style="color:var(--c-tinto)">*</span></label>
+                    <select id="valorObjetivoUnidad" class="form-select" required>
+                        <option value="">Selecciona una unidad</option>
                         <optgroup label="Porcentaje y proporción">
                             <option value="%">%</option>
                             <option value="Puntos %">Puntos %</option>
                             <option value="Índice">Índice (OEE, ERI...)</option>
                             <option value="PPM">PPM (partes por millón)</option>
                         </optgroup>
-
-                        <optgroup label="Cantidad / Conteo">
+                        <optgroup label="Cantidad / conteo">
                             <option value="Unidades">Unidades o #</option>
                             <option value="Piezas">Piezas</option>
                             <option value="Cajas">Cajas</option>
                             <option value="Paquetes">Paquetes</option>
-                            <option value="Tarimas">Tarimas / Pallets</option>
+                            <option value="Tarimas">Tarimas / pallets</option>
                             <option value="Canales">Canales</option>
                             <option value="Lotes">Lotes</option>
                             <option value="Rollos">Rollos</option>
@@ -726,8 +1405,7 @@
                             <option value="Clientes">Clientes</option>
                             <option value="SKU">SKU</option>
                         </optgroup>
-
-                        <optgroup label="Peso / Masa">
+                        <optgroup label="Peso / masa">
                             <option value="KG">KG</option>
                             <option value="G">G</option>
                             <option value="MG">MG</option>
@@ -735,20 +1413,17 @@
                             <option value="LB">LB</option>
                             <option value="OZ">OZ</option>
                         </optgroup>
-
                         <optgroup label="Volumen">
                             <option value="L">L</option>
                             <option value="ML">ML</option>
                             <option value="M3">M3</option>
                         </optgroup>
-
                         <optgroup label="Longitud">
                             <option value="MM">MM</option>
                             <option value="CM">CM</option>
                             <option value="M">M</option>
                             <option value="KM">KM</option>
                         </optgroup>
-
                         <optgroup label="Dinero">
                             <option value="$">$ (MXN)</option>
                             <option value="$USD">$USD</option>
@@ -757,7 +1432,6 @@
                             <option value="$/Caja">$/Caja</option>
                             <option value="$/Hora">$/Hora</option>
                         </optgroup>
-
                         <optgroup label="Tiempo">
                             <option value="Días">Días</option>
                             <option value="Horas">Horas</option>
@@ -766,8 +1440,7 @@
                             <option value="Semanas">Semanas</option>
                             <option value="Meses">Meses</option>
                         </optgroup>
-
-                        <optgroup label="Productividad / Velocidad">
+                        <optgroup label="Productividad / velocidad">
                             <option value="Kg/Hora">Kg/Hora</option>
                             <option value="Piezas/Hora">Piezas/Hora</option>
                             <option value="Cajas/Hora">Cajas/Hora</option>
@@ -775,95 +1448,98 @@
                             <option value="Kg/Día">Kg/Día</option>
                             <option value="Cajas/Día">Cajas/Día</option>
                         </optgroup>
-
                         <optgroup label="Temperatura">
                             <option value="°C">°C</option>
                             <option value="°F">°F</option>
                         </optgroup>
                     </select>
                 </div>
-
-                <div class="mb-3">
-                    <label class="form-label fw-bold"
-                            style="font-size: 0.85rem;">
-                        Descripción
-                    </label>
-
-                    <textarea id="valorObjetivoDescripcion"
-                              class="form-control form-control-sm"
-                              rows="3"
-                              placeholder="Descripción de lo que representa este valor..."></textarea>
+                <div>
+                    <label class="form-label" for="valorObjetivoDescripcion">Descripción</label>
+                    <textarea id="valorObjetivoDescripcion" class="form-control" rows="3" maxlength="500" placeholder="Qué representa esta métrica..."></textarea>
                 </div>
             </div>
-
             <div class="modal-footer">
-                <button type="button"
-                    class="btn btn-outline-secondary btn-sm"
-                    data-bs-dismiss="modal">
-                    Cancelar
+                <button type="button" class="on-btn on-btn--sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="on-btn on-btn--sm on-btn--primary" id="btnGuardarValorObjetivo">
+                    <i class="bi bi-save"></i> Guardar y usar
                 </button>
-
-                <button type="button"
-                        class="btn btn-danger btn-sm fw-bold"
-                        id="btnGuardarValorObjetivo">
-                    <i class="bi bi-save me-1"></i>
-                    Guardar y Usar
-                </button>
-
             </div>
-
         </div>
     </div>
 </div>
 
 @section Scripts {
-    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script>
+        // Opciones comunes de Select2 (se reutilizan al reconstruir el combo de SKU)
+        function opcionesSelect2() {
+            return { width: '100%', language: { noResults: function () { return 'Sin resultados'; } } };
+        }
+
         (function () {
             if (!window.jQuery || !jQuery.fn.select2) return;
-            jQuery('#cliente, #vendedor, #sku').select2({ width: '100%' });
+            jQuery('#cliente, #vendedor, #sku').select2(opcionesSelect2());
         })();
     </script>
     <script>
         $(document).ready(function () {
 
-            console.log('SIGO OBJETIVOS: DOCUMENT READY EJECUTADO');
+            // Token antifalsificación (lo genera el formulario) en todas las peticiones AJAX.
+            // CORRECCIÓN: antes los guardados por AJAX (tipos, métricas, SKU) no lo enviaban.
+            var tokenCsrf = $('#formNuevoObjetivo input[name="__RequestVerificationToken"]').val();
+            if (tokenCsrf) { $.ajaxSetup({ headers: { 'RequestVerificationToken': tokenCsrf } }); }
+
+            function hoyISO() {
+                var d = new Date();
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            }
+
+            // CORRECCIÓN: si el modelo trae la fecha vacía (01/01/0001), se propone el día de hoy
+            var $desde = $('#Fecha_Desde');
+            if (!$desde.val() || $desde.val().indexOf('0001-') === 0) { $desde.val(hoyISO()); }
+            if (($('#Fecha_Hasta').val() || '').indexOf('0001-') === 0) { $('#Fecha_Hasta').val(''); }
 
             $('#btnAbrirNuevoTipo').on('click', function () {
-
                 var modalConfig = document.getElementById('modalConfigTipos');
                 var modalNuevo = document.getElementById('modalNuevoKpi');
-
-                if (!modalConfig || !modalNuevo) {
-                    console.error('No se encontró alguno de los modales.');
-                    return;
-                }
-
-                var instanciaConfig = bootstrap.Modal.getOrCreateInstance(modalConfig);
+                if (!modalConfig || !modalNuevo) return;
 
                 $(modalConfig).one('hidden.bs.modal', function () {
                     bootstrap.Modal.getOrCreateInstance(modalNuevo).show();
                 });
-
-                instanciaConfig.hide();
+                bootstrap.Modal.getOrCreateInstance(modalConfig).hide();
             });
+
+            // Al abrir "nuevo tipo" se propone el área elegida en el formulario
+            $('#modalNuevoKpi').on('show.bs.modal', function () {
+                var area = $('#comboArea').val();
+                if (area && $('#kpiPerfil option[value="' + area + '"]').length) { $('#kpiPerfil').val(area); }
+            }).on('shown.bs.modal', function () { $('#kpiNombre').trigger('focus'); });
+
+            $('#modalNuevoValorObjetivo').on('shown.bs.modal', function () { $('#valorObjetivoNombre').trigger('focus'); });
+
             // Lista maestra de SKU del combo (se captura una sola vez, antes de filtrar)
             var skuOpcionesTodas = [];
             $('#sku option').each(function () {
                 if (this.value) { skuOpcionesTodas.push({ value: this.value, text: this.text }); }
             });
 
-            function aplicarCamposTipo(){
+            function aplicarCamposTipo() {
                 var campos = ($('#tipoObjetivo option:selected').attr('data-campos') || '').trim();
-                var lista = campos ? campos.split(',').map(function (s) {return s.trim(); }) : [];
+                var lista = campos ? campos.split(',').map(function (s) { return s.trim(); }) : [];
+                var visibles = 0;
 
                 $('.campo-tipo').each(function () {
                     var $c = $(this);
                     var visible = lista.length === 0 || lista.indexOf($c.data('campo')) !== -1;
+                    if (visible) visibles++;
                     $c.toggle(visible);
+                    // Los campos ocultos se deshabilitan para que no se envíen
                     $c.find('input, select, textarea').prop('disabled', !visible);
-                })
+                });
+
+                $('#alcanceVacio').toggle(visibles === 0);
 
                 // Restringe el combo de SKU a los configurados para el tipo seleccionado
                 var skuVisible = lista.length === 0 || lista.indexOf('SKU') !== -1;
@@ -872,270 +1548,262 @@
                 } else {
                     aplicarRestriccionSku(null);
                 }
+                actualizarResumen();
             }
 
             $('#tipoObjetivo').on('change', aplicarCamposTipo);
 
-            // Carga de KPIs segun el Area seleccionada
-            $('#comboArea').change(function () {
+            // Carga de tipos de objetivo según el área seleccionada
+            var areaPendiente = null;
+            $('#comboArea').on('change', function () {
                 var areaId = $(this).val();
-                var $comboKpi =$('#tipoObjetivo');
+                var $comboKpi = $('#tipoObjetivo');
+                areaPendiente = areaId;
 
-                $comboKpi.empty().append('<option value="">-- Selecciona el Tipo --</option>').prop('disabled', true);
-
+                $comboKpi.empty().append('<option value="">' + (areaId ? 'Cargando tipos...' : 'Primero elige el área') + '</option>').prop('disabled', true);
                 aplicarCamposTipo();
+                if (!areaId) return;
 
-                if (areaId) {
-                    $.getJSON('@Url.Action("ObtenerKpisPorArea", "Objetivos")', { idPerfil: areaId }, function (data) {
+                $.getJSON('@Url.Action("ObtenerKpisPorArea", "Objetivos")', { idPerfil: areaId })
+                    .done(function (data) {
+                        // CORRECCIÓN: si se cambió de área mientras cargaba, se ignora la respuesta vieja
+                        if (areaPendiente !== areaId) return;
+                        $comboKpi.empty();
                         if (data && data.length > 0) {
+                            $comboKpi.append('<option value="">Selecciona el tipo</option>');
                             $.each(data, function (index, item) {
-                                // Usamos item.Valor y item.Texto segun retorna el controlador
-                                $comboKpi.append($('<option/>', { value: item.Valor, text: item.Texto ,'data-campos': item.Campos || '' }));
+                                $comboKpi.append($('<option/>', { value: item.Valor, text: item.Texto, 'data-campos': item.Campos || '' }));
                             });
                             $comboKpi.prop('disabled', false);
                         } else {
-                            $comboKpi.empty().append('<option value="">No hay KPIs para esta área</option>');
+                            $comboKpi.append('<option value="">No hay tipos para esta área</option>');
                         }
+                    })
+                    .fail(function () {
+                        // CORRECCIÓN: antes el combo se quedaba bloqueado sin aviso
+                        if (areaPendiente !== areaId) return;
+                        $comboKpi.empty().append('<option value="">No se pudieron cargar los tipos</option>');
                     });
-                } else {
-                    $comboKpi.empty().append('<option value="">-- Esperando área... --</option>');
-                }
             });
 
-            // Dispara el evento al inicio por si el area ya viene seleccionada (usuarios sin permisos de Admin)
-            if ($('#comboArea').val()) {
-                $('#comboArea').trigger('change');
-            }
+            // Si el área ya viene seleccionada (usuarios sin permisos de administrador)
+            if ($('#comboArea').val()) { $('#comboArea').trigger('change'); }
 
-            // Logica para crear KPI en tiempo real (AJAX)
-            $('#btnGuardarKpi').click(function () {
+            // Crear tipo de objetivo (KPI) en tiempo real
+            $('#btnGuardarKpi').on('click', function () {
                 var idPerfil = $('#kpiPerfil').val();
-                var nombre = $('#kpiNombre').val();
-                var desc = $('#kpiDesc').val();
+                var nombre = ($('#kpiNombre').val() || '').trim();
+                var desc = ($('#kpiDesc').val() || '').trim();
 
                 if (!idPerfil || !nombre) {
-                    alert("Por favor, selecciona un área y escribe el nombre del KPI.");
-                    return;
-                }
-
-                var $btn = $(this);$btn.html('<i class="spinner-border spinner-border-sm"></i> Guardando...').prop('disabled', true);
-
-                $.post('@Url.Action("CrearTipoObjetivo", "Objetivos")', {
-                    idPerfil: idPerfil,
-                    nombre: nombre,
-                    descripcion: desc
-                }, function (response) {
-                    if (response.success) {
-                        $('#kpiNombre').val('');
-                        $('#kpiDesc').val('');
-                        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalNuevoKpi')).hide();
-
-                        // Si el area en la que se creo es la misma que la del formulario principal, lo agregamos
-                        if ($('#comboArea').val() == idPerfil) {
-                            $('#tipoObjetivo').append($('<option/>', { value: response.id, text: response.nombre }));$('#tipoObjetivo').val(response.id).prop('disabled', false).trigger('change');
-                        } else {
-                            alert("KPI creado exitosamente.");
-                        }
-
-                    } else {
-                        alert("Error al guardar: " + response.message);
-                    }
-                }).always(function() {
-                    $btn.html('<i class="bi bi-save me-1"></i> Guardar y Usar').prop('disabled', false);
-                });
-            });
-
-            // Crear nuevo Valor de Objetivo en el catálogo
-            $('#btnGuardarValorObjetivo').click(function () {
-
-                var nombre = $('#valorObjetivoNombre').val().trim();
-                var unidad = $('#valorObjetivoUnidad').val().trim();
-                var descripcion = $('#valorObjetivoDescripcion').val().trim();
-
-                if (!nombre || !unidad){
-                    alert("Por favor, capturar el nombre y la unidad de medida.");
+                    alert('Selecciona un área y escribe el nombre del indicador.');
                     return;
                 }
 
                 var $btn = $(this);
+                $btn.html('<span class="spinner-border spinner-border-sm"></span> Guardando...').prop('disabled', true);
 
-                $btn.html('<i class="spinner-border spinner-border-sm"></i> Guardando...')
-                    .prop('disabled', true);
+                $.post('@Url.Action("CrearTipoObjetivo", "Objetivos")', { idPerfil: idPerfil, nombre: nombre, descripcion: desc })
+                    .done(function (response) {
+                        if (response.success) {
+                            $('#kpiNombre').val('');
+                            $('#kpiDesc').val('');
+                            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalNuevoKpi')).hide();
 
-                $.post('@Url.Action("CrearValorObjetivo", "Objetivos")', {
-                    nombre: nombre,
-                    unidadMedida: unidad,
-                    descripcion: descripcion
-                }, function (response) {
+                            // Si es del área del formulario, se agrega y se selecciona
+                            if ($('#comboArea').val() == idPerfil) {
+                                var $combo = $('#tipoObjetivo');
+                                if (!$combo.find('option[value=""]').length) { $combo.prepend('<option value="">Selecciona el tipo</option>'); }
+                                $combo.find('option[value=""]').text('Selecciona el tipo');
+                                $combo.append($('<option/>', { value: response.id, text: response.nombre }));
+                                $combo.val(response.id).prop('disabled', false).trigger('change');
+                            } else {
+                                alert('Tipo de objetivo creado correctamente.');
+                            }
+                        } else {
+                            alert('No se pudo guardar: ' + (response.message || ''));
+                        }
+                    })
+                    .fail(function () { alert('Error de comunicación al guardar el tipo.'); })
+                    .always(function () {
+                        $btn.html('<i class="bi bi-save"></i> Guardar y usar').prop('disabled', false);
+                    });
+            });
 
-                    if (response.success) {
+            // Crear nueva métrica en el catálogo
+            $('#btnGuardarValorObjetivo').on('click', function () {
+                var nombre = ($('#valorObjetivoNombre').val() || '').trim();
+                var unidad = ($('#valorObjetivoUnidad').val() || '').trim();
+                var descripcion = ($('#valorObjetivoDescripcion').val() || '').trim();
+
+                if (!nombre || !unidad) {
+                    alert('Captura el nombre y la unidad de medida.');
+                    return;
+                }
+
+                var $btn = $(this);
+                $btn.html('<span class="spinner-border spinner-border-sm"></span> Guardando...').prop('disabled', true);
+
+                $.post('@Url.Action("CrearValorObjetivo", "Objetivos")', { nombre: nombre, unidadMedida: unidad, descripcion: descripcion })
+                    .done(function (response) {
+                        if (!response.success) {
+                            alert('No se pudo guardar: ' + (response.message || ''));
+                            return;
+                        }
 
                         // Registrar la métrica en la lista maestra compartida
                         if (window.catalogoOpciones) {
-                            window.catalogoOpciones.push({
-                                value: response.id,
-                                text: response.nombre + ' (' + response.unidad + ')',
-                                unidad: response.unidad
-                            });
+                            window.catalogoOpciones.push({ value: response.id, text: response.nombre + ' (' + response.unidad + ')', unidad: response.unidad });
                         }
 
-                        // Repoblar TODOS los combos (incluye filas agregadas después de crear la métrica)
-                        $('.catalogo-sm').each(function () {
-                            llenarSelectCatalogo(this, $(this).val());
-                        });
+                        // Repoblar todos los combos conservando su selección
+                        $('.catalogo-sm').each(function () { llenarSelectCatalogo(this, $(this).val()); });
 
-                        // Seleccionar automáticamente el nuevo valor en la última fila
-                        var $ultimaFila = $('.valor-row').last();
-                        var $select = $ultimaFila.find('.catalogo-sm');
+                        // CORRECCIÓN: se usa en la primera fila libre (antes reemplazaba la métrica de la última fila)
+                        var $libre = $('#valoresContainer .catalogo-sm').filter(function () { return !this.value; }).first();
+                        if (!$libre.length) {
+                            $('#btnAgregarValor').trigger('click');
+                            $libre = $('#valoresContainer .catalogo-sm').last();
+                        }
+                        $libre.val(response.id).trigger('change');
 
-                        $select.val(response.id).trigger('change');
-
-                        // Limpiar formulario del modal
-                        $('#valorObjetivoNombre').val('');
-                        $('#valorObjetivoUnidad').val('');
-                        $('#valorObjetivoDescripcion').val('');
-
-                        // Cerrar modal
+                        $('#valorObjetivoNombre, #valorObjetivoUnidad, #valorObjetivoDescripcion').val('');
                         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalNuevoValorObjetivo')).hide();
-
-                    } else {
-
-                        alert("Error al guardar: " + response.message);
-
-                    }
-                }).always(function () {
-
-                    $btn.html('<i class="bi bi-save me-1"></i> Guardar y Usar')
-                        .prop('disabled', false);
-
-                });
+                    })
+                    .fail(function () { alert('Error de comunicación al guardar la métrica.'); })
+                    .always(function () {
+                        $btn.html('<i class="bi bi-save"></i> Guardar y usar').prop('disabled', false);
+                    });
             });
 
-            // Carga dinamica de clientes segun el vendedor seleccionado
+            // Carga de clientes según el vendedor seleccionado
+            var vendedorPendiente = null;
             function cargarClientesPorVendedor(idVendedor) {
                 var $comboCliente = $('#cliente');
-                $comboCliente.empty().append('<option value="">Cargando clientes...</option>');
-                $.getJSON('@Url.Action("ObtenerClientesPorVendedor", "Objetivos")', { idVendedor: idVendedor }, function (data) {
-                    $comboCliente.empty().append('<option value="">-- Selecciona un Cliente --</option>');
-                    if (data && data.length > 0) {
-                        $.each(data, function (index, item) {
-                            $comboCliente.append($('<option/>', { value: item.Cliente, text: item.Nombrecliente }));
-                        });
-                    } else {
-                        $comboCliente.append('<option value="">No hay clientes para este vendedor</option>');
-                    }
-                });
+                var anterior = $comboCliente.val();
+                vendedorPendiente = idVendedor;
+                $comboCliente.empty().append('<option value="">Cargando clientes...</option>').trigger('change.select2');
+
+                $.getJSON('@Url.Action("ObtenerClientesPorVendedor", "Objetivos")', { idVendedor: idVendedor })
+                    .done(function (data) {
+                        if (vendedorPendiente !== idVendedor) return;
+                        $comboCliente.empty().append('<option value="">Selecciona un cliente</option>');
+                        if (data && data.length > 0) {
+                            $.each(data, function (index, item) {
+                                $comboCliente.append($('<option/>', { value: item.Cliente, text: item.Nombrecliente }));
+                            });
+                            // Conserva el cliente elegido si sigue en la lista
+                            if (anterior && $comboCliente.find('option').filter(function () { return this.value === anterior; }).length) {
+                                $comboCliente.val(anterior);
+                            }
+                        } else {
+                            $comboCliente.append('<option value="">No hay clientes para este vendedor</option>');
+                        }
+                        $comboCliente.trigger('change.select2');
+                    })
+                    .fail(function () {
+                        if (vendedorPendiente !== idVendedor) return;
+                        $comboCliente.empty().append('<option value="">No se pudieron cargar los clientes</option>').trigger('change.select2');
+                    });
             }
 
-            $('#vendedor').change(function () {
-                cargarClientesPorVendedor($(this).val() || 0);
-            });
+            $('#vendedor').on('change', function () { cargarClientesPorVendedor($(this).val() || 0); });
+            if ($('#vendedor').val()) { $('#vendedor').trigger('change'); }
 
-            // Al iniciar, si ya viene un vendedor preseleccionado, cargar sus clientes
-            if ($('#vendedor').val()) {
-                $('#vendedor').trigger('change');
-            }
-
-            // ===== Configurar Tipos de Objetivo (solo lectura) =====
+            // ===== Configurar tipos de objetivo =====
             var camposConfig = [
                 { clave: 'Cliente', texto: 'Cliente' },
                 { clave: 'Vendedor', texto: 'Vendedor' },
                 { clave: 'Proveedor', texto: 'Proveedor' },
                 { clave: 'SKU', texto: 'SKU' },
-                { clave: 'CC', texto: 'Cuenta Contable' },
+                { clave: 'CC', texto: 'Cuenta contable' },
                 { clave: 'Linea', texto: 'Línea' }
             ];
 
-            function esc(t) {
-            return $('<div/>').text(t == null ? '' : t).html();
-            }
-
-            function escAttr(t) {
-                return esc(t).replace(/"/g, '&quot;');
-            }
+            function esc(t) { return $('<div/>').text(t == null ? '' : t).html(); }
+            function escAttr(t) { return esc(t).replace(/"/g, '&quot;'); }
 
             function cargarTiposConfiguracion() {
                 var $acc = $('#accordionTipos');
                 var $msg = $('#msgConfigTipos');
 
                 $msg.addClass('d-none').text('');
-                $acc.html('<div class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm"></span> Cargando tipos...</div>');
+                $acc.html('<div class="text-center py-4" style="color:var(--c-muted)"><span class="spinner-border spinner-border-sm"></span> Cargando tipos...</div>');
 
-                $.getJSON('@Url.Action("ObtenerTiposConfiguracion", "Objetivos")', function (data) {
-                    if (!Array.isArray(data)) {
-                        $acc.empty();
-                        $msg.removeClass('d-none').text('No se pudieron cargar los tipos' + (data && data.error ? ': ' + data.error : '.'));
-                        return;
-                    }
+                $.getJSON('@Url.Action("ObtenerTiposConfiguracion", "Objetivos")')
+                    .done(function (data) {
+                        if (!Array.isArray(data)) {
+                            $acc.empty();
+                            $msg.removeClass('d-none').text('No se pudieron cargar los tipos' + (data && data.error ? ': ' + data.error : '.'));
+                            return;
+                        }
+                        if (data.length === 0) {
+                            $acc.html('<div class="text-center py-4" style="color:var(--c-muted)">No hay tipos de objetivo.</div>');
+                            return;
+                        }
 
-                    if (data.length === 0) {
-                        $acc.html('<div class="text-center text-muted py-3">No hay tipos de objetivo.</div>');
-                        return;
-                    }
+                        var html = '';
+                        $.each(data, function (i, t) {
+                            // CORRECCIÓN: el ID se fuerza a número antes de usarlo en atributos
+                            var id = parseInt(t.ID, 10) || 0;
+                            var lista = t.Campos ? t.Campos.split(',').map(function (s) { return s.trim(); }) : null;
 
-                    var html = '';
-                    $.each(data, function (i, t) {
-                        var lista = t.Campos ? t.Campos.split(',').map(function (s) { return s.trim(); }) : null;
+                            var checks = '';
+                            $.each(camposConfig, function (j, c) {
+                                var marcado = (lista === null || lista.indexOf(c.clave) !== -1) ? ' checked' : '';
+                                var idChk = 'chk_' + id + '_' + c.clave;
+                                checks += '<div class="form-check form-check-inline">' +
+                                    '<input class="form-check-input chk-campo-tipo" type="checkbox" id="' + idChk + '" data-campo="' + c.clave + '"' + marcado + ' />' +
+                                    '<label class="form-check-label small" for="' + idChk + '">' + c.texto + '</label></div>';
+                            });
 
-                        var checks = '';
-                        $.each(camposConfig, function (j, c) {
-                            var marcado = (lista === null || lista.indexOf(c.clave) !== -1) ? ' checked' : '';
-                            var idChk = 'chk_' + t.ID + '_' + c.clave;
-                            checks += '<div class="form-check form-check-inline">' +
-                                '<input class="form-check-input chk-campo-tipo" type="checkbox" id="' + idChk + '" data-campo="' + c.clave + '"' + marcado + ' />' +
-                                '<label class="form-check-label small" for="' + idChk + '">' + c.texto + '</label></div>';
+                            var badgeEstado = '<span class="on-pill cfg-badge-estado ' + (t.Activo ? 'ok' : 'bad') + '">' + (t.Activo ? 'Activo' : 'Inactivo') + '</span>';
+                            var skusCount = Number(t.SkusConfigurados || 0);
+
+                            html += '<div class="accordion-item">' +
+                                '<h2 class="accordion-header">' +
+                                '<button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#tipoCfg_' + id + '">' +
+                                '<span class="fw-semibold cfg-titulo-nombre">' + esc(t.Nombre) + '</span>' +
+                                '<span class="on-pill">' + esc(t.NombrePerfil || 'Sin perfil') + '</span>' + badgeEstado +
+                                '</button></h2>' +
+                                '<div id="tipoCfg_' + id + '" class="accordion-collapse collapse" data-bs-parent="#accordionTipos">' +
+                                '<div class="accordion-body">' +
+                                '<div class="row g-2 mb-3">' +
+                                '<div class="col-md-8"><label class="form-label">Nombre</label>' +
+                                '<input type="text" class="form-control form-control-sm cfg-nombre" maxlength="150" value="' + escAttr(t.Nombre) + '" /></div>' +
+                                '<div class="col-md-4 d-flex align-items-end"><div class="form-check form-switch mb-1">' +
+                                '<input class="form-check-input cfg-activo" type="checkbox" role="switch" id="act_' + id + '"' + (t.Activo ? ' checked' : '') + ' />' +
+                                '<label class="form-check-label small fw-semibold" for="act_' + id + '">Activo</label></div></div>' +
+                                '<div class="col-12"><label class="form-label">Descripción</label>' +
+                                '<textarea class="form-control form-control-sm cfg-desc" rows="2" maxlength="500">' + esc(t.Descripcion) + '</textarea></div>' +
+                                '</div>' +
+                                '<div class="form-label">Campos que muestra el formulario</div>' +
+                                checks +
+                                '<div class="small mt-2 cfg-nota-sin-config' + (lista === null ? '' : ' d-none') + '" style="color:var(--c-muted)">Sin configurar: se muestran todos los campos.</div>' +
+                                '<div class="btn-sku-wrap mt-2' + ((lista === null || lista.indexOf('SKU') !== -1) ? '' : ' d-none') + '">' +
+                                '<button type="button" class="on-btn on-btn--sm btn-config-sku" data-id="' + id + '">' +
+                                '<i class="bi bi-upc-scan"></i> SKU aplicables' +
+                                ' <span class="on-count cfg-sku-badge' + (skusCount > 0 ? '' : ' d-none') + '">' + skusCount + '</span>' +
+                                '</button>' +
+                                '<span class="small ms-2 cfg-sku-info" style="color:var(--c-muted)">' + (skusCount > 0 ? '' : 'Sin restricción: se muestran todos los SKU') + '</span>' +
+                                '</div>' +
+                                '<div class="d-flex justify-content-end align-items-center gap-2 mt-3">' +
+                                '<span class="small cfg-resultado"></span>' +
+                                '<button type="button" class="on-btn on-btn--sm on-btn--primary btn-guardar-tipo" data-id="' + id + '"><i class="bi bi-save"></i> Guardar</button>' +
+                                '</div>' +
+                                '</div></div></div>';
                         });
 
-                        var badgeEstado = '<span class="badge ' + (t.Activo ? 'bg-success' : 'bg-danger') + ' ms-2 cfg-badge-estado">' + (t.Activo ? 'Activo' : 'Inactivo') + '</span>';
-                        var skusCount = Number(t.SkusConfigurados || 0);
-
-                        html += '<div class="accordion-item">' +
-                            '<h2 class="accordion-header">' +
-                            '<button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#tipoCfg_' + t.ID + '">' +
-                            '<span class="fw-bold cfg-titulo-nombre">' + esc(t.Nombre) + '</span>' +
-                            '<span class="badge bg-light text-dark border ms-2">' + esc(t.NombrePerfil || 'Sin perfil') + '</span>' + badgeEstado +
-                            '</button></h2>' +
-                            '<div id="tipoCfg_' + t.ID + '" class="accordion-collapse collapse" data-bs-parent="#accordionTipos">' +
-                            '<div class="accordion-body">' +
-
-                            '<div class="row g-2 mb-3">' +
-                            '<div class="col-md-8"><label class="form-label small fw-bold text-muted mb-1">Nombre</label>' +
-                            '<input type="text" class="form-control form-control-sm cfg-nombre" maxlength="150" value="' + escAttr(t.Nombre) + '" /></div>' +
-                            '<div class="col-md-4 d-flex align-items-end"><div class="form-check form-switch mb-1">' +
-                            '<input class="form-check-input cfg-activo" type="checkbox" role="switch" id="act_' + t.ID + '"' + (t.Activo ? ' checked' : '') + ' />' +
-                            '<label class="form-check-label small fw-bold" for="act_' + t.ID + '">Activo</label></div></div>' +
-                            '<div class="col-12"><label class="form-label small fw-bold text-muted mb-1">Descripción</label>' +
-                            '<textarea class="form-control form-control-sm cfg-desc" rows="2" maxlength="500">' + esc(t.Descripcion) + '</textarea></div>' +
-                            '</div>' +
-
-                            '<div class="small fw-bold text-muted mb-1">Campos que muestra el formulario</div>' +
-                            checks +
-                            '<div class="small text-muted mt-2 cfg-nota-sin-config' + (lista === null ? '' : ' d-none') + '">Sin configurar: se muestran todos los campos.</div>' +
-
-                            '<div class="btn-sku-wrap mt-2' + ((lista === null || lista.indexOf('SKU') !== -1) ? '' : ' d-none') + '">' +
-                            '<button type="button" class="btn btn-outline-danger btn-sm fw-bold btn-config-sku" data-id="' + t.ID + '">' +
-                            '<i class="bi bi-upc-scan me-1"></i> SKU aplicables' +
-                            ' <span class="badge bg-danger cfg-sku-badge' + (skusCount > 0 ? '' : ' d-none') + '">' + skusCount + '</span>' +
-                            '</button>' +
-                            '<span class="small text-muted ms-2 cfg-sku-info">' + (skusCount > 0 ? '' : 'Sin restricción: se muestran todos los SKU') + '</span>' +
-                            '</div>' +
-
-                            '<div class="d-flex justify-content-end align-items-center gap-2 mt-3">' +
-                            '<span class="small cfg-resultado"></span>' +
-                            '<button type="button" class="btn btn-danger btn-sm fw-bold btn-guardar-tipo" data-id="' + t.ID + '"><i class="bi bi-save me-1"></i> Guardar</button>' +
-                            '</div>' +
-
-                            '</div></div></div>';
+                        $acc.html(html);
+                    })
+                    .fail(function () {
+                        $acc.empty();
+                        $msg.removeClass('d-none').text('Error de comunicación al cargar los tipos.');
                     });
-
-                    $acc.html(html);
-                }).fail(function () {
-                    $acc.empty();
-                    $msg.removeClass('d-none').text('Error de comunicación al cargar los tipos.');
-                });
             }
 
-            $('#modalConfigTipos').on('show.bs.modal', function () {
+            $('#modalConfigTipos').on('show.bs.modal', function (e) {
+                if (e.target !== this) return;
                 $('#buscarTipoConfig').val('');
                 cargarTiposConfiguracion();
             });
@@ -1156,66 +1824,42 @@
                 var nombre = $item.find('.cfg-nombre').val().trim();
                 var descripcion = $item.find('.cfg-desc').val().trim();
                 var activo = $item.find('.cfg-activo').is(':checked');
-                var campos = $item.find('.chk-campo-tipo:checked').map(function () {
-                    return $(this).data('campo');
-                }).get().join(',');
+                var campos = $item.find('.chk-campo-tipo:checked').map(function () { return $(this).data('campo'); }).get().join(',');
 
                 function mostrar(texto, ok) {
-                    $res.removeClass('text-danger text-success').addClass(ok ? 'text-success' : 'text-danger').text(texto);
+                    $res.css('color', ok ? 'var(--ok)' : 'var(--bad)').text(texto);
                 }
 
-                if (!nombre) {
-                    mostrar('El nombre es obligatorio.', false);
-                    return;
-                }
+                if (!nombre) { mostrar('El nombre es obligatorio.', false); return; }
 
                 $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span> Guardando...');
                 $res.text('');
 
-                $.post('@Url.Action("GuardarConfiguracionTipo", "Objetivos")', {
-                    id: id,
-                    nombre: nombre,
-                    descripcion: descripcion,
-                    activo: activo,
-                    campos: campos
-                }, function (response) {
-                    if (!response.success) {
-                        mostrar(response.message || 'No se pudo guardar.', false);
-                        return;
-                    }
+                $.post('@Url.Action("GuardarConfiguracionTipo", "Objetivos")', { id: id, nombre: nombre, descripcion: descripcion, activo: activo, campos: campos })
+                    .done(function (response) {
+                        if (!response.success) { mostrar(response.message || 'No se pudo guardar.', false); return; }
 
-                    // Actualiza el encabezado del desplegable
-                    $item.find('.cfg-titulo-nombre').text(response.nombre);
-                    $item.find('.cfg-badge-estado')
-                        .toggleClass('bg-success', response.activo)
-                        .toggleClass('bg-danger', !response.activo)
-                        .text(response.activo ? 'Activo' : 'Inactivo');
-                    $item.find('.cfg-nota-sin-config').toggleClass('d-none', response.campos !== null);
+                        $item.find('.cfg-titulo-nombre').text(response.nombre);
+                        $item.find('.cfg-badge-estado').toggleClass('ok', !!response.activo).toggleClass('bad', !response.activo).text(response.activo ? 'Activo' : 'Inactivo');
+                        $item.find('.cfg-nota-sin-config').toggleClass('d-none', response.campos !== null);
 
-                    // Sincroniza el combo "Tipo de Objetivo" del formulario si ese tipo esta cargado
-                    var $combo = $('#tipoObjetivo');
-                    var $opt = $combo.find('option[value="' + id + '"]');
-                    if ($opt.length) {
-                        if (!response.activo) {
-                            var estabaSeleccionado = String($combo.val()) === String(id);
-                            $opt.remove();
-                            if (estabaSeleccionado) {
-                                $combo.val('').trigger('change');
-                            }
-                        } else {
-                            $opt.text(response.nombre).attr('data-campos', response.campos || '');
-                            if (String($combo.val()) === String(id)) {
-                                aplicarCamposTipo();
+                        // Sincroniza el combo "Tipo de objetivo" si ese tipo está cargado
+                        var $combo = $('#tipoObjetivo');
+                        var $opt = $combo.find('option[value="' + id + '"]');
+                        if ($opt.length) {
+                            if (!response.activo) {
+                                var estabaSeleccionado = String($combo.val()) === String(id);
+                                $opt.remove();
+                                if (estabaSeleccionado) { $combo.val('').trigger('change'); }
+                            } else {
+                                $opt.text(response.nombre).attr('data-campos', response.campos || '');
+                                if (String($combo.val()) === String(id)) { aplicarCamposTipo(); }
                             }
                         }
-                    }
-
-                    mostrar('Guardado correctamente.', true);
-                }).fail(function () {
-                    mostrar('Error de comunicación al guardar.', false);
-                }).always(function () {
-                    $btn.prop('disabled', false).html('<i class="bi bi-save me-1"></i> Guardar');
-                });
+                        mostrar('Guardado correctamente.', true);
+                    })
+                    .fail(function () { mostrar('Error de comunicación al guardar.', false); })
+                    .always(function () { $btn.prop('disabled', false).html('<i class="bi bi-save"></i> Guardar'); });
             });
 
             // ===== SKU aplicables por tipo de objetivo =====
@@ -1228,77 +1872,55 @@
                 var actual = $sel.val();
 
                 var permitido = {};
-                if (permitidos) {
-                    permitidos.forEach(function (s) { permitido[String(s)] = true; });
-                }
+                if (permitidos) { permitidos.forEach(function (s) { permitido[String(s)] = true; }); }
 
-                $sel.empty();
-                $sel.append($('<option/>', { value: '', text: '-- Selecciona un SKU --' }));
-
+                $sel.empty().append($('<option/>', { value: '', text: 'Selecciona un SKU' }));
                 $.each(skuOpcionesTodas, function (i, o) {
                     if (!permitidos || permitido[String(o.value)]) {
                         $sel.append($('<option/>', { value: o.value, text: o.text }));
                     }
                 });
 
-                // Conserva el valor actual si sigue disponible en la lista
-                var existe = false;
-                $sel.find('option').each(function () { if (this.value === actual) { existe = true; } });
-                var valorFinal = existe ? actual : '';
+                var existe = $sel.find('option').filter(function () { return this.value === actual; }).length > 0;
+                $sel.val(existe ? actual : '');
 
                 if ($sel.hasClass('select2-hidden-accessible')) {
                     $sel.select2('destroy');
-                    $sel.val(valorFinal);
-                    $sel.select2({ width: '100%' });
-                } else {
-                    $sel.val(valorFinal);
+                    $sel.select2(opcionesSelect2());
                 }
             }
 
             function filtrarSkuPorTipo(tipoId) {
                 tipoId = (tipoId || '').toString();
-
-                if (!tipoId) {
-                    aplicarRestriccionSku(null);
-                    return;
-                }
+                if (!tipoId) { aplicarRestriccionSku(null); return; }
 
                 if (Object.prototype.hasOwnProperty.call(skusRelevantesCache, tipoId)) {
                     aplicarRestriccionSku(skusRelevantesCache[tipoId]);
                     return;
                 }
 
-                $.getJSON('@Url.Action("ObtenerArticulosRelevantes", "Objetivos")', { idTipo: tipoId }, function (r) {
-                    var lista = (r && r.success && r.skus && r.skus.length) ? r.skus : null;
-                    skusRelevantesCache[tipoId] = lista;
-                    if (String($('#tipoObjetivo').val()) === String(tipoId)) {
-                        aplicarRestriccionSku(lista);
-                    }
-                }).fail(function () {
-                    aplicarRestriccionSku(null);
-                });
+                $.getJSON('@Url.Action("ObtenerArticulosRelevantes", "Objetivos")', { idTipo: tipoId })
+                    .done(function (r) {
+                        var lista = (r && r.success && r.skus && r.skus.length) ? r.skus : null;
+                        skusRelevantesCache[tipoId] = lista;
+                        if (String($('#tipoObjetivo').val()) === String(tipoId)) { aplicarRestriccionSku(lista); }
+                    })
+                    .fail(function () { aplicarRestriccionSku(null); });
             }
 
-            // ===== Modal: seleccionar SKU aplicables de un tipo =====
+            // ===== Ventana: SKU aplicables de un tipo =====
             var skuTipoActual = null;
             var $skuItemActual = null;
 
-            function skuModal() {
-                return bootstrap.Modal.getOrCreateInstance(document.getElementById('modalSkuObjetivo'));
-            }
-
-            function actualizarContadorSku() {
-                $('#skuContador').text($('#listaSkuObjetivo .chk-sku-obj:checked').length);
-            }
+            function skuModal() { return bootstrap.Modal.getOrCreateInstance(document.getElementById('modalSkuObjetivo')); }
+            function actualizarContadorSku() { $('#skuContador').text($('#listaSkuObjetivo .chk-sku-obj:checked').length); }
 
             function pintarInfoSkuBoton($item, total) {
-                $item.find('.cfg-sku-badge')
-                    .toggleClass('d-none', total <= 0)
-                    .text(total);
+                $item.find('.cfg-sku-badge').toggleClass('d-none', total <= 0).text(total);
                 $item.find('.cfg-sku-info').text(total > 0 ? '' : 'Sin restricción: se muestran todos los SKU');
             }
 
-            // Muestra/oculta el boton al marcar o desmarcar el campo SKU
+            // Muestra u oculta el botón de SKU al marcar o desmarcar el campo
             $(document).on('change', '.chk-campo-tipo', function () {
                 var $item = $(this).closest('.accordion-item');
                 var on = $item.find('.chk-campo-tipo[data-campo="SKU"]').is(':checked');
@@ -1320,30 +1942,34 @@
 
                 skuModal().show();
 
-                $.getJSON('@Url.Action("ObtenerArticulosRelevantes", "Objetivos")', { idTipo: skuTipoActual }, function (r) {
-                    if (r && r.success && Array.isArray(r.skus)) {
-                        var set = {};
-                        r.skus.forEach(function (s) { set[String(s)] = true; });
-                        $('#listaSkuObjetivo .chk-sku-obj').each(function () {
-                            $(this).prop('checked', !!set[String($(this).val())]);
-                        });
-                        actualizarContadorSku();
-                    } else if (r && r.message) {
-                        $('#msgSkuObjetivo').removeClass('d-none').text(r.message);
-                    }
-                }).fail(function () {
-                    $('#msgSkuObjetivo').removeClass('d-none').text('No se pudieron cargar los SKU configurados.');
-                });
+                $.getJSON('@Url.Action("ObtenerArticulosRelevantes", "Objetivos")', { idTipo: skuTipoActual })
+                    .done(function (r) {
+                        if (r && r.success && Array.isArray(r.skus)) {
+                            var set = {};
+                            r.skus.forEach(function (s) { set[String(s)] = true; });
+                            $('#listaSkuObjetivo .chk-sku-obj').each(function () { $(this).prop('checked', !!set[String($(this).val())]); });
+                            actualizarContadorSku();
+                        } else if (r && r.message) {
+                            $('#msgSkuObjetivo').removeClass('d-none').text(r.message);
+                        }
+                    })
+                    .fail(function () { $('#msgSkuObjetivo').removeClass('d-none').text('No se pudieron cargar los SKU configurados.'); });
             });
 
             $(document).on('change', '#listaSkuObjetivo .chk-sku-obj', actualizarContadorSku);
 
+            // CORRECCIÓN: la búsqueda ocultaba con display y "Todos/Ninguno" filtraba por .d-none,
+            // así que marcaban también los SKU que no se veían. Ahora ambos usan .d-none.
+            var tSku = 0;
             $('#buscarSkuObjetivo').on('input', function () {
                 var q = $(this).val().toLowerCase();
-                $('#listaSkuObjetivo .sku-obj-item').each(function () {
-                    var t = ($(this).data('texto') || '').toString().toLowerCase();
-                    $(this).toggle(t.indexOf(q) !== -1);
-                });
+                clearTimeout(tSku);
+                tSku = setTimeout(function () {
+                    $('#listaSkuObjetivo .sku-obj-item').each(function () {
+                        var t = ($(this).data('texto') || '').toString().toLowerCase();
+                        $(this).toggleClass('d-none', t.indexOf(q) === -1);
+                    });
+                }, 120);
             });
 
             $('#btnSkuTodos').on('click', function () {
@@ -1356,266 +1982,252 @@
                 actualizarContadorSku();
             });
 
+            $('#modalSkuObjetivo').on('hidden.bs.modal', function () {
+                // Bootstrap quita la clase del body al cerrar el modal de encima; se repone si el de abajo sigue abierto
+                if ($('#modalConfigTipos').hasClass('show')) { $('body').addClass('modal-open'); }
+            });
+
             $('#btnGuardarSkuObjetivo').on('click', function () {
-                if (!skuTipoActual) { return; }
+                if (!skuTipoActual) return;
 
                 var $btn = $(this);
-                var skus = $('#listaSkuObjetivo .chk-sku-obj:checked').map(function () {
-                    return $(this).val();
-                }).get().join(',');
+                var skus = $('#listaSkuObjetivo .chk-sku-obj:checked').map(function () { return $(this).val(); }).get().join(',');
 
                 $('#msgSkuObjetivo').addClass('d-none').text('');
                 $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span> Guardando...');
 
-                $.post('@Url.Action("GuardarArticulosRelevantes", "Objetivos")', {
-                    idTipo: skuTipoActual,
-                    skus: skus
-                }, function (r) {
-                    if (!r || !r.success) {
-                        $('#msgSkuObjetivo').removeClass('d-none').text((r && r.message) || 'No se pudo guardar.');
-                        return;
-                    }
+                $.post('@Url.Action("GuardarArticulosRelevantes", "Objetivos")', { idTipo: skuTipoActual, skus: skus })
+                    .done(function (r) {
+                        if (!r || !r.success) {
+                            $('#msgSkuObjetivo').removeClass('d-none').text((r && r.message) || 'No se pudo guardar.');
+                            return;
+                        }
+                        var total = Number(r.total || 0);
+                        if ($skuItemActual) { pintarInfoSkuBoton($skuItemActual, total); }
 
-                    var total = Number(r.total || 0);
-                    if ($skuItemActual) { pintarInfoSkuBoton($skuItemActual, total); }
+                        delete skusRelevantesCache[skuTipoActual];
+                        if (String($('#tipoObjetivo').val()) === String(skuTipoActual)) { filtrarSkuPorTipo(skuTipoActual); }
 
-                    delete skusRelevantesCache[skuTipoActual];
-                    if (String($('#tipoObjetivo').val()) === String(skuTipoActual)) {
-                        filtrarSkuPorTipo(skuTipoActual);
-                    }
-
-                    skuModal().hide();
-                }).fail(function () {
-                    $('#msgSkuObjetivo').removeClass('d-none').text('Error de comunicación al guardar.');
-                }).always(function () {
-                    $btn.prop('disabled', false).html('<i class="bi bi-save me-1"></i> Guardar');
-                });
+                        skuModal().hide();
+                    })
+                    .fail(function () { $('#msgSkuObjetivo').removeClass('d-none').text('Error de comunicación al guardar.'); })
+                    .always(function () { $btn.prop('disabled', false).html('<i class="bi bi-save"></i> Guardar'); });
             });
 
-            
-    
-            // ===== Validación de coincidencias de objetivos =====
+            // ===== Resumen lateral =====
+            function textoSel(sel) {
+                var o = $(sel).find('option:selected');
+                return (o.length && o.val()) ? o.text().trim() : '';
+            }
+            function fmtFecha(iso) {
+                if (!iso) return '';
+                var p = iso.split('-');
+                return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+            }
+            function pintar(id, texto) { $(id).text(texto || '—').toggleClass('vacio', !texto); }
 
-            var consultandoCoincidencias = false;
+            function actualizarResumen() {
+                var area = textoSel('#comboArea');
+                var tipo = textoSel('#tipoObjetivo');
+                var periodo = textoSel('#Tipo_Periodo_Cumplimiento');
+                var d = $('#Fecha_Desde').val(), h = $('#Fecha_Hasta').val();
+                var vig = d ? fmtFecha(d) + ' – ' + (h ? fmtFecha(h) : 'sin límite') : '';
+                var metas = $('#valoresContainer .catalogo-sm').filter(function () { return !!this.value; }).length;
 
-            function enviarObjetivoConfirmado(confirmado) {
+                pintar('#resArea', area);
+                pintar('#resTipo', tipo);
+                pintar('#resPeriodo', periodo);
+                pintar('#resVigencia', vig);
+                pintar('#resMetas', metas ? metas + ' métrica(s)' : '');
 
-                var form = document.getElementById('formNuevoObjetivo');
+                var fechasOk = !!d && (!h || h >= d);
+                $('#resChecks [data-check="area"]').toggleClass('ok', !!area);
+                $('#resChecks [data-check="tipo"]').toggleClass('ok', !!tipo);
+                $('#resChecks [data-check="periodo"]').toggleClass('ok', !!periodo && fechasOk);
+                $('#resChecks [data-check="metas"]').toggleClass('ok', metas > 0);
+            }
+            window.actualizarResumenObjetivo = actualizarResumen;
 
-                if (!form) {
-                    console.error('No se encontró el formulario.');
-                    alert('Error: No se encontró el formulario.');
-                    return;
+            $('#comboArea, #Tipo_Periodo_Cumplimiento, #Fecha_Desde, #Fecha_Hasta').on('change', actualizarResumen);
+            $('#valoresContainer').on('change', '.catalogo-sm', actualizarResumen);
+            actualizarResumen();
+
+            // ===== Validación previa al guardado =====
+            function num(v) { return v === '' || v == null ? null : Number(v); }
+
+            function validarFormulario(form) {
+                var errores = [];
+                $('#valoresContainer .valor-row').removeClass('has-error').find('.on-row-msg').remove();
+                $(form).find('.is-invalid').removeClass('is-invalid');
+
+                // CORRECCIÓN: la fecha final no puede ser anterior a la inicial
+                var d = $('#Fecha_Desde').val(), h = $('#Fecha_Hasta').val();
+                if (d && h && h < d) {
+                    $('#Fecha_Hasta').addClass('is-invalid');
+                    errores.push('La fecha "hasta" es anterior a la fecha "desde".');
                 }
 
+                // Metas: métrica obligatoria si hay valores, mínimo ≤ máximo y sin métricas repetidas
+                var vistas = {};
+                $('#valoresContainer .valor-row').each(function () {
+                    var $f = $(this);
+                    var metrica = $f.find('.catalogo-sm').val();
+                    var min = num($f.find('input[name$=".Valor_Minimo"]').val());
+                    var max = num($f.find('input[name$=".Valor_Maximo"]').val());
+                    var obj = num($f.find('input[name$=".Valor_Objetivo"]').val());
+                    var msg = '';
+
+                    if (!metrica && (min !== null || max !== null || obj !== null)) {
+                        msg = 'Elige qué se mide en esta fila o quítala.';
+                    } else if (metrica && vistas[metrica]) {
+                        msg = 'Esta métrica ya está en otra fila.';
+                    } else if (min !== null && max !== null && min > max) {
+                        msg = 'El mínimo es mayor que el máximo.';
+                    } else if (metrica && min === null && max === null && obj === null) {
+                        msg = 'Captura al menos un valor (mínimo, máximo u objetivo).';
+                    }
+                    if (metrica) vistas[metrica] = true;
+
+                    if (msg) {
+                        $f.addClass('has-error').append('<div class="on-row-msg"><i class="bi bi-exclamation-circle me-1"></i>' + msg + '</div>');
+                        errores.push(msg);
+                    }
+                });
+
+                if (errores.length) {
+                    var $primero = $(form).find('.is-invalid, .valor-row.has-error').first();
+                    if ($primero.length) { $primero[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+                }
+                return errores.length === 0;
+            }
+
+            // ===== Coincidencias y envío =====
+            var consultandoCoincidencias = false;
+            var enviando = false;
+
+            function enviarObjetivoConfirmado(confirmado) {
+                var form = document.getElementById('formNuevoObjetivo');
                 var $confirmacion = $('#confirmarCoincidencia');
-
-                if ($confirmacion.length !== 1 ||
-                    $confirmacion[0].form !== form) {
-
-                    console.error(
-                        'El campo confirmarCoincidencia no está dentro del formulario.'
-                    );
-
-                    alert('Error en el campo de confirmación.');
+                if (!form || $confirmacion.length !== 1 || $confirmacion[0].form !== form) {
+                    alert('Error en el formulario. Recarga la página e intenta de nuevo.');
                     return;
                 }
 
                 $confirmacion.val(confirmado ? 'true' : 'false');
 
-                console.log('===== GUARDANDO OBJETIVO =====');
-                console.log('Confirmación:', $confirmacion.val());
-                console.log('URL destino:', form.action);
-                console.log('Método:', form.method);
+                // CORRECCIÓN: evita un segundo guardado mientras el primero se procesa
+                enviando = true;
+                $('#btnGuardarObjetivo, #btnConfirmarObjetivoDuplicado').prop('disabled', true);
+                $('#btnGuardarObjetivo').html('<span class="spinner-border spinner-border-sm"></span> Guardando...');
 
                 try {
                     HTMLFormElement.prototype.submit.call(form);
                 } catch (error) {
-                    console.error('Error al enviar formulario:', error);
-                    $('#btnConfirmarObjetivoDuplicado').prop('disabled', false);
+                    enviando = false;
+                    $('#btnGuardarObjetivo, #btnConfirmarObjetivoDuplicado').prop('disabled', false);
+                    $('#btnGuardarObjetivo').html('<i class="bi bi-save"></i> Guardar objetivo');
                     alert('No se pudo enviar el formulario.');
                 }
             }
 
+            function barra(etiqueta, valor) {
+                var v = Math.max(0, Math.min(100, Number(valor) || 0));
+                var $b = $('<div class="on-bar">');
+                $('<span>').text(etiqueta).append($('<b>').text(v + '%')).appendTo($b);
+                $('<i>').css('--p', v + '%').appendTo($b);
+                return $b;
+            }
+
             $('#formNuevoObjetivo').on('submit', function (e) {
-
                 e.preventDefault();
+                if (enviando || consultandoCoincidencias) return;
 
-                if (!this.checkValidity()) {
-                    this.reportValidity();
-                    return;
-                }
-
-                if (consultandoCoincidencias) return;
+                if (!this.checkValidity()) { this.reportValidity(); return; }
+                if (!validarFormulario(this)) return;
 
                 consultandoCoincidencias = true;
-
                 var $form = $(this);
-                var $btnGuardar = $form.find('button[type="submit"]');
-
-                $btnGuardar.prop('disabled', true);
-
+                var $btnGuardar = $('#btnGuardarObjetivo');
+                $btnGuardar.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span> Revisando...');
                 $('#confirmarCoincidencia').val('false');
 
                 $.ajax({
                     url: '@Url.Action("ConsultarCoincidencias", "Objetivos")',
                     type: 'POST',
-                    data: $form.serialize(),
+                    data: $form.serialize()
+                }).done(function (respuesta) {
+                    if (!respuesta || !respuesta.success) {
+                        alert('No se pudo validar el objetivo.');
+                        return;
+                    }
 
-                    success: function (respuesta) {
+                    var coincidencias = (respuesta.candidatos || []).filter(function (c) { return c.mostrarAdvertencia === true; });
+                    if (coincidencias.length === 0) {
+                        enviarObjetivoConfirmado(false);
+                        return;
+                    }
 
-                        if (!respuesta || !respuesta.success) {
-                            alert('No se pudo validar el objetivo.');
-                            return;
+                    // Todo se pinta como texto para que ningún dato altere la pantalla
+                    var $lista = $('#listaCoincidenciasObjetivos').empty();
+                    coincidencias.forEach(function (c) {
+                        var $card = $('<div class="on-coin">');
+                        var $h = $('<h6>').text('Objetivo #' + c.id);
+                        $('<span class="on-pill">').text(c.estado || 'Sin estado').appendTo($h);
+                        $card.append($h);
+                        $('<p>').text(c.descripcion || 'Sin descripción').appendTo($card);
+                        $('<div class="small mb-1">').text('Clasificación: ' + (c.clasificacion || '—') + ' · Fechas: ' + (c.coincidenciaFechas || '—')).appendTo($card);
+
+                        var $bars = $('<div class="on-bars">');
+                        $bars.append(barra('Características', c.porcentajeCaracteristicas));
+                        $bars.append(barra('Métricas', c.porcentajeMetricas));
+                        if (c.valoresComparados > 0) {
+                            $bars.append(barra('Valores', c.porcentajeValores));
+                        } else {
+                            $('<div class="on-bar">').append($('<span>').text('Valores').append($('<b>').text('No comparables'))).appendTo($bars);
                         }
+                        $card.append($bars);
 
-                        var coincidencias = (respuesta.candidatos || [])
-                            .filter(function (c) {
-                                return c.mostrarAdvertencia === true;
-                            });
-
-                        if (coincidencias.length === 0) {
-                            enviarObjetivoConfirmado(false);
-                            return;
+                        if (c.coincidencias && c.coincidencias.length) {
+                            $('<div class="dif ok">').text('Coinciden: ' + c.coincidencias.join(', ')).appendTo($card);
                         }
-
-                        var $lista = $('#listaCoincidenciasObjetivos');
-                        $lista.empty();
-
-                        coincidencias.forEach(function (c) {
-
-                            var $card = $('<div>')
-                                .addClass('card mb-3 border-warning');
-
-                            var $body = $('<div>').addClass('card-body');
-
-                            $('<h6>')
-                                .addClass('fw-bold')
-                                .text('Objetivo #' + c.id)
-                                .appendTo($body);
-
-                            $('<p>')
-                                .addClass('small mb-2')
-                                .text(c.descripcion || 'Sin descripción')
-                                .appendTo($body);
-
-                            $('<div>')
-                                .addClass('small mb-1')
-                                .text('Estado: ' + (c.estado || 'Sin estado'))
-                                .appendTo($body);
-
-                            $('<div>')
-                                .addClass('small mb-1')
-                                .text('Clasificación: ' + c.clasificacion)
-                                .appendTo($body);
-
-                            $('<div>')
-                                .addClass('small mb-1')
-                                .text(
-                                    'Características: ' +
-                                    c.porcentajeCaracteristicas + '%'
-                                )
-                                .appendTo($body);
-
-                            $('<div>')
-                                .addClass('small mb-1')
-                                .text(
-                                    'Métricas: ' +
-                                    c.porcentajeMetricas + '%'
-                                )
-                                .appendTo($body);
-
-                            $('<div>')
-                                .addClass('small mb-1')
-                                .text(
-                                    'Valores: ' +
-                                    (c.valoresComparados > 0
-                                        ? c.porcentajeValores + '%'
-                                        : 'No comparables')
-                                )
-                                .appendTo($body);
-
-                            $('<div>')
-                                .addClass('small mb-1')
-                                .text('Fechas: ' + c.coincidenciaFechas)
-                                .appendTo($body);
-
-                            if (c.coincidencias && c.coincidencias.length) {
-                                $('<div>')
-                                    .addClass('small text-success mt-2')
-                                    .text(
-                                        'Coinciden: ' +
-                                        c.coincidencias.join(', ')
-                                    )
-                                    .appendTo($body);
-                            }
-
-                            if (c.diferencias && c.diferencias.length) {
-                                $('<div>')
-                                    .addClass('small text-muted')
-                                    .text(
-                                        'Diferencias: ' +
-                                        c.diferencias.join(', ')
-                                    )
-                                    .appendTo($body);
-                            }
-
-                            $card.append($body);
-                            $lista.append($card);
-                        });
-
-                        var modal = document.getElementById(
-                            'modalCoincidenciasObjetivos'
-                        );
-
-                        if (!modal) {
-                            console.error(
-                                'No existe modalCoincidenciasObjetivos.'
-                            );
-                            alert('No se encontró el modal de coincidencias.');
-                            return;
+                        if (c.diferencias && c.diferencias.length) {
+                            $('<div class="dif muted">').text('Diferencias: ' + c.diferencias.join(', ')).appendTo($card);
                         }
+                        $lista.append($card);
+                    });
 
-                        bootstrap.Modal.getOrCreateInstance(modal).show();
-                    },
-
-                    error: function (xhr) {
-
-                        console.error(
-                            'Error de coincidencias:',
-                            xhr.status,
-                            xhr.responseText
-                        );
-
-                        alert(
-                            'No fue posible comprobar las coincidencias. ' +
-                            'El objetivo no se ha guardado.'
-                        );
-                    },
-
-                    complete: function () {
-                        consultandoCoincidencias = false;
-                        $btnGuardar.prop('disabled', false);
+                    $('#btnConfirmarObjetivoDuplicado').prop('disabled', false);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCoincidenciasObjetivos')).show();
+                }).fail(function () {
+                    alert('No fue posible comprobar las coincidencias. El objetivo no se ha guardado.');
+                }).always(function () {
+                    consultandoCoincidencias = false;
+                    if (!enviando) {
+                        $btnGuardar.prop('disabled', false).html('<i class="bi bi-save"></i> Guardar objetivo');
                     }
                 });
             });
 
             $('#btnConfirmarObjetivoDuplicado').on('click', function () {
-
                 $(this).prop('disabled', true);
-
                 enviarObjetivoConfirmado(true);
             });
 
-        }); // Cierre de $(document).ready(function () { ... });
+            // Si el usuario regresa con el botón "Atrás" del navegador, se reactivan los botones
+            window.addEventListener('pageshow', function (ev) {
+                if (ev.persisted) {
+                    enviando = false;
+                    $('#btnGuardarObjetivo').prop('disabled', false).html('<i class="bi bi-save"></i> Guardar objetivo');
+                }
+            });
+        });
 
 
-        // Logica de Filas Dinamicas
+        // ===================== FILAS DINÁMICAS DE METAS =====================
         let indiceValor = 1;
 
-        // Catalogo de metricas compartido: se mantiene aunque se agreguen filas
-        // o se creen metricas nuevas desde el modal. Evita que una fila nueva
-        // quede sin las metricas recien creadas.
+        // Catálogo de métricas compartido: se mantiene aunque se agreguen filas
+        // o se creen métricas nuevas desde la ventana.
         window.catalogoOpciones = (function () {
             var opciones = [];
             var sel = document.querySelector('.catalogo-sm');
@@ -1631,13 +2243,12 @@
 
         function llenarSelectCatalogo(select, seleccionado) {
             if (!select) return;
-
             var opciones = window.catalogoOpciones || [];
 
             select.innerHTML = '';
             var vacio = document.createElement('option');
             vacio.value = '';
-            vacio.textContent = 'Seleccione una métrica';
+            vacio.textContent = 'Selecciona una métrica';
             select.appendChild(vacio);
 
             opciones.forEach(function (o) {
@@ -1645,97 +2256,98 @@
                 opt.value = o.value;
                 opt.textContent = o.text;
                 opt.dataset.unidad = o.unidad;
-                if (seleccionado != null && String(o.value) === String(seleccionado)) {
-                    opt.selected = true;
-                }
+                if (seleccionado != null && String(o.value) === String(seleccionado)) { opt.selected = true; }
                 select.appendChild(opt);
             });
         }
 
         function renumerarValores() {
+            const filas = document.querySelectorAll('#valoresContainer .valor-row');
+            filas.forEach((fila, indice) => {
+                fila.querySelectorAll('input, select').forEach(campo => {
+                    if (!campo.name) return;
+                    campo.name = campo.name.replace(/ValoresConfigurados\[\d+\]/, `ValoresConfigurados[${indice}]`);
+                });
+            });
+            indiceValor = filas.length;
+        }
 
-    const filas = document.querySelectorAll(".valor-row");
+        // Muestra la unidad de la métrica junto a cada valor
+        function pintarUnidad(fila, unidad) {
+            fila.querySelectorAll('.u-txt').forEach(s => { s.textContent = unidad || ''; s.title = unidad || ''; });
+        }
 
-    filas.forEach((fila, indice) => {
+        function refrescarResumen() {
+            if (typeof window.actualizarResumenObjetivo === 'function') window.actualizarResumenObjetivo();
+        }
 
-        const campos = fila.querySelectorAll("input, select");
+        document.getElementById('btnAgregarValor').addEventListener('click', function () {
+            const container = document.getElementById('valoresContainer');
+            const plantilla = document.getElementById('plantillaValor');
+            const nuevaFila = plantilla.content.cloneNode(true);
 
-        campos.forEach(campo => {
+            nuevaFila.querySelectorAll('[name]').forEach(elemento => {
+                elemento.name = elemento.name.replace(/__INDEX__/g, indiceValor);
+            });
 
-            const nombre = campo.name;
+            container.appendChild(nuevaFila);
 
-            if (!nombre) return;
-
-            campo.name = nombre.replace(
-                /ValoresConfigurados\[\d+\]/,
-                `ValoresConfigurados[${indice}]`
-            );
-        });
-    });
-
-    indiceValor = filas.length;
-}
-
-        document.getElementById("btnAgregarValor").addEventListener("click", function () {
-
-    const container = document.getElementById("valoresContainer");
-    const plantilla = document.getElementById("plantillaValor");
-
-    const nuevaFila = plantilla.content.cloneNode(true);
-
-    nuevaFila.querySelectorAll("[name]").forEach(elemento => {
-        elemento.name = elemento.name.replace(
-            /__INDEX__/g,
-            indiceValor
-        );
-    });
-
-    container.appendChild(nuevaFila);
-
-    // Rellena el combo de la fila nueva con el catalogo vigente
-    const filas = container.querySelectorAll(".valor-row");
-    const ultima = filas[filas.length - 1];
-    if (ultima) { llenarSelectCatalogo(ultima.querySelector(".catalogo-sm")); }
-
-    indiceValor++;
-});
-
-        document.getElementById("valoresContainer").addEventListener("click", function (e) {
-            const botonEliminar = e.target.closest(".btn-eliminar-valor");
-
-            if(!botonEliminar) return;
-
-            const filas = document.querySelectorAll(".valor-row");
-
-            // Mantener al menos una fila
-            if (filas.length <= 1) return;
-
-            botonEliminar.closest(".valor-row").remove();
-            renumerarValores();
+            // Rellena el combo de la fila nueva con el catálogo vigente
+            const filas = container.querySelectorAll('.valor-row');
+            const ultima = filas[filas.length - 1];
+            if (ultima) {
+                const sel = ultima.querySelector('.catalogo-sm');
+                llenarSelectCatalogo(sel);
+                sel.focus();
+            }
+            indiceValor++;
+            refrescarResumen();
         });
 
-        document.getElementById("valoresContainer").addEventListener("change", function (e) {
+        document.getElementById('valoresContainer').addEventListener('click', function (e) {
+            const botonEliminar = e.target.closest('.btn-eliminar-valor');
+            if (!botonEliminar) return;
 
-            if (!e.target.classList.contains("catalogo-sm")) return;
+            const fila = botonEliminar.closest('.valor-row');
+            const filas = document.querySelectorAll('#valoresContainer .valor-row');
 
-            const select = e.target;
-            const opcion = select.options[select.selectedIndex];
-            const fila = select.closest(".valor-row");
-
-            const tipoValor = fila.querySelector(".tipo-valor");
-            const unidadMedida = fila.querySelector(".unidad-medida");
-
-            if (!opcion || !opcion.value) {
-                tipoValor.value = "";
-                unidadMedida.value = "";
+            // CORRECCIÓN: con una sola fila, en vez de no hacer nada, se limpia
+            if (filas.length <= 1) {
+                fila.querySelectorAll('select, input').forEach(c => { c.value = ''; });
+                fila.classList.remove('has-error');
+                fila.querySelectorAll('.on-row-msg').forEach(m => m.remove());
+                pintarUnidad(fila, '');
+                refrescarResumen();
                 return;
             }
 
-            tipoValor.value = opcion.textContent
-                .replace(/\s*\([^)]*\)\s*$/, "")
-                .trim();
+            fila.remove();
+            renumerarValores();
+            refrescarResumen();
+        });
 
-            unidadMedida.value = opcion.dataset.unidad || "";
+        document.getElementById('valoresContainer').addEventListener('change', function (e) {
+            if (!e.target.classList.contains('catalogo-sm')) return;
+
+            const select = e.target;
+            const opcion = select.options[select.selectedIndex];
+            const fila = select.closest('.valor-row');
+            const tipoValor = fila.querySelector('.tipo-valor');
+            const unidadMedida = fila.querySelector('.unidad-medida');
+
+            fila.classList.remove('has-error');
+            fila.querySelectorAll('.on-row-msg').forEach(m => m.remove());
+
+            if (!opcion || !opcion.value) {
+                tipoValor.value = '';
+                unidadMedida.value = '';
+                pintarUnidad(fila, '');
+                return;
+            }
+
+            tipoValor.value = opcion.textContent.replace(/\s*\([^)]*\)\s*$/, '').trim();
+            unidadMedida.value = opcion.dataset.unidad || '';
+            pintarUnidad(fila, unidadMedida.value);
         });
     </script>
 }

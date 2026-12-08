@@ -56,10 +56,10 @@
 
 <style>
     /* =====================================================================
-               EMBARQUE CONCENTRADO POR TARIMA · SIGO — hoja de estilos única
-               Sustituye las capas anteriores y romaneo-transferencias-erp-compacto.css.
-               Conserva el formato de impresión carta y la regla de impresión.
-               ===================================================================== */
+                   EMBARQUE CONCENTRADO POR TARIMA · SIGO — hoja de estilos única
+                   Sustituye las capas anteriores y romaneo-transferencias-erp-compacto.css.
+                   Conserva el formato de impresión carta y la regla de impresión.
+                   ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -241,6 +241,13 @@
             padding: 0 10px;
             font-size: 12px;
             border-radius: 6px;
+        }
+
+        .rm-btn.icon {
+            width: 38px;
+            height: 38px;
+            padding: 0;
+            font-size: 16px;
         }
 
         .rm-btn:disabled, .rm-btn.is-validating {
@@ -776,6 +783,7 @@
 
     .rm-totales {
         display: flex;
+        align-items: center;
         gap: 8px;
     }
 
@@ -1043,6 +1051,7 @@
     .rm-pie-pedido {
         display: flex;
         justify-content: flex-end;
+        align-items: center;
         gap: 16px;
         margin-top: 10px;
         font-size: 12px;
@@ -1476,10 +1485,11 @@
             <span class="rm-header__icon"><i class="bi bi-boxes"></i></span>
             <div>
                 <h1>Embarque concentrado por tarima</h1>
-                <p>Reporte de transferencias surtidas: qué se cargó en cada tarima, con su detalle de etiquetas, aviso de movilización e impresión.</p>
+                <p>Reporte de transferencias surtidas: qué se cargó en cada tarima, con su detalle de etiquetas, exportación a Excel, aviso de movilización e impresión.</p>
             </div>
         </div>
         <div class="rm-header__acciones">
+            <a id="btnExcelRomaneo" class="rm-btn excel" href="javascript:void(0);" title="Exporta a Excel lo que ves en pantalla: resumen, detalle por tarima y etiquetas"><i class="bi bi-file-earmark-excel"></i> <span>Exportar Excel</span></a>
             <a id="btnExcelAviso" class="rm-btn excel pm-btn-excel" href="javascript:void(0);"><i class="bi bi-file-earmark-spreadsheet"></i> <span>Aviso de movilización</span></a>
             <button type="button" class="rm-btn primary" id="btnImprimirRomaneo" title="Solo si todas las transferencias fueron enviadas a sincronización o surtidas"><i class="bi bi-printer"></i> Imprimir</button>
         </div>
@@ -1650,6 +1660,7 @@
                         <div class="rm-totales">
                             <div class="pill"><span>Cajas</span><b>@totalCajas.ToString("N0")</b></div>
                             <div class="pill"><span>Kg</span><b>@totalPeso.ToString("N0")</b></div>
+                            <button type="button" class="rm-btn icon excel" data-export-pedido="@g.Key.Pedido" title="Exportar @g.Key.Pedido a Excel" aria-label="Exportar @g.Key.Pedido a Excel"><i class="bi bi-file-earmark-excel"></i></button>
                         </div>
                     </div>
                     <div class="rm-chips no-print">
@@ -1749,6 +1760,7 @@
 
                         <div class="rm-pie-pedido no-print">
                             <span>Total de la transferencia: <b>@totalCajas.ToString("N0")</b> cajas · <b>@totalPeso.ToString("N2")</b> kg</span>
+                            <button type="button" class="rm-btn sm excel" data-export-pedido="@g.Key.Pedido"><i class="bi bi-file-earmark-excel"></i> Exportar esta transferencia</button>
                         </div>
                     </div>
                 </article>
@@ -1760,7 +1772,7 @@
         <span>Usuario: @(User?.Identity?.Name ?? "")</span>
         <span>Carnes G SA de CV</span>
         <span>Módulo: Romaneo de transferencias</span>
-        <span>Clic derecho sobre una tabla para copiarla a Excel · la impresión incluye todos los resultados</span>
+        <span>Exportar Excel incluye resumen, detalle por tarima y etiquetas · la impresión incluye todos los resultados</span>
     </footer>
 </div>
 
@@ -1819,6 +1831,14 @@
                 card.querySelector('.order-band')?.setAttribute('aria-expanded', String(abierta));
             }
             document.addEventListener('click', e => {
+                // Exportar una sola transferencia (no debe abrir/cerrar la tarjeta)
+                const exp = e.target.closest('[data-export-pedido]');
+                if (exp) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    exportarRomaneo(exp.dataset.exportPedido);
+                    return;
+                }
                 const band = e.target.closest('.order-band');
                 if (band) { const c = band.closest('.order-card'); setAbierta(c, c.classList.contains('is-collapsed')); return; }
                 const chip = e.target.closest('[data-ir-tarima]');
@@ -1834,7 +1854,7 @@
             });
             document.addEventListener('keydown', e => {
                 const band = e.target.closest?.('.order-band');
-                if (band && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); band.click(); }
+                if (band && !e.target.closest('[data-export-pedido]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); band.click(); }
             });
             $('rmExpandir')?.addEventListener('click', () => cards.filter(c => !c.classList.contains('is-hidden')).forEach(c => setAbierta(c, true)));
             $('rmContraer')?.addEventListener('click', () => cards.forEach(c => setAbierta(c, false)));
@@ -1971,7 +1991,7 @@
             });
             window.addEventListener('afterprint', () => document.body.classList.remove('romaneo-print-autorizado'));
 
-            // ================= Aviso de movilización (Excel) =================
+            // ================= Descargas de Excel (aviso de movilización y romaneo) =================
             const overlay = $('excelOverlay'), btnExcel = $('btnExcelAviso');
             const showOverlay = () => { overlay?.classList.add('show'); overlay?.setAttribute('aria-hidden', 'false'); };
             const hideOverlay = () => { overlay?.classList.remove('show'); overlay?.setAttribute('aria-hidden', 'true'); };
@@ -1982,9 +2002,14 @@
                 try { return decodeURIComponent(m[1]); } catch { return m[1]; }
             }
             let descargando = false;
-            async function downloadExcel(url) {
-                if (descargando) return; // CORRECCIÓN: evita generar el archivo dos veces por doble clic
+            async function downloadExcel(url, opts = {}) {
+                const titulo = opts.titulo || 'Generando aviso de movilización';
+                const archivo = opts.archivo || 'AvisoMovilizacion.xlsx';
+                const msgError = opts.error || 'No se pudo generar el aviso de movilización. Intenta de nuevo o revisa los filtros.';
+                if (descargando) return; // evita generar el archivo dos veces por doble clic
                 descargando = true;
+                const t = overlay?.querySelector('.excel-title');
+                if (t) t.textContent = titulo;
                 showOverlay();
                 try {
                     const resp = await fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
@@ -1993,14 +2018,16 @@
                     const blobUrl = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = blobUrl;
-                    a.download = nombreArchivo(resp.headers.get('content-disposition')) || 'AvisoMovilizacion.xlsx';
+                    a.download = nombreArchivo(resp.headers.get('content-disposition')) || archivo;
                     document.body.appendChild(a); a.click(); a.remove();
                     setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
                 } catch (err) {
                     console.error('Error en downloadExcel:', err);
-                    alert('No se pudo generar el aviso de movilización. Intenta de nuevo o revisa los filtros.');
+                    alert(msgError);
                 } finally { hideOverlay(); descargando = false; }
             }
+
+            // Aviso de movilización (sin cambios de comportamiento)
             btnExcel?.addEventListener('click', e => {
                 e.preventDefault();
                 const form = $('frmRomaneo');
@@ -2008,6 +2035,19 @@
                 // Se usan los filtros tal como están en pantalla (incluido el código de etiqueta)
                 downloadExcel('/Transferencias/ExportCaducidadTransferencias?' + new URLSearchParams(new FormData(form)).toString());
             });
+
+            // Exportar romaneo: usa los filtros APLICADOS (los de la URL), no los marcados sin aplicar.
+            // Si recibe un folio, exporta solo esa transferencia.
+            function exportarRomaneo(folio) {
+                const p = new URLSearchParams(location.search);
+                if (folio) { p.delete('pedidosSel'); p.append('pedidosSel', folio); }
+                downloadExcel('/Transferencias/ExportRomaneoTransferencias?' + p.toString(), {
+                    titulo: folio ? `Exportando ${folio}` : 'Exportando transferencias',
+                    archivo: folio ? `Transferencia_${folio}.xlsx` : 'EmbarqueTransferencias.xlsx',
+                    error: 'No se pudo generar el Excel de transferencias. Intenta de nuevo.'
+                });
+            }
+            $('btnExcelRomaneo')?.addEventListener('click', e => { e.preventDefault(); exportarRomaneo(); });
 
             if (cards.length) pintarEstatus();
         })();

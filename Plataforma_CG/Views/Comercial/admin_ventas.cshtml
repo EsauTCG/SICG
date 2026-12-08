@@ -12,10 +12,10 @@
 
 <style>
     /* =====================================================================
-                   PEDIDOS LIBERADOS · SIGO — hoja de estilos única
-                   Mismo sistema visual que el resto de módulos. Sustituye las ~10 capas
-                   anteriores (incluidas las que forzaban el ancho del layout y del body).
-                   ===================================================================== */
+                               PEDIDOS LIBERADOS · SIGO — hoja de estilos única
+                               Mismo sistema visual que el resto de módulos. Sustituye las ~10 capas
+                               anteriores (incluidas las que forzaban el ancho del layout y del body).
+                               ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -891,6 +891,162 @@
             font-variant-numeric: tabular-nums;
         }
 
+
+    /* ---------- Etiquetas de estado y avisos ---------- */
+    .pl-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 22px;
+        padding: 0 9px;
+        border-radius: 999px;
+        background: var(--es-neutral-bg);
+        color: var(--es-muted);
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+        .pl-pill.ok {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
+
+        .pl-pill.warn {
+            background: var(--es-warn-bg);
+            color: var(--es-warn);
+        }
+
+        .pl-pill.bad {
+            background: var(--es-bad-bg);
+            color: var(--es-bad);
+        }
+
+        .pl-pill.info {
+            background: var(--es-info-bg);
+            color: var(--es-info);
+        }
+
+        .pl-pill:empty {
+            display: none;
+        }
+
+    .pl-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        background: var(--es-info-bg);
+        color: var(--es-info);
+    }
+
+        .pl-note.warn {
+            background: var(--es-warn-bg);
+            color: var(--es-warn);
+        }
+
+    /* ---------- Editor de distribución de subpedidos ---------- */
+    .sp-editor {
+        border-color: var(--es-tinto-line);
+        box-shadow: 0 0 0 3px var(--es-tinto-soft);
+    }
+
+    .sp-editor-wrap {
+        overflow: auto;
+        max-height: 52vh;
+        border: 1px solid var(--es-line);
+        border-radius: 8px;
+    }
+
+        .sp-editor-wrap .sapmm-grid thead th {
+            vertical-align: top;
+        }
+
+        .sp-editor-wrap .sapmm-grid tfoot th {
+            position: sticky;
+            bottom: 0;
+            z-index: 2;
+            background: var(--es-head);
+            border-top: 1px solid var(--es-line);
+            padding: 8px 10px;
+        }
+
+        .sp-editor-wrap .sp-col-prod {
+            position: sticky;
+            left: 0;
+            z-index: 3;
+            min-width: 220px;
+            max-width: 280px;
+            background: var(--es-surface);
+            box-shadow: inset -1px 0 0 var(--es-line);
+        }
+
+        .sp-editor-wrap thead .sp-col-prod, .sp-editor-wrap tfoot .sp-col-prod {
+            z-index: 4;
+            background: var(--es-head);
+        }
+
+        .sp-editor-wrap td.sp-col-prod b {
+            display: block;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sp-editor-wrap td.sp-col-prod small {
+            display: block;
+            color: var(--es-muted);
+            white-space: normal;
+            line-height: 1.3;
+        }
+
+    .sp-col-grupo {
+        min-width: 200px;
+    }
+
+    .sp-grupo-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 6px;
+    }
+
+    .sp-grupo-num {
+        color: var(--es-ink);
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .plx-modal .sp-grupo-head .btn {
+        width: 26px;
+        height: 26px;
+        padding: 0;
+    }
+
+    .plx-modal .sp-completar {
+        height: 26px;
+        font-size: 11.5px;
+        font-weight: 600;
+    }
+
+    .sp-editor-cajas {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+        .sp-editor-cajas:not([value="0"]) {
+            border-color: var(--es-tinto-line);
+        }
+
+    #spValidacion {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 600;
+    }
+
     @@media (max-width: 1200px) {
         .sap-filterbar-base {
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1453,16 +1609,15 @@
             </div>
             <div class="modal-body">
                 <div class="d-flex align-items-center gap-3 mb-2 flex-wrap">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="spForzar">
-                        <label class="form-check-label" for="spForzar">Forzar regeneración</label>
-                    </div>
+                    <div class="small">Serie original: <b id="spSerieOriginal">—</b></div>
                     <div class="pl-sp-totals">
                         <span>Kg: <b id="spKgTot">0.00</b></span>
                         <span>Importe: <b id="spImpTot">$0.00</b></span>
                         <span>Renglones: <b id="spRenglonesTot">0</b></span>
                     </div>
                 </div>
+                <div id="spAvisoSAP" class="pl-note warn mb-2" style="display:none">Envío a SAP deshabilitado. Puedes dividir, cambiar series y consultar el JSON sin enviar.</div>
+                <div id="spEditor" style="display:none"></div>
                 <div class="table-responsive table-responsive-sticky">
                     <table class="table table-sm mb-0 sapmm-grid">
                         <thead>
@@ -1470,21 +1625,22 @@
                                 <th>#</th>
                                 <th>SubFolio</th>
                                 <th>Almacén</th>
+                                <th>Serie SAP</th>
                                 <th class="text-end">Kg</th>
                                 <th class="text-end">Importe</th>
                                 <th class="text-end">Renglones</th>
-                                <th>Doc SAP</th>
+                                <th>Estado / doc. SAP</th>
                                 <th>Doc MEAT</th>
-                                <th class="text-center">Acciones</th>
+                                <th class="text-center" style="width:150px">Acciones</th>
                             </tr>
                         </thead>
-                        <tbody id="spBody"><tr><td colspan="9" class="empty">Cargando…</td></tr></tbody>
+                        <tbody id="spBody"><tr><td colspan="10" class="empty">Cargando…</td></tr></tbody>
                     </table>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn" data-bs-dismiss="modal">Cerrar</button>
-                <button id="btnGenerarSubpedidos" type="button" class="btn btn-primary"><i class="bi bi-diagram-3"></i> Generar subpedidos</button>
+                <button id="btnGenerarSubpedidos" type="button" class="btn btn-primary"><i class="bi bi-diagram-3"></i> Distribuir pedido</button>
             </div>
         </div>
     </div>
@@ -1561,7 +1717,8 @@
 </div>
 
 @section Scripts {
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    @* jQuery y Bootstrap ya los carga _Layout2. Cargarlos otra vez reemplaza el jQuery del layout
+       y desactiva su aviso de sesión vencida en las peticiones AJAX. *@
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 
@@ -1578,7 +1735,7 @@
         /* ===== Utilidades ===== */
         const DIAS_AVISO = 2;
         function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
-        function daysDiff(a, b) { return Math.floor((startOfDay(a) - startOfDay(b)) / 86400000); }
+        function daysDiff(a, b) { return Math.floor((startOfDay(a).getTime() - startOfDay(b).getTime()) / 86400000); }
         function formatDateOnly(val) {
             if (!val) return '';
             const s = String(val);
@@ -1832,16 +1989,16 @@
                 }
 
                 return `
-                                            <tr class="${rowClass}">
-                                                <td class="t-cons" title="${esc(cons)}">${esc(cons)}</td>
-                                                <td>${esc(serie || '—')}</td>
-                                                <td title="${esc(clienteId)} · ${esc(clienteNombre)}">${esc(clienteNombre)}</td>
-                                                <td title="${esc(vendedor)}">${esc(vendedor)}</td>
-                                                <td>${esc(formatDateOnly(fechaEntrega))}</td>
-                                                <td><span class="badge-present">${esc(present || '—')}</span></td>
-                                                <td title="${esc(obs)}">${esc(obs)}</td>
-                                                <td class="actions-cell">${botones}</td>
-                                            </tr>`;
+                                                                    <tr class="${rowClass}">
+                                                                        <td class="t-cons" title="${esc(cons)}">${esc(cons)}</td>
+                                                                        <td>${esc(serie || '—')}</td>
+                                                                        <td title="${esc(clienteId)} · ${esc(clienteNombre)}">${esc(clienteNombre)}</td>
+                                                                        <td title="${esc(vendedor)}">${esc(vendedor)}</td>
+                                                                        <td>${esc(formatDateOnly(fechaEntrega))}</td>
+                                                                        <td><span class="badge-present">${esc(present || '—')}</span></td>
+                                                                        <td title="${esc(obs)}">${esc(obs)}</td>
+                                                                        <td class="actions-cell">${botones}</td>
+                                                                    </tr>`;
             }).join(''));
         }
 
@@ -2007,32 +2164,32 @@
                     let acciones;
                     if (ovSoloLectura) {
                         acciones = `<button type="button" class="btn btn-sm" disabled aria-label="Sustituir SKU"><i class="bi bi-arrow-left-right"></i></button>
-                                                            <button type="button" class="btn btn-sm btn-outline-danger" disabled aria-label="Eliminar"><i class="bi bi-trash"></i></button>`;
+                                                                                    <button type="button" class="btn btn-sm btn-outline-danger" disabled aria-label="Eliminar"><i class="bi bi-trash"></i></button>`;
                     } else if (!eliminado) {
                         acciones = `<button type="button" class="btn btn-sm" onclick="dividirProducto(${i})" title="Dividir en otro almacén" aria-label="Dividir en otro almacén"><i class="bi bi-diagram-2"></i></button>
-                                                            <button type="button" class="btn btn-sm" onclick="abrirSustitucion(${i})" title="Sustituir SKU" aria-label="Sustituir SKU"><i class="bi bi-arrow-left-right"></i></button>
-                                                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminarProducto(${i})" title="Eliminar renglón" aria-label="Eliminar renglón"><i class="bi bi-trash"></i></button>`;
+                                                                                    <button type="button" class="btn btn-sm" onclick="abrirSustitucion(${i})" title="Sustituir SKU" aria-label="Sustituir SKU"><i class="bi bi-arrow-left-right"></i></button>
+                                                                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminarProducto(${i})" title="Eliminar renglón" aria-label="Eliminar renglón"><i class="bi bi-trash"></i></button>`;
                     } else {
                         acciones = `<button type="button" class="btn btn-sm btn-outline-success" onclick="restaurarProducto(${i})" title="Restaurar" aria-label="Restaurar"><i class="bi bi-arrow-counterclockwise"></i></button>`;
                     }
 
                     return `
-                                                <tr data-idx="${i}" class="${eliminado ? 'table-secondary' : ''}">
-                                                    <td>${i + 1}</td>
-                                                    <td style="font-weight:600">${esc(sku)}</td>
-                                                    <td>${nombreHtml}</td>
-                                                    <td class="text-end num"><span class="cell-kgtot">${num(kilosTotales)}</span></td>
-                                                    <td class="text-end num">${mxn(precio)}</td>
-                                                    <td>
-                                                        <input type="number" min="0" step="1" class="form-control form-control-sm inp-cajas" data-idx="${i}"
-                                                               value="${cajasUI}" max="${maxCajas}" title="Máximo permitido: ${maxCajas}" aria-label="Cajas"
-                                                               ${eliminado || ovSoloLectura ? 'disabled' : ''}>
-                                                        <div class="form-text text-end cell-max">Máx: ${maxCajas}</div>
-                                                    </td>
-                                                    <td>${buildAlmacenSelectHtml(r.almacen, (eliminado || ovSoloLectura))}</td>
-                                                    <td class="text-end num"><span class="cell-importe">${mxn(importe)}</span></td>
-                                                    <td><div class="btn-group">${acciones}</div></td>
-                                                </tr>`;
+                                                                        <tr data-idx="${i}" class="${eliminado ? 'table-secondary' : ''}">
+                                                                            <td>${i + 1}</td>
+                                                                            <td style="font-weight:600">${esc(sku)}</td>
+                                                                            <td>${nombreHtml}</td>
+                                                                            <td class="text-end num"><span class="cell-kgtot">${num(kilosTotales)}</span></td>
+                                                                            <td class="text-end num">${(!eliminado && precio <= 0) ? '<span class="pl-pill bad" title="El catálogo no tiene precio de este SKU para el cliente">Sin precio</span>' : mxn(precio)}</td>
+                                                                            <td>
+                                                                                <input type="number" min="0" step="1" class="form-control form-control-sm inp-cajas" data-idx="${i}"
+                                                                                       value="${cajasUI}" max="${maxCajas}" title="Máximo permitido: ${maxCajas}" aria-label="Cajas"
+                                                                                       ${eliminado || ovSoloLectura ? 'disabled' : ''}>
+                                                                                <div class="form-text text-end cell-max">Máx: ${maxCajas}</div>
+                                                                            </td>
+                                                                            <td>${buildAlmacenSelectHtml(r.almacen, (eliminado || ovSoloLectura))}</td>
+                                                                            <td class="text-end num"><span class="cell-importe">${mxn(importe)}</span></td>
+                                                                            <td><div class="btn-group">${acciones}</div></td>
+                                                                        </tr>`;
                 }).join('');
             }
 
@@ -2187,11 +2344,16 @@
             syncAlmacenesDesdeDOM();
             if (!validarAlmacenesPorLinea()) return false;
             if (!validarCajasMayoresCero()) return false;
-            const sinPrecio = (ovState.productos || []).find(p => !p.eliminado &&
+            const buscarSinPrecio = () => (ovState.productos || []).find(p => !p.eliminado &&
                 (!Number.isFinite(Number(p.precio)) || Number(p.precio) <= 0));
+            // MEJORA: antes de bloquear, intenta recuperar el precio del catálogo del cliente
+            if (buscarSinPrecio()) {
+                try { await recuperarPreciosFaltantesOV(ovState.id, getOVCardCode()); } catch { }
+            }
+            const sinPrecio = buscarSinPrecio();
             if (sinPrecio) {
                 alert('No puedes guardar: el SKU ' + (sinPrecio.productoCodigo || sinPrecio.sku) +
-                    ' no tiene un precio válido para este cliente. Cierra y vuelve a abrir la orden para recuperar el precio.');
+                    ' no tiene precio para este cliente en el catálogo. Pide al área comercial que lo registre, o sustituye o elimina el renglón.');
                 return false;
             }
 
@@ -2345,16 +2507,16 @@
                 const detalleId = Number(r.detalleId ?? r.DetalleId ?? 0);
                 const almacen = (r.almacen ?? r.Almacen ?? ov.almacenSurtir ?? '').toString().trim();
                 return `
-                                            <tr data-idx="${i}" data-detalle-id="${detalleId}">
-                                                <td>${i + 1}</td>
-                                                <td style="font-weight:600">${esc(sku)}</td>
-                                                <td>${esc(nombre)}</td>
-                                                <td class="text-end num">${num(kilosCaja)}</td>
-                                                <td class="text-end num">${mxn(precio)}</td>
-                                                <td class="text-end num">${intn(cajas)}</td>
-                                                <td class="text-end num">${mxn(importe)}</td>
-                                                <td>${buildPreviewAlmacenSelectHtml(almacen)}</td>
-                                            </tr>`;
+                                                                    <tr data-idx="${i}" data-detalle-id="${detalleId}">
+                                                                        <td>${i + 1}</td>
+                                                                        <td style="font-weight:600">${esc(sku)}</td>
+                                                                        <td>${esc(nombre)}</td>
+                                                                        <td class="text-end num">${num(kilosCaja)}</td>
+                                                                        <td class="text-end num">${mxn(precio)}</td>
+                                                                        <td class="text-end num">${intn(cajas)}</td>
+                                                                        <td class="text-end num">${mxn(importe)}</td>
+                                                                        <td>${buildPreviewAlmacenSelectHtml(almacen)}</td>
+                                                                    </tr>`;
             }).join('');
             document.getElementById('pvTotalImporte').textContent = mxn(tImp);
             document.getElementById('pvTotalPeso').textContent = num(tPeso);
@@ -2587,11 +2749,11 @@
                 document.getElementById('ovSubtitulo').textContent = e?.name === 'AbortError' ? 'Tiempo de espera agotado' : `Error HTTP ${e?.httpStatus ?? ''}`.trim();
                 const detalle = e?.name === 'AbortError' ? e.message : _resumenErrorServidor(e?.serverBody || e?.message || 'No fue posible cargar el pedido.');
                 if (tbodyLoading) tbodyLoading.innerHTML = `
-                                            <tr><td colspan="9" class="empty text-danger">
-                                                <div class="fw-bold mb-1">No se pudo cargar el pedido ${esc(id)}.</div>
-                                                <div class="small text-start mx-auto" style="max-width:1100px;word-break:break-word;">${esc(detalle)}</div>
-                                                <div class="small text-muted mt-2">La respuesta completa de /Comercial/OrdenVentaJson está en la consola del navegador.</div>
-                                            </td></tr>`;
+                                                                    <tr><td colspan="9" class="empty text-danger">
+                                                                        <div class="fw-bold mb-1">No se pudo cargar el pedido ${esc(id)}.</div>
+                                                                        <div class="small text-start mx-auto" style="max-width:1100px;word-break:break-word;">${esc(detalle)}</div>
+                                                                        <div class="small text-muted mt-2">La respuesta completa de /Comercial/OrdenVentaJson está en la consola del navegador.</div>
+                                                                    </td></tr>`;
                 return;
             }
 
@@ -2762,12 +2924,12 @@
             if (seq !== _skuBusquedaSeq) return;
             if (!rows.length) { $res.html(`<tr><td colspan="4" class="empty">Sin resultados.</td></tr>`); return; }
             $res.html(rows.map(it => `
-                                        <tr>
-                                            <td style="font-weight:600">${esc(it.sku)}</td>
-                                            <td>${esc(it.nombre)}</td>
-                                            <td class="text-end"><span class="text-muted">—</span></td>
-                                            <td><button type="button" class="btn btn-sm btn-primary btn-choose-sku" data-sku="${esc(it.sku)}" data-nombre="${esc(it.nombre)}">Elegir</button></td>
-                                        </tr>`).join(''));
+                                                                <tr>
+                                                                    <td style="font-weight:600">${esc(it.sku)}</td>
+                                                                    <td>${esc(it.nombre)}</td>
+                                                                    <td class="text-end"><span class="text-muted">—</span></td>
+                                                                    <td><button type="button" class="btn btn-sm btn-primary btn-choose-sku" data-sku="${esc(it.sku)}" data-nombre="${esc(it.nombre)}">Elegir</button></td>
+                                                                </tr>`).join(''));
         }
 
         function _abrirSkuSwapModal(nota) {
@@ -2919,118 +3081,305 @@
         function switchVista(v) { mostrarVista(v); }
         function getPanelPedidos() { return $('#panelPedidos'); }
 
-        /* ===== Subpedidos ===== */
+        /* ===== División manual de subpedidos ===== */
         let generandoSubpedidos = false;
-
-        async function refrescarSubpedidosModal(ordenId) {
-            const $body = $('#spBody');
-            $('#spConsecutivo').text(pvState?.ov?.consecutivo || '—');
-            $body.html(`<tr><td colspan="9" class="empty">Cargando…</td></tr>`);
-            $('#spKgTot').text('0.00'); $('#spImpTot').text('$0.00'); $('#spRenglonesTot').text('0');
-
-            let data;
-            try {
-                const res = await fetch(`/Comercial/SubpedidosPreview?ordenId=${encodeURIComponent(ordenId)}`, { cache: 'no-store' });
-                const txt = await res.text();
-                if (!res.ok) { console.error(res.status, txt); $body.html(`<tr><td colspan="9" class="empty text-danger">${esc(txt || 'No fue posible obtener los subpedidos.')}</td></tr>`); return; }
-                data = JSON.parse(txt);
-            } catch (e) {
-                console.error(e);
-                $body.html(`<tr><td colspan="9" class="empty text-danger">No fue posible obtener los subpedidos.</td></tr>`);
-                return;
+        let divisionData = null, divisionGrupos = [], divisionBusy = false, divisionDirty = false;
+        async function divisionFetch(url, body) {
+            const token = _tokenAF();
+            const options = body === undefined ? { cache: 'no-store' } : {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token || '' },
+                body: JSON.stringify(body)
+            };
+            const res = await fetch(url, options);
+            const raw = await res.text();
+            if (!res.ok) {
+                let detalle = raw || `Error HTTP ${res.status}`;
+                let requiereConciliacion = true;
+                try { const error = JSON.parse(raw); detalle = typeof error === 'string' ? error : (error.message || error.title || detalle); requiereConciliacion = error.requiereConciliacion !== false; } catch { }
+                const ex = new Error(res.status === 403 ? 'No tienes permiso para esta operación.' : detalle);
+                ex.requiereConciliacion = requiereConciliacion;
+                throw ex;
             }
-
-            const grupos = Array.isArray(data?.grupos) ? data.grupos : [];
-            if (!grupos.length) {
-                $body.html(`<tr><td colspan="9" class="empty">Esta orden aún no tiene subpedidos. Usa "Generar subpedidos".</td></tr>`);
-                return;
-            }
-
-            let kgTot = 0, impTot = 0, rTot = 0;
-            $body.html(grupos.map((g, idx) => {
-                const renglones = Array.isArray(g.items) ? g.items.length : 0;
-                const subId = g.subpedidoId ?? g.SubpedidoId ?? g.id ?? g.Id;
-                const key = subId ?? ('x' + idx);
-                kgTot += Number(g.totalKg ?? 0) || 0;
-                impTot += Number(g.importe ?? 0) || 0;
-                rTot += renglones;
-                const docSap = g.documentoSAP ?? g.DocSAP ?? g.DocumentoSAP ?? '—';
-                const docMeat = g.documentoMeat ?? g.DocMeat ?? g.DocumentoMeat ?? '—';
-                return `
-                                            <tr id="spRow_${esc(key)}" data-subid="${esc(subId ?? '')}">
-                                                <td>${idx + 1}</td>
-                                                <td style="font-weight:600">${esc(g.subFolio ?? '—')}</td>
-                                                <td>${esc(g.almacen || '—')}</td>
-                                                <td class="text-end num">${num(g.totalKg)}</td>
-                                                <td class="text-end num">${mxn(g.importe)}</td>
-                                                <td class="text-end num">${renglones}</td>
-                                                <td id="spDocSap_${esc(key)}">${esc(docSap)}</td>
-                                                <td id="spDocMeat_${esc(key)}">${esc(docMeat)}</td>
-                                                <td class="text-center">${subId ? `
-                                                    <div class="btn-group btn-group-sm">
-                                                        <button type="button" class="btn btn-sm btn-primary btn-sp-send" data-subid="${esc(subId)}"><i class="bi bi-cloud-upload"></i> Enviar a SAP</button>
-                                                        <button type="button" class="btn btn-sm btn-sp-json" data-subid="${esc(subId)}" title="Ver JSON SAP" aria-label="Ver JSON SAP"><i class="bi bi-code-slash"></i></button>
-                                                    </div>` : ''}
-                                                </td>
-                                            </tr>`;
-            }).join(''));
-            $('#spKgTot').text(num(kgTot));
-            $('#spImpTot').text(mxn(impTot));
-            $('#spRenglonesTot').text(rTot.toString());
+            return raw ? JSON.parse(raw) : {};
+        }
+        function divisionOpcionesAlmacen(actual) {
+            return '<option value="">Selecciona almacén</option>' + (divisionData?.almacenes || []).map(a =>
+                `<option value="${esc(a.value)}" ${a.value === actual ? 'selected' : ''}>${esc(a.text)} (${esc(a.value)})</option>`).join('');
+        }
+        function divisionSeriesDe(almacen) {
+            return (divisionData?.series || []).filter(s => (s.almacenes || []).includes(almacen));
+        }
+        function divisionOpcionesSerie(almacen, actual) {
+            const series = divisionSeriesDe(almacen);
+            const vacia = !almacen ? 'Primero elige almacén' : (series.length ? 'Selecciona serie' : 'Sin series para este almacén');
+            return `<option value="">${vacia}</option>` + series
+                .map(s => `<option value="${esc(s.id)}" ${Number(s.id) === Number(actual) ? 'selected' : ''}>${esc(s.nombre)} · SAP ${esc(s.sapId)}</option>`).join('');
+        }
+        // MEJORA: si el almacén solo tiene una serie, se elige sola; si no, se respeta la serie original del pedido
+        function divisionSeriePredeterminada(almacen) {
+            const series = divisionSeriesDe(almacen);
+            if (series.some(s => Number(s.id) === Number(divisionData?.serieOriginalId))) return Number(divisionData.serieOriginalId);
+            return series.length === 1 ? Number(series[0].id) : 0;
         }
 
+        // Estado de cada subpedido para la columna "Doc SAP"
+        function estadoSubpedido(g) {
+            if (g.documentoSAP) return `<span class="pl-pill ok"><i class="bi bi-check2-circle"></i> ${esc(g.documentoSAP)}</span>`;
+            if (g.envioBloqueado) return '<span class="pl-pill warn" title="Hubo un intento de envío; revisa en SAP antes de reintentar"><i class="bi bi-exclamation-triangle"></i> Por conciliar</span>';
+            if (!g.serieSapId) return '<span class="pl-pill muted">Falta serie</span>';
+            return '<span class="pl-pill info">Listo para enviar</span>';
+        }
+
+        async function refrescarSubpedidosModal(ordenId) {
+            divisionData = null; divisionGrupos = []; divisionDirty = false;
+            $('#spEditor').hide().empty(); $('#btnGenerarSubpedidos').prop('disabled', true);
+            $('#spBody').html('<tr><td colspan="10" class="empty">Cargando…</td></tr>');
+            $('#spKgTot').text('0.00'); $('#spImpTot').text('$0.00'); $('#spRenglonesTot').text('0');
+            try {
+                const data = await divisionFetch(`/Comercial/SubpedidosPreview?ordenId=${encodeURIComponent(ordenId)}`);
+                if (String(pvState.id) !== String(ordenId)) return;
+                divisionData = data;
+                $('#spConsecutivo').text(data.consecutivo || '—');
+                $('#spSerieOriginal').text(data.serieOriginalNombre || '—');
+                $('#spAvisoSAP').text(data.avisoSAP || 'Envío a SAP deshabilitado.').toggle(!data.envioHabilitado);
+                $('#btnGenerarSubpedidos').prop('disabled', !data.puedeRegenerar)
+                    .html((data.grupos || []).length ? '<i class="bi bi-pencil-square"></i> Redistribuir pedido' : '<i class="bi bi-diagram-3"></i> Distribuir pedido');
+                const grupos = data.grupos || [];
+                let kgTot = 0, impTot = 0, rTot = 0;
+                $('#spBody').html(grupos.length ? grupos.map((g, idx) => {
+                    const id = Number(g.subpedidoId), editable = data.puedeEditar && !g.bloqueado;
+                    const n = (g.items || []).length;
+                    kgTot += Number(g.totalKg || 0); impTot += Number(g.importe || 0); rTot += n;
+                    const serie = g.serieSapId ? `${g.serieNombre || ''} · SAP ${g.serieSapId}` : 'Sin serie asignada';
+                    const selector = editable
+                        ? `<div class="d-flex gap-1 align-items-center"><select class="form-select form-select-sm sp-serie-select" data-subid="${id}" data-original="${esc(g.serieCatalogoId || '')}" aria-label="Serie SAP">${divisionOpcionesSerie(g.almacen, g.serieCatalogoId)}</select><button type="button" class="btn btn-sm btn-sp-serie" data-subid="${id}" title="Guardar serie" aria-label="Guardar serie" disabled><i class="bi bi-save"></i></button></div><small class="text-muted">Guardada: ${esc(serie)}</small>`
+                        : esc(serie);
+                    const puedeEnviar = editable && data.envioHabilitado && g.serieSapId && !g.documentoSAP;
+                    const acciones = `<div class="d-flex gap-1 justify-content-center">
+                                <button type="button" class="btn btn-sm btn-sp-ver" data-subid="${id}" title="Ver detalle" aria-label="Ver detalle"><i class="bi bi-eye"></i></button>
+                                <button type="button" class="btn btn-sm btn-sp-json" data-subid="${id}" title="Ver JSON para SAP" aria-label="Ver JSON para SAP" ${g.serieSapId ? '' : 'disabled'}><i class="bi bi-code-slash"></i></button>
+                                <button type="button" class="btn btn-sm btn-primary btn-sp-send" data-subid="${id}" ${puedeEnviar ? '' : 'disabled'}><i class="bi bi-cloud-upload"></i> Enviar</button></div>`;
+                    return `<tr id="spRow_${id}" data-subid="${id}"><td>${idx + 1}</td><td style="font-weight:600">${esc(g.subFolio)}</td><td>${esc(g.almacen)}</td><td style="min-width:230px">${selector}</td><td class="text-end num">${num(g.totalKg)}</td><td class="text-end num">${mxn(g.importe)}</td><td class="text-end num">${n}</td><td id="spDocSap_${id}">${estadoSubpedido(g)}</td><td id="spDocMeat_${id}">${esc(g.documentoMeat || '—')}</td><td>${acciones}</td></tr>`;
+                }).join('') : '<tr><td colspan="10" class="empty">Este pedido aún no tiene subpedidos. Usa "Distribuir pedido".</td></tr>');
+                $('#spKgTot').text(num(kgTot)); $('#spImpTot').text(mxn(impTot)); $('#spRenglonesTot').text(rTot);
+                if (!grupos.length && data.puedeRegenerar) abrirEditorDivision();
+            } catch (e) {
+                if (String(pvState.id) !== String(ordenId)) return;
+                $('#spBody').html(`<tr><td colspan="10" class="empty text-danger">${esc(e.message)}</td></tr>`);
+            }
+        }
+        function abrirEditorDivision() {
+            if (!divisionData?.puedeRegenerar || divisionBusy) return;
+            const existentes = divisionData.grupos || [];
+            const lineas = divisionData.lineas || [];
+            const origenValido = existentes.length && existentes.every(g => (g.items || []).every(i => lineas.some(p => Number(p.id) === Number(i.pedidoVentaProductoId))));
+            let aviso = '';
+            if (origenValido) {
+                divisionGrupos = existentes.map(g => ({ almacen: g.almacen, serieCatalogoId: Number(g.serieCatalogoId || 0), cantidades: Object.fromEntries(g.items.map(i => [i.pedidoVentaProductoId, Number(i.cajas)])) }));
+            } else {
+                const porAlmacen = new Map();
+                lineas.forEach(l => {
+                    const a = l.almacen || '';
+                    if (!porAlmacen.has(a)) porAlmacen.set(a, { almacen: a, serieCatalogoId: divisionSeriePredeterminada(a), cantidades: {} });
+                    porAlmacen.get(a).cantidades[l.id] = Number(l.cajas);
+                });
+                divisionGrupos = [...porAlmacen.values()];
+                // MEJORA: el aviso se muestra dentro del editor en lugar de una ventana emergente
+                if (existentes.length) aviso = 'Los subpedidos anteriores no guardan el renglón de origen, así que se propone la distribución por almacén del pedido. Revísala antes de guardar.';
+            }
+            if (!divisionGrupos.length) divisionGrupos.push({ almacen: '', serieCatalogoId: 0, cantidades: {} });
+            divisionDirty = false;
+            $('#spEditor').data('aviso', aviso).show();
+            renderEditorDivision();
+            const el = document.getElementById('spEditor');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        function renderEditorDivision() {
+            if (!divisionData) return;
+            const lineas = divisionData.lineas || [];
+            const aviso = $('#spEditor').data('aviso');
+            const cab = divisionGrupos.map((g, i) => `
+                        <th class="sp-col-grupo">
+                            <div class="sp-grupo-head">
+                                <span class="sp-grupo-num">Subpedido ${i + 1}</span>
+                                <button type="button" class="btn btn-sm sp-quitar-grupo" data-i="${i}" ${divisionGrupos.length === 1 ? 'disabled' : ''} title="Quitar subpedido" aria-label="Quitar subpedido ${i + 1}"><i class="bi bi-x-lg"></i></button>
+                            </div>
+                            <select class="form-select form-select-sm sp-editor-almacen" data-i="${i}" aria-label="Almacén del subpedido ${i + 1}">${divisionOpcionesAlmacen(g.almacen)}</select>
+                            <select class="form-select form-select-sm sp-editor-serie mt-1" data-i="${i}" aria-label="Serie del subpedido ${i + 1}" ${g.almacen ? '' : 'disabled'}>${divisionOpcionesSerie(g.almacen, g.serieCatalogoId)}</select>
+                            <button type="button" class="btn btn-sm sp-completar w-100 mt-1" data-i="${i}" title="Pasa a este subpedido todas las cajas que faltan por asignar"><i class="bi bi-box-arrow-in-down"></i> Asignar lo que falta</button>
+                        </th>`).join('');
+            const filas = lineas.map(l => `
+                        <tr>
+                            <td class="sp-col-prod"><b>${esc(l.sku)}</b><small>${esc(l.nombre)}</small></td>
+                            <td class="text-end num">${num(l.cajas)}</td>
+                            <td class="text-end num">${num(l.kg)}</td>
+                            ${divisionGrupos.map((g, i) => `<td><input type="number" class="form-control form-control-sm text-end sp-editor-cajas" data-i="${i}" data-id="${Number(l.id)}" min="0" max="${Number(l.cajas)}" step="1" inputmode="numeric" value="${Number(g.cantidades[l.id] || 0)}" aria-label="Cajas de ${esc(l.sku)} en subpedido ${i + 1}"></td>`).join('')}
+                            <td class="text-end"><span id="spSaldo_${Number(l.id)}" class="pl-pill"></span></td>
+                        </tr>`).join('');
+            $('#spEditor').html(`
+                        <div class="pl-msection sp-editor">
+                            <div class="pl-msection__title">
+                                <span><i class="bi bi-diagram-3"></i> Distribuir cajas por subpedido</span>
+                                <button type="button" id="spAgregarGrupo" class="btn btn-sm"><i class="bi bi-plus-lg"></i> Otro subpedido</button>
+                            </div>
+                            <p class="small text-muted mb-2">Asigna todas las cajas de cada renglón. Los kilos se recalculan en el servidor de forma proporcional y el precio no cambia. No se envía nada a SAP al guardar.</p>
+                            ${aviso ? `<div class="pl-note warn mb-2"><i class="bi bi-info-circle"></i> ${esc(aviso)}</div>` : ''}
+                            <div class="sp-editor-wrap">
+                                <table class="table table-sm sapmm-grid mb-0">
+                                    <thead><tr><th class="sp-col-prod">SKU / producto</th><th class="text-end">Cajas</th><th class="text-end">Kg</th>${cab}<th class="text-end">Faltan</th></tr></thead>
+                                    <tbody>${filas}</tbody>
+                                    <tfoot><tr><th class="sp-col-prod" colspan="3">Cajas por subpedido</th>${divisionGrupos.map((g, i) => `<th class="text-end num" id="spTotalGrupo_${i}"></th>`).join('')}<th></th></tr></tfoot>
+                                </table>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 mt-2 flex-wrap">
+                                <span id="spValidacion" class="small"></span>
+                                <button type="button" class="btn ms-auto" id="spCerrarEditor">Cancelar</button>
+                                <button type="button" class="btn btn-primary" id="spGuardarDivision"><i class="bi bi-save2"></i> Guardar distribución</button>
+                            </div>
+                        </div>`);
+            validarEditorDivision();
+        }
+        function validarEditorDivision() {
+            if (!divisionData) return false;
+            const lineas = divisionData.lineas || [];
+            let renglonesPendientes = 0, excedidos = 0;
+            const problemas = [];
+            if (!lineas.length) problemas.push('El pedido no tiene renglones');
+            lineas.forEach(l => {
+                const valores = divisionGrupos.map(g => Number(g.cantidades[l.id] || 0));
+                const saldo = Number(l.cajas) - valores.reduce((s, v) => s + v, 0);
+                const enteros = valores.every(v => Number.isInteger(v) && v >= 0 && v <= Number(l.cajas));
+                const ok = saldo === 0 && enteros;
+                if (!ok) { if (saldo < 0 || !enteros) excedidos++; else renglonesPendientes++; }
+                $(`#spSaldo_${l.id}`).text(saldo === 0 && enteros ? 'Completo' : (saldo > 0 ? saldo : (saldo < 0 ? `Sobran ${Math.abs(saldo)}` : 'Revisa')))
+                    .removeClass('ok warn bad').addClass(ok ? 'ok' : (saldo > 0 && enteros ? 'warn' : 'bad'));
+            });
+            if (renglonesPendientes) problemas.push(`${renglonesPendientes} renglón(es) con cajas sin asignar`);
+            if (excedidos) problemas.push(`${excedidos} renglón(es) con más cajas de las pedidas o con decimales`);
+            divisionGrupos.forEach((g, i) => {
+                const total = lineas.reduce((s, l) => s + Number(g.cantidades[l.id] || 0), 0);
+                $(`#spTotalGrupo_${i}`).text(total.toLocaleString('es-MX'));
+                if (total <= 0) problemas.push(`el subpedido ${i + 1} no tiene cajas`);
+                else if (!g.almacen) problemas.push(`falta el almacén del subpedido ${i + 1}`);
+                else if (!divisionSeriesDe(g.almacen).some(s => Number(s.id) === Number(g.serieCatalogoId))) problemas.push(`falta la serie del subpedido ${i + 1}`);
+            });
+            // MEJORA: el mensaje dice exactamente qué falta
+            const valido = problemas.length === 0;
+            $('#spValidacion').html(valido
+                ? '<i class="bi bi-check-circle-fill"></i> Distribución completa y series válidas.'
+                : '<i class="bi bi-exclamation-circle"></i> ' + esc(problemas.slice(0, 3).join(' · ') + (problemas.length > 3 ? ` · y ${problemas.length - 3} más` : '')))
+                .toggleClass('text-success', valido).toggleClass('text-danger', !valido);
+            $('#spGuardarDivision').prop('disabled', !valido || divisionBusy);
+            return valido;
+        }
+        $(document).on('click', '#spAgregarGrupo', function () {
+            if (divisionBusy || divisionGrupos.length >= 99) return;
+            divisionGrupos.push({ almacen: '', serieCatalogoId: 0, cantidades: {} }); divisionDirty = true; renderEditorDivision();
+        });
+        $(document).on('click', '.sp-quitar-grupo', function () {
+            if (divisionBusy || divisionGrupos.length <= 1) return;
+            divisionGrupos.splice(Number(this.dataset.i), 1); divisionDirty = true; renderEditorDivision();
+        });
+        // MEJORA: pasa a un subpedido todas las cajas que faltan por asignar
+        $(document).on('click', '.sp-completar', function () {
+            const i = Number(this.dataset.i);
+            if (divisionBusy || !divisionGrupos[i] || !divisionData) return;
+            (divisionData.lineas || []).forEach(l => {
+                const asignadas = divisionGrupos.reduce((s, g) => s + Number(g.cantidades[l.id] || 0), 0);
+                const falta = Number(l.cajas) - asignadas;
+                if (falta > 0) divisionGrupos[i].cantidades[l.id] = Number(divisionGrupos[i].cantidades[l.id] || 0) + falta;
+            });
+            divisionDirty = true; renderEditorDivision();
+        });
+        $(document).on('change', '.sp-editor-almacen', function () {
+            const i = Number(this.dataset.i); if (!divisionGrupos[i] || divisionBusy) return;
+            divisionGrupos[i].almacen = this.value; divisionGrupos[i].serieCatalogoId = divisionSeriePredeterminada(this.value);
+            divisionDirty = true; renderEditorDivision();
+        });
+        $(document).on('change', '.sp-editor-serie', function () {
+            if (!divisionBusy && divisionGrupos[Number(this.dataset.i)]) divisionGrupos[Number(this.dataset.i)].serieCatalogoId = Number(this.value || 0);
+            divisionDirty = true; validarEditorDivision();
+        });
+        $(document).on('input', '.sp-editor-cajas', function () {
+            if (divisionBusy || !divisionGrupos[Number(this.dataset.i)]) return;
+            divisionGrupos[Number(this.dataset.i)].cantidades[this.dataset.id] = Number(this.value || 0);
+            divisionDirty = true; validarEditorDivision();
+        });
+        // Al enfocar una casilla se selecciona su valor para escribir encima
+        $(document).on('focus', '.sp-editor-cajas', function () { this.select(); });
+        $(document).on('click', '#spCerrarEditor', function () {
+            if (divisionBusy) return;
+            if (divisionDirty && !confirm('¿Descartar los cambios de la distribución?')) return;
+            divisionDirty = false; $('#spEditor').hide().empty();
+        });
+        // MEJORA: avisa antes de cerrar la ventana con una distribución sin guardar
+        $('#subpedidosModal').on('hide.bs.modal', function (e) {
+            if (e.target !== this) return;
+            if (divisionBusy) { e.preventDefault(); return; }
+            if (divisionDirty && $('#spEditor').is(':visible') && !confirm('Tienes una distribución sin guardar. ¿Cerrar de todos modos?')) { e.preventDefault(); return; }
+            divisionDirty = false;
+        });
+        $(document).on('click', '#spGuardarDivision', async function () {
+            if (divisionBusy || !validarEditorDivision()) return;
+            const d = divisionData, forzar = (d.grupos || []).length > 0;
+            if (!confirm(forzar ? '¿Reemplazar los subpedidos no enviados por esta distribución?' : '¿Guardar la distribución? No se enviará nada a SAP.')) return;
+            const $btn = $(this);
+            divisionBusy = true; $('#spEditor :input, #btnGenerarSubpedidos, #spBody :input').prop('disabled', true);
+            $btn.html('<span class="spinner-border spinner-border-sm"></span> Guardando…');
+            let ok = false;
+            try {
+                await divisionFetch('/Comercial/GenerarSubpedidosPorAlmacen', {
+                    ordenId: Number(d.ordenVentaId), pedidoVentaId: Number(d.pedidoVentaId), versionGestion: d.versionGestion,
+                    versionDivision: d.versionDivision, forzarRegeneracion: forzar,
+                    grupos: divisionGrupos.map(g => ({
+                        almacen: g.almacen, serieCatalogoId: g.serieCatalogoId,
+                        items: (d.lineas || []).filter(l => Number(g.cantidades[l.id] || 0) > 0).map(l => ({ pedidoVentaProductoId: Number(l.id), cajas: Number(g.cantidades[l.id]) }))
+                    }))
+                });
+                ok = true;
+            } catch (e) {
+                // CORRECCIÓN: si falla, se conserva lo capturado para corregir y reintentar (antes se perdía)
+                alert(e.message);
+                divisionBusy = false;
+                $btn.html('<i class="bi bi-save2"></i> Guardar distribución');
+                $('#spEditor :input, #spBody :input').prop('disabled', false);
+                $('#btnGenerarSubpedidos').prop('disabled', !d.puedeRegenerar);
+                renderEditorDivision();
+                return;
+            }
+            divisionBusy = false; divisionDirty = false;
+            await refrescarSubpedidosModal(d.ordenVentaId);
+            if (ok) alert('Distribución guardada. Revisa la serie de cada subpedido antes de enviarlo a SAP.');
+        });
+        $(document).on('change', '.sp-serie-select', function () {
+            // No se permite enviar con un cambio de serie aún no guardado.
+            const fila = $(this).closest('tr');
+            const cambio = String(this.value) !== String(this.dataset.original || '');
+            fila.find('.btn-sp-serie').prop('disabled', !cambio || !this.value).toggleClass('btn-primary', cambio && !!this.value);
+            fila.find('.btn-sp-send,.btn-sp-json').prop('disabled', true);
+        });
+        $(document).on('click', '.btn-sp-serie', async function () {
+            if (divisionBusy || !divisionData?.puedeEditar) return;
+            const id = Number(this.dataset.subid), serie = Number($(this).closest('tr').find('.sp-serie-select').val());
+            if (!serie) { alert('Selecciona una serie válida.'); return; }
+            const orden = divisionData.ordenVentaId;
+            divisionBusy = true; $('#spBody :input, #spEditor :input, #btnGenerarSubpedidos').prop('disabled', true);
+            try { await divisionFetch('/Comercial/ActualizarSerieSubpedido', { subpedidoId: id, serieCatalogoId: serie }); }
+            catch (e) { alert(e.message); }
+            finally { divisionBusy = false; await refrescarSubpedidosModal(orden); }
+        });
         async function abrirSubpedidosPreview() {
             if (!pvState?.id) { alert('Primero abre la vista previa de la orden.'); return; }
             _modal('subpedidosModal', { backdrop: 'static', keyboard: true, focus: false }).show();
             await refrescarSubpedidosModal(pvState.id);
         }
-
         async function abrirSubpedidosPorOrden(ordenId) {
-            if (ordenId == null || ordenId === '') { alert('Orden inválida.'); return; }
-            let ov = null;
-            try {
-                const res = await fetch(`/Comercial/OrdenVentaJson?id=${encodeURIComponent(ordenId)}`, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
-                if (res.ok) ov = await res.json();
-            } catch (e) { console.warn('OrdenVentaJson (solo título):', e); }
+            if (!ordenId || divisionBusy) return;
             pvState.id = ordenId;
-            pvState.ov = { consecutivo: ov?.consecutivo ?? ov?.Consecutivo ?? ov?.ordenDeVenta ?? ov?.OrdenDeVenta ?? '—' };
             _modal('subpedidosModal', { backdrop: 'static', keyboard: true, focus: false }).show();
             await refrescarSubpedidosModal(ordenId);
         }
-
-        async function generarSubpedidos() {
-            if (generandoSubpedidos) return; // CORRECCIÓN: evita doble clic
-            if (!pvState?.id) { alert('No hay orden seleccionada.'); return; }
-            const ordenId = pvState.id;
-            const forzar = document.getElementById('spForzar')?.checked === true;
-            if (!confirm(forzar
-                ? 'Se REHARÁN los subpedidos por almacén de esta orden. ¿Deseas continuar?'
-                : 'Se crearán subpedidos por almacén. ¿Deseas continuar?')) return;
-
-            const token = _tokenAF();
-            const btn = document.getElementById('btnGenerarSubpedidos');
-            const original = btn.innerHTML;
-            generandoSubpedidos = true;
-            btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Generando…';
-            try {
-                const res = await fetch('/Comercial/GenerarSubpedidosPorAlmacen', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', ...(token ? { 'RequestVerificationToken': token } : {}) },
-                    body: JSON.stringify({ ordenId, forzarRegeneracion: forzar })
-                });
-                const txt = await res.text();
-                if (res.status === 409) { alert('Ya existen subpedidos para esta orden. Activa "Forzar regeneración" para rehacerlos.'); return; }
-                if (!res.ok) { console.error(res.status, txt); alert(txt || 'No fue posible generar los subpedidos.'); return; }
-                alert('Subpedidos generados / actualizados.');
-                await refrescarSubpedidosModal(ordenId);
-            } catch (e) {
-                console.error(e);
-                alert('Error al generar subpedidos.');
-            } finally {
-                generandoSubpedidos = false;
-                btn.disabled = false; btn.innerHTML = original;
-            }
-        }
+        function generarSubpedidos() { abrirEditorDivision(); }
 
         async function abrirSubpedidoDetalle(subpedidoId) {
             if (!subpedidoId && subpedidoId !== 0) { alert('Id de subpedido inválido.'); return; }
@@ -3070,10 +3419,10 @@
                     const imp = precio * kilosCaja;
                     totKg += kilosCaja; totImp += imp;
                     return `<tr>
-                                                <td>${i + 1}</td><td>${esc(r.ProductoCodigo ?? '')}</td><td>${esc(r.ProductoNombre ?? '')}</td>
-                                                <td class="text-end num">${num(kilosCaja)}</td><td class="text-end num">${mxn(precio)}</td>
-                                                <td class="text-end num">${cajas.toLocaleString('es-MX')}</td><td class="text-end num">${mxn(imp)}</td>
-                                                <td>${esc(r.Almacen ?? '')}</td></tr>`;
+                                                                        <td>${i + 1}</td><td>${esc(r.ProductoCodigo ?? '')}</td><td>${esc(r.ProductoNombre ?? '')}</td>
+                                                                        <td class="text-end num">${num(kilosCaja)}</td><td class="text-end num">${mxn(precio)}</td>
+                                                                        <td class="text-end num">${cajas.toLocaleString('es-MX')}</td><td class="text-end num">${mxn(imp)}</td>
+                                                                        <td>${esc(r.Almacen ?? '')}</td></tr>`;
                 }).join(''));
                 $('#spDetImpTot').text(mxn(totImp));
                 $('#spDetKgTot').text(num(totKg));
@@ -3093,31 +3442,19 @@
 
         // Enviar subpedido a SAP (con confirmación, sin contraseña — igual que antes)
         $(document).on('click', '.btn-sp-send', async function () {
-            const subId = parseInt((this.getAttribute('data-subid') || '').toString().trim(), 10);
-            if (!Number.isFinite(subId) || subId <= 0) { alert('Subpedido inválido.'); return; }
-            if (!confirm(`¿Enviar el subpedido ${subId} a SAP?`)) return;
-
-            const token = _tokenAF();
-            const $btn = $(this), old = $btn.html();
-            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span> Enviando…');
+            if (divisionBusy || !divisionData?.envioHabilitado) return;
+            const id = Number(this.dataset.subid);
+            const grupo = (divisionData.grupos || []).find(g => Number(g.subpedidoId) === id);
+            if (!grupo || grupo.bloqueado || !grupo.serieSapId) return;
+            if (!confirm(`¿Enviar ${grupo.subFolio} a SAP, serie ${grupo.serieSapId}, almacén ${grupo.almacen}?`)) return;
+            const orden = divisionData.ordenVentaId;
+            divisionBusy = true;
+            $('#spBody :input, #spEditor :input, #btnGenerarSubpedidos').prop('disabled', true);
             try {
-                const res = await fetch(`/Comercial/SubpedidoEnviarASAP?id=${encodeURIComponent(subId)}`, {
-                    method: 'POST',
-                    headers: { 'Accept': 'application/json', ...(token ? { 'RequestVerificationToken': token } : {}) }
-                });
-                const rawTxt = await res.text();
-                if (!res.ok) { alert(rawTxt || `Error ${res.status} al enviar a SAP.`); return; }
-                let json = {}; try { json = JSON.parse(rawTxt); } catch { }
-                const doc = json.documentoSAP || json.DocEntry || json.DocNum || '(sin folio)';
-                const cell = document.getElementById(`spDocSap_${subId}`);
-                if (cell) cell.textContent = doc;
-                alert(`Enviado a SAP. Documento: ${doc}`);
-            } catch (e) {
-                console.error(e);
-                alert('Error de red al enviar a SAP. Antes de reintentar, revisa si el documento SAP ya aparece al refrescar.');
-            } finally {
-                $btn.prop('disabled', false).html(old);
-            }
+                const r = await divisionFetch(`/Comercial/SubpedidoEnviarASAP?id=${encodeURIComponent(id)}`, {});
+                alert(`Enviado a SAP. Documento: ${r.documentoSAP || r.DocNum || r.DocEntry || '(sin folio; consúltalo al refrescar)'}`);
+            } catch (e) { alert(e.message + (e.requiereConciliacion === false ? '\nPuedes corregir el pedido e intentar de nuevo.' : '\nSi se alcanzó a iniciar el envío, revisa en SAP antes de reintentar.')); }
+            finally { divisionBusy = false; await refrescarSubpedidosModal(orden); }
         });
 
         $(document).on('click', '.btn-sp-json', function () {
@@ -3150,15 +3487,15 @@
                 $tbody.html(data.map(r => {
                     const cajasConf = Number(r.cajasConfirmadas ?? r.CajasConfirmadas ?? 0);
                     return `<tr class="${cajasConf < 0 ? 'table-danger' : ''}">
-                                                <td style="font-weight:600">${esc(r.sku ?? r.SKU ?? '')}</td>
-                                                <td>${esc(r.producto ?? r.Producto ?? '')}</td>
-                                                <td class="text-end num">${num(r.cajasSolicitadas ?? r.CajasSolicitadas)}</td>
-                                                <td class="text-end num">${num(r.kilosSolicitados ?? r.KilosSolicitados)}</td>
-                                                <td class="text-end num">${num(r.cajasDisponibles ?? r.CajasDisponibles)}</td>
-                                                <td class="text-end num">${num(r.kilosDisponibles ?? r.KilosDisponibles)}</td>
-                                                <td class="text-end num"><b>${num(r.cajasConfirmadas ?? r.CajasConfirmadas)}</b></td>
-                                                <td class="text-end num">${num(r.kilosConfirmados ?? r.KilosConfirmados)}</td>
-                                            </tr>`;
+                                                                        <td style="font-weight:600">${esc(r.sku ?? r.SKU ?? '')}</td>
+                                                                        <td>${esc(r.producto ?? r.Producto ?? '')}</td>
+                                                                        <td class="text-end num">${num(r.cajasSolicitadas ?? r.CajasSolicitadas)}</td>
+                                                                        <td class="text-end num">${num(r.kilosSolicitados ?? r.KilosSolicitados)}</td>
+                                                                        <td class="text-end num">${num(r.cajasDisponibles ?? r.CajasDisponibles)}</td>
+                                                                        <td class="text-end num">${num(r.kilosDisponibles ?? r.KilosDisponibles)}</td>
+                                                                        <td class="text-end num"><b>${num(r.cajasConfirmadas ?? r.CajasConfirmadas)}</b></td>
+                                                                        <td class="text-end num">${num(r.kilosConfirmados ?? r.KilosConfirmados)}</td>
+                                                                    </tr>`;
                 }).join(''));
             } catch (e) {
                 console.error(e);
@@ -3182,16 +3519,16 @@
                 const data = JSON.parse(txt);
                 if (!Array.isArray(data) || data.length === 0) { $tbody.html(`<tr><td colspan="8" class="empty">Sin resultados.</td></tr>`); return; }
                 $tbody.html(data.map(r => `
-                                            <tr>
-                                                <td>${esc(r.origen ?? r.Origen ?? '')}</td>
-                                                <td>${esc(r.cliente ?? r.Cliente ?? '')}</td>
-                                                <td>${esc((r.ruta ?? r.Ruta ?? '').toString().trim())}</td>
-                                                <td style="font-weight:600">${esc(r.productoCodigo ?? r.ProductoCodigo ?? r.sku ?? r.SKU ?? '')}</td>
-                                                <td>${esc(r.productoNombre ?? r.ProductoNombre ?? r.producto ?? r.Producto ?? '')}</td>
-                                                <td class="text-end num">${intn(r.cajas ?? r.Cajas)}</td>
-                                                <td class="text-end num">${num(r.kg ?? r.Kg)}</td>
-                                                <td>${esc(formatDateOnly(r.fechaEmbarcar ?? r.FechaEmbarcar))}</td>
-                                            </tr>`).join(''));
+                                                                    <tr>
+                                                                        <td>${esc(r.origen ?? r.Origen ?? '')}</td>
+                                                                        <td>${esc(r.cliente ?? r.Cliente ?? '')}</td>
+                                                                        <td>${esc((r.ruta ?? r.Ruta ?? '').toString().trim())}</td>
+                                                                        <td style="font-weight:600">${esc(r.productoCodigo ?? r.ProductoCodigo ?? r.sku ?? r.SKU ?? '')}</td>
+                                                                        <td>${esc(r.productoNombre ?? r.ProductoNombre ?? r.producto ?? r.Producto ?? '')}</td>
+                                                                        <td class="text-end num">${intn(r.cajas ?? r.Cajas)}</td>
+                                                                        <td class="text-end num">${num(r.kg ?? r.Kg)}</td>
+                                                                        <td>${esc(formatDateOnly(r.fechaEmbarcar ?? r.FechaEmbarcar))}</td>
+                                                                    </tr>`).join(''));
             } catch (e) {
                 console.error(e);
                 $tbody.html(`<tr><td colspan="8" class="empty text-danger">Error al cargar.</td></tr>`);
@@ -3227,18 +3564,18 @@
                     // CORRECCIÓN: el folio se muestra completo (antes se cortaba con "…")
                     // y la serie vacía muestra "—" en lugar de quedar en blanco.
                     tbody.innerHTML = data.map(tr => `
-                                                <tr>
-                                                    <td class="tr-folio" title="${esc(tr.consecutivo ?? '')}">${esc(tr.consecutivo ?? '')}</td>
-                                                    <td>${esc(tr.serie || '—')}</td>
-                                                    <td title="${esc(tr.sucursal ?? '')}">${esc(tr.sucursal ?? '')}</td>
-                                                    <td>${tr.plantaSurtido === 'P1' ? 'PLANTA 1' : tr.plantaSurtido === 'TIF' ? 'TIF' : 'Sin asignar'}</td>
-                                                    <td>${esc(formatDateOnly(tr.fechaSolicitud ?? tr.fechaCreacion ?? ''))}</td>
-                                                    <td title="${esc(tr.observacion ?? '')}">${esc(tr.observacion ?? '')}</td>
-                                                    <td class="actions-cell">
-                                                        <button type="button" class="btn btn-sm btn-tr-abrir" data-id="${esc(tr.id)}"><i class="bi bi-pencil-square"></i> Administrar</button>
-                                                        <button type="button" class="btn btn-sm btn-outline-danger btn-tr-cancelar" data-id="${esc(tr.id)}" data-cons="${esc(tr.consecutivo ?? '')}"><i class="bi bi-x-circle"></i> Cancelar</button>
-                                                    </td>
-                                                </tr>`).join('');
+                                                                        <tr>
+                                                                            <td class="tr-folio" title="${esc(tr.consecutivo ?? '')}">${esc(tr.consecutivo ?? '')}</td>
+                                                                            <td>${esc(tr.serie || '—')}</td>
+                                                                            <td title="${esc(tr.sucursal ?? '')}">${esc(tr.sucursal ?? '')}</td>
+                                                                            <td>${tr.plantaSurtido === 'P1' ? '<span class="pl-pill info">Planta 1</span>' : tr.plantaSurtido === 'TIF' ? '<span class="pl-pill info">TIF</span>' : '<span class="pl-pill warn">Sin asignar</span>'}</td>
+                                                                            <td>${esc(formatDateOnly(tr.fechaSolicitud ?? tr.fechaCreacion ?? ''))}</td>
+                                                                            <td title="${esc(tr.observacion ?? '')}">${esc(tr.observacion ?? '')}</td>
+                                                                            <td class="actions-cell">
+                                                                                <button type="button" class="btn btn-sm btn-tr-abrir" data-id="${esc(tr.id)}"><i class="bi bi-pencil-square"></i> Administrar</button>
+                                                                                <button type="button" class="btn btn-sm btn-outline-danger btn-tr-cancelar" data-id="${esc(tr.id)}" data-cons="${esc(tr.consecutivo ?? '')}"><i class="bi bi-x-circle"></i> Cancelar</button>
+                                                                            </td>
+                                                                        </tr>`).join('');
                 }
                 document.getElementById('lblTransActualizado').textContent = 'Actualizado: ' + new Date().toLocaleTimeString('es-MX');
             } catch (e) {
@@ -3295,20 +3632,20 @@
                 const kg = Number(it.kg ?? 0) || 0;
                 const cajas = (it.cajas != null) ? Number(it.cajas) || 0 : (kgPorCaja > 0 ? (kg / kgPorCaja) : 0);
                 return `
-                                            <tr data-idx="${idx}" data-detalle-id="${esc(it.detalleId ?? '')}" data-kg-por-caja="${kgPorCaja}">
-                                                <td>${idx + 1}</td>
-                                                <td><input class="form-control form-control-sm tr-sku" value="${esc(it.sku ?? '')}" disabled aria-label="SKU"></td>
-                                                <td class="tr-prod">${esc(it.producto ?? '')}</td>
-                                                <td class="text-end">
-                                                    <input class="form-control form-control-sm tr-cajas" type="number" min="0" step="1" value="${Math.floor(Number(cajas) || 0)}" aria-label="Cajas">
-                                                    <div class="form-text text-end tr-kgcaja">${kgPorCaja > 0 ? `Kg/caja: ${kgPorCaja.toFixed(3)}` : 'Kg/caja: —'}</div>
-                                                </td>
-                                                <td class="text-end"><input class="form-control form-control-sm tr-kg" type="number" min="0" step="0.001" value="${kg.toFixed(3)}" aria-label="Kg"></td>
-                                                <td class="actions-cell">
-                                                    <button class="btn btn-sm btn-tr-sustituir" type="button" data-idx="${idx}"><i class="bi bi-arrow-left-right"></i> Sustituir</button>
-                                                    <button type="button" class="btn btn-sm btn-outline-danger btn-tr-eliminar" title="Quitar renglón" aria-label="Quitar renglón"><i class="bi bi-trash"></i></button>
-                                                </td>
-                                            </tr>`;
+                                                                    <tr data-idx="${idx}" data-detalle-id="${esc(it.detalleId ?? '')}" data-kg-por-caja="${kgPorCaja}">
+                                                                        <td>${idx + 1}</td>
+                                                                        <td><input class="form-control form-control-sm tr-sku" value="${esc(it.sku ?? '')}" disabled aria-label="SKU"></td>
+                                                                        <td class="tr-prod">${esc(it.producto ?? '')}</td>
+                                                                        <td class="text-end">
+                                                                            <input class="form-control form-control-sm tr-cajas" type="number" min="0" step="1" value="${Math.floor(Number(cajas) || 0)}" aria-label="Cajas">
+                                                                            <div class="form-text text-end tr-kgcaja">${kgPorCaja > 0 ? `Kg/caja: ${kgPorCaja.toFixed(3)}` : 'Kg/caja: —'}</div>
+                                                                        </td>
+                                                                        <td class="text-end"><input class="form-control form-control-sm tr-kg" type="number" min="0" step="0.001" value="${kg.toFixed(3)}" aria-label="Kg"></td>
+                                                                        <td class="actions-cell">
+                                                                            <button class="btn btn-sm btn-tr-sustituir" type="button" data-idx="${idx}"><i class="bi bi-arrow-left-right"></i> Sustituir</button>
+                                                                            <button type="button" class="btn btn-sm btn-outline-danger btn-tr-eliminar" title="Quitar renglón" aria-label="Quitar renglón"><i class="bi bi-trash"></i></button>
+                                                                        </td>
+                                                                    </tr>`;
             }).join('') || `<tr><td colspan="6" class="empty">Sin renglones.</td></tr>`;
 
             bindTrCajasKgSync();

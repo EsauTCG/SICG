@@ -341,10 +341,71 @@ namespace Plataforma_CG.Controllers
         }
 
 
+        // Caseta: se conserva una sola planta activa, compatible con el lector QR actual.
+        private async Task CargarPlantaCasetaAsync(int usuarioId)
+        {
+            var plantas = new List<string>();
+            await _db.Database.OpenConnectionAsync();
+            try
+            {
+                using var cmd = _db.Database.GetDbConnection().CreateCommand();
+                cmd.CommandText = @"SELECT DISTINCT Planta FROM dbo.LogisticaCasetaUsuario
+                    WHERE UsuarioId = @Id AND Activo = 1 ORDER BY Planta;";
+                var par = cmd.CreateParameter();
+                par.ParameterName = "@Id";
+                par.Value = usuarioId;
+                cmd.Parameters.Add(par);
+                using var rd = await cmd.ExecuteReaderAsync();
+                while (await rd.ReadAsync()) plantas.Add(rd.GetString(0));
+            }
+            finally { await _db.Database.CloseConnectionAsync(); }
+
+            ViewBag.PlantaCaseta = plantas.Count == 1 ? plantas[0]
+                : plantas.Count == 0 ? "NINGUNA" : "SIN_CAMBIO";
+        }
+
+        private async Task GuardarPlantaCasetaAsync(int usuarioId, string usuario, string planta)
+        {
+            if (planta == "SIN_CAMBIO") return;
+
+            // La transacción de Editar incluye usuario, series y planta.
+            await _db.Database.ExecuteSqlInterpolatedAsync($@"
+                DECLARE @Id int = {usuarioId}, @Usuario nvarchar(100) = {usuario},
+                        @Planta nvarchar(20) = {planta};
+                IF NOT EXISTS (SELECT 1 FROM dbo.UsuarioSQL WITH (UPDLOCK,HOLDLOCK) WHERE Id = @Id)
+                    THROW 51320, 'Usuario no encontrado.', 1;
+                UPDATE dbo.LogisticaCasetaUsuario
+                   SET Activo = 0
+                 WHERE (UsuarioId = @Id OR (UsuarioId IS NULL AND Usuario = @Usuario))
+                   AND (@Planta = 'NINGUNA' OR Planta <> @Planta);
+                IF @Planta IN ('PLANTA 1','TIF 776')
+                BEGIN
+                    IF EXISTS (SELECT 1 FROM dbo.LogisticaCasetaUsuario WITH (UPDLOCK,HOLDLOCK)
+                               WHERE Usuario = @Usuario AND Planta = @Planta AND UsuarioId IS NOT NULL AND UsuarioId <> @Id)
+                        THROW 51321, 'La asignacion pertenece a otro usuario.', 1;
+                    IF EXISTS (SELECT 1 FROM dbo.LogisticaCasetaUsuario WITH (UPDLOCK,HOLDLOCK)
+                               WHERE Usuario = @Usuario AND Planta = @Planta)
+                    BEGIN
+                        UPDATE dbo.LogisticaCasetaUsuario SET Activo = 0
+                        WHERE UsuarioId = @Id AND Planta = @Planta AND Usuario <> @Usuario;
+                        UPDATE dbo.LogisticaCasetaUsuario SET UsuarioId = @Id, Activo = 1
+                        WHERE Usuario = @Usuario AND Planta = @Planta;
+                    END
+                    ELSE
+                    BEGIN
+                        UPDATE dbo.LogisticaCasetaUsuario SET Activo = 0
+                        WHERE UsuarioId = @Id AND Planta = @Planta;
+                        INSERT dbo.LogisticaCasetaUsuario(UsuarioId,Usuario,Planta,Activo)
+                        VALUES(@Id,@Usuario,@Planta,1);
+                    END;
+                END;");
+        }
+
         // ============================================================
         // EDITAR - GET
         // ============================================================
         [HttpGet]
+        [Authorize(Roles = "Administrador,Sistemas")]
         public async Task<IActionResult> Editar(
             int id)
         {
@@ -386,6 +447,7 @@ namespace Plataforma_CG.Controllers
 
 
             await CargarCombosUsuarioAsync();
+            await CargarPlantaCasetaAsync(usuario.Id);
 
 
             return View(
@@ -398,9 +460,17 @@ namespace Plataforma_CG.Controllers
         // EDITAR - POST
         // ============================================================
         [HttpPost]
+        [Authorize(Roles = "Administrador,Sistemas")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Editar(
-            UsuarioSQL model)
+            UsuarioSQL model, string? plantaCaseta)
         {
+            plantaCaseta = (plantaCaseta ?? "SIN_CAMBIO").Trim().ToUpperInvariant();
+            if (plantaCaseta != "SIN_CAMBIO" && plantaCaseta != "NINGUNA" &&
+                plantaCaseta != "PLANTA 1" && plantaCaseta != "TIF 776")
+                ModelState.AddModelError("plantaCaseta", "Selecciona una planta válida.");
+            ViewBag.PlantaCaseta = plantaCaseta;
+
             ModelState.Remove(
                 "Password"
             );
@@ -496,13 +566,11 @@ namespace Plataforma_CG.Controllers
             }
 
 
+            await using var tx = await _db.Database.BeginTransactionAsync();
             await _db.SaveChangesAsync();
-
-
-            await GuardarSeriesUsuarioAsync(
-                usuarioDb.Id,
-                seriesSeleccionadas
-            );
+            await GuardarSeriesUsuarioAsync(usuarioDb.Id, seriesSeleccionadas);
+            await GuardarPlantaCasetaAsync(usuarioDb.Id, usuarioDb.Usuario, plantaCaseta);
+            await tx.CommitAsync();
 
 
             TempData["Exito"] =

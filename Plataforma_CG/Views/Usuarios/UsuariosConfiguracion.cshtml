@@ -3,1086 +3,1309 @@
 @{
     ViewData["Title"] = "Configuración de Usuarios SQL";
     Layout = "~/Views/Shared/_Layout2.cshtml";
+
+    var usuarios = (Model ?? Enumerable.Empty<Plataforma_CG.Models.UsuarioSQL>()).ToList();
+    int totalActivos = usuarios.Count(u => u.Activo);
+    int totalInactivos = usuarios.Count - totalActivos;
+    int totalVendedores = usuarios.Count(u => u.EsVendedor);
+    int totalLogistica = usuarios.Count(u => u.LogisticaMontacarguista || u.LogisticaCapturista || u.LogisticaUbicador || u.LogisticaCoordinador);
+    var perfiles = usuarios.Select(u => u.Perfil?.Nombre).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().OrderBy(n => n).ToList();
 }
 
-<style>
-    /* ================================
-           SAP-LIKE THEME (Paleta CEDIS)
-           ================================ */
-    :root {
-        /* Marca */
-        --brand-grad: linear-gradient(90deg,#8B0000 0%,#5a0000 50%,#1a0000 100%);
-        --brand: #8B0000; /* sólido para bordes/inputs */
-        /* Cromado / UI */
-        --brand: linear-gradient(90deg, #8B0000 0%, #5a0000 50%, #1a0000 100%);
-        --pane: #fff;
-        --bar: #e6e9ef;
-        --bar-2: #dde2ea;
-        --line: #d8dce3;
-        --ink: #20262e;
-        --muted: #636d7b;
-        --accent: #2d6cdf;
-        --radius: 10px;
-        --shadow: 0 1px 0 rgba(0,0,0,.05), 0 12px 24px rgba(0,0,0,.06);
-        --shadow-sm: 0 6px 16px rgba(0,0,0,.06);
-        --focus: 0 0 0 .2rem rgba(45,108,223,.25);
-    }
+@section Styles {
+    <style>
+        /* =====================================================================
+                           USUARIOS LOCALES · SIGO
+                           Mismo sistema visual que el resto de módulos. Todo va acotado a .usx
+                           y al modal de logística: ya no cambia :root, body, los inputs de toda
+                           la página ni el contenedor del layout.
+                           ===================================================================== */
+        .usx, #modalPermisosLogistica {
+            --c-tinto: var(--es-tinto, #8d3e46);
+            --c-tinto-deep: var(--es-tinto-deep, #5c2229);
+            --c-tinto-soft: var(--es-tinto-soft, #f7eced);
+            --c-tinto-line: var(--es-tinto-line, #e8d3d6);
+            --c-surface: var(--es-surface, #fff);
+            --c-field: var(--es-field, #fff);
+            --c-head: var(--es-head, #faf7f7);
+            --c-ink: var(--es-ink, #231a1c);
+            --c-muted: var(--es-muted, #76686b);
+            --c-line: var(--es-line, #e6dfe0);
+            --c-line-strong: var(--es-line-strong, #cfc4c6);
+            --c-row: #f0eaeb;
+            --c-hover: #fcf9f9;
+            --ok: #2f7a55;
+            --ok-bg: #e7f3ec;
+            --warn: #9a6410;
+            --warn-bg: #fbf1de;
+            --bad: #b42d2d;
+            --bad-bg: #fbe9e8;
+            --info: #2f5d86;
+            --info-bg: #e9f0f7;
+            --neutral: #5f6368;
+            --neutral-bg: #efecec;
+            font-family: var(--es-font, "Poppins", "Segoe UI", system-ui, sans-serif);
+            color: var(--c-ink);
+        }
 
-    /* Fondo de la página */
-    body {
-        background: var(--bg) !important;
-        color: var(--ink);
-    }
+        body[data-theme="dark"] .usx, body[data-theme="dark"] #modalPermisosLogistica {
+            --c-row: #30343b;
+            --c-hover: #2a2e34;
+            --ok: #6cc596;
+            --ok-bg: #1d3328;
+            --warn: #e0b061;
+            --warn-bg: #3a2f1b;
+            --bad: #f08a83;
+            --bad-bg: #3d2223;
+            --info: #8bb8e0;
+            --info-bg: #1e2b38;
+            --neutral: #c3c8cf;
+            --neutral-bg: #2c3036;
+        }
 
-    .container-sap {
-        max-width: 1200px;
-        margin: 1.25rem auto 2rem;
-    }
-
-    /* Titlebar */
-    .sap-titlebar {
-        background: linear-gradient(#eef1f6,#e7ebf2);
-        border: 1px solid var(--bar-2);
-        border-radius: var(--radius);
-        padding: .85rem 1rem;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: .75rem;
-        flex-wrap: wrap;
-        box-shadow: var(--shadow);
-    }
-
-        .sap-titlebar .title {
+        .usx {
+            /* Pantalla completa */
+            box-sizing: border-box;
+            width: 100%;
+            max-width: none;
             margin: 0;
+            padding: 12px 18px 14px;
+            font-size: 13px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+            .usx *, .usx *::before, .usx *::after {
+                box-sizing: border-box;
+            }
+
+            .usx .bi, #modalPermisosLogistica .bi {
+                font-family: "bootstrap-icons" !important;
+            }
+
+            .usx h1, .usx h2, .usx p {
+                margin: 0;
+            }
+
+            .usx [hidden] {
+                display: none !important;
+            }
+
+        /* ---------- Encabezado ---------- */
+        .us-head {
             display: flex;
             align-items: center;
-            gap: .55rem;
-            font-weight: 800;
-            letter-spacing: .2px;
-            color: #2b3642;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
         }
 
-            .sap-titlebar .title i {
-                color: var(--brand);
-            }
-
-        .sap-titlebar .sub {
-            margin: 0;
-            font-size: .92rem;
-            color: var(--muted);
+        .us-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
         }
 
-        .sap-titlebar .actions .btn {
-            border-radius: 999px;
+        .us-title__icon {
+            width: 44px;
+            height: 44px;
+            flex: none;
+            border-radius: 11px;
+            display: grid;
+            place-items: center;
+            background: var(--c-tinto);
+            color: #fff;
+            font-size: 21px;
+        }
+
+        .us-title h1 {
+            font-size: 21px;
             font-weight: 700;
+            line-height: 1.2;
+            color: var(--c-ink);
         }
 
-    /* Toolbar */
-    .sap-toolbar {
-        background: var(--bar);
-        border: 1px solid var(--bar-2);
-        border-top: none;
-        border-radius: 0 0 var(--radius) var(--radius);
-        padding: .45rem .65rem;
-        display: flex;
-        flex-wrap: wrap;
-        gap: .45rem;
-        box-shadow: var(--shadow);
-    }
-
-    .tbtn {
-        display: inline-flex;
-        align-items: center;
-        gap: .45rem;
-        height: 34px;
-        padding: 0 .65rem;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: #fff;
-        color: #1e2a35;
-        font-size: .92rem;
-        transition: .15s ease;
-    }
-
-        .tbtn:hover {
-            background: #f8fafc;
-            border-color: #cfd6e2;
+        .us-title p {
+            margin-top: 2px;
+            font-size: 12.5px;
+            color: var(--c-muted);
         }
 
-        .tbtn:active {
-            background: #edf1f7;
-            transform: translateY(.5px);
+        .us-head__actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
         }
 
-        .tbtn.primary {
-            background: var(--brand-grad);
-            color: #fff;
-            border-color: transparent;
+        /* ---------- Botones ---------- */
+        .us-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 14px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 8px;
+            background: var(--c-field);
+            color: var(--c-ink);
+            font: 600 12.5px var(--es-font, "Poppins", sans-serif);
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background .12s, border-color .12s, color .12s;
         }
 
-            .tbtn.primary:hover {
-                filter: brightness(1.05);
+            .us-btn i {
+                color: var(--c-tinto);
             }
 
-    /* Card / Panel */
-    .sap-card {
-        background: var(--pane);
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        box-shadow: var(--shadow);
-    }
+            .us-btn:hover {
+                background: var(--c-tinto-soft);
+                border-color: var(--c-tinto-line);
+                color: var(--c-ink);
+            }
 
-    .sap-card-head {
-        padding: .75rem 1rem;
-        border-bottom: 1px solid var(--line);
-        background: linear-gradient(#f6f8fb,#eef2f7);
-        font-weight: 800;
-        color: #2b3642;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: .5rem;
-        flex-wrap: wrap;
-    }
+            .us-btn:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: 2px;
+            }
 
-    /* Filters row (search) */
-    .filters {
-        display: flex;
-        gap: .5rem;
-        flex-wrap: wrap;
-        align-items: center;
-    }
+            .us-btn:disabled {
+                opacity: .6;
+                cursor: wait;
+            }
 
-        .filters .input-group {
-            max-width: 360px;
-        }
-
-    /* Table */
-    .table-wrap {
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        box-shadow: var(--shadow-sm);
-        overflow: auto;
-        max-height: 65vh;
-    }
-
-    .table {
-        margin-bottom: 0;
-    }
-
-        .table thead th {
-            position: sticky;
-            top: 0;
-            z-index: 1;
-            background: #f3f6fb !important;
-            color: #2b3642;
-            border-bottom: 1px solid var(--line) !important;
-            text-transform: uppercase;
-            font-size: .85rem;
-            font-weight: 800;
-        }
-
-
-    /* Estado */
-    .badge-on {
-        color: #198754;
-        font-weight: 700;
-    }
-
-    .badge-off {
-        color: #dc3545;
-        font-weight: 700;
-    }
-
-    /* Buttons */
-    .btn {
-        border-radius: 8px;
-    }
-
-    .btn-outline-primary {
-        border-color: #8B0000;
-        color: #8B0000;
-    }
-
-        .btn-outline-primary:hover {
-            background: #8B0000;
+        .us-btn--primary {
+            background: var(--c-tinto);
+            border-color: var(--c-tinto);
             color: #fff;
         }
 
-    .btn-warning {
-        background: #ffc107;
-        border: none;
-        color: #000;
-    }
-
-        .btn-warning:hover {
-            filter: brightness(1.05);
-        }
-
-    .btn-success {
-        background: #198754;
-        border: none;
-    }
-
-        .btn-success:hover {
-            filter: brightness(1.05);
-        }
-
-    /* Alerts */
-    .alert {
-        box-shadow: var(--shadow-sm);
-    }
-
-    /* ============================================================
-           DARK MODE - CONFIGURACIÓN DE USUARIOS SQL / LOCALES
-    ============================================================ */
-
-    body[data-theme="dark"] {
-        --brand-grad: linear-gradient(90deg, #991b1b 0%, #7f1d1d 50%, #450a0a 100%);
-        --brand: #ef4444;
-        --pane: #111827;
-        --bar: #172033;
-        --bar-2: rgba(255,255,255,0.12);
-        --line: rgba(255,255,255,0.12);
-        --ink: #f9fafb;
-        --muted: #cbd5e1;
-        --accent: #f87171;
-        --shadow: 0 14px 34px rgba(0,0,0,.42);
-        --shadow-sm: 0 10px 26px rgba(0,0,0,.34);
-        --focus: 0 0 0 .2rem rgba(239,68,68,.22);
-    }
-
-    /* Fondo general */
-    body[data-theme="dark"] {
-        background: #0f172a !important;
-        color: #e5e7eb !important;
-    }
-
-        body[data-theme="dark"] .layout-main-content {
-            background: #0f172a !important;
-        }
-
-            body[data-theme="dark"] .layout-main-content .layout-container-fluid {
-                background: transparent !important;
-                box-shadow: none !important;
+            .us-btn--primary i {
+                color: #fff;
             }
 
-        body[data-theme="dark"] .container-sap {
-            color: #e5e7eb !important;
-        }
-
-        /* Titlebar */
-        body[data-theme="dark"] .sap-titlebar {
-            background: linear-gradient(180deg, #1f2937 0%, #111827 100%) !important;
-            border-color: rgba(255,255,255,0.12) !important;
-            box-shadow: var(--shadow) !important;
-        }
-
-            body[data-theme="dark"] .sap-titlebar .title {
-                color: #f9fafb !important;
+            .us-btn--primary:hover {
+                background: var(--c-tinto-deep);
+                border-color: var(--c-tinto-deep);
+                color: #fff;
             }
 
-                body[data-theme="dark"] .sap-titlebar .title i {
-                    color: #fca5a5 !important;
-                }
+        .us-btn--sm {
+            height: 30px;
+            padding: 0 10px;
+            font-size: 12px;
+            border-radius: 7px;
+        }
 
-            body[data-theme="dark"] .sap-titlebar .sub {
-                color: #cbd5e1 !important;
+        .us-btn--warn i {
+            color: var(--warn);
+        }
+
+        .us-btn--warn:hover {
+            background: var(--warn-bg);
+            border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+            color: var(--warn);
+        }
+
+        .us-btn--ok i {
+            color: var(--ok);
+        }
+
+        .us-btn--ok:hover {
+            background: var(--ok-bg);
+            border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+            color: var(--ok);
+        }
+
+        /* ---------- Avisos ---------- */
+        .us-alert {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid;
+            font-weight: 600;
+        }
+
+            .us-alert.ok {
+                background: var(--ok-bg);
+                color: var(--ok);
+                border-color: color-mix(in srgb, var(--ok) 30%, transparent);
             }
 
-            /* Botón volver */
-            body[data-theme="dark"] .sap-titlebar .btn-secondary {
-                background: #334155 !important;
-                border-color: #475569 !important;
-                color: #ffffff !important;
+            .us-alert.bad {
+                background: var(--bad-bg);
+                color: var(--bad);
+                border-color: color-mix(in srgb, var(--bad) 30%, transparent);
             }
 
-                body[data-theme="dark"] .sap-titlebar .btn-secondary:hover {
-                    background: #475569 !important;
-                    border-color: #64748b !important;
-                    color: #ffffff !important;
-                }
-
-        /* Toolbar */
-        body[data-theme="dark"] .sap-toolbar {
-            background: #172033 !important;
-            border-color: rgba(255,255,255,0.12) !important;
-            box-shadow: var(--shadow-sm) !important;
-        }
-
-        /* Botones toolbar */
-        body[data-theme="dark"] .tbtn {
-            background: #0b1220 !important;
-            color: #e5e7eb !important;
-            border-color: rgba(203,213,225,0.28) !important;
-        }
-
-            body[data-theme="dark"] .tbtn:hover {
-                background: rgba(248,113,113,0.14) !important;
-                color: #ffffff !important;
-                border-color: rgba(248,113,113,0.55) !important;
+            .us-alert span {
+                flex: 1;
             }
 
-            body[data-theme="dark"] .tbtn:active {
-                background: rgba(248,113,113,0.22) !important;
-                color: #ffffff !important;
+            .us-alert button {
+                border: 0;
+                background: none;
+                color: inherit;
+                font-size: 16px;
+                line-height: 1;
+                cursor: pointer;
+                opacity: .7;
             }
 
-            body[data-theme="dark"] .tbtn.primary {
-                background: linear-gradient(90deg, #991b1b 0%, #7f1d1d 50%, #450a0a 100%) !important;
-                color: #ffffff !important;
-                border-color: rgba(248,113,113,0.45) !important;
+        /* ---------- Indicadores (también filtran) ---------- */
+        .us-kpis {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .us-kpi {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+            background: var(--c-surface);
+            color: var(--c-ink);
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
+            .us-kpi:hover {
+                border-color: var(--c-line-strong);
             }
 
-                body[data-theme="dark"] .tbtn.primary:hover {
-                    filter: brightness(1.08);
-                    color: #ffffff !important;
-                }
-
-        /* Buscador */
-        body[data-theme="dark"] .input-group-text {
-            background: #0b1220 !important;
-            color: #cbd5e1 !important;
-            border-color: rgba(203,213,225,0.28) !important;
-        }
-
-        body[data-theme="dark"] .form-control,
-        body[data-theme="dark"] input,
-        body[data-theme="dark"] select,
-        body[data-theme="dark"] textarea {
-            background: #0b1220 !important;
-            color: #f9fafb !important;
-            border-color: rgba(203,213,225,0.28) !important;
-            box-shadow: none !important;
-        }
-
-            body[data-theme="dark"] .form-control:focus,
-            body[data-theme="dark"] input:focus,
-            body[data-theme="dark"] select:focus,
-            body[data-theme="dark"] textarea:focus {
-                background: #0f172a !important;
-                color: #ffffff !important;
-                border-color: #ef4444 !important;
-                box-shadow: 0 0 0 .2rem rgba(239,68,68,.22) !important;
-                outline: none !important;
+            .us-kpi[aria-pressed="true"] {
+                border-color: var(--c);
+                box-shadow: 0 0 0 1px var(--c);
             }
 
-            body[data-theme="dark"] .form-control::placeholder,
-            body[data-theme="dark"] input::placeholder {
-                color: #94a3b8 !important;
-                opacity: 1 !important;
+            .us-kpi .ic {
+                width: 36px;
+                height: 36px;
+                flex: none;
+                border-radius: 9px;
+                display: grid;
+                place-items: center;
+                background: color-mix(in srgb, var(--c) 14%, transparent);
+                color: var(--c);
+                font-size: 17px;
             }
 
-        /* Card */
-        body[data-theme="dark"] .sap-card {
-            background: #111827 !important;
-            color: #e5e7eb !important;
-            border-color: rgba(255,255,255,0.12) !important;
-            box-shadow: var(--shadow) !important;
-        }
-
-        body[data-theme="dark"] .sap-card-head {
-            background: linear-gradient(180deg, #1f2937 0%, #172033 100%) !important;
-            color: #f9fafb !important;
-            border-bottom-color: rgba(255,255,255,0.12) !important;
-        }
-
-            body[data-theme="dark"] .sap-card-head i {
-                color: #fca5a5 !important;
+            .us-kpi small {
+                display: block;
+                font-size: 11.5px;
+                font-weight: 600;
+                color: var(--c-muted);
             }
 
-        /* Wrapper tabla */
-        body[data-theme="dark"] .table-wrap {
-            background: #111827 !important;
-            border-color: rgba(255,255,255,0.12) !important;
-            box-shadow: var(--shadow-sm) !important;
-            scrollbar-color: rgba(248,113,113,0.42) #0f172a;
-        }
-
-            body[data-theme="dark"] .table-wrap.p-2 {
-                background: #111827 !important;
+            .us-kpi b {
+                display: block;
+                font-size: 22px;
+                font-weight: 700;
+                line-height: 1.1;
+                font-variant-numeric: tabular-nums;
             }
 
-        /* Tabla */
-        body[data-theme="dark"] .table {
-            background: #111827 !important;
-            color: #e5e7eb !important;
-            --bs-table-bg: #111827;
-            --bs-table-color: #e5e7eb;
-            --bs-table-border-color: rgba(255,255,255,0.12);
-            --bs-table-striped-bg: #172033;
-            --bs-table-striped-color: #e5e7eb;
-            --bs-table-hover-bg: rgba(248,113,113,0.12);
-            --bs-table-hover-color: #ffffff;
+        /* ---------- Tarjeta con filtros y tabla ---------- */
+        .us-card {
+            background: var(--c-surface);
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+            overflow: hidden;
         }
 
-            body[data-theme="dark"] .table thead th {
-                background: linear-gradient(180deg, #1f2937 0%, #172033 100%) !important;
-                color: #f9fafb !important;
-                border-bottom-color: rgba(255,255,255,0.12) !important;
+        .us-filters {
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--c-line);
+            background: var(--c-head);
+        }
+
+        .us-field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 170px;
+        }
+
+            .us-field.grow {
+                flex: 1;
+                min-width: 240px;
+                max-width: 420px;
             }
 
-            body[data-theme="dark"] .table tbody td {
-                background: #111827 !important;
-                color: #e5e7eb !important;
-                border-color: rgba(255,255,255,0.12) !important;
+            .us-field label {
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--c-muted);
             }
 
-        body[data-theme="dark"] .table-hover tbody tr:hover td {
-            background: rgba(248,113,113,0.12) !important;
-            color: #ffffff !important;
-        }
-
-        /* Textos */
-        body[data-theme="dark"] .text-muted {
-            color: #cbd5e1 !important;
-        }
-
-        body[data-theme="dark"] .text-nowrap {
-            color: #e5e7eb !important;
-        }
-
-        /* Series */
-        body[data-theme="dark"] .badge.bg-secondary {
-            background: rgba(71,85,105,0.72) !important;
-            color: #f9fafb !important;
-            border: 1px solid rgba(203,213,225,0.28) !important;
-        }
-
-        /* Estado activo/inactivo */
-        body[data-theme="dark"] .badge-on {
-            color: #86efac !important;
-        }
-
-        body[data-theme="dark"] .badge-off {
-            color: #fca5a5 !important;
-        }
-
-        /* Botones de acciones */
-        body[data-theme="dark"] .btn-outline-primary {
-            background: #0b1220 !important;
-            color: #fca5a5 !important;
-            border-color: rgba(248,113,113,0.45) !important;
-        }
-
-            body[data-theme="dark"] .btn-outline-primary:hover {
-                background: rgba(220,38,38,0.78) !important;
-                color: #ffffff !important;
-                border-color: rgba(248,113,113,0.75) !important;
-            }
-
-        body[data-theme="dark"] .btn-warning {
-            background: rgba(180,83,9,0.85) !important;
-            border-color: rgba(245,158,11,0.55) !important;
-            color: #ffffff !important;
-        }
-
-            body[data-theme="dark"] .btn-warning:hover {
-                background: rgba(217,119,6,0.95) !important;
-                color: #ffffff !important;
-            }
-
-        body[data-theme="dark"] .btn-success {
-            background: rgba(22,101,52,0.90) !important;
-            border-color: rgba(74,222,128,0.45) !important;
-            color: #ffffff !important;
-        }
-
-            body[data-theme="dark"] .btn-success:hover {
-                background: rgba(22,163,74,0.95) !important;
-                color: #ffffff !important;
-            }
-
-        /* Alertas */
-        body[data-theme="dark"] .alert-success {
-            background: rgba(22,101,52,0.26) !important;
-            color: #bbf7d0 !important;
-            border-color: rgba(74,222,128,0.40) !important;
-        }
-
-        body[data-theme="dark"] .alert-danger {
-            background: rgba(153,27,27,0.30) !important;
-            color: #fecaca !important;
-            border-color: rgba(248,113,113,0.48) !important;
-        }
-
-        body[data-theme="dark"] .alert {
-            box-shadow: var(--shadow-sm) !important;
-        }
-
-        /* Scrollbar */
-        body[data-theme="dark"] .table-wrap::-webkit-scrollbar {
-            width: 9px;
-            height: 9px;
-        }
-
-        body[data-theme="dark"] .table-wrap::-webkit-scrollbar-track {
-            background: #0f172a;
-        }
-
-        body[data-theme="dark"] .table-wrap::-webkit-scrollbar-thumb {
-            background: rgba(248,113,113,0.42);
-            border-radius: 999px;
-        }
-
-    /* Responsive */
-    @@media (max-width: 768px) {
-        body [data-theme="dark"] .sap-titlebar, body[data-theme="dark"] .sap-toolbar, body[data-theme="dark"] .sap-card, body[data-theme="dark"] .table-wrap
-
-    {
-        box-shadow: 0 8px 22px rgba(0,0,0,.32) !important;
-    }
-
-    body[data-theme="dark"] .filters {
-        width: 100%;
-    }
-
-        body[data-theme="dark"] .filters .input-group {
-            max-width: 100%;
+        .us-input {
             width: 100%;
+            height: 36px;
+            padding: 0 12px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 8px;
+            background-color: var(--c-field);
+            color: var(--c-ink);
+            font: 500 13px var(--es-font, "Poppins", sans-serif);
+            outline: none;
         }
 
-    }
+            .us-input:focus {
+                border-color: var(--c-tinto);
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+            }
 
-    /* ============================================================
-       LOGÍSTICA - PERMISOS DE USUARIO
-       ============================================================ */
-    .logistica-badges {
-        display: flex;
-        flex-wrap: wrap;
-        gap: .3rem;
-        min-width: 220px;
-    }
+        select.us-input {
+            padding-right: 32px;
+            font-weight: 600;
+        }
 
-    .logistica-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: .28rem;
-        padding: .25rem .48rem;
-        border-radius: 999px;
-        border: 1px solid #d8dce3;
-        background: #f8fafc;
-        color: #64748b;
-        font-size: .73rem;
-        font-weight: 800;
-        white-space: nowrap;
-    }
+        body[data-theme="dark"] .us-input {
+            color-scheme: dark;
+        }
 
-    .logistica-badge.on {
-        background: #eaf7f0;
-        color: #157347;
-        border-color: #b9e2ca;
-    }
+        .us-search {
+            position: relative;
+        }
 
-    .logistica-badge.off {
-        background: #f8fafc;
-        color: #94a3b8;
-        border-color: #e2e8f0;
-    }
+            .us-search i {
+                position: absolute;
+                left: 11px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: var(--c-muted);
+                pointer-events: none;
+            }
 
-    .btn-logistica {
-        border-color: #6f42c1;
-        color: #6f42c1;
-        background: #fff;
-    }
+            .us-search .us-input {
+                padding-left: 32px;
+            }
 
-    .btn-logistica:hover {
-        background: #6f42c1;
-        color: #fff;
-        border-color: #6f42c1;
-    }
+        .us-count {
+            margin-left: auto;
+            align-self: center;
+            font-size: 12px;
+            color: var(--c-muted);
+            white-space: nowrap;
+        }
 
-    .logistica-modal-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0,1fr));
-        gap: .75rem;
-    }
+            .us-count b {
+                color: var(--c-ink);
+            }
 
-    .logistica-option {
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: .85rem;
-        background: #f8fafc;
-        cursor: pointer;
-        transition: .15s ease;
-    }
+        .us-table-wrap {
+            overflow: auto;
+            max-height: calc(100dvh - 330px);
+            min-height: 240px;
+        }
 
-    .logistica-option:hover {
-        border-color: #b9c6d6;
-        background: #fff;
-    }
+        .us-table {
+            width: 100%;
+            min-width: 1050px;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 12.5px;
+            color: var(--c-ink);
+        }
 
-    .logistica-option .form-check {
-        margin: 0;
-    }
+            .us-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                padding: 9px 12px;
+                background: var(--c-head);
+                border-bottom: 1px solid var(--c-line);
+                color: var(--c-muted);
+                font-size: 11.5px;
+                font-weight: 600;
+                text-align: left;
+                white-space: nowrap;
+            }
 
-    .logistica-option strong {
-        display: block;
-        color: #273444;
-        margin-bottom: .2rem;
-    }
+            .us-table tbody td {
+                padding: 10px 12px;
+                border-bottom: 1px solid var(--c-row);
+                background: var(--c-surface);
+                vertical-align: middle;
+            }
 
-    .logistica-option small {
-        color: #6b7280;
-        line-height: 1.3;
-    }
+            .us-table tbody tr:last-child td {
+                border-bottom: 0;
+            }
 
-    body[data-theme="dark"] .logistica-badge {
-        background: #0b1220 !important;
-        border-color: rgba(203,213,225,.22) !important;
-        color: #94a3b8 !important;
-    }
+            .us-table tbody tr:hover td {
+                background: var(--c-hover);
+            }
 
-    body[data-theme="dark"] .logistica-badge.on {
-        background: rgba(22,101,52,.25) !important;
-        color: #86efac !important;
-        border-color: rgba(74,222,128,.35) !important;
-    }
+            .us-table tbody tr.is-inactivo td {
+                color: var(--c-muted);
+            }
 
-    body[data-theme="dark"] .btn-logistica {
-        background: #0b1220 !important;
-        color: #c4b5fd !important;
-        border-color: rgba(196,181,253,.45) !important;
-    }
+        .us-user {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
 
-    body[data-theme="dark"] .btn-logistica:hover {
-        background: rgba(109,40,217,.75) !important;
-        color: #fff !important;
-    }
+        .us-avatar {
+            width: 34px;
+            height: 34px;
+            flex: none;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: var(--c-tinto-soft);
+            color: var(--c-tinto);
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
 
-    body[data-theme="dark"] .modal-content {
-        background: #111827 !important;
-        color: #e5e7eb !important;
-        border-color: rgba(255,255,255,.12) !important;
-    }
+        .is-inactivo .us-avatar {
+            background: var(--neutral-bg);
+            color: var(--neutral);
+        }
 
-    body[data-theme="dark"] .modal-header,
-    body[data-theme="dark"] .modal-footer {
-        border-color: rgba(255,255,255,.12) !important;
-    }
+        .us-user b {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+        }
 
-    body[data-theme="dark"] .logistica-option {
-        background: #0b1220 !important;
-        border-color: rgba(203,213,225,.20) !important;
-    }
+        .us-user small {
+            display: block;
+            font-size: 11.5px;
+            color: var(--c-muted);
+            font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+        }
 
-    body[data-theme="dark"] .logistica-option strong {
-        color: #f9fafb !important;
-    }
+        .us-perfil {
+            display: inline-block;
+            max-width: 200px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: var(--neutral-bg);
+            color: var(--c-ink);
+            font-size: 11.5px;
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
 
-    body[data-theme="dark"] .logistica-option small {
-        color: #cbd5e1 !important;
-    }
+            .us-perfil.vacio {
+                background: transparent;
+                color: var(--c-muted);
+                font-style: italic;
+                font-weight: 500;
+                padding: 0;
+            }
 
-    @@media (max-width: 768px) {
+        .us-si {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 600;
+            color: var(--info);
+        }
+
+        .us-no {
+            color: var(--c-muted);
+        }
+
+        .us-series {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            max-width: 260px;
+        }
+
+            .us-series span {
+                padding: 2px 8px;
+                border-radius: 6px;
+                border: 1px solid var(--c-line);
+                background: var(--c-head);
+                font-size: 11px;
+                font-weight: 600;
+                white-space: nowrap;
+            }
+
+            .us-series em {
+                color: var(--c-muted);
+                font-size: 12px;
+            }
+
+        .logistica-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            min-width: 200px;
+        }
+
+        .logistica-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--c-line);
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+            .logistica-badge.on {
+                background: var(--ok-bg);
+                color: var(--ok);
+                border-color: color-mix(in srgb, var(--ok) 30%, transparent);
+            }
+
+            .logistica-badge.off {
+                background: transparent;
+                color: var(--c-line-strong);
+                border-style: dashed;
+            }
+
+        .us-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+            .us-status::before {
+                content: "";
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: currentColor;
+            }
+
+            .us-status.on {
+                background: var(--ok-bg);
+                color: var(--ok);
+            }
+
+            .us-status.off {
+                background: var(--bad-bg);
+                color: var(--bad);
+            }
+
+        .us-acciones {
+            display: flex;
+            gap: 6px;
+            justify-content: flex-end;
+            flex-wrap: nowrap;
+        }
+
+            .us-acciones form {
+                margin: 0;
+            }
+
+        .us-empty {
+            padding: 44px 16px;
+            text-align: center;
+            color: var(--c-muted);
+        }
+
+            .us-empty i {
+                display: block;
+                font-size: 30px;
+                color: var(--c-line-strong);
+                margin-bottom: 6px;
+            }
+
+            .us-empty b {
+                display: block;
+                font-size: 14px;
+                color: var(--c-ink);
+            }
+
+        /* ---------- Modal de logística ---------- */
+        #modalPermisosLogistica .modal-content {
+            overflow: hidden;
+            border: 0;
+            border-radius: 14px;
+            background: var(--c-surface);
+            color: var(--c-ink);
+            box-shadow: 0 24px 60px -20px rgba(0,0,0,.45);
+        }
+
+        #modalPermisosLogistica .modal-header {
+            padding: 14px 18px;
+            border-bottom: 0;
+            background: var(--c-tinto-deep);
+            color: #fff;
+        }
+
+        #modalPermisosLogistica .modal-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        #modalPermisosLogistica #logisticaUsuarioTexto {
+            display: block;
+            font-size: 12px;
+            color: rgba(255,255,255,.78);
+        }
+
+        #modalPermisosLogistica .modal-footer {
+            border-top: 1px solid var(--c-line);
+            background: var(--c-head);
+        }
+
+        .lg-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 9px 12px;
+            margin-bottom: 14px;
+            border-radius: 9px;
+            background: var(--info-bg);
+            color: var(--info);
+            font-size: 12.5px;
+        }
+
         .logistica-modal-grid {
-            grid-template-columns: 1fr;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
         }
-    }
 
-</style>
+        .logistica-option {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin: 0;
+            padding: 12px;
+            border: 1px solid var(--c-line);
+            border-radius: 11px;
+            background: var(--c-surface);
+            cursor: pointer;
+            transition: border-color .15s, background .15s;
+        }
 
-<div class="container-sap">
+            .logistica-option:hover {
+                border-color: var(--c-line-strong);
+            }
 
-    <!-- Titlebar -->
-    <div class="sap-titlebar">
-        <div>
-            <h4 class="title"><i class="bi bi-database-gear"></i> Configuración de Usuarios Locales</h4>
-            <p class="sub mb-0">Administra usuarios locales, perfiles y estado de actividad.</p>
-        </div>
-        <div class="actions">
-            <a class="btn btn-secondary btn-sm" href="@Url.Action("PermisosConfiguracion", "Permisos")">
-                <i class="bi bi-arrow-left-circle me-1"></i> Volver a Permisos
-            </a>
-        </div>
-    </div>
+            .logistica-option:has(input:checked) {
+                border-color: color-mix(in srgb, var(--c-tinto) 45%, transparent);
+                background: color-mix(in srgb, var(--c-tinto) 6%, var(--c-surface));
+            }
 
-    <!-- Toolbar -->
-    <div class="sap-toolbar">
-        <a class="tbtn primary" href="@Url.Action("Crear", "Usuarios")">
-            <i class="bi bi-person-plus"></i><span>Crear nuevo usuario</span>
-        </a>
-        <button type="button" class="tbtn" onclick="location.reload()">
-            <i class="bi bi-arrow-clockwise"></i><span>Refrescar</span>
-        </button>
-        <div class="filters ms-auto">
-            <div class="input-group input-group-sm">
-                <span class="input-group-text"><i class="bi bi-search"></i></span>
-                <input id="txtBuscar" type="search" class="form-control" placeholder="Buscar por usuario o nombre…">
+            .logistica-option .ic {
+                width: 32px;
+                height: 32px;
+                flex: none;
+                border-radius: 8px;
+                display: grid;
+                place-items: center;
+                background: var(--c-tinto-soft);
+                color: var(--c-tinto);
+                font-size: 15px;
+            }
+
+            .logistica-option .txt {
+                flex: 1;
+                min-width: 0;
+            }
+
+            .logistica-option strong {
+                display: block;
+                font-size: 13px;
+                color: var(--c-ink);
+            }
+
+            .logistica-option small {
+                display: block;
+                font-size: 11.5px;
+                line-height: 1.35;
+                color: var(--c-muted);
+            }
+
+        .us-switch {
+            appearance: none;
+            -webkit-appearance: none;
+            flex: none;
+            width: 38px;
+            height: 22px;
+            margin: 4px 0 0;
+            border-radius: 999px;
+            background: var(--c-line-strong);
+            position: relative;
+            cursor: pointer;
+            transition: background .15s;
+        }
+
+            .us-switch::after {
+                content: "";
+                position: absolute;
+                top: 3px;
+                left: 3px;
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: #fff;
+                box-shadow: 0 1px 2px rgba(0,0,0,.25);
+                transition: transform .15s;
+            }
+
+            .us-switch:checked {
+                background: var(--c-tinto);
+            }
+
+                .us-switch:checked::after {
+                    transform: translateX(16px);
+                }
+
+            .us-switch:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: 2px;
+            }
+
+        /* ---------- Pantalla completa ---------- */
+        /* Solo en esta pantalla: el contenedor del layout deja de limitar el ancho */
+        .container:has(> .usx), .container-fluid:has(> .usx), main:has(> .usx) {
+            max-width: none !important;
+            width: 100% !important;
+        }
+
+        /* En computadora la página llena la ventana y solo hace scroll la tabla */
+        @@media (min-width: 761px) {
+            .usx {
+                height: calc(100dvh - var(--us-top, 70px));
+                min-height: 520px;
+            }
+
+                .usx > .us-head, .usx > .us-alert, .usx > .us-kpis {
+                    flex: none;
+                }
+
+            .us-card {
+                flex: 1;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .us-filters {
+                flex: none;
+            }
+
+            .us-table-wrap {
+                flex: 1;
+                min-height: 160px;
+                max-height: none;
+            }
+        }
+
+        /* ---------- Adaptación ---------- */
+        @@media (max-width: 1000px) {
+            .us-kpis {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        /* En celular cada usuario es una tarjeta */
+        @@media (max-width: 760px) {
+            .usx {
+                padding: 10px 8px 22px;
+            }
+
+            .us-head__actions, .us-head__actions .us-btn {
+                width: 100%;
+            }
+
+            .us-head__actions {
+                flex-direction: column;
+            }
+
+            .us-kpi {
+                padding: 10px 12px;
+            }
+
+                .us-kpi b {
+                    font-size: 19px;
+                }
+
+            .us-field, .us-field.grow {
+                min-width: 0;
+                max-width: none;
+                flex: 1 1 100%;
+            }
+
+            .us-count {
+                margin-left: 0;
+            }
+
+            .us-table-wrap {
+                max-height: none;
+                min-height: 0;
+            }
+
+            .us-table {
+                min-width: 0;
+            }
+
+                .us-table thead {
+                    display: none;
+                }
+
+                .us-table, .us-table tbody, .us-table tr, .us-table td {
+                    display: block;
+                    width: 100%;
+                }
+
+                    .us-table tbody tr {
+                        margin: 8px;
+                        width: auto;
+                        border: 1px solid var(--c-line);
+                        border-radius: 12px;
+                        overflow: hidden;
+                    }
+
+                    .us-table tbody td {
+                        display: grid;
+                        grid-template-columns: 34% minmax(0, 1fr);
+                        gap: 8px;
+                        align-items: center;
+                        padding: 8px 12px;
+                    }
+
+                        .us-table tbody td::before {
+                            content: attr(data-label);
+                            font-size: 11px;
+                            font-weight: 600;
+                            color: var(--c-muted);
+                        }
+
+                        .us-table tbody td > * {
+                            justify-self: start;
+                            max-width: 100%;
+                        }
+
+                        .us-table tbody td.td-user {
+                            display: block;
+                            background: var(--c-head);
+                        }
+
+                            .us-table tbody td.td-user::before {
+                                content: none;
+                            }
+
+                        .us-table tbody td.td-acc {
+                            grid-template-columns: 1fr;
+                        }
+
+                            .us-table tbody td.td-acc::before {
+                                content: none;
+                            }
+
+            .us-acciones {
+                justify-content: stretch;
+                flex-wrap: wrap;
+            }
+
+                .us-acciones > *, .us-acciones .us-btn {
+                    flex: 1;
+                }
+
+                .us-acciones .us-btn {
+                    width: 100%;
+                    height: 36px;
+                }
+
+            .logistica-badges {
+                min-width: 0;
+            }
+
+            .logistica-modal-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+}
+
+<div class="usx">
+
+    <!-- ===================== ENCABEZADO ===================== -->
+    <header class="us-head">
+        <div class="us-title">
+            <span class="us-title__icon"><i class="bi bi-database-gear"></i></span>
+            <div>
+                <h1>Usuarios locales</h1>
+                <p>Usuarios de la base de datos de SIGO: perfil, series, funciones de logística y estado.</p>
             </div>
         </div>
-    </div>
+        <div class="us-head__actions">
+            <a class="us-btn" href="@Url.Action("PermisosConfiguracion", "Permisos")"><i class="bi bi-arrow-left"></i> Volver a permisos</a>
+            <a class="us-btn us-btn--primary" href="@Url.Action("Crear", "Usuarios")"><i class="bi bi-person-plus"></i> Nuevo usuario</a>
+        </div>
+    </header>
 
-    <!-- Alerts -->
     @if (TempData["Exito"] != null)
     {
-        <div class="alert alert-success mt-3"><i class="bi bi-check-circle me-2"></i>@TempData["Exito"]</div>
+        <div class="us-alert ok" role="status"><i class="bi bi-check-circle-fill"></i><span>@TempData["Exito"]</span><button type="button" aria-label="Cerrar aviso" onclick="this.parentElement.remove()">×</button></div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="us-alert bad" role="alert"><i class="bi bi-exclamation-triangle-fill"></i><span>@TempData["Error"]</span><button type="button" aria-label="Cerrar aviso" onclick="this.parentElement.remove()">×</button></div>
     }
 
-    <!-- Card: Tabla -->
-    <div class="sap-card mt-3">
-        <div class="sap-card-head">
-            <span class="d-flex align-items-center gap-2">
-                <i class="bi bi-table"></i> Usuarios Registrados
-            </span>
-        </div>
-
-        <div class="p-2 table-wrap">
-            <table class="table table-hover align-middle" id="tablaUsuarios">
-                <thead>
-                    <tr>
-                        <th>Usuario</th>
-                        <th>Nombre</th>
-                        <th>Perfil</th>
-                        <th>Vendedor</th>
-                        <th>Series</th>
-                        <th>Logística</th>
-                        <th>Estado</th>
-                        <th style="width:210px;">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var u in Model)
-                    {
-                        <tr>
-                            <td>@u.Usuario</td>
-                            <td>@u.Nombre</td>
-                            <td>@u.Perfil?.Nombre</td>
-                            <td>@(u.EsVendedor ? "Sí" : "No")</td>
-                            <td>
-                                @if (u.UsuarioSeries != null && u.UsuarioSeries.Any())
-                                {
-                                    foreach (var us in u.UsuarioSeries.OrderBy(x => x.Serie!.NombreSerie))
-                                    {
-                                        <span class="badge bg-secondary me-1 mb-1">
-                                            @us.Serie?.NombreSerie
-                                        </span>
-                                    }
-                                }
-                                else
-                                {
-                                    <span class="text-muted">Sin series</span>
-                                }
-                        </td>
-
-                        <td>
-                            <div class="logistica-badges">
-                                <span class="logistica-badge @(u.LogisticaMontacarguista ? "on" : "off")">
-                                    <i class="bi bi-truck-front"></i>
-                                    Montacargas
-                                </span>
-
-                                <span class="logistica-badge @(u.LogisticaCapturista ? "on" : "off")">
-                                    <i class="bi bi-upc-scan"></i>
-                                    Captura
-                                </span>
-
-                                <span class="logistica-badge @(u.LogisticaUbicador ? "on" : "off")">
-                                    <i class="bi bi-grid-3x3-gap"></i>
-                                    Ubicar
-                                </span>
-
-                                <span class="logistica-badge @(u.LogisticaCoordinador ? "on" : "off")">
-                                    <i class="bi bi-person-gear"></i>
-                                    Coord.
-                                </span>
-                            </div>
-                        </td>
-
-                        <td>
-                            @(u.Activo
-                                                        ? Html.Raw("<span class='badge-on'>✅ Activo</span>")
-                                                        : Html.Raw("<span class='badge-off'>❌ Inactivo</span>")
-                                                        )
-                        </td>
-                        <td class="text-nowrap">
-                            <a href="@Url.Action("Editar", "Usuarios", new { id = u.Id })"
-                               class="btn btn-sm btn-outline-primary me-1">
-                                <i class="bi bi-pencil-square"></i> Editar
-                            </a>
-
-                            <button type="button"
-                                    class="btn btn-sm btn-logistica me-1"
-                                    onclick='abrirPermisosLogistica(
-                                        @u.Id,
-                                        @Html.Raw(System.Text.Json.JsonSerializer.Serialize(u.Usuario ?? "")),
-                                        @Html.Raw(System.Text.Json.JsonSerializer.Serialize(u.Nombre ?? "")),
-                                        @(u.LogisticaMontacarguista ? "true" : "false"),
-                                        @(u.LogisticaCapturista ? "true" : "false"),
-                                        @(u.LogisticaUbicador ? "true" : "false"),
-                                        @(u.LogisticaCoordinador ? "true" : "false")
-                                    )'>
-                                <i class="bi bi-box-seam"></i> Logística
-                            </button>
-
-                                <form asp-action="CambiarEstado" asp-route-id="@u.Id" method="post" class="d-inline"
-                                      onsubmit="return confirmarCambio(this,'@u.Usuario', @u.Activo);">
-                                    <button class="btn btn-sm @(u.Activo ? "btn-warning" : "btn-success")">
-                                        <i class="bi @(u.Activo ? "bi-slash-circle" : "bi-check-circle") me-1"></i>
-                                        @(u.Activo ? "Desactivar" : "Activar")
-                                    </button>
-                                </form>
-
-                                @* 
-                                 Asignar KPIS 
-                                <a class="btn btn-sm btn-outline-dark me-1"
-                                   href="@Url.Action("Asignar", "KpisAdmin", new { usuarioKey = "SQL:" + u.Usuario })">
-                                    KPIs
-                                </a> *@
-
-                            </td>
-                        </tr>
-                                        }
-                </tbody>
-            </table>
-        </div>
+    <!-- ===================== INDICADORES (clic = filtro) ===================== -->
+    <div class="us-kpis" role="group" aria-label="Filtros rápidos">
+        <button type="button" class="us-kpi" data-kpi="todos" aria-pressed="true" style="--c:var(--c-tinto)"><span class="ic"><i class="bi bi-people"></i></span><span><small>Usuarios</small><b>@usuarios.Count</b></span></button>
+        <button type="button" class="us-kpi" data-kpi="activo" aria-pressed="false" style="--c:var(--ok)"><span class="ic"><i class="bi bi-person-check"></i></span><span><small>Activos</small><b>@totalActivos</b></span></button>
+        <button type="button" class="us-kpi" data-kpi="inactivo" aria-pressed="false" style="--c:var(--bad)"><span class="ic"><i class="bi bi-person-slash"></i></span><span><small>Inactivos</small><b>@totalInactivos</b></span></button>
+        <button type="button" class="us-kpi" data-kpi="logistica" aria-pressed="false" style="--c:var(--info)"><span class="ic"><i class="bi bi-box-seam"></i></span><span><small>Con funciones de logística</small><b>@totalLogistica</b></span></button>
     </div>
+
+    <!-- ===================== TABLA ===================== -->
+    <section class="us-card">
+        <div class="us-filters">
+            <div class="us-field grow">
+                <label for="txtBuscar">Buscar</label>
+                <div class="us-search"><i class="bi bi-search"></i><input id="txtBuscar" type="search" class="us-input" placeholder="Usuario, nombre, perfil o serie…" autocomplete="off"></div>
+            </div>
+            <div class="us-field">
+                <label for="usFiltroPerfil">Perfil</label>
+                <select id="usFiltroPerfil" class="us-input">
+                    <option value="">Todos</option>
+                    @foreach (var p in perfiles)
+                    {
+                        <option value="@(p!.ToLowerInvariant())">@p</option>
+                    }
+                </select>
+            </div>
+            <div class="us-field">
+                <label for="usFiltroVendedor">Vendedor</label>
+                <select id="usFiltroVendedor" class="us-input">
+                    <option value="">Todos</option>
+                    <option value="si">Solo vendedores (@totalVendedores)</option>
+                    <option value="no">No vendedores</option>
+                </select>
+            </div>
+            <span class="us-count" id="usContador">Mostrando <b>@usuarios.Count</b> de @usuarios.Count</span>
+        </div>
+
+        <div class="us-table-wrap">
+            @if (usuarios.Any())
+            {
+                <table class="us-table" id="tablaUsuarios">
+                    <thead>
+                        <tr>
+                            <th>Usuario</th>
+                            <th>Perfil</th>
+                            <th>Vendedor</th>
+                            <th>Series</th>
+                            <th>Logística</th>
+                            <th>Estado</th>
+                            <th style="text-align:right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in usuarios)
+                        {
+                            var nombre = string.IsNullOrWhiteSpace(u.Nombre) ? u.Usuario : u.Nombre;
+                            var iniciales = string.Concat((nombre ?? "?").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => x[0]));
+                            var nombresSeries = u.UsuarioSeries != null
+                                ? u.UsuarioSeries.Where(x => x.Serie != null).Select(x => x.Serie!.NombreSerie ?? "").OrderBy(x => x).ToList()
+                                : new List<string>();
+                            bool tieneLogistica = u.LogisticaMontacarguista || u.LogisticaCapturista || u.LogisticaUbicador || u.LogisticaCoordinador;
+                            var texto = $"{u.Usuario} {u.Nombre} {u.Perfil?.Nombre} {string.Join(" ", nombresSeries)}".ToLowerInvariant();
+
+                            <tr class="@(u.Activo ? "" : "is-inactivo")"
+                                data-texto="@texto"
+                                data-perfil="@(u.Perfil?.Nombre?.ToLowerInvariant() ?? "")"
+                                data-activo="@(u.Activo ? "1" : "0")"
+                                data-vendedor="@(u.EsVendedor ? "si" : "no")"
+                                data-logistica="@(tieneLogistica ? "1" : "0")">
+                                <td class="td-user">
+                                    <div class="us-user">
+                                        <span class="us-avatar" aria-hidden="true">@iniciales</span>
+                                        <span><b>@nombre</b><small>@u.Usuario</small></span>
+                                    </div>
+                                </td>
+                                <td data-label="Perfil">
+                                    @if (string.IsNullOrWhiteSpace(u.Perfil?.Nombre))
+                                    {
+                                        <span class="us-perfil vacio">Sin perfil</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="us-perfil" title="@(u.Perfil!.Nombre)">@(u.Perfil!.Nombre)</span>
+                                    }
+                                </td>
+                                <td data-label="Vendedor">
+                                    @if (u.EsVendedor)
+                                    {
+                                        <span class="us-si"><i class="bi bi-briefcase"></i> Sí</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="us-no">No</span>
+                                    }
+                                </td>
+                                <td data-label="Series">
+                                    <div class="us-series">
+                                        @if (nombresSeries.Any())
+                                        {
+                                            foreach (var s in nombresSeries)
+                                            {
+                                                <span>@s</span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <em>Sin series</em>
+                                        }
+                                    </div>
+                                </td>
+                                <td data-label="Logística">
+                                    <div class="logistica-badges">
+                                        <span class="logistica-badge @(u.LogisticaMontacarguista ? "on" : "off")" title="Montacarguista"><i class="bi bi-truck-front"></i> Montacargas</span>
+                                        <span class="logistica-badge @(u.LogisticaCapturista ? "on" : "off")" title="Capturista"><i class="bi bi-upc-scan"></i> Captura</span>
+                                        <span class="logistica-badge @(u.LogisticaUbicador ? "on" : "off")" title="Ubicador"><i class="bi bi-grid-3x3-gap"></i> Ubicar</span>
+                                        <span class="logistica-badge @(u.LogisticaCoordinador ? "on" : "off")" title="Coordinador"><i class="bi bi-person-gear"></i> Coord.</span>
+                                    </div>
+                                </td>
+                                <td data-label="Estado">
+                                    <span class="us-status @(u.Activo ? "on" : "off")">@(u.Activo ? "Activo" : "Inactivo")</span>
+                                </td>
+                                <td class="td-acc">
+                                    <div class="us-acciones">
+                                        <a href="@Url.Action("Editar", "Usuarios", new { id = u.Id })" class="us-btn us-btn--sm" title="Editar usuario">
+                                            <i class="bi bi-pencil-square"></i> Editar
+                                        </a>
+
+                                        @* CORRECCIÓN: los datos van en atributos data-* (antes iban dentro del onclick
+                                           y un apóstrofe en el nombre rompía el botón) *@
+                                        <button type="button" class="us-btn us-btn--sm js-logistica"
+                                                data-id="@u.Id"
+                                                data-usuario="@u.Usuario"
+                                                data-nombre="@u.Nombre"
+                                                data-montacarguista="@(u.LogisticaMontacarguista ? "true" : "false")"
+                                                data-capturista="@(u.LogisticaCapturista ? "true" : "false")"
+                                                data-ubicador="@(u.LogisticaUbicador ? "true" : "false")"
+                                                data-coordinador="@(u.LogisticaCoordinador ? "true" : "false")"
+                                                title="Funciones de logística">
+                                            <i class="bi bi-box-seam"></i> Logística
+                                        </button>
+
+                                        <form asp-action="CambiarEstado" asp-route-id="@u.Id" method="post"
+                                              data-usuario="@u.Usuario" data-activo="@(u.Activo ? "true" : "false")"
+                                              onsubmit="return confirmarCambio(this, this.dataset.usuario, this.dataset.activo === 'true');">
+                                            <button type="submit" class="us-btn us-btn--sm @(u.Activo ? "us-btn--warn" : "us-btn--ok")">
+                                                <i class="bi @(u.Activo ? "bi-slash-circle" : "bi-check-circle")"></i>
+                                                @(u.Activo ? "Desactivar" : "Activar")
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <div class="us-empty" id="usSinResultados" hidden><i class="bi bi-search"></i><b>Ningún usuario coincide</b>Ajusta o limpia los filtros.</div>
+            }
+            else
+            {
+                <div class="us-empty"><i class="bi bi-people"></i><b>Aún no hay usuarios locales</b>Crea el primero con "Nuevo usuario".</div>
+            }
+        </div>
+    </section>
 </div>
 
-
-<!-- ============================================================
-     MODAL PERMISOS LOGÍSTICA
-     ============================================================ -->
-<div class="modal fade"
-     id="modalPermisosLogistica"
-     tabindex="-1"
-     aria-hidden="true">
-
+<!-- ===================== MODAL · FUNCIONES DE LOGÍSTICA ===================== -->
+<div class="modal fade" id="modalPermisosLogistica" tabindex="-1" aria-labelledby="lgTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-
         <div class="modal-content">
-
-            <form asp-controller="Usuarios"
-                  asp-action="GuardarPermisosLogistica"
-                  method="post">
-
+            <form asp-controller="Usuarios" asp-action="GuardarPermisosLogistica" method="post" id="formPermisosLogistica">
                 @Html.AntiForgeryToken()
 
                 <div class="modal-header">
                     <div>
-                        <h5 class="modal-title mb-0">
-                            <i class="bi bi-box-seam me-2"></i>
-                            Permisos de logística
-                        </h5>
-                        <small class="text-muted"
-                               id="logisticaUsuarioTexto">
-                            Usuario
-                        </small>
+                        <h5 class="modal-title mb-0" id="lgTitulo"><i class="bi bi-box-seam me-2"></i>Funciones de logística</h5>
+                        <small id="logisticaUsuarioTexto">Usuario</small>
                     </div>
-
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="Cerrar">
-                    </button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
 
                 <div class="modal-body">
+                    <input type="hidden" name="Id" id="logisticaUsuarioId" />
 
-                    <input type="hidden"
-                           name="Id"
-                           id="logisticaUsuarioId" />
+                    <div class="lg-note"><i class="bi bi-info-circle"></i><span>Define qué funciones puede realizar este usuario dentro de Surtido CEDIS.</span></div>
 
-                    <div class="alert alert-light border mb-3">
-                        Define qué funciones puede realizar este usuario
-                        dentro de Surtido CEDIS.
-                    </div>
-
+                    @* CORRECCIÓN: antes había una etiqueta <label> dentro de otra; un clic podía
+                       marcar y desmarcar a la vez. Cada opción es ahora una sola etiqueta. *@
                     <div class="logistica-modal-grid">
-
-                        <label class="logistica-option">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input"
-                                       type="checkbox"
-                                       role="switch"
-                                       id="chkLogMontacarguista"
-                                       name="LogisticaMontacarguista"
-                                       value="true" />
-                                <input type="hidden"
-                                       name="LogisticaMontacarguista"
-                                       value="false" />
-
-                                <label class="form-check-label"
-                                       for="chkLogMontacarguista">
-                                    <strong>
-                                        <i class="bi bi-truck-front me-1"></i>
-                                        Montacarguista
-                                    </strong>
-                                    <small>
-                                        Picking, PEPS, ruta y producto bajado.
-                                    </small>
-                                </label>
-                            </div>
+                        <label class="logistica-option" for="chkLogMontacarguista">
+                            <span class="ic"><i class="bi bi-truck-front"></i></span>
+                            <span class="txt"><strong>Montacarguista</strong><small>Picking, PEPS, ruta y producto bajado.</small></span>
+                            <input class="us-switch" type="checkbox" role="switch" id="chkLogMontacarguista" name="LogisticaMontacarguista" value="true" />
                         </label>
-
-                        <label class="logistica-option">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input"
-                                       type="checkbox"
-                                       role="switch"
-                                       id="chkLogCapturista"
-                                       name="LogisticaCapturista"
-                                       value="true" />
-                                <input type="hidden"
-                                       name="LogisticaCapturista"
-                                       value="false" />
-
-                                <label class="form-check-label"
-                                       for="chkLogCapturista">
-                                    <strong>
-                                        <i class="bi bi-upc-scan me-1"></i>
-                                        Capturista
-                                    </strong>
-                                    <small>
-                                        Escaneo y vinculación al pedido.
-                                    </small>
-                                </label>
-                            </div>
+                        <label class="logistica-option" for="chkLogCapturista">
+                            <span class="ic"><i class="bi bi-upc-scan"></i></span>
+                            <span class="txt"><strong>Capturista</strong><small>Escaneo y vinculación al pedido.</small></span>
+                            <input class="us-switch" type="checkbox" role="switch" id="chkLogCapturista" name="LogisticaCapturista" value="true" />
                         </label>
-
-                        <label class="logistica-option">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input"
-                                       type="checkbox"
-                                       role="switch"
-                                       id="chkLogUbicador"
-                                       name="LogisticaUbicador"
-                                       value="true" />
-                                <input type="hidden"
-                                       name="LogisticaUbicador"
-                                       value="false" />
-
-                                <label class="form-check-label"
-                                       for="chkLogUbicador">
-                                    <strong>
-                                        <i class="bi bi-grid-3x3-gap me-1"></i>
-                                        Ubicador
-                                    </strong>
-                                    <small>
-                                        Putaway, slotting y ubicación.
-                                    </small>
-                                </label>
-                            </div>
+                        <label class="logistica-option" for="chkLogUbicador">
+                            <span class="ic"><i class="bi bi-grid-3x3-gap"></i></span>
+                            <span class="txt"><strong>Ubicador</strong><small>Putaway, slotting y ubicación.</small></span>
+                            <input class="us-switch" type="checkbox" role="switch" id="chkLogUbicador" name="LogisticaUbicador" value="true" />
                         </label>
-
-                        <label class="logistica-option">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input"
-                                       type="checkbox"
-                                       role="switch"
-                                       id="chkLogCoordinador"
-                                       name="LogisticaCoordinador"
-                                       value="true" />
-                                <input type="hidden"
-                                       name="LogisticaCoordinador"
-                                       value="false" />
-
-                                <label class="form-check-label"
-                                       for="chkLogCoordinador">
-                                    <strong>
-                                        <i class="bi bi-person-gear me-1"></i>
-                                        Coordinador
-                                    </strong>
-                                    <small>
-                                        Excepciones y control de operación.
-                                    </small>
-                                </label>
-                            </div>
+                        <label class="logistica-option" for="chkLogCoordinador">
+                            <span class="ic"><i class="bi bi-person-gear"></i></span>
+                            <span class="txt"><strong>Coordinador</strong><small>Excepciones y control de operación.</small></span>
+                            <input class="us-switch" type="checkbox" role="switch" id="chkLogCoordinador" name="LogisticaCoordinador" value="true" />
                         </label>
-
                     </div>
+
+                    @* Valores "false" de respaldo: van después de las casillas para que, si la casilla
+                       está marcada, el servidor tome primero el "true" (mismo patrón que asp-for). *@
+                    <input type="hidden" name="LogisticaMontacarguista" value="false" />
+                    <input type="hidden" name="LogisticaCapturista" value="false" />
+                    <input type="hidden" name="LogisticaUbicador" value="false" />
+                    <input type="hidden" name="LogisticaCoordinador" value="false" />
                 </div>
 
                 <div class="modal-footer">
-                    <button type="button"
-                            class="btn btn-secondary"
-                            data-bs-dismiss="modal">
-                        Cancelar
-                    </button>
-
-                    <button type="submit"
-                            class="btn btn-primary">
-                        <i class="bi bi-save me-1"></i>
-                        Guardar permisos
-                    </button>
+                    <button type="button" class="us-btn" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="us-btn us-btn--primary" id="btnGuardarLogistica"><i class="bi bi-save"></i> Guardar funciones</button>
                 </div>
-
             </form>
         </div>
     </div>
 </div>
 
-
 @section Scripts {
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
     <script>
-        // Filtro rápido por texto en cliente (usuario / nombre)
-        const txtBuscar = document.getElementById('txtBuscar');
-        const tabla = document.getElementById('tablaUsuarios');
-        txtBuscar?.addEventListener('input', () => {
-            const q = (txtBuscar.value || '').toLowerCase().trim();
+        (function () {
+            'use strict';
 
-            tabla.querySelectorAll('tbody tr').forEach(tr => {
-                const usuario = (tr.children[0].textContent || '').toLowerCase();
-                const nombre  = (tr.children[1].textContent || '').toLowerCase();
-                const perfil  = (tr.children[2].textContent || '').toLowerCase();
-                const series    = (tr.children[4].textContent || '').toLowerCase();
-                const logistica = (tr.children[5].textContent || '').toLowerCase();
+            // ---------- Filtros: búsqueda, perfil, vendedor e indicadores ----------
+            const tabla = document.getElementById('tablaUsuarios');
+            const txtBuscar = document.getElementById('txtBuscar');
+            const selPerfil = document.getElementById('usFiltroPerfil');
+            const selVendedor = document.getElementById('usFiltroVendedor');
+            const contador = document.getElementById('usContador');
+            const sinResultados = document.getElementById('usSinResultados');
+            const kpis = Array.from(document.querySelectorAll('.us-kpi'));
+            let filtroKpi = 'todos';
 
-                tr.style.display =
-                    usuario.includes(q) ||
-                    nombre.includes(q) ||
-                    perfil.includes(q) ||
-                    series.includes(q) ||
-                    logistica.includes(q)
-                        ? ''
-                        : 'none';
+            function filtrar() {
+                if (!tabla) return;
+                const q = (txtBuscar.value || '').toLowerCase().trim();
+                const perfil = selPerfil.value;
+                const vendedor = selVendedor.value;
+                const filas = tabla.querySelectorAll('tbody tr');
+                let visibles = 0;
+
+                filas.forEach(tr => {
+                    const d = tr.dataset;
+                    const ok = (!q || d.texto.includes(q))
+                        && (!perfil || d.perfil === perfil)
+                        && (!vendedor || d.vendedor === vendedor)
+                        && (filtroKpi === 'todos'
+                            || (filtroKpi === 'activo' && d.activo === '1')
+                            || (filtroKpi === 'inactivo' && d.activo === '0')
+                            || (filtroKpi === 'logistica' && d.logistica === '1'));
+                    tr.hidden = !ok;
+                    if (ok) visibles++;
+                });
+
+                contador.innerHTML = `Mostrando <b>${visibles}</b> de ${filas.length}`;
+                if (sinResultados) sinResultados.hidden = visibles > 0;
+            }
+
+            let t = 0;
+            txtBuscar?.addEventListener('input', () => { clearTimeout(t); t = setTimeout(filtrar, 120); });
+            txtBuscar?.addEventListener('keydown', e => { if (e.key === 'Escape') { txtBuscar.value = ''; filtrar(); } });
+            selPerfil?.addEventListener('change', filtrar);
+            selVendedor?.addEventListener('change', filtrar);
+            kpis.forEach(b => b.addEventListener('click', () => {
+                filtroKpi = b.dataset.kpi;
+                kpis.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+                filtrar();
+            }));
+
+            // Botón Logística de cada fila
+            tabla?.addEventListener('click', e => {
+                const b = e.target.closest('.js-logistica');
+                if (!b) return;
+                const d = b.dataset;
+                abrirPermisosLogistica(Number(d.id), d.usuario, d.nombre,
+                    d.montacarguista === 'true', d.capturista === 'true', d.ubicador === 'true', d.coordinador === 'true');
             });
-        });
 
-        // Confirmación contextual para activar/desactivar
-        function confirmarCambio(form, usuario, activo){
-            const accion = activo ? "desactivar" : "activar";
-            return confirm(`¿Seguro que deseas ${accion} al usuario "${usuario}"?`);
+            // Pantalla completa: calcula cuánto ocupa el encabezado del layout
+            function ajustarAlto() {
+                const raiz = document.querySelector('.usx');
+                if (!raiz) return;
+                raiz.style.setProperty('--us-top', Math.max(0, Math.round(raiz.getBoundingClientRect().top + window.scrollY)) + 'px');
+            }
+            ajustarAlto();
+            window.addEventListener('resize', () => requestAnimationFrame(ajustarAlto));
+            window.addEventListener('load', ajustarAlto);
+
+            // Evita guardar dos veces
+            document.getElementById('formPermisosLogistica')?.addEventListener('submit', function () {
+                const btn = document.getElementById('btnGuardarLogistica');
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Guardando…';
+            });
+        })();
+
+        // CORRECCIÓN: antes la vista mandaba True/False de C# directo al JavaScript; eso provocaba
+        // un error, la confirmación nunca aparecía y el usuario se activaba o desactivaba sin preguntar.
+        function confirmarCambio(form, usuario, activo) {
+            const accion = activo ? 'desactivar' : 'activar';
+            const extra = activo ? '\n\nNo podrá iniciar sesión hasta que se vuelva a activar.' : '';
+            if (!confirm(`¿Seguro que deseas ${accion} al usuario "${usuario}"?${extra}`)) return false;
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>'; }
+            return true;
         }
 
         // ============================================================
-        // PERMISOS LOGÍSTICA
+        // FUNCIONES DE LOGÍSTICA
         // ============================================================
-        function abrirPermisosLogistica(
-            id,
-            usuario,
-            nombre,
-            montacarguista,
-            capturista,
-            ubicador,
-            coordinador
-        ) {
+        function abrirPermisosLogistica(id, usuario, nombre, montacarguista, capturista, ubicador, coordinador) {
             document.getElementById('logisticaUsuarioId').value = id;
+            document.getElementById('logisticaUsuarioTexto').textContent = nombre && nombre !== usuario ? `${nombre} · ${usuario}` : usuario;
+            document.getElementById('chkLogMontacarguista').checked = montacarguista === true;
+            document.getElementById('chkLogCapturista').checked = capturista === true;
+            document.getElementById('chkLogUbicador').checked = ubicador === true;
+            document.getElementById('chkLogCoordinador').checked = coordinador === true;
 
-            document.getElementById('logisticaUsuarioTexto').textContent =
-                `${nombre || usuario} · ${usuario}`;
+            const btn = document.getElementById('btnGuardarLogistica');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-save"></i> Guardar funciones';
 
-            document.getElementById('chkLogMontacarguista').checked =
-                montacarguista === true;
-
-            document.getElementById('chkLogCapturista').checked =
-                capturista === true;
-
-            document.getElementById('chkLogUbicador').checked =
-                ubicador === true;
-
-            document.getElementById('chkLogCoordinador').checked =
-                coordinador === true;
-
-            const modalEl =
-                document.getElementById('modalPermisosLogistica');
-
-            const modal =
-                bootstrap.Modal.getOrCreateInstance(modalEl);
-
-            modal.show();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPermisosLogistica')).show();
         }
     </script>
 }

@@ -12,9 +12,19 @@ namespace Plataforma_CG.AccesoDatos.Operaciones.Planeacion
     public class AccesoPlanExtra
     {
 
-        private string _cadena = new Conexion().GetCadenaSQLSIGO();
-        private string _cadenatif = new Conexion().GetCadenaSQLTIFVentas();
+        private readonly string _cadena;
+        private readonly string _cadenatif;
+        private readonly string _cadenaTifSolicitudes;
         SqlConnection _conn;
+
+        public AccesoPlanExtra()
+        {
+            var conexion = new Conexion();
+            _cadena = conexion.GetCadenaSQLSIGO();
+            _cadenatif = conexion.GetCadenaSQLTIFVentas();
+            _cadenaTifSolicitudes = conexion.GetCadenaMeatTIF();
+        }
+
         public Task<List<CatalogoProductoDia>> ObtenerCatalogosDiaAsync(List<string> productos, CancellationToken cancellationToken = default)
             => new AccesoCatalogosPlanDiario(_cadena, _cadenatif).ObtenerAsync(productos, cancellationToken);
 
@@ -150,7 +160,7 @@ ORDER BY
         }
         public object ConsultarEstatusSolicitud()
         {
-            _conn = new SqlConnection(_cadenatif);
+            _conn = new SqlConnection(_cadenaTifSolicitudes);
             string productocodigo = "", nombre = "", porcentaje = "";
             string query = $@"select * from TIF_Meat.dbo.Estatus";
             SqlCommand cmd = new SqlCommand(query, _conn);
@@ -324,7 +334,7 @@ where CONVERT(date,a.FechaProduccion) = CONVERT(date,'{fecha}')";
         }
         public object ObtenerDetalleSolicitud(string solicitudid)
         {
-            _conn = new SqlConnection(_cadenatif);
+            _conn = new SqlConnection(_cadenaTifSolicitudes);
 
             var productos = new List<object>();
 
@@ -491,7 +501,7 @@ where CONVERT(date,a.FechaProduccion) = CONVERT(date,'{fecha}')";
         {
             string res = "";
 
-            _conn = new SqlConnection(_cadenatif);
+            _conn = new SqlConnection(_cadenaTifSolicitudes);
 
             fecha = fecha.Replace("-", "");
 

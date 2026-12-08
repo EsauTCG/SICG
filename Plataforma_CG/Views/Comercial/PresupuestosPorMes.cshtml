@@ -11,10 +11,10 @@
 
 <style>
     /* =====================================================================
-               PRESUPUESTO Y CONSUMO · SIGO — hoja de estilos única
-               Sustituye todas las capas anteriores (V4 a V7, tema tinto, compacto)
-               y presupuesto-consumo-erp-compacto.css.
-               ===================================================================== */
+                   PRESUPUESTO Y CONSUMO · SIGO — hoja de estilos única
+                   Sustituye todas las capas anteriores (V4 a V7, tema tinto, compacto)
+                   y presupuesto-consumo-erp-compacto.css.
+                   ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -397,9 +397,9 @@
     }
 
     /* ---------- Resumen compacto ----------
-           Los tres grupos van en UNA sola fila de ~62 px (antes ocupaban dos filas
-           de ~120 px cada una). Así la tabla gana unas 8 a 10 filas visibles.
-           El botón "Ocultar resumen" del encabezado lo quita por completo. */
+               Los tres grupos van en UNA sola fila de ~62 px (antes ocupaban dos filas
+               de ~120 px cada una). Así la tabla gana unas 8 a 10 filas visibles.
+               El botón "Ocultar resumen" del encabezado lo quita por completo. */
     .pc-kpis {
         display: grid;
         grid-template-columns: minmax(0, 7fr) minmax(0, 3.3fr) minmax(0, 4.3fr);
@@ -1251,7 +1251,7 @@
     }
 
     /* En pantallas medianas el resumen pasa a dos filas: Venta arriba,
-           Producción e Inventario abajo, para que ninguna cifra se corte. */
+               Producción e Inventario abajo, para que ninguna cifra se corte. */
     @@media (max-width: 1500px) {
         .pc-kpis {
             grid-template-columns: 1fr 1fr;
@@ -1795,10 +1795,10 @@
                 $pager = document.createElement('div');
                 $pager.className = 'pc-pager';
                 $pager.innerHTML = `<span>Filas por página</span>
-                                    <select id="pg-size" class="form-select" aria-label="Filas por página"><option>50</option><option selected>100</option><option>200</option><option>500</option></select>
-                                    <button class="pm-btn" id="pg-prev" aria-label="Página anterior"><i class="bi bi-chevron-left"></i></button>
-                                    <span id="pg-info">0–0 de 0</span>
-                                    <button class="pm-btn" id="pg-next" aria-label="Página siguiente"><i class="bi bi-chevron-right"></i></button>`;
+                                            <select id="pg-size" class="form-select" aria-label="Filas por página"><option>50</option><option selected>100</option><option>200</option><option>500</option></select>
+                                            <button class="pm-btn" id="pg-prev" aria-label="Página anterior"><i class="bi bi-chevron-left"></i></button>
+                                            <span id="pg-info">0–0 de 0</span>
+                                            <button class="pm-btn" id="pg-next" aria-label="Página siguiente"><i class="bi bi-chevron-right"></i></button>`;
                 $scrollBox?.after($pager);
                 $pgSize = $pager.querySelector('#pg-size'); $pgPrev = $pager.querySelector('#pg-prev'); $pgNext = $pager.querySelector('#pg-next'); $pgInfo = $pager.querySelector('#pg-info');
                 $pgSize.addEventListener('change', () => { state.pageSize = +$pgSize.value; state.page = 1; scheduleRender(); });
@@ -2156,14 +2156,16 @@
                 const body = document.getElementById(panelId)?.querySelector('.ped-side-body'); if (!body) return;
                 const meta = `<div class="ped-meta"><span class="ped-chip">SKU: ${escapeHtml(params.sku || '')}</span><span class="ped-chip">${escapeHtml(params.origen || '')}</span>${params.cliente ? `<span class="ped-chip">Cliente: ${escapeHtml(params.cliente)}</span>` : ''}${params.canal ? `<span class="ped-chip">Canal: ${escapeHtml(params.canal)}</span>` : ''}${rows?.length ? `<span class="ped-chip">${rows.length} documento(s)</span>` : ''}</div>`;
                 if (!rows || !rows.length) { body.innerHTML = `${meta}<div class="ped-empty">Sin pedidos pendientes para este criterio.</div>`; return; }
+                const fmtKgDetalle = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                const celdaKg = valor => valor == null ? '<td class="text-end" title="Sin dato de confirmación">—</td>' : `<td class="text-end" data-copy="${escapeHtml(String(toNumber(valor)))}">${fmtKgDetalle.format(toNumber(valor))}</td>`;
                 const filas = rows.map(r => `<tr>
-                                    <td>${escapeHtml(r.tipo ?? "")}</td><td class="text-end">${escapeHtml(r.documentoId ?? "")}</td><td>${escapeHtml(r.serie ?? "")}</td><td>${escapeHtml(fmtFecha(r.fecha))}</td>
-                                    <td title="${escapeHtml(r.razonSocial ?? "")}">${escapeHtml(r.razonSocial ?? "")}</td><td>${escapeHtml(r.canal ?? "")}</td><td title="${escapeHtml(r.vendedor ?? "")}">${escapeHtml(r.vendedor ?? "")}</td>
-                                    <td class="text-end" data-copy="${Math.round(toNumber(r.kgPedido))}">${num(r.kgPedido)}</td><td class="text-end" data-copy="${Math.round(toNumber(r.kgSurtido))}">${num(r.kgSurtido)}</td><td class="text-end" data-copy="${Math.round(toNumber(r.kgPendiente))}"><b>${num(r.kgPendiente)}</b></td></tr>`).join('');
-                body.innerHTML = `${meta}<div class="ped-table-wrap"><table class="ped-table ped-table-v6">
-                                    <colgroup><col style="width:6%"><col style="width:7%"><col style="width:6%"><col style="width:9%"><col style="width:18%"><col style="width:11%"><col style="width:15%"><col style="width:9%"><col style="width:9%"><col style="width:10%"></colgroup>
-                                    <thead><tr><th>Tipo</th><th class="text-end">Doc</th><th>Serie</th><th>Fecha</th><th>Razón social</th><th>Canal</th><th>Vendedor</th><th class="text-end">Pedido</th><th class="text-end">Surtido</th><th class="text-end">Pendiente</th></tr></thead>
-                                    <tbody>${filas}</tbody></table></div>`;
+                                            <td>${escapeHtml(r.tipo ?? "")}</td><td class="text-end">${escapeHtml(r.documentoId ?? "")}</td><td>${escapeHtml(r.serie ?? "")}</td><td>${escapeHtml(fmtFecha(r.fecha))}</td>
+                                            <td title="${escapeHtml(r.razonSocial ?? "")}">${escapeHtml(r.razonSocial ?? "")}</td><td>${escapeHtml(r.canal ?? "")}</td><td title="${escapeHtml(r.vendedor ?? "")}">${escapeHtml(r.vendedor ?? "")}</td>
+                                            ${celdaKg(r.kgOriginal ?? r.KgOriginal ?? r.kgPedido)}${celdaKg(r.kgConfirmado ?? r.KgConfirmado)}${celdaKg(r.kgSurtido)}<td class="text-end" data-copy="${toNumber(r.kgPendiente)}"><b>${fmtKgDetalle.format(toNumber(r.kgPendiente))}</b></td></tr>`).join('');
+                body.innerHTML = `${meta}<div class="ped-table-wrap"><table class="ped-table ped-table-v6" style="min-width: 950px">
+                                            <colgroup><col style="width:5%"><col style="width:7%"><col style="width:6%"><col style="width:9%"><col style="width:15%"><col style="width:8%"><col style="width:12%"><col style="width:10%"><col style="width:10%"><col style="width:9%"><col style="width:9%"></colgroup>
+                                            <thead><tr><th>Tipo</th><th class="text-end">Doc</th><th>Serie</th><th>Fecha</th><th>Razón social</th><th>Canal</th><th>Vendedor</th><th class="text-end">Pedido original</th><th class="text-end">Confirmado</th><th class="text-end">Surtido</th><th class="text-end">Pendiente</th></tr></thead>
+                                            <tbody>${filas}</tbody></table></div>`;
             }
             async function openPedidosInline(panelId, params) {
                 const body = document.getElementById(panelId)?.querySelector('.ped-side-body'); if (!body) return;
@@ -2175,24 +2177,24 @@
                 const det = buildDetalleGeneric(group._rows || [], group.anio, group._trimestre ? group.mes : (group._mesNum || group.mes));
                 const panelId = `ped-panel-${idSeguro(group._key)}`;
                 const filas = det.map(d => `<tr>
-                                    <td title="${escapeHtml(d.label)}">${escapeHtml(d.label)}</td>
-                                    <td class="text-end">${num(d.plan)}</td><td class="text-end">${num(d.surt)}</td><td class="text-end">${num(d.disp)}</td>
-                                    <td class="text-end">${num(d.ventaReal)}</td><td class="text-end">${num(d.devoluciones)}</td><td class="text-end">${num(d.tend)}</td>
-                                    <td class="text-end">${toNumber(d.ped) > 0 ? `<a href="#" class="ped-link" data-panel-id="${panelId}" data-anio="${escapeHtml(group.anio)}" data-mes="${escapeHtml(group._mesNum || '')}" data-trimestre="${escapeHtml(group._trimestre || '')}" data-sku="${escapeHtml(group.sku)}" data-origen="${escapeHtml(d.origen)}" data-cliente="${escapeHtml(d.cliente || '')}" data-canal="${escapeHtml(d.canal || '')}" data-vendedor="${escapeHtml(d.vendedorId ?? '')}">${num(d.ped)}</a>` : num(d.ped)}</td>
-                                    <td class="text-end ${pctClass(d.alc)}">${pct(d.alc)}%</td></tr>`).join('') || `<tr class="t-msg"><td colspan="9">Sin detalle por canal o vendedor.</td></tr>`;
+                                            <td title="${escapeHtml(d.label)}">${escapeHtml(d.label)}</td>
+                                            <td class="text-end">${num(d.plan)}</td><td class="text-end">${num(d.surt)}</td><td class="text-end">${num(d.disp)}</td>
+                                            <td class="text-end">${num(d.ventaReal)}</td><td class="text-end">${num(d.devoluciones)}</td><td class="text-end">${num(d.tend)}</td>
+                                            <td class="text-end">${toNumber(d.ped) > 0 ? `<a href="#" class="ped-link" data-panel-id="${panelId}" data-anio="${escapeHtml(group.anio)}" data-mes="${escapeHtml(group._mesNum || '')}" data-trimestre="${escapeHtml(group._trimestre || '')}" data-sku="${escapeHtml(group.sku)}" data-origen="${escapeHtml(d.origen)}" data-cliente="${escapeHtml(d.cliente || '')}" data-canal="${escapeHtml(d.canal || '')}" data-vendedor="${escapeHtml(d.vendedorId ?? '')}">${num(d.ped)}</a>` : num(d.ped)}</td>
+                                            <td class="text-end ${pctClass(d.alc)}">${pct(d.alc)}%</td></tr>`).join('') || `<tr class="t-msg"><td colspan="9">Sin detalle por canal o vendedor.</td></tr>`;
                 return `<div class="detail-split">
-                                    <div class="detail-box">
-                                        <div class="detail-head">${escapeHtml(group.sku)} · detalle por canal o vendedor</div>
-                                        <div class="table-responsive"><table class="detail-table detail-table-v6">
-                                            <colgroup><col style="width:22%"><col style="width:10%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:8%"><col style="width:11%"><col style="width:10%"><col style="width:10%"></colgroup>
-                                            <thead><tr><th>Canal / vendedor</th><th class="text-end">Plan venta</th><th class="text-end">Surtido</th><th class="text-end">Disponible</th><th class="text-end">Venta real</th><th class="text-end">Dev.</th><th class="text-end">Tendencia</th><th class="text-end">Pedidos</th><th class="text-end">Alcance</th></tr></thead>
-                                            <tbody>${filas}</tbody></table></div>
-                                    </div>
-                                    <div class="detail-resizer" title="Arrastra para cambiar el tamaño · doble clic para restablecer" role="separator" aria-orientation="vertical" tabindex="0"><span class="detail-resizer-grip"></span></div>
-                                    <div class="detail-box ped-side-box" id="${panelId}">
-                                        <div class="detail-head">Pedidos pendientes</div>
-                                        <div class="ped-side-body"><div class="ped-placeholder">Haz clic en una cifra de Pedidos para ver los documentos.</div></div>
-                                    </div></div>`;
+                                            <div class="detail-box">
+                                                <div class="detail-head">${escapeHtml(group.sku)} · detalle por canal o vendedor</div>
+                                                <div class="table-responsive"><table class="detail-table detail-table-v6">
+                                                    <colgroup><col style="width:22%"><col style="width:10%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:8%"><col style="width:11%"><col style="width:10%"><col style="width:10%"></colgroup>
+                                                    <thead><tr><th>Canal / vendedor</th><th class="text-end">Plan venta</th><th class="text-end">Surtido</th><th class="text-end">Disponible</th><th class="text-end">Venta real</th><th class="text-end">Dev.</th><th class="text-end">Tendencia</th><th class="text-end">Pedidos</th><th class="text-end">Alcance</th></tr></thead>
+                                                    <tbody>${filas}</tbody></table></div>
+                                            </div>
+                                            <div class="detail-resizer" title="Arrastra para cambiar el tamaño · doble clic para restablecer" role="separator" aria-orientation="vertical" tabindex="0"><span class="detail-resizer-grip"></span></div>
+                                            <div class="detail-box ped-side-box" id="${panelId}">
+                                                <div class="detail-head">Pedidos pendientes</div>
+                                                <div class="ped-side-body"><div class="ped-placeholder">Haz clic en una cifra de Pedidos para ver los documentos.</div></div>
+                                            </div></div>`;
             }
 
             /* ========================= Pintar tabla y resumen ========================= */
@@ -2265,19 +2267,19 @@
                     const tr = document.createElement('tr');
                     if (isOpen) tr.classList.add('is-open');
                     tr.innerHTML = `
-                                        <td class="text-center muted" data-copy="${start + idx + 1}">${start + idx + 1}</td>
-                                        <td data-copy="${escapeHtml(g.sku)}"><div class="sku-cell"><button class="toggle-sku" type="button" data-toggle="${escapeHtml(g._key)}" aria-expanded="${isOpen}" aria-label="Ver detalle de ${escapeHtml(g.sku)}"><i class="bi ${isOpen ? 'bi-chevron-down' : 'bi-chevron-right'}"></i></button><span class="sku-text">${escapeHtml(g.sku)}</span></div></td>
-                                        <td class="prod-cell" title="${escapeHtml(g.producto)}"><span>${escapeHtml(g.producto)}</span></td>
-                                        ${celdaNum(g._planProd, '', true)}${celdaNum(g._producido)}
-                                        ${celdaProgreso(g._tendProd, g._planProd, `Tendencia ${num(g._tendProd)} de un plan de ${num(g._planProd)}`)}
-                                        <td class="text-end ${pctClass(g._alcProd)}" data-copy="${toNumber(g._alcProd).toFixed(2)}">${pct(g._alcProd)}%</td>
-                                        ${celdaNum(g._pres, '', true)}${celdaNum(g._kgSurtido)}${celdaNum(g._ventaReal)}${celdaNum(g._devoluciones, g._devoluciones > 0 ? 'neg' : 'muted')}
-                                        ${celdaProgreso(g._tendencia, g._pres, `Tendencia ${num(g._tendencia)} de un plan de ${num(g._pres)}`)}
-                                        ${celdaNum(g._kg)}
-                                        <td class="text-end ${pctClass(g._alc)}" data-copy="${toNumber(g._alc).toFixed(2)}">${pct(g._alc)}%</td>
-                                        ${celdaNum(g._invIni, '', true)}${celdaNum(g._invAct)}
-                                        ${celdaProgreso(g._tendInv, g._invIni, `Tendencia de inventario ${num(g._tendInv)} contra inicial ${num(g._invIni)}`)}
-                                        ${celdaNum(g._variacion, g._variacion < 0 ? 'neg' : g._variacion > 0 ? 'pos' : 'muted')}`;
+                                                <td class="text-center muted" data-copy="${start + idx + 1}">${start + idx + 1}</td>
+                                                <td data-copy="${escapeHtml(g.sku)}"><div class="sku-cell"><button class="toggle-sku" type="button" data-toggle="${escapeHtml(g._key)}" aria-expanded="${isOpen}" aria-label="Ver detalle de ${escapeHtml(g.sku)}"><i class="bi ${isOpen ? 'bi-chevron-down' : 'bi-chevron-right'}"></i></button><span class="sku-text">${escapeHtml(g.sku)}</span></div></td>
+                                                <td class="prod-cell" title="${escapeHtml(g.producto)}"><span>${escapeHtml(g.producto)}</span></td>
+                                                ${celdaNum(g._planProd, '', true)}${celdaNum(g._producido)}
+                                                ${celdaProgreso(g._tendProd, g._planProd, `Tendencia ${num(g._tendProd)} de un plan de ${num(g._planProd)}`)}
+                                                <td class="text-end ${pctClass(g._alcProd)}" data-copy="${toNumber(g._alcProd).toFixed(2)}">${pct(g._alcProd)}%</td>
+                                                ${celdaNum(g._pres, '', true)}${celdaNum(g._kgSurtido)}${celdaNum(g._ventaReal)}${celdaNum(g._devoluciones, g._devoluciones > 0 ? 'neg' : 'muted')}
+                                                ${celdaProgreso(g._tendencia, g._pres, `Tendencia ${num(g._tendencia)} de un plan de ${num(g._pres)}`)}
+                                                ${celdaNum(g._kg)}
+                                                <td class="text-end ${pctClass(g._alc)}" data-copy="${toNumber(g._alc).toFixed(2)}">${pct(g._alc)}%</td>
+                                                ${celdaNum(g._invIni, '', true)}${celdaNum(g._invAct)}
+                                                ${celdaProgreso(g._tendInv, g._invIni, `Tendencia de inventario ${num(g._tendInv)} contra inicial ${num(g._invIni)}`)}
+                                                ${celdaNum(g._variacion, g._variacion < 0 ? 'neg' : g._variacion > 0 ? 'pos' : 'muted')}`;
                     frag.appendChild(tr);
                     if (isOpen) {
                         const trd = document.createElement('tr');
@@ -2546,9 +2548,9 @@
                     tv += venta; tp += pres; tt += tend;
                     const tendPct = pres > 0 ? (tend / pres) * 100 : 0;
                     return `<tr><td>${esc(r.clienteId)}</td><td title="${esc(r.razonSocial)}">${esc(r.razonSocial)}</td><td title="${esc(r.vendedorNombre)}">${esc(r.vendedorNombre)}</td><td>${esc(r.mes)}</td>
-                                        <td class="text-end" data-copy="${Math.round(venta)}">${num(venta)}</td><td class="text-end" data-copy="${Math.round(pres)}">${num(pres)}</td>
-                                        <td class="text-end ${cumpClass(cump)}" data-copy="${cump.toFixed(2)}">${cump.toFixed(2)}%</td>
-                                        <td class="text-end" data-copy="${Math.round(tend)}"><div class="sp-progress"><div class="sp-progress-bar ${barClass(tendPct)}" style="width:${Math.min(Math.max(tendPct, 0), 100)}%"></div></div><div class="sp-progress-label">${num(tend)}</div></td></tr>`;
+                                                <td class="text-end" data-copy="${Math.round(venta)}">${num(venta)}</td><td class="text-end" data-copy="${Math.round(pres)}">${num(pres)}</td>
+                                                <td class="text-end ${cumpClass(cump)}" data-copy="${cump.toFixed(2)}">${cump.toFixed(2)}%</td>
+                                                <td class="text-end" data-copy="${Math.round(tend)}"><div class="sp-progress"><div class="sp-progress-bar ${barClass(tendPct)}" style="width:${Math.min(Math.max(tendPct, 0), 100)}%"></div></div><div class="sp-progress-label">${num(tend)}</div></td></tr>`;
                 }).join('');
                 const tc = tp > 0 ? (tv / tp) * 100 : 0;
                 $('sp-kpi-venta').textContent = num(tv);

@@ -15,6 +15,8 @@
         public int Cajas { get; set; }
         public string? Almacen { get; set; }
 
+        public int? PedidoVentaProductoId { get; set; }
+
         public Subpedido? Subpedido { get; set; }
     }
 }

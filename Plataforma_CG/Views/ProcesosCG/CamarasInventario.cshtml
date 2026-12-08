@@ -9,10 +9,10 @@
 
 <style>
     /* =====================================================================
-                   INVENTARIO POR PLANTA · SIGO — hoja de estilos única
-                   Mismo sistema visual que el resto de módulos. Sustituye las capas
-                   anteriores y la hoja externa inventario-planta-erp-compacto-v6.css.
-                   ===================================================================== */
+                               INVENTARIO POR PLANTA · SIGO — hoja de estilos única
+                               Mismo sistema visual que el resto de módulos. Sustituye las capas
+                               anteriores y la hoja externa inventario-planta-erp-compacto-v6.css.
+                               ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -1287,6 +1287,87 @@
             grid-template-columns: 1fr 1fr;
         }
     }
+
+    #ip-inv-dialog {
+        width: min(1300px, 96vw);
+        max-height: 92vh;
+        padding: 0;
+        border: 1px solid var(--es-line);
+        border-radius: 12px;
+        background: var(--es-surface);
+        color: var(--es-ink);
+        font-family: var(--es-font);
+    }
+
+        #ip-inv-dialog::backdrop {
+            background: rgba(0,0,0,.55);
+        }
+
+        #ip-inv-dialog .inv-a-body {
+            padding: 14px;
+            display: grid;
+            gap: 12px;
+        }
+
+        #ip-inv-dialog .inv-a-tools {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: end;
+        }
+
+            #ip-inv-dialog .inv-a-tools label {
+                display: grid;
+                gap: 4px;
+                font-size: 12px;
+            }
+
+        #ip-inv-dialog input, #ip-inv-dialog select {
+            padding: 6px;
+            background: var(--es-field);
+            color: var(--es-ink);
+            border: 1px solid var(--es-line-strong);
+            border-radius: 6px;
+        }
+
+        #ip-inv-dialog table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        #ip-inv-dialog th, #ip-inv-dialog td {
+            padding: 7px 9px;
+            border-bottom: 1px solid var(--es-line);
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        #ip-inv-dialog th {
+            position: sticky;
+            top: 0;
+            background: var(--es-head);
+        }
+
+        #ip-inv-dialog tr.inv-a-ok td {
+            background: var(--es-ok-bg);
+            color: var(--es-ok);
+        }
+
+        #ip-inv-dialog tr.inv-a-pending td {
+            background: var(--es-surface);
+        }
+
+        #ip-inv-dialog .inv-a-scroll {
+            overflow: auto;
+            max-height: 43vh;
+            border: 1px solid var(--es-line);
+        }
+
+        #ip-inv-dialog progress {
+            width: 100%;
+            accent-color: var(--es-ok);
+        }
 </style>
 
 <div class="ipx camaras-page" id="inventarioPlantaApp">
@@ -1399,7 +1480,8 @@
                         <div class="table-card-head rack-title">
                             <span><i class="bi bi-list-ul"></i> Detalle por caja</span>
                             <div class="acciones">
-                                <button type="button" id="btn-total-camara" class="ip-btn ip-btn-sm btn-total-camara" title="Todas las cajas de la cámara seleccionada"><i class="bi bi-collection"></i> Total cámara</button>
+                                <button type="button" id="btn-avance-inventario" class="ip-btn ip-btn-sm" title="Consultar avance físico por FechaInventario"><i class="bi bi-clipboard-check"></i> Inventario</button>
+                                <button type="button" id="btn-total-camara" class="ip-btn ip-btn-sm btn-total-camara" title="Todas las cajas de las cámaras seleccionadas"><i class="bi bi-collection"></i> Total cámaras</button>
                                 <button type="button" id="btn-rack3d" class="ip-btn ip-btn-sm btn-rack3d" title="Ubicación de las tarimas en los racks"><i class="bi bi-badge-3d"></i> Ver rack 3D</button>
                             </div>
                         </div>
@@ -1415,7 +1497,7 @@
                                         <th data-col-traz="Producto">Producto<span class="sort-ind"></span></th>
                                         <th data-col-traz="Etiquetacion">Etiquetación<span class="sort-ind"></span></th>
                                         <th data-col-traz="Kg" class="text-end">Kg<span class="sort-ind"></span></th>
-                                        <th data-col-traz="Nombre">Nombre<span class="sort-ind"></span></th>
+                                        <th data-col-traz="Nombre">Almacén<span class="sort-ind"></span></th>
                                         <th data-col-traz="Lote">Lote<span class="sort-ind"></span></th>
                                         <th data-col-traz="Empaque">Empaque<span class="sort-ind"></span></th>
                                         <th data-col-traz="Cantidad">Cantidad<span class="sort-ind"></span></th>
@@ -1491,6 +1573,28 @@
         </div>
     </div>
 </div>
+
+
+<dialog id="ip-inv-dialog" class="ipx-modal" aria-labelledby="ip-inv-title">
+    <div class="rack-modal-head"><strong id="ip-inv-title">Avance de inventario físico</strong><button type="button" id="ip-inv-close" class="rack-close" aria-label="Cerrar">×</button></div>
+    <div class="inv-a-body">
+        <div id="ip-inv-scope"></div>
+        <div class="inv-a-tools">
+            <label>Desde<input type="date" id="ip-inv-desde" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></label>
+            <label>Hasta<input type="date" id="ip-inv-hasta" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></label>
+            <button type="button" id="ip-inv-refresh" class="btn-main">Actualizar</button>
+            <label>Detalle<select id="ip-inv-filter"><option value="all">Todas las etiquetas</option><option value="pending">Solo faltantes</option><option value="done">Solo inventariadas</option></select></label>
+            <label>Buscar etiqueta / SKU<input type="search" id="ip-inv-search" placeholder="Código o SKU" /></label>
+            <button type="button" id="ip-inv-excel" class="btn-excel">Excel</button>
+        </div>
+        <small>Existencias activas actuales de las cámaras seleccionadas, sin filtros de SKU, producto o etiquetación. Se considera inventariada la caja cuya última FechaInventario cae dentro del periodo elegido.</small>
+        <div id="ip-inv-status" role="status" aria-live="polite"></div>
+        <div id="ip-inv-kpis" class="main-kpi-grid"></div>
+        <progress id="ip-inv-progress" max="100" value="0"></progress>
+        <div class="inv-a-scroll" style="max-height:20vh"><table><thead><tr><th>Cámara</th><th>Total cajas</th><th>Inventariadas</th><th>Faltantes</th><th>Kg inventariados</th><th>Kg faltantes</th><th>Avance</th></tr></thead><tbody id="ip-inv-summary"></tbody></table></div>
+        <div class="inv-a-scroll"><table><thead><tr><th>#</th><th>Código etiqueta</th><th>SKU</th><th>Almacén</th><th>Kg</th><th>Último inventario</th><th>Estado</th></tr></thead><tbody id="ip-inv-detail"></tbody></table></div>
+    </div>
+</dialog>
 
 @section Scripts {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1591,7 +1695,7 @@
         const nf = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
         // Muestra los kg recibidos sin limitar la precisión a 2 o 3 decimales.
         // Se mantienen al menos 2 posiciones visuales para cantidades como 25.20.
-        const nfK = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 15, useGrouping: true });
+        const nfK = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true });
         const nfP = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
         let plantaActual = "P1";
@@ -1723,6 +1827,7 @@
         async function cargarEtiquetacionesFiltro() {
             const ddl = document.getElementById("ddl-etiquetacion"), input = document.getElementById("txt-etiquetacion-buscar");
             if (!ddl) return;
+            if (etiquetacionesFiltroCache.length) return;
             mostrarCargaInventario("Cargando etiquetaciones…");
             const valorAnterior = String(ddl.value || "").trim();
             ddl.innerHTML = '<option value="">Todas las etiquetaciones</option>';
@@ -1777,8 +1882,13 @@
 
         // ---------- Inventario ----------
         let _invSeq = 0;
+        let invAbort = null;
         async function cargarInventario() {
-            const seq = ++_invSeq; // CORRECCIÓN: si cambias de cámara rápido, solo se pinta la consulta más reciente
+            const seq = ++_invSeq;
+            invAbort?.abort();
+            invAbort = new AbortController();
+            const signal = invAbort.signal;
+            ++_trazSeq;
             const skuFiltro = document.getElementById("txt-sku").value.trim().toLowerCase();
             const productoFiltro = document.getElementById("txt-producto").value.trim().toLowerCase();
             const etqId = String(document.getElementById("ddl-etiquetacion")?.value || "").trim();
@@ -1794,36 +1904,25 @@
 
             mostrarCargaInventario(!camaras.length ? "Buscando la etiquetación en todas las cámaras…" : `Cargando inventario de ${camaras.length} cámara(s)…`);
             try {
-                const lista = camaras.length ? camaras : [""];
-                let todas = [], fallidas = 0, idx = 0, hechas = 0;
-                // CORRECCIÓN: varias cámaras se consultan 4 a la vez (antes una por una)
-                async function worker() {
-                    while (idx < lista.length) {
-                        const cam = lista[idx++];
-                        try {
-                            const url = `/ProcesosCG/InventarioCamaras?planta=${encodeURIComponent(plantaActual)}&camara=${encodeURIComponent(cam)}&etiquetacionId=${encodeURIComponent(etqId)}`;
-                            const resp = await fetch(url);
-                            const data = await leerJson(resp);
-                            if (!resp.ok || !data.ok) { console.warn(data?.mensaje || data?.error || "Error cargando inventario", cam); fallidas++; continue; }
-                            todas = todas.concat((data.rows || []).map(r => ({
-                                fecha: getVal(r, "Fecha", "fecha") || "-",
-                                almacen: getVal(r, "Almacen", "almacen") || cam || "",
-                                sku: getVal(r, "Sku", "sku") || "",
-                                nombre: getVal(r, "Nombre", "nombre", "Producto", "producto") || "",
-                                etiquetacionId: String(getVal(r, "EtiquetacionId", "etiquetacionId", "ColectorId", "colectorId") || "").trim(),
-                                etiquetacion: getVal(r, "Etiquetacion", "etiquetacion") || "",
-                                cajas: Number(getVal(r, "Cajas", "cajas") || 0),
-                                kg: Number(getVal(r, "Kg", "kg") || 0),
-                                prom: Number(getVal(r, "Prom", "prom") || 0),
-                                lineaId: getVal(r, "LineaId", "lineaId") || "",
-                                estatus: getVal(r, "Estatus", "estatus") || "",
-                                ubic: getVal(r, "Ubic", "ubic") || "-"
-                            })));
-                        } catch (e) { console.warn(e); fallidas++; }
-                        if (lista.length > 1) document.getElementById("inventario-loading-text").textContent = `Cargando inventario… ${++hechas} de ${lista.length} cámaras`;
-                    }
-                }
-                await Promise.all(Array.from({ length: Math.min(4, lista.length) }, worker));
+                const params = new URLSearchParams({ planta: plantaActual, etiquetacionId: etqId });
+                camaras.forEach(cam => params.append("camaras", cam));
+                const resp = await fetch(`/ProcesosCG/InventarioCamaras?${params}`, { signal });
+                const data = await leerJson(resp);
+                if (!resp.ok || !data.ok) throw new Error(data?.mensaje || data?.error || "Error cargando inventario");
+                let todas = (data.rows || []).map(r => ({
+                    fecha: getVal(r, "Fecha", "fecha") || "-",
+                    almacen: getVal(r, "Almacen", "almacen") || "",
+                    sku: getVal(r, "Sku", "sku") || "",
+                    nombre: getVal(r, "Nombre", "nombre", "Producto", "producto") || "",
+                    etiquetacionId: String(getVal(r, "EtiquetacionId", "etiquetacionId", "ColectorId", "colectorId") || "").trim(),
+                    etiquetacion: getVal(r, "Etiquetacion", "etiquetacion") || "",
+                    cajas: Number(getVal(r, "Cajas", "cajas") || 0),
+                    kg: Number(getVal(r, "Kg", "kg") || 0),
+                    prom: Number(getVal(r, "Prom", "prom") || 0),
+                    lineaId: getVal(r, "LineaId", "lineaId") || "",
+                    estatus: getVal(r, "Estatus", "estatus") || "",
+                    ubic: getVal(r, "Ubic", "ubic") || "-"
+                }));
                 if (seq !== _invSeq) return;
 
                 if (skuFiltro) todas = todas.filter(r => String(r.sku).toLowerCase().includes(skuFiltro));
@@ -1835,7 +1934,7 @@
                 if (sortCol) aplicarOrdenInventario();
                 renderInventario(datosInv);
                 renderTrazabilidad([]);
-                if (fallidas) alert(`${fallidas} cámara(s) no respondieron; el inventario mostrado puede estar incompleto.`);
+
             } catch (err) {
                 console.error(err);
                 if (seq !== _invSeq) return;
@@ -1898,17 +1997,17 @@
                 return;
             }
             tbody.innerHTML = rows.map((r, i) => `
-                                        <tr data-idx="${i}" tabindex="0">
-                                            <td class="text-center">${i + 1}</td>
-                                            <td>${esc(r.almacen)}</td>
-                                            <td>${esc(r.sku)}</td>
-                                            <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.nombre)}">${esc(r.nombre)}</td>
-                                            <td class="text-end">${nf.format(r.cajas)}</td>
-                                            <td class="text-end">${nfK.format(r.kg)}</td>
-                                            <td class="text-end">${nfP.format(r.prom)}</td>
-                                            <td>${esc(r.lineaId)}</td>
-                                            <td><span class="${esActivo(r.estatus) ? "badge-activo" : "badge-inactivo"}">${esc(r.estatus || "-")}</span></td>
-                                        </tr>`).join("");
+                                                                <tr data-idx="${i}" tabindex="0">
+                                                                    <td class="text-center">${i + 1}</td>
+                                                                    <td>${esc(r.almacen)}</td>
+                                                                    <td>${esc(r.sku)}</td>
+                                                                    <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.nombre)}">${esc(r.nombre)}</td>
+                                                                    <td class="text-end">${nf.format(r.cajas)}</td>
+                                                                    <td class="text-end">${nfK.format(r.kg)}</td>
+                                                                    <td class="text-end">${nfP.format(r.prom)}</td>
+                                                                    <td>${esc(r.lineaId)}</td>
+                                                                    <td><span class="${esActivo(r.estatus) ? "badge-activo" : "badge-inactivo"}">${esc(r.estatus || "-")}</span></td>
+                                                                </tr>`).join("");
         }
 
         // ---------- Detalle (trazabilidad) ----------
@@ -1937,34 +2036,48 @@
             }
         }
 
+        let detalleUltimo = null, detalleContexto = "";
         function renderTrazabilidad(rows, contexto) {
+            if (rows !== detalleUltimo || contexto !== undefined) {
+                detalleUltimo = rows; detalleContexto = contexto || "";
+            }
+            contexto = detalleContexto;
             const tbody = document.getElementById("tbody-traz");
-            if (!rows.length) { tbody.innerHTML = msgFila(18, "Selecciona un renglón del inventario o presiona “Total cámara”."); return; }
-            const totalKg = rows.reduce((s, t) => s + Number(getVal(t, "Kg", "kg") || 0), 0);
-            document.getElementById("lbl-camara-activa").textContent = `Detalle${contexto ? ' ' + contexto : ''}: ${nf.format(rows.length)} cajas · ${nfP.format(totalKg)} kg`;
+            if (!rows.length) { tbody.innerHTML = msgFila(18, "Sin detalle de cajas para mostrar."); if (contexto) document.getElementById("lbl-camara-activa").textContent = `Detalle ${contexto}: 0 cajas · 0 kg`; return; }
+            // Una producción puede tener varias referencias/ubicaciones. Conservar el detalle,
+            // pero contar cada ProduccionId local una sola vez en el total.
+            const cajasUnicas = new Map();
+            rows.forEach((r, i) => {
+                const id = getVal(r, "ProduccionId", "produccionId");
+                const key = Number(id) > 0 ? `id:${id}` : `fila:${i}`;
+                if (!cajasUnicas.has(key)) cajasUnicas.set(key, r);
+            });
+            const totalKg = [...cajasUnicas.values()].reduce((s, t) => s + Number(getVal(t, "Kg", "kg") || 0), 0);
+            const repetidas = rows.length - cajasUnicas.size;
+            document.getElementById("lbl-camara-activa").textContent = `Detalle${contexto ? ' ' + contexto : ''}: ${nf.format(cajasUnicas.size)} cajas · ${nfP.format(totalKg)} kg${repetidas ? ` · ${nf.format(repetidas)} filas adicionales por referencias` : ''}`;
             tbody.innerHTML = rows.map((r, i) => {
                 const fecha = getVal(r, "Fecha", "fecha");
                 const dias = diasInventario(fecha);
                 return `<tr>
-                                            <td class="text-center">${i + 1}</td>
-                                            <td>${esc(formatDate(fecha))}</td>
-                                            <td>${esc(formatDateTime(getVal(r, "FechaIngresoCamara", "fechaIngresoCamara")))}</td>
-                                            <td>${esc(getVal(r, "CodigoEtiqueta", "codigoEtiqueta"))}</td>
-                                            <td>${esc(getVal(r, "Sku", "sku"))}</td>
-                                            <td>${esc(getVal(r, "Producto", "producto"))}</td>
-                                            <td>${esc(getVal(r, "Etiquetacion", "etiquetacion") || "-")}</td>
-                                            <td class="text-end">${nfK.format(Number(getVal(r, "Kg", "kg") || 0))}</td>
-                                            <td>${esc(getVal(r, "Nombre", "nombre"))}</td>
-                                            <td>${esc(getVal(r, "Lote", "lote"))}</td>
-                                            <td>${esc(getVal(r, "Empaque", "empaque"))}</td>
-                                            <td>${esc(getVal(r, "Cantidad", "cantidad"))}</td>
-                                            <td>${esc(getVal(r, "Tar", "tar"))}</td>
-                                            <td>${esc(getVal(r, "ActTar", "actTar"))}</td>
-                                            <td>${esc(getVal(r, "Ubic", "ubic"))}</td>
-                                            <td class="text-center ${claseDiasInventario(dias)}">${nf.format(dias)}</td>
-                                            <td>${esc(getVal(r, "Reclasificacion", "reclasificacion"))}</td>
-                                            <td>${esc(formatDate(getVal(r, "Fechas_Caducidad", "Caducidad", "caducidad")))}</td>
-                                        </tr>`;
+                                                                    <td class="text-center">${i + 1}</td>
+                                                                    <td>${esc(formatDate(fecha))}</td>
+                                                                    <td>${esc(formatDateTime(getVal(r, "FechaIngresoCamara", "fechaIngresoCamara")))}</td>
+                                                                    <td>${esc(getVal(r, "CodigoEtiqueta", "codigoEtiqueta"))}</td>
+                                                                    <td>${esc(getVal(r, "Sku", "sku"))}</td>
+                                                                    <td>${esc(getVal(r, "Producto", "producto"))}</td>
+                                                                    <td>${esc(getVal(r, "Etiquetacion", "etiquetacion") || "-")}</td>
+                                                                    <td class="text-end">${nfK.format(Number(getVal(r, "Kg", "kg") || 0))}</td>
+                                                                    <td>${esc(getVal(r, "Nombre", "nombre"))}</td>
+                                                                    <td>${esc(getVal(r, "Lote", "lote"))}</td>
+                                                                    <td>${esc(getVal(r, "Empaque", "empaque"))}</td>
+                                                                    <td>${esc(getVal(r, "Cantidad", "cantidad"))}</td>
+                                                                    <td>${esc(getVal(r, "Tar", "tar"))}</td>
+                                                                    <td>${esc(getVal(r, "ActTar", "actTar"))}</td>
+                                                                    <td>${esc(getVal(r, "Ubic", "ubic"))}</td>
+                                                                    <td class="text-center ${claseDiasInventario(dias)}">${nf.format(dias)}</td>
+                                                                    <td>${esc(getVal(r, "Reclasificacion", "reclasificacion"))}</td>
+                                                                    <td>${esc(formatDate(getVal(r, "Fechas_Caducidad", "Caducidad", "caducidad")))}</td>
+                                                                </tr>`;
             }).join("");
         }
 
@@ -1978,27 +2091,36 @@
         function colorSemaforoPorDias(d) { return d <= DIAS_RACK.verde ? 0x22c55e : d <= DIAS_RACK.amarillo ? 0xfacc15 : 0xef4444; }
 
         // ---------- Total de la cámara ----------
-        async function obtenerCamaraCompleta(texto) {
-            const camara = camaraActual || [...camarasSeleccionadas][0] || "";
-            if (!camara) { alert("Selecciona una cámara primero."); return null; }
-            if (camarasSeleccionadas.size > 1 && !camaraActual) { if (!confirm(`Tienes ${camarasSeleccionadas.size} cámaras seleccionadas; se mostrará solo ${camara}. ¿Continuar?`)) return null; }
+        async function obtenerCamaraCompleta(texto, soloUna = false) {
+            const cams = [...camarasSeleccionadas];
+            if (!cams.length) { alert("Selecciona una o varias cámaras primero."); return null; }
+            if (soloUna && cams.length !== 1) { alert("Selecciona una sola cámara para ver su rack 3D."); return null; }
+            const planta = plantaActual;
+            const etqId = document.getElementById("ddl-etiquetacion")?.value || "";
+            const seq = ++_trazSeq;
             mostrarCargaInventario(texto);
             try {
-                const resp = await fetch(`/ProcesosCG/DetalleCamaraCompleta?planta=${encodeURIComponent(plantaActual)}&camara=${encodeURIComponent(camara)}`);
+                const params = new URLSearchParams({ planta, etiquetacionId: etqId });
+                cams.forEach(cam => params.append("camaras", cam));
+                const resp = await fetch(`/ProcesosCG/DetalleCamaraCompleta?${params}`);
                 const data = await leerJson(resp);
-                if (!resp.ok || !data.ok) { alert(data?.mensaje || data?.error || "Error cargando la cámara"); return null; }
-                return { camara, rows: filtrarDetallePorEtiquetacion(data.rows || [], document.getElementById("ddl-etiquetacion")?.value || "") };
+                if (seq !== _trazSeq) return null;
+                if (!resp.ok || !data.ok) { alert(data?.mensaje || data?.error || "Error cargando las cámaras"); return null; }
+                let rows = filtrarDetallePorEtiquetacion(data.rows || [], etqId);
+                const sku = document.getElementById("txt-sku").value.trim().toLowerCase();
+                const producto = document.getElementById("txt-producto").value.trim().toLowerCase();
+                if (sku) rows = rows.filter(r => String(getVal(r, "Sku", "sku")).toLowerCase().includes(sku));
+                if (producto) rows = rows.filter(r => String(getVal(r, "Producto", "producto")).toLowerCase().includes(producto));
+                return { camara: cams.length === 1 ? cams[0] : `${cams.length} cámaras seleccionadas`, rows };
             } catch (err) {
                 console.error(err);
-                alert("No se pudo cargar la cámara completa.");
+                if (seq === _trazSeq) alert("No se pudo cargar el detalle de las cámaras.");
                 return null;
-            } finally {
-                ocultarCargaInventario();
-            }
+            } finally { ocultarCargaInventario(); }
         }
 
         async function cargarTotalCamara() {
-            const res = await obtenerCamaraCompleta("Cargando total de la cámara…");
+            const res = await obtenerCamaraCompleta("Cargando total de cámaras seleccionadas…");
             if (!res) return;
             datosTrazOriginal = res.rows;
             datosTraz = datosTrazOriginal;
@@ -2067,7 +2189,7 @@
         function alturaToIndex(a) { const i = "ABCDEFG".indexOf(String(a || "").toUpperCase()); return i >= 0 ? i : 0; }
 
         async function abrirRack3D() {
-            const res = await obtenerCamaraCompleta("Cargando cámara y rack 3D…");
+            const res = await obtenerCamaraCompleta("Cargando cámara y rack 3D…", true);
             if (!res) return;
             rackCamaraActualVista = res.camara;
             datosTrazOriginal = res.rows;
@@ -2404,6 +2526,70 @@
             if (rackRenderer && rackScene && rackCamera) rackRenderer.render(rackScene, rackCamera);
         }
 
+
+        // Avance de inventario físico: consulta ligera, independiente de trazabilidad.
+        (() => {
+            const el = id => document.getElementById(id);
+            const dialog = el('ip-inv-dialog');
+            let rows = [], scope = null, abort = null, version = 0, loaded = false;
+            const val = (r, k) => getVal(r, k, k[0].toLowerCase() + k.slice(1));
+            const done = r => val(r, 'Inventariado') === true || val(r, 'Inventariado') === 1;
+            const kg = r => Number(val(r, 'Kg')) || 0;
+            const fecha = r => { const f = formatDateTime(val(r, 'FechaInventario')); return f === '-' || f.slice(0, 10) < '2002-01-01' ? 'Sin registro' : f; };
+            function totals(rr) {
+                let n = 0, peso = 0, contado = 0;
+                for (const r of rr) { peso += kg(r); if (done(r)) { n++; contado += kg(r); } }
+                return { total: rr.length, n, faltan: rr.length - n, peso, contado, pendiente: peso - contado, pct: rr.length ? n * 100 / rr.length : 0 };
+            }
+            function renderDetalle() {
+                const f = el('ip-inv-filter').value, q = el('ip-inv-search').value.trim().toUpperCase();
+                const rr = rows.filter(r => (f === 'all' || (f === 'done' ? done(r) : !done(r))) && (!q || [val(r, 'CodigoEtiqueta'), val(r, 'Sku')].some(v => String(v).toUpperCase().includes(q))));
+                el('ip-inv-detail').innerHTML = rr.map((r, i) => `<tr class="${done(r) ? 'inv-a-ok' : 'inv-a-pending'}"><td>${i + 1}</td><td>${esc(val(r, 'CodigoEtiqueta'))}</td><td>${esc(val(r, 'Sku'))}</td><td>${esc(val(r, 'Almacen'))}</td><td>${nfK.format(kg(r))}</td><td>${esc(fecha(r))}</td><td>${done(r) ? 'Inventariada' : 'Pendiente'}</td></tr>`).join('') || msgFila(7, 'Sin resultados');
+                if (loaded) el('ip-inv-status').textContent = `${nf.format(rr.length)} etiquetas visibles de ${nf.format(rows.length)} · Consulta actualizada`;
+            }
+            function render() {
+                const t = totals(rows);
+                el('ip-inv-kpis').innerHTML = [['Total cajas', nf.format(t.total)], ['Inventariadas', nf.format(t.n)], ['Faltantes', nf.format(t.faltan)], ['Kg inventariados', nfK.format(t.contado)], ['Kg faltantes', nfK.format(t.pendiente)], ['Avance', nfK.format(t.pct) + '%']].map(([k, v]) => `<div class="main-kpi-card"><div class="main-kpi-title">${k}</div><div class="main-kpi-value">${v}</div></div>`).join('');
+                el('ip-inv-progress').value = t.pct;
+                const groups = new Map(scope.cams.map(c => [c, []]));
+                for (const r of rows) { const c = String(val(r, 'Almacen')); if (!groups.has(c)) groups.set(c, []); groups.get(c).push(r); }
+                el('ip-inv-summary').innerHTML = [...groups].map(([c, rr]) => { const a = totals(rr); return `<tr><td>${esc(c)}</td><td>${nf.format(a.total)}</td><td>${nf.format(a.n)}</td><td>${nf.format(a.faltan)}</td><td>${nfK.format(a.contado)}</td><td>${nfK.format(a.pendiente)}</td><td>${nfK.format(a.pct)}%</td></tr>`; }).join('');
+                renderDetalle();
+            }
+            async function refresh() {
+                if (!scope) return;
+                const desde = el('ip-inv-desde').value, hasta = el('ip-inv-hasta').value;
+                abort?.abort(); const seq = ++version; loaded = false; rows = [];
+                el('ip-inv-kpis').innerHTML = ''; el('ip-inv-summary').innerHTML = ''; el('ip-inv-detail').innerHTML = ''; el('ip-inv-progress').value = 0; el('ip-inv-excel').disabled = true;
+                if (!desde || !hasta || desde > hasta) { el('ip-inv-status').textContent = 'Selecciona un periodo válido.'; return; }
+                abort = new AbortController(); el('ip-inv-status').textContent = 'Consultando inventario…';
+                try {
+                    const p = new URLSearchParams({ planta: scope.planta, desde, hasta }); scope.cams.forEach(c => p.append('camaras', c));
+                    const res = await fetch(`/ProcesosCG/AvanceInventarioCamaras?${p}`, { signal: abort.signal, cache: 'no-store' });
+                    const data = await leerJson(res); if (seq !== version) return;
+                    if (!res.ok || !data.ok) throw new Error(data.mensaje || 'Error consultando inventario');
+                    rows = data.rows || []; loaded = true; render(); el('ip-inv-excel').disabled = false;
+                } catch (e) { if (seq === version && e.name !== 'AbortError') el('ip-inv-status').textContent = e.message; }
+            }
+            el('btn-avance-inventario').addEventListener('click', () => {
+                const cams = [...camarasSeleccionadas]; if (!cams.length) { alert('Selecciona una o varias cámaras.'); return; }
+                scope = { planta: plantaActual, cams }; el('ip-inv-scope').textContent = `${PLANTAS[scope.planta].label} · ${cams.length} cámara(s): ${cams.join(', ')}`;
+                el('ip-inv-filter').value = 'all'; el('ip-inv-search').value = ''; dialog.showModal(); refresh();
+            });
+            el('ip-inv-close').addEventListener('click', () => dialog.close());
+            dialog.addEventListener('close', () => { ++version; abort?.abort(); });
+            el('ip-inv-refresh').addEventListener('click', refresh);
+            ['ip-inv-desde', 'ip-inv-hasta'].forEach(id => el(id).addEventListener('change', refresh));
+            el('ip-inv-filter').addEventListener('change', renderDetalle);
+            el('ip-inv-search').addEventListener('input', renderDetalle);
+            el('ip-inv-excel').addEventListener('click', () => {
+                if (!loaded || typeof XLSX === 'undefined') return;
+                const data = [['Código etiqueta', 'SKU', 'Almacén', 'Kg', 'Último inventario', 'Estado'], ...rows.map(r => [String(val(r, 'CodigoEtiqueta')), String(val(r, 'Sku')), String(val(r, 'Almacen')), kg(r), fecha(r), done(r) ? 'Inventariada' : 'Pendiente'])];
+                const ws = XLSX.utils.aoa_to_sheet(data); for (let i = 2; i <= data.length; i++) { if (ws['D' + i]) ws['D' + i].z = '#,##0.00'; }
+                const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Inventario'); XLSX.writeFile(wb, `AvanceInventario_${scope.planta}.xlsx`);
+            });
+        })();
+
         /* ======================= Eventos ======================= */
         function elegirCamara(cam, multiple) {
             if (multiple) { camarasSeleccionadas.has(cam) ? camarasSeleccionadas.delete(cam) : camarasSeleccionadas.add(cam); }
@@ -2439,7 +2625,7 @@
                 camaraActual = null;
                 camarasSeleccionadas.clear();
                 datosInv = []; datosTraz = []; datosTrazOriginal = [];
-                _invSeq++; _trazSeq++;
+                _invSeq++; _trazSeq++; invAbort?.abort();
                 await Promise.all([cargarCamarasPorPlanta(), cargarEtiquetacionesFiltro()]);
                 renderInventario([]); renderTrazabilidad([]);
             });
@@ -2507,7 +2693,7 @@
             camarasSeleccionadas.clear();
             camaraActual = null;
             datosInv = []; datosTraz = []; datosTrazOriginal = [];
-            _invSeq++; _trazSeq++;
+            _invSeq++; _trazSeq++; invAbort?.abort();
             renderSidebar(); renderInventario([]); renderTrazabilidad([]);
         };
         document.getElementById("btn-cam-todas").addEventListener("click", window.seleccionarTodas);

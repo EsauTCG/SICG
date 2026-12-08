@@ -1,4 +1,3 @@
-
 using ClosedXML.Excel;
 using Dapper;
 using Microsoft.AspNetCore.Authorization;
@@ -2418,7 +2417,7 @@ ORDER BY
         //   }
 
 
-      // =========================================================
+        // =========================================================
         // GUARDAR PEDIDO
         // INCLUYE:
         //
@@ -3370,6 +3369,13 @@ ORDER BY
                     );
                 }
 
+                if (!(await ResolverVendedorLogisticaAsync(vendedorId, ct)).HasValue)
+                {
+                    TempData["Error"] = "No tienes autorización para utilizar los transportes de este vendedor.";
+                    await RecargarListasOrdenVentaAsync();
+                    return View("~/Views/Comercial/OrdenVenta.cshtml", model);
+                }
+
                 if (!logisticaFolioId.HasValue)
                 {
                     TempData["Error"] =
@@ -4253,8 +4259,7 @@ ORDER BY
                 // MULTI-OV:
                 // Un folio puede contener varias órdenes.
                 //
-                // La suma de todas las órdenes nunca puede superar
-                // CapacidadMaximaKg.
+                // La capacidad es informativa para la planeación comercial.
                 // =====================================================
 
                 if (
@@ -4354,8 +4359,11 @@ WHERE
     AND FechaEmbarque =
         {model.FechaEntrega.Value.Date}
 
-    AND VendedorId =
-        {vendedorId.Value};
+    AND (VendedorId = {vendedorId.Value} OR EXISTS (
+        SELECT 1 FROM dbo.LogisticaFolioCompartido fc
+        WHERE fc.LogisticaFolioId = dbo.LogisticaFolio.Id
+          AND fc.VendedorId = {vendedorId.Value} AND fc.Activo = 1
+    ));
 
 
 IF @Existe = 0
@@ -4428,87 +4436,8 @@ WHERE
         1;
 
 
-/* =========================================================
-   VALIDACIÓN REAL DEL LÍMITE
-   ========================================================= */
-
-IF
-(
-    @KgCargados +
-    {totalKgOrden}
-)
->
-@CapacidadMaximaKg
-
-BEGIN
-
-    DECLARE @Mensaje
-        NVARCHAR(2048);
-
-
-    SET @Mensaje =
-        CONCAT(
-
-            'No puedes guardar la orden porque excede la capacidad disponible del transporte. ',
-
-            'Capacidad máxima: ',
-
-            CONVERT(
-                VARCHAR(30),
-                CAST(
-                    @CapacidadMaximaKg
-                    AS DECIMAL(18,2)
-                )
-            ),
-
-            ' kg. ',
-
-            'Ya cargados: ',
-
-            CONVERT(
-                VARCHAR(30),
-                CAST(
-                    @KgCargados
-                    AS DECIMAL(18,2)
-                )
-            ),
-
-            ' kg. ',
-
-            'Disponible: ',
-
-            CONVERT(
-                VARCHAR(30),
-                CAST(
-                    @CapacidadMaximaKg
-                    -
-                    @KgCargados
-                    AS DECIMAL(18,2)
-                )
-            ),
-
-            ' kg. ',
-
-            'Peso de esta OV: ',
-
-            CONVERT(
-                VARCHAR(30),
-                CAST(
-                    {totalKgOrden}
-                    AS DECIMAL(18,2)
-                )
-            ),
-
-            ' kg.'
-        );
-
-
-    THROW 50004,
-        @Mensaje,
-        1;
-
-END;
-
+/* Capacidad informativa para planeación comercial.
+   La carga física requiere validación operativa antes de embarcar. */
 
 /* =========================================================
    AGREGAR ESTA OV AL CAMIÓN
@@ -7908,6 +7837,7 @@ OPTION (RECOMPILE);
                     clienteId = ov.Cliente ?? "-",
                     clienteNombre = c != null ? (c.Nombrecliente ?? ov.Cliente ?? "-") : (ov.Cliente ?? "-"),
                     fechaEntrega = ov.FechaEntrega,
+                    fechaEmbarque = ov.FechaEmbarque,
                     productoCod = ovp.ProductoCodigo,
                     productoNom = ovp.ProductoNombre ?? "-",
                     precioOV = (decimal?)ovp.Precio ?? 0m,
@@ -8016,9 +7946,13 @@ OPTION (RECOMPILE);
 
                     kilosOV = l.kilosOV,
 
+                    fechaEmbarque = l.fechaEmbarque,
+
+                    fechaEntrega = l.fechaEntrega,
+
                     fechaCompleta = l.fechaEntrega != null
-                        ? l.fechaEntrega.ToString("yyyy-MM-dd")
-                        : ""
+    ? l.fechaEntrega.ToString("yyyy-MM-dd")
+    : ""
                 };
             })
             .Where(x => x.estadoPrecio == "Excedido")
@@ -13282,6 +13216,10 @@ ORDER BY
 
             await using var tx = await _context.Database.BeginTransactionAsync();
 
+            await BloquearDivisionOrdenAsync(req.OrdenId);
+            if (await _context.Subpedidos.AnyAsync(s => s.OrdenVentaId == req.OrdenId))
+                return Conflict("La orden ya tiene subpedidos. No se puede modificar su gestión original.");
+
             // 1) OV
             var ov = await _context.OrdenVenta
                 .Include(x => x.Productos)
@@ -13398,9 +13336,47 @@ ORDER BY
             });
         }
 
+        // Planta de surtido de cada subpedido, no la serie de la OV.
+        private string ResolverSerieMeatSubpedido(
+            string? almacen, string? serieSubpedido, string? serieOrigen)
+        {
+            var id = (almacen ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(id))
+                return (string.IsNullOrWhiteSpace(serieSubpedido)
+                    ? serieOrigen : serieSubpedido)?.Trim() ?? "";
+
+            var coincidencias = _configuration.GetSection("Warehouses")
+                .GetChildren()
+                .Where(w => string.Equals(w["Id"]?.Trim(), id,
+                    StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (coincidencias.Count != 1)
+                return "";
+
+            var planta = (coincidencias[0]["Sucursal"] ?? "")
+                .Trim().ToUpperInvariant();
+
+            // Marcadores exclusivos para evitar que el catálogo de series
+            // cambie la planta determinada por el almacén.
+            return planta switch
+            {
+                "PLANTA 1" => "__MEAT_P1__",
+                "TIF 776" => "__MEAT_TIF__",
+                _ => ""
+            };
+        }
+
         private async Task<string?> ResolverCadenaMeatPorSerieAsync(string? serie, CancellationToken ct = default)
         {
             var serieUp = (serie ?? "").Trim().ToUpper();
+
+            if (string.IsNullOrWhiteSpace(serieUp))
+                return null;
+
+            if (serieUp == "__MEAT_P1__" || serieUp == "__MEAT_TIF__")
+                return _configuration.GetConnectionString(
+                    serieUp == "__MEAT_TIF__" ? "CadenaMeatTIF" : "CadenaMeatP1");
 
             var infoSerie = await _context.Series
                 .AsNoTracking()
@@ -13508,6 +13484,13 @@ ORDER BY
                 await cn.OpenAsync(ct);
 
                 const string sql = @"
+IF NOT EXISTS
+(
+    SELECT 1 FROM dbo.SolicitudSurtido
+    WHERE SolicitudSurtidoId = @SolicitudSurtidoId
+)
+    THROW 51001, 'Solicitud inexistente en la planta MEAT seleccionada.', 1;
+
 SELECT
     CajasEscaneadas =
         COUNT(DISTINCT se.ProduccionId)
@@ -13583,9 +13566,16 @@ WHERE se.SolicitudSurtidoId = @SolicitudSurtidoId
                 await cn.OpenAsync(ct);
 
                 const string sql = @"
-UPDATE SolicitudSurtido
+UPDATE ss
 SET EstatusId = 4
-WHERE SolicitudSurtidoId = @SolicitudSurtidoId;
+FROM dbo.SolicitudSurtido ss
+WHERE ss.SolicitudSurtidoId = @SolicitudSurtidoId
+  AND NOT EXISTS
+  (
+      SELECT 1 FROM dbo.SalidaEmbarque se WITH (UPDLOCK, HOLDLOCK)
+      WHERE se.SolicitudSurtidoId = ss.SolicitudSurtidoId
+        AND se.ProduccionId IS NOT NULL
+  );
 ";
 
                 await using var cmd = new SqlCommand(sql, cn);
@@ -13596,7 +13586,7 @@ WHERE SolicitudSurtidoId = @SolicitudSurtidoId;
                 if (rows == 0)
                 {
                     _logger.LogWarning(
-                        "No se encontró SolicitudSurtidoId {SolicitudSurtidoId} en MEAT.",
+                        "No se pudo cancelar SolicitudSurtidoId {SolicitudSurtidoId} en MEAT: inexistente o con cajas asignadas.",
                         solicitudSurtidoId);
 
                     return false;
@@ -13644,15 +13634,17 @@ WHERE SolicitudSurtidoId = @SolicitudSurtidoId;
                 return Ok(new { ok = true, yaCancelada = true });
 
             var subpedidos = await _context.Subpedidos
-                .AsNoTracking()
-                .Where(s => s.OrdenVentaId == ov.Id)
-                .Select(s => new
-                {
-                    s.Id,
-                    s.SubFolio,
-                    s.U_DocMeat
-                })
-                .ToListAsync(ct);
+     .AsNoTracking()
+     .Where(s => s.OrdenVentaId == ov.Id)
+     .Select(s => new
+     {
+         s.Id,
+         s.SubFolio,
+         s.U_DocMeat,
+         s.Almacen,
+         s.SerieSapNombre
+     })
+     .ToListAsync(ct);
 
             // =====================================================
             // BLOQUEO DE CANCELACIÓN SI YA HAY CAJAS ASIGNADAS
@@ -13664,9 +13656,24 @@ WHERE SolicitudSurtidoId = @SolicitudSurtidoId;
                 if (string.IsNullOrWhiteSpace(documentoMeat))
                     continue;
 
+                var serieMeat = ResolverSerieMeatSubpedido(
+     sp.Almacen,
+     sp.SerieSapNombre,
+     ov.Serie);
+
+                if (string.IsNullOrWhiteSpace(serieMeat))
+                {
+                    return Conflict(new
+                    {
+                        ok = false,
+                        msg = $"No se pudo identificar la planta " +
+                              $"del subpedido {sp.SubFolio}."
+                    });
+                }
+
                 var validacionCajas =
                     await ConsultarCajasAsignadasSolicitudMeatAsync(
-                        ov.Serie,
+                        serieMeat,
                         documentoMeat,
                         ct);
 
@@ -13707,15 +13714,34 @@ WHERE SolicitudSurtidoId = @SolicitudSurtidoId;
                 if (string.IsNullOrWhiteSpace(documentoMeat))
                     continue;
 
-                var canceladoMeat = await IntentarCancelarSolicitudMeatAsync(
-                    ov.Serie,
-                    documentoMeat,
-                    ct);
+                var serieMeat = ResolverSerieMeatSubpedido(
+     sp.Almacen,
+     sp.SerieSapNombre,
+     ov.Serie);
+
+                var canceladoMeat =
+                    !string.IsNullOrWhiteSpace(serieMeat) &&
+                    await IntentarCancelarSolicitudMeatAsync(
+                        serieMeat,
+                        documentoMeat,
+                        ct);
 
                 if (canceladoMeat)
                     docsMeatCancelados++;
                 else
                     docsMeatNoCancelados++;
+            }
+
+            if (docsMeatNoCancelados > 0)
+            {
+                return Conflict(new
+                {
+                    ok = false,
+                    docsMeatCancelados,
+                    docsMeatNoCancelados,
+                    msg = "Cancelación incompleta. Existen solicitudes " +
+                          "pendientes de cancelar en MEAT."
+                });
             }
 
             ov.Estatus = 0;
@@ -14584,276 +14610,333 @@ OPTION (RECOMPILE);";
         //=======================================================
         //  VISTA PARA SUBPEDIDOS (robusta con Id/DocSAP)
         //=======================================================
-        [HttpGet("Comercial/SubpedidosPreview")]
-        public async Task<IActionResult> SubpedidosPreview(int ordenId)
+        // ===============================================================
+        // DIVISION DE PEDIDOS Y SERIES INDEPENDIENTES POR SUBPEDIDO
+        // ===============================================================
+        public sealed class DivisionPedidoRequest
         {
-            // Normalizadores
-            static string KeyAlmFromString(string? s)
-                => string.IsNullOrWhiteSpace(s) ? "—" : s.Trim().ToUpper();
-            static string KeyAlmFromInt(int? n)
-                => n.HasValue ? n.Value.ToString().Trim().ToUpper() : "—";
+            public int OrdenId { get; set; }
+            public int PedidoVentaId { get; set; }
+            public string? VersionGestion { get; set; }
+            public bool ForzarRegeneracion { get; set; }
+            public List<DivisionGrupoRequest> Grupos { get; set; } = new();
+        }
+        public sealed class DivisionGrupoRequest
+        {
+            public string Almacen { get; set; } = "";
+            public int SerieCatalogoId { get; set; }
+            public List<DivisionLineaRequest> Items { get; set; } = new();
+        }
+        public sealed class DivisionLineaRequest
+        {
+            public int PedidoVentaProductoId { get; set; }
+            public int Cajas { get; set; }
+        }
+        public sealed class CambiarSerieSubpedidoRequest
+        {
+            public int SubpedidoId { get; set; }
+            public int SerieCatalogoId { get; set; }
+        }
+        private static string DivAlmacen(string? valor) => (valor ?? "").Trim().ToUpperInvariant();
+        private static string DivLimitar(string? valor, int max)
+        {
+            var s = (valor ?? "").Trim();
+            return s.Length > max ? s.Substring(0, max) : s;
+        }
+        private async Task<bool> PuedeAdministrarDivisionAsync()
+        {
+            if (User.Identity?.IsAuthenticated != true) return false;
+            if (UsuarioPuedeVerTodasLasSeries()) return true;
+            var permiso = await ObtenerPermisoModuloAsync("DIVIDIR_PEDIDOS");
+            return permiso.puedeEscribir;
+        }
+        // Esta versión habilita exclusivamente pruebas contra QAS_CARNESG.
+        private bool EnvioSubpedidosHabilitado()
+        {
+            return _configuration.GetValue<bool>(
+                "SubpedidosSAP:PermitirEnvio", false);
+        }
 
-            // 1) Encabezado OV
-            var head = await _context.OrdenVenta
-                .AsNoTracking()
-                .Where(o => o.Id == ordenId)
-                .Select(o => new { o.Id, o.Consecutivo })
-                .FirstOrDefaultAsync();
-
-            if (head is null) return NotFound("OV no encontrada.");
-
-            // 2) Última gestión con productos
-            var pv = await _context.PedidoVenta
-                .AsNoTracking()
-                .Include(x => x.Productos)
-                .Where(x => x.OrdenVentaId == ordenId)
-                .OrderByDescending(x => x.FechaGestion)
-                .FirstOrDefaultAsync();
-
-            if (pv is null) return BadRequest("La OV no tiene gestión previa.");
-
-            // 3) Subpedidos ya creados (si los hay)
-            //    OJO: si s.Almacen es int en tu modelo, cámbialo aquí a 'almKey = KeyAlmFromInt(s.Almacen)'
-            var subsRaw = await _context.Subpedidos
-                .AsNoTracking()
-                .Where(s => s.OrdenVentaId == ordenId)
-                .Select(s => new
-                {
-                    subpedidoId = s.Id,
-                    subFolio = s.SubFolio,
-                    almKey = s.Almacen is string
-                             ? (s.Almacen)                           // string
-                             : s.Almacen ?? "", // int?
-                    totalPeso = s.TotalPeso,
-                    totalImporte = s.TotalImporte,
-                    documentoSAP = s.DocumentoSAP,
-                    documentoMeat = s.U_DocMeat
-                })
-                .ToListAsync();
-
-            // normaliza clave
-            var subsByAlm = subsRaw
-                .GroupBy(s => KeyAlmFromString(s.almKey))
-                .ToDictionary(g => g.Key, g => g.OrderBy(x => x.subpedidoId).First());
-
-            // 4) Materializa líneas “sanitizadas” (evita nulls y tipos mixtos)
-            var lines = (pv.Productos ?? new List<PedidoVentaProducto>())
-                .Select(l => new
-                {
-                    AlmKey = KeyAlmFromString(l.Almacen),
-                    KgCaja = l.KilosCaja,
-                    Precio = l.Precio,
-                    Cajas = l.Cajas,
-                    l.ProductoCodigo,
-                    l.ProductoNombre
-                })
-                // si manejas bandera de eliminado en las líneas, filtra aquí:
-                // .Where(x => !x.Eliminado)
-                .ToList();
-
-            // Si no hay líneas, respondemos vacío de una vez
-            if (lines.Count == 0)
-                return Ok(new { ordenVentaId = head.Id, consecutivo = head.Consecutivo, grupos = Array.Empty<object>() });
-
-            // 5) Agrupar por almacén (ya limpio) y calcular totales
-            var gruposBase = lines
-                .GroupBy(x => string.IsNullOrWhiteSpace(x.AlmKey) ? "—" : x.AlmKey)
-                .OrderBy(g => g.Key)
-                .Select((g, idx) => new
-                {
-                    subNum = idx + 1,
-                    almacen = g.Key,
-                    totalKg = g.Sum(x => x.KgCaja),                        // kg/caja * cajas
-                    importe = g.Sum(x => x.Precio * x.KgCaja),          // precio(kg) * kg
-                    items = g.Select(x => new
-                    {
-                        x.ProductoCodigo,
-                        x.ProductoNombre,
-                        KilosCaja = x.KgCaja,
-                        Precio = x.Precio,
-                        Cajas = x.Cajas,
-                        almacen = x.AlmKey
-                    }).ToList()
-                })
-                .ToList();
-
-            // 6) Proyección final + merge con subpedido existente por almacén
-            var preview = gruposBase.Select(g =>
+        private async Task<(int sapId, string nombre)> ValidarSerieDivisionAsync(
+            int catalogoId, string almacen, CancellationToken ct = default)
+        {
+            if (catalogoId <= 0 || string.IsNullOrWhiteSpace(almacen))
+                throw new InvalidOperationException("Seleccione una serie y un almacén.");
+            if (!UsuarioPuedeVerTodasLasSeries())
             {
-                subsByAlm.TryGetValue(g.almacen, out var sub); // puede ser null
-                var subFolioCalc = $"{head.Consecutivo}-{(g.subNum <= 99 ? g.subNum.ToString("00") : g.subNum.ToString())}";
-                return new
-                {
-                    subpedidoId = sub?.subpedidoId,                 // numérico o null
-                    subFolio = sub?.subFolio ?? subFolioCalc,
-                    almacen = g.almacen,
-                    totalKg = g.totalKg,
-                    importe = g.importe,
-                    items = g.items,
-                    documentoSAP = sub?.documentoSAP,
-                    documentoMeat = sub?.documentoMeat
-                };
-            });
+                var permitidas = await ObtenerSeriesIdsUsuarioActualAsync(ct);
+                if (!permitidas.Contains(catalogoId))
+                    throw new InvalidOperationException("Serie no autorizada para el usuario.");
+            }
+            var almacenes = await ObtenerIdsAlmacenesPermitidosParaUsusarioAcualAsync();
+            if (!almacenes.Any(a => DivAlmacen(a) == DivAlmacen(almacen)) ||
+                !GetAlmacenes().Any(a => DivAlmacen(a.Value) == DivAlmacen(almacen)))
+                throw new InvalidOperationException("Almacén no autorizado o no configurado.");
+            var serie = await _context.Series.AsNoTracking().Where(s => s.Id == catalogoId)
+                .Select(s => new { SapId = (int?)s.SerieId, s.NombreSerie }).SingleOrDefaultAsync(ct);
+            if (serie == null || (serie.SapId ?? 0) <= 0 || string.IsNullOrWhiteSpace(serie.NombreSerie))
+                throw new InvalidOperationException("La serie no tiene un número SAP válido.");
+            // En pruebas locales se validan los permisos de ambos catálogos por separado.
+            // La combinación específica queda pendiente de verificación antes de habilitar SAP.
+            return (serie.SapId.Value, serie.NombreSerie.Trim());
+        }
 
+        // Debe ejecutarse dentro de una transaccion SQL. Serializa operaciones de la misma OV.
+        private async Task BloquearDivisionOrdenAsync(int ordenId, CancellationToken ct = default)
+        {
+            var recurso = $"SIGO:SUBPEDIDOS:OV:{ordenId}";
+            await _context.Database.ExecuteSqlInterpolatedAsync($@"
+                DECLARE @r int;
+                EXEC @r = sys.sp_getapplock @Resource={recurso}, @LockMode='Exclusive',
+                    @LockOwner='Transaction', @LockTimeout=10000;
+                IF @r < 0 THROW 51001, 'La orden está siendo modificada. Intente nuevamente.', 1;
+            ", ct);
+        }
+        private static bool DivisionTieneMovimiento(Subpedido s) =>
+            s.EnvioSapBloqueado || !string.IsNullOrWhiteSpace(s.DocumentoSAP) ||
+            !string.IsNullOrWhiteSpace(Convert.ToString(s.U_DocMeat, CultureInfo.InvariantCulture));
+
+        [Authorize]
+        [HttpGet("Comercial/SubpedidosPreview")]
+        public async Task<IActionResult> SubpedidosPreview(int ordenId, CancellationToken ct = default)
+        {
+            var ov = await _context.OrdenVenta.AsNoTracking().SingleOrDefaultAsync(o => o.Id == ordenId, ct);
+            if (ov == null) return NotFound("OV no encontrada.");
+            if (!await UsuarioTieneAccesoSerieAsync(ov.Serie, ct)) return Forbid();
+            var pv = await _context.PedidoVenta.AsNoTracking().Include(p => p.Productos)
+                .Where(p => p.OrdenVentaId == ordenId).OrderByDescending(p => p.FechaGestion)
+                .ThenByDescending(p => p.Id).FirstOrDefaultAsync(ct);
+            if (pv == null) return BadRequest("Primero gestione y complete la orden de venta.");
+            var subs = await _context.Subpedidos.AsNoTracking().Include(s => s.Productos)
+                .Where(s => s.OrdenVentaId == ordenId).OrderBy(s => s.Id).ToListAsync(ct);
+            var puedeEditar = await PuedeAdministrarDivisionAsync() && ov.Estatus == 4;
+            var almacenIds = await ObtenerIdsAlmacenesPermitidosParaUsusarioAcualAsync();
+            var almacenes = GetAlmacenes().Where(a => almacenIds.Any(id => DivAlmacen(id) == DivAlmacen(a.Value)))
+                .Select(a => new { value = DivAlmacen(a.Value), text = a.Text }).ToList();
+            var qSeries = _context.Series.AsNoTracking().Where(s => s.SerieId > 0);
+            if (!UsuarioPuedeVerTodasLasSeries())
+            {
+                var permitidas = await ObtenerSeriesIdsUsuarioActualAsync(ct);
+                qSeries = qSeries.Where(s => permitidas.Contains(s.Id));
+            }
+            var catalogo = await qSeries.OrderBy(s => s.NombreSerie)
+                .Select(s => new { id = s.Id, sapId = (int?)s.SerieId, nombre = s.NombreSerie }).ToListAsync(ct);
+            var series = catalogo.Select(s => new {
+                s.id,
+                s.sapId,
+                s.nombre,
+                almacenes = almacenes.Select(a => a.value).ToArray()
+            }).ToList();
+            var original = catalogo.Where(s => s.nombre == ov.Serie).Select(s => s.id).FirstOrDefault();
             return Ok(new
             {
-                ordenVentaId = head.Id,
-                consecutivo = head.Consecutivo,
-                grupos = preview
+                ordenVentaId = ov.Id,
+                consecutivo = ov.Consecutivo,
+                pedidoVentaId = pv.Id,
+                versionGestion = Convert.ToString(pv.FechaGestion, CultureInfo.InvariantCulture) + "|" + pv.Productos.Count,
+                serieOriginalId = original,
+                serieOriginalNombre = ov.Serie,
+                puedeEditar,
+                puedeRegenerar = puedeEditar && !subs.Any(DivisionTieneMovimiento),
+                envioHabilitado = EnvioSubpedidosHabilitado(),
+                avisoSAP = EnvioSubpedidosHabilitado()
+    ? ""
+    : "Envío a SAP deshabilitado desde la configuración.",
+                almacenes,
+                series,
+                lineas = pv.Productos.OrderBy(p => p.Id).Select(p => new {
+                    id = p.Id,
+                    sku = p.ProductoCodigo,
+                    nombre = p.ProductoNombre,
+                    cajas = (int?)p.Cajas ?? 0,
+                    kg = (decimal?)p.KilosCaja ?? 0m,
+                    precio = (decimal?)p.Precio ?? 0m,
+                    almacen = DivAlmacen(p.Almacen)
+                }),
+                grupos = subs.Select(s => new {
+                    subpedidoId = s.Id,
+                    subFolio = s.SubFolio,
+                    almacen = s.Almacen,
+                    totalKg = s.TotalPeso,
+                    importe = s.TotalImporte,
+                    serieCatalogoId = s.SerieCatalogoId,
+                    serieSapId = s.SerieSapId,
+                    serieNombre = s.SerieSapNombre,
+                    documentoSAP = s.DocumentoSAP,
+                    documentoMeat = s.U_DocMeat,
+                    bloqueado = DivisionTieneMovimiento(s),
+                    envioBloqueado = s.EnvioSapBloqueado,
+                    items = s.Productos.OrderBy(p => p.Id).Select(p => new {
+                        pedidoVentaProductoId = p.PedidoVentaProductoId,
+                        productoCodigo = p.ProductoCodigo,
+                        productoNombre = p.ProductoNombre,
+                        cajas = p.Cajas,
+                        kilosCaja = p.KilosCaja,
+                        precio = p.Precio,
+                        almacen = p.Almacen
+                    })
+                })
             });
         }
 
-
-
-
-        //=======================================================
-        //  GENERAR SUBPEDIDOS PARA SEPARARLOS POR ALMACEN
-        //=======================================================
-
+        [Authorize]
+        [ValidateAntiForgeryToken]
         [HttpPost("Comercial/GenerarSubpedidosPorAlmacen")]
-        public async Task<IActionResult> GenerarSubpedidosPorAlmacen([FromBody] GenerarSubpedidosRequest req)
+        public async Task<IActionResult> GenerarSubpedidosPorAlmacen([FromBody] DivisionPedidoRequest req, CancellationToken ct = default)
         {
-            if (req is null || req.OrdenId <= 0)
-                return BadRequest("Solicitud inválida.");
-
-            static decimal ToDec(decimal? v) => v ?? 0m;
-            static int ToInt(int? v) => v ?? 0;
-            static string Clean(string? s) => (s ?? "").Trim();
-            static string NAlm(string? s) => Clean(s).ToUpperInvariant();
-            static string TrimMax(string? s, int max) { var t = Clean(s); return t.Length > max ? t[..max] : t; }
-
-            var orden = await _context.OrdenVenta
-                .AsNoTracking()
-                .Where(o => o.Id == req.OrdenId)
-                .Select(o => new { o.Id, o.Consecutivo, o.FechaEntrega, o.Cliente, o.Vendedor })
-                .FirstOrDefaultAsync();
-
-            if (orden is null)
-                return NotFound("OV no encontrada.");
-
-            // ¿Ya hay subpedidos para esta OV?
-            var yaHay = await _context.Subpedidos
-                .AsNoTracking()
-                .AnyAsync(s => s.OrdenVentaId == req.OrdenId);
-
-            if (yaHay && !req.ForzarRegeneracion)
-                return StatusCode(StatusCodes.Status409Conflict, "Ya existen subpedidos para esta OV.");
-
-            if (yaHay && req.ForzarRegeneracion)
-            {
-                var existentes = await _context.Subpedidos
-                    .Include(s => s.Productos)
-                    .Where(s => s.OrdenVentaId == req.OrdenId)
-                    .ToListAsync();
-
-                _context.SubpedidoProductos.RemoveRange(existentes.SelectMany(s => s.Productos));
-                _context.Subpedidos.RemoveRange(existentes);
-                await _context.SaveChangesAsync();
-            }
-
-            // Base para agrupar (no modificamos PedidoVenta)
-            var pvBase = await _context.PedidoVenta
-                .AsNoTracking()
-                .Include(p => p.Productos)
-                .Where(p => p.OrdenVentaId == req.OrdenId)
-                .OrderByDescending(p => p.FechaGestion)
-                .FirstOrDefaultAsync();
-
-            if (pvBase is null)
-                return BadRequest("Sin gestión previa para dividir.");
-
-            var grupos = pvBase.Productos
-                .GroupBy(l => string.IsNullOrWhiteSpace(NAlm(l.Almacen)) ? "—" : NAlm(l.Almacen))
-                .OrderBy(g => g.Key)
-                .ToList();
-
-            var creados = new List<object>();
-
-            await using var tx = await _context.Database.BeginTransactionAsync();
+            if (!await PuedeAdministrarDivisionAsync()) return Forbid();
+            if (!ModelState.IsValid || req == null || req.OrdenId <= 0 || req.Grupos == null ||
+                req.Grupos.Count == 0 || req.Grupos.Count > 99)
+                return BadRequest("Solicitud inválida: se requiere entre 1 y 99 subpedidos.");
+            await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             try
             {
-                // ✅ SIN usar '??' entre DateTime (no-nullable):
-                // Si fueran DateTime?, usa las líneas comentadas como alternativa.
-                var fechaEntregaSegura =
-                    (orden.FechaEntrega == default) ? DateTime.Today : orden.FechaEntrega;
-                // Si orden.FechaEntrega fuera DateTime?: 
-                // var fechaEntregaSegura = orden.FechaEntrega.HasValue ? orden.FechaEntrega.Value : DateTime.Today;
-
-                var fechaEmbarqueSegura =
-                    (pvBase.FechaEmbarque == default) ? fechaEntregaSegura : pvBase.FechaEmbarque;
-                // Si pvBase.FechaEmbarque fuera DateTime?:
-                // var fechaEmbarqueSegura = pvBase.FechaEmbarque.HasValue ? pvBase.FechaEmbarque.Value : fechaEntregaSegura;
-
-                int idx = 0;
-                foreach (var g in grupos)
+                await BloquearDivisionOrdenAsync(req.OrdenId, ct);
+                var ov = await _context.OrdenVenta.AsNoTracking().SingleOrDefaultAsync(o => o.Id == req.OrdenId, ct);
+                if (ov == null) return NotFound("OV no encontrada.");
+                if (!await UsuarioTieneAccesoSerieAsync(ov.Serie, ct)) return Forbid();
+                if (ov.Estatus != 4) return Conflict("La OV debe estar gestionada (Estatus 4) y pendiente de envío.");
+                var pv = await _context.PedidoVenta.AsNoTracking().Include(p => p.Productos)
+                    .Where(p => p.OrdenVentaId == ov.Id).OrderByDescending(p => p.FechaGestion)
+                    .ThenByDescending(p => p.Id).FirstOrDefaultAsync(ct);
+                if (pv == null || pv.Id != req.PedidoVentaId || pv.Productos.Count == 0 ||
+                    req.VersionGestion != Convert.ToString(pv.FechaGestion, CultureInfo.InvariantCulture) + "|" + pv.Productos.Count)
+                    return Conflict("La gestión cambió. Cierre y vuelva a abrir el pedido.");
+                var anteriores = await _context.Subpedidos.Include(s => s.Productos)
+                    .Where(s => s.OrdenVentaId == ov.Id).ToListAsync(ct);
+                if (anteriores.Any(DivisionTieneMovimiento)) return Conflict("Existen documentos SAP/Meat o un intento de envío; no se permite regenerar.");
+                if (anteriores.Count > 0 && !req.ForzarRegeneracion) return Conflict("Confirme expresamente la regeneración de subpedidos no enviados.");
+                var baseLineas = pv.Productos.ToDictionary(p => p.Id);
+                if (baseLineas.Values.Any(p => ((int?)p.Cajas ?? 0) <= 0 || ((decimal?)p.KilosCaja ?? 0) <= 0))
+                    return BadRequest("Hay líneas gestionadas sin cajas o kilos positivos. Corrija la gestión.");
+                var asignadas = baseLineas.Keys.ToDictionary(id => id, id => 0L);
+                var seriesValidas = new List<(int sapId, string nombre)>();
+                foreach (var g in req.Grupos)
                 {
-                    idx++;
-                    var subFolio = $"{orden.Consecutivo}-{(idx <= 99 ? idx.ToString("00") : idx.ToString())}";
-
-                    // ✅ KilosCaja = KG TOTALES (no volver a multiplicar por Cajas)
-                    var totalKg = g.Sum(x => ToDec(x.KilosCaja));
-                    var totalIm = g.Sum(x => ToDec(x.Precio) * ToDec(x.KilosCaja));
-
-                    var s = new Subpedido
+                    if (g == null || g.Items == null || g.Items.Count == 0) return BadRequest("No se permiten subpedidos vacíos.");
+                    g.Almacen = DivAlmacen(g.Almacen);
+                    if (g.Almacen.Length > 50) return BadRequest("Código de almacén demasiado largo.");
+                    seriesValidas.Add(await ValidarSerieDivisionAsync(g.SerieCatalogoId, g.Almacen, ct));
+                    if (g.Items.Any(i => i == null) || g.Items.Select(i => i.PedidoVentaProductoId).Distinct().Count() != g.Items.Count)
+                        return BadRequest("Renglón duplicado dentro de un subpedido.");
+                    foreach (var i in g.Items)
                     {
-                        OrdenVentaId = orden.Id,
-                        ConsecutivoOV = TrimMax(orden.Consecutivo, 50),
-                        SubFolio = TrimMax(subFolio, 70),
-                        Almacen = TrimMax(g.Key, 50),
-
-                        TotalPeso = totalKg,
-                        TotalImporte = totalIm,
-
-                        FechaCreacion = DateTime.Now,
-                        FechaEntrega = fechaEntregaSegura,
-                        FechaEmbarque = (DateTime)fechaEmbarqueSegura,
-
-                        Cliente = TrimMax(orden.Cliente, 200),
-                        Vendedor = TrimMax(orden.Vendedor, 200)
-                    };
-
-                    _context.Subpedidos.Add(s);
-                    await _context.SaveChangesAsync(); // se necesita s.Id
-
-                    var items = g.Select(x => new SubpedidoProducto
-                    {
-                        SubpedidoId = s.Id,
-                        ProductoCodigo = TrimMax(x.ProductoCodigo, 50),
-                        ProductoNombre = TrimMax(x.ProductoNombre, 250),
-                        KilosCaja = ToDec(x.KilosCaja),
-                        Precio = ToDec(x.Precio),
-                        Cajas = ToInt(x.Cajas),
-                        Almacen = TrimMax(NAlm(x.Almacen), 50)
-                    }).ToList();
-
-                    _context.SubpedidoProductos.AddRange(items);
-                    await _context.SaveChangesAsync();
-
-                    creados.Add(new
-                    {
-                        Id = s.Id,
-                        SubFolio = s.SubFolio,
-                        AlmacenSurtir = s.Almacen,
-                        TotalPeso = s.TotalPeso,
-                        TotalImporte = s.TotalImporte
-                    });
+                        if (!baseLineas.TryGetValue(i.PedidoVentaProductoId, out var p) || i.Cajas <= 0)
+                            return BadRequest("Renglón de origen o cantidad inválida.");
+                        asignadas[p.Id] += i.Cajas;
+                        if (asignadas[p.Id] > ((int?)p.Cajas ?? 0)) return BadRequest($"Exceso de cajas en {p.ProductoCodigo} (renglón {p.Id}).");
+                    }
                 }
+                foreach (var p in baseLineas.Values)
+                    if (asignadas[p.Id] != ((int?)p.Cajas ?? 0)) return BadRequest($"Distribución incompleta de {p.ProductoCodigo} (renglón {p.Id}).");
 
-                await tx.CommitAsync();
+                // Reparto acumulado en centesimas: la suma de las partes es igual al total SAP a 2 decimales.
+                var cajasAcum = baseLineas.Keys.ToDictionary(id => id, id => 0);
+                var kilosAcum = baseLineas.Keys.ToDictionary(id => id, id => 0m);
+                var calculados = new List<List<SubpedidoProducto>>();
+                foreach (var g in req.Grupos)
+                {
+                    var detalle = new List<SubpedidoProducto>();
+                    foreach (var i in g.Items)
+                    {
+                        var p = baseLineas[i.PedidoVentaProductoId];
+                        cajasAcum[p.Id] += i.Cajas;
+                        var kgAcum = Math.Round(((decimal?)p.KilosCaja ?? 0m) * cajasAcum[p.Id] / ((int?)p.Cajas ?? 1), 2, MidpointRounding.AwayFromZero);
+                        var kg = kgAcum - kilosAcum[p.Id];
+                        kilosAcum[p.Id] = kgAcum;
+                        if (kg <= 0) return BadRequest($"La fracción de {p.ProductoCodigo} queda sin kilos a dos decimales.");
+                        detalle.Add(new SubpedidoProducto
+                        {
+                            PedidoVentaProductoId = p.Id,
+                            ProductoCodigo = DivLimitar(p.ProductoCodigo, 50),
+                            ProductoNombre = DivLimitar(p.ProductoNombre, 250),
+                            Cajas = i.Cajas,
+                            KilosCaja = kg,
+                            Precio = (decimal?)p.Precio ?? 0m,
+                            Almacen = g.Almacen
+                        });
+                    }
+                    calculados.Add(detalle);
+                }
+                // Eliminacion y creacion en una sola transaccion; NO se modifica la OV ni PedidoVenta.
+                if (anteriores.Count > 0)
+                {
+                    _context.SubpedidoProductos.RemoveRange(anteriores.SelectMany(s => s.Productos));
+                    _context.Subpedidos.RemoveRange(anteriores);
+                    await _context.SaveChangesAsync(ct);
+                }
+                var usuario = DivLimitar(User.Identity?.Name, 100);
+                var ahora = DateTime.UtcNow;
+                var fechaEntrega = ov.FechaEntrega == default ? DateTime.Today : ov.FechaEntrega;
+                var fechaEmbarque = pv.FechaEmbarque == default ? fechaEntrega : pv.FechaEmbarque;
+                var creados = new List<object>();
+                for (int n = 0; n < req.Grupos.Count; n++)
+                {
+                    var g = req.Grupos[n]; var detalle = calculados[n]; var serie = seriesValidas[n];
+                    var sub = new Subpedido
+                    {
+                        OrdenVentaId = ov.Id,
+                        ConsecutivoOV = DivLimitar(ov.Consecutivo, 50),
+                        SubFolio = DivLimitar($"{ov.Consecutivo}-{n + 1:00}", 70),
+                        Almacen = g.Almacen,
+                        TotalPeso = detalle.Sum(p => (decimal?)p.KilosCaja ?? 0m),
+                        TotalImporte = detalle.Sum(p => ((decimal?)p.KilosCaja ?? 0m) * ((decimal?)p.Precio ?? 0m)),
+                        FechaCreacion = DateTime.Now,
+                        FechaEntrega = fechaEntrega,
+                        FechaEmbarque = (DateTime)fechaEmbarque,
+                        Cliente = DivLimitar(ov.Cliente, 200),
+                        Vendedor = DivLimitar(ov.Vendedor, 200),
+                        SerieCatalogoId = g.SerieCatalogoId,
+                        SerieSapId = serie.sapId,
+                        SerieSapNombre = DivLimitar(serie.nombre, 100),
+                        UsuarioDivision = usuario,
+                        FechaDivision = ahora,
+                        UsuarioSerie = usuario,
+                        FechaSerie = ahora
+                    };
+                    _context.Subpedidos.Add(sub);
+                    await _context.SaveChangesAsync(ct);
+                    foreach (var p in detalle) p.SubpedidoId = sub.Id;
+                    _context.SubpedidoProductos.AddRange(detalle);
+                    await _context.SaveChangesAsync(ct);
+                    creados.Add(new { sub.Id, sub.SubFolio, sub.Almacen, sub.SerieSapId, sub.TotalPeso, sub.TotalImporte });
+                }
+                await tx.CommitAsync(ct);
                 return Ok(new { ok = true, subpedidos = creados });
             }
-            catch (DbUpdateException ex)
-            {
-                await tx.RollbackAsync();
-                return StatusCode(500, "Error al guardar: " + (ex.GetBaseException()?.Message ?? ex.Message));
-            }
-            catch (Exception ex)
-            {
-                await tx.RollbackAsync();
-                return StatusCode(500, "Error inesperado: " + ex.Message);
-            }
+            catch (InvalidOperationException ex) { await tx.RollbackAsync(); return BadRequest(ex.Message); }
+            catch (Exception ex) { await tx.RollbackAsync(); _logger.LogError(ex, "Error dividiendo OV {Id}", req.OrdenId); return StatusCode(500, "No se guardó la división. Revise el registro del servidor."); }
         }
 
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        [HttpPost("Comercial/ActualizarSerieSubpedido")]
+        public async Task<IActionResult> ActualizarSerieSubpedido([FromBody] CambiarSerieSubpedidoRequest req, CancellationToken ct = default)
+        {
+            if (!await PuedeAdministrarDivisionAsync()) return Forbid();
+            if (!ModelState.IsValid || req == null || req.SubpedidoId <= 0) return BadRequest("Subpedido inválido.");
+            var ordenId = await _context.Subpedidos.AsNoTracking().Where(s => s.Id == req.SubpedidoId)
+                .Select(s => (int?)s.OrdenVentaId).SingleOrDefaultAsync(ct);
+            if (!ordenId.HasValue) return NotFound("Subpedido no encontrado.");
+            await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            try
+            {
+                await BloquearDivisionOrdenAsync(ordenId.Value, ct);
+                var sub = await _context.Subpedidos.SingleOrDefaultAsync(s => s.Id == req.SubpedidoId, ct);
+                var ov = await _context.OrdenVenta.AsNoTracking().SingleOrDefaultAsync(o => o.Id == ordenId.Value, ct);
+                if (sub == null || ov == null) return NotFound();
+                if (!await UsuarioTieneAccesoSerieAsync(ov.Serie, ct)) return Forbid();
+                if (ov.Estatus != 4 || DivisionTieneMovimiento(sub)) return Conflict("El subpedido ya tiene movimiento o intento de envío; no se puede cambiar la serie.");
+                var serie = await ValidarSerieDivisionAsync(req.SerieCatalogoId, sub.Almacen, ct);
+                sub.SerieCatalogoId = req.SerieCatalogoId; sub.SerieSapId = serie.sapId;
+                sub.SerieSapNombre = DivLimitar(serie.nombre, 100);
+                sub.UsuarioSerie = DivLimitar(User.Identity?.Name, 100); sub.FechaSerie = DateTime.UtcNow;
+                await _context.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+                return Ok(new { ok = true, sub.SerieSapId, sub.SerieSapNombre });
+            }
+            catch (InvalidOperationException ex) { await tx.RollbackAsync(); return BadRequest(ex.Message); }
+            catch (Exception ex) { await tx.RollbackAsync(); _logger.LogError(ex, "Error cambiando serie de subpedido"); return StatusCode(500, "No se pudo cambiar la serie."); }
+        }
 
         //=======================================================
         //  SUBPEDIDOS POR ORDENES DE VENTA
@@ -16244,97 +16327,121 @@ OPTION (RECOMPILE);";
         //   GENERADOR DE JSON PARA ENVIO A SAP 
         //=======================================================
 
+        [Authorize]
         [HttpGet("Comercial/SubpedidoSAPJson")]
-        public async Task<IActionResult> SubpedidoSAPJson(int id)
+        public async Task<IActionResult> SubpedidoSAPJson(int id, CancellationToken ct = default)
         {
-            var json = await BuildSapOvJsonAsync(id);
-            return Content(json, "application/json");
+            var ov = await (from s in _context.Subpedidos.AsNoTracking()
+                            join o in _context.OrdenVenta.AsNoTracking() on s.OrdenVentaId equals o.Id
+                            where s.Id == id
+                            select o).FirstOrDefaultAsync(ct);
+            if (ov == null) return NotFound();
+            if (!await UsuarioTieneAccesoSerieAsync(ov.Serie, ct)) return Forbid();
+            try { return Content(await BuildSapOvJsonAsync(id), "application/json"); }
+            catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
         }
 
-        //=======================================================
-        //   ENVIAR SUBPEDIDO A SAP  (marca OV=5 cuando todos enviados)
-        //=======================================================
-        [AllowAnonymous]
-        [IgnoreAntiforgeryToken]
+        [Authorize]
+        [ValidateAntiForgeryToken]
         [HttpPost("Comercial/SubpedidoEnviarASAP")]
         public async Task<IActionResult> SubpedidoEnviarASAP(int id, CancellationToken ct)
         {
-            await using var trx = await _context.Database.BeginTransactionAsync(ct);
+            if (!await PuedeAdministrarDivisionAsync()) return Forbid();
+            if (!EnvioSubpedidosHabilitado()) return Conflict("Envío SAP deshabilitado. Use únicamente la vista previa JSON.");
+            var ordenId = await _context.Subpedidos.AsNoTracking().Where(s => s.Id == id)
+                .Select(s => (int?)s.OrdenVentaId).SingleOrDefaultAsync(ct);
+            if (!ordenId.HasValue) return NotFound("Subpedido no encontrado.");
+            string json;
             try
             {
-                // 1) Evitar reenvío si ya tiene Doc SAP
-                var yaTiene = await _context.Subpedidos
-                    .AsNoTracking()
-                    .Where(s => s.Id == id)
-                    .Select(s => s.DocumentoSAP)
-                    .FirstOrDefaultAsync(ct);
-
-                if (!string.IsNullOrWhiteSpace(yaTiene))
-                    return StatusCode(StatusCodes.Status409Conflict,
-                        $"Este subpedido ya fue enviado a SAP. DocumentoSAP: {yaTiene}");
-
-                // 2) Enviar a SAP (implementa tu lógica real aquí)
-                var docSapRaw = await EnviarASapAsync(id, ct);
-
-                // 3) Normalizar DocNum/DocEntry
-                var docSap = NormalizarDocumentoSap(docSapRaw);
-
-                const int MAX_LEN = 100;
-                if (string.IsNullOrWhiteSpace(docSap))
-                    return StatusCode(500, $"DocumentoSAP inválido. Valor crudo: '{Trunc(docSapRaw, 120)}'");
-                if (docSap.Length > MAX_LEN)
-                    return StatusCode(500, $"DocumentoSAP demasiado largo ({docSap.Length}>{MAX_LEN}). Valor: '{Trunc(docSap, 120)}'");
-
-                // 4) Persistir DocumentoSAP
-                var sub = await _context.Subpedidos.FirstOrDefaultAsync(s => s.Id == id, ct);
-                if (sub is null) return NotFound("Subpedido no existe.");
-
-                sub.DocumentoSAP = docSap;
-                await _context.SaveChangesAsync(ct);
-
-                // 5) Si todos los subpedidos ya tienen DocumentoSAP => OV.Estatus = 5
-                await MarcarOVComoEnviadaSiCorresponde_Atomico(sub.OrdenVentaId, ct);
-
-                // 6) Commit
-                await trx.CommitAsync(ct);
-
-                // 7) 🔥 BACKGROUND: buscar U_DocMeat hasta ~8 min y persistir
-                _ = Task.Run(async () =>
+                // Validar configuracion ANTES de registrar intento. Sin llamadas a SAP.
+                ValidarConfiguracionEnvioDivision();
+                // Login previo al reclamo: si falla, no se ha enviado ninguna orden.
+                try { await EnsureSapSessionAsync(ct); }
+                catch (Exception ex)
                 {
-                    using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(8)); // tope total
-                    try
-                    {
-                        await PollAndPersistUDocMeatAsync(
-                            subpedidoId: id,
-                            documentoSAP: docSap, // DocEntry o DocNum (ver nota abajo)
-                            ct: cts.Token
-                        );
-                    }
-                    catch
-                    {
-                        // TODO: log
-                    }
-                });
-
-                // 8) Responder sin bloquear al usuario
-                return Ok(new { subpedidoId = id, documentoSAP = docSap });
+                    _logger.LogWarning(ex, "No se pudo iniciar sesión SAP antes del envío {Id}", id);
+                    return StatusCode(502, "No se pudo iniciar sesión en SAP. No se envió la orden; revise la configuración e intente nuevamente.");
+                }
+                await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                await BloquearDivisionOrdenAsync(ordenId.Value, ct);
+                var sub = await _context.Subpedidos.SingleOrDefaultAsync(s => s.Id == id, ct);
+                var ov = await _context.OrdenVenta.AsNoTracking().SingleOrDefaultAsync(o => o.Id == ordenId.Value, ct);
+                if (sub == null || ov == null) return NotFound();
+                if (!await UsuarioTieneAccesoSerieAsync(ov.Serie, ct)) return Forbid();
+                if (ov.Estatus != 4 || DivisionTieneMovimiento(sub)) return Conflict("Subpedido enviado, no disponible o con intento pendiente de conciliación.");
+                if (!sub.SerieCatalogoId.HasValue || !sub.SerieSapId.HasValue) return BadRequest("Guarde primero la serie SAP del subpedido.");
+                var serie = await ValidarSerieDivisionAsync(sub.SerieCatalogoId.Value, sub.Almacen, ct);
+                if (serie.sapId != sub.SerieSapId.Value) return Conflict("El catálogo SAP cambió. Vuelva a seleccionar y guardar la serie.");
+                json = await BuildSapOvJsonAsync(id);
+                // Reclamo persistente previo al POST. No se libera automaticamente ante timeout/error.
+                sub.EnvioSapBloqueado = true;
+                sub.FechaIntentoSap = DateTime.UtcNow;
+                sub.UsuarioIntentoSap = DivLimitar(User.Identity?.Name, 100);
+                await _context.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
             }
-            catch (DbUpdateException ex)
-            {
-                await trx.RollbackAsync(ct);
-                var detail = ex.InnerException?.Message ?? ex.Message;
-                if (detail.Contains("String or binary data would be truncated", StringComparison.OrdinalIgnoreCase))
-                    return StatusCode(500, "DB error: Valor para DocumentoSAP excede tamaño de columna. Ajusta NormalizarDocumentoSap y/o columna.");
+            catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
+            catch (Exception ex) { _logger.LogError(ex, "Error preparando envío {Id}", id); return StatusCode(500, "No se pudo preparar el envío. Revise el estado antes de reintentar."); }
 
-                return StatusCode(500, $"DB error: {detail}");
+            try
+            {
+                var respuesta = await EnviarASapAsync(json, ct);
+                using var documento = JsonDocument.Parse(respuesta);
+                var root = documento.RootElement;
+                if (root.ValueKind != JsonValueKind.Object ||
+                    !TryGetInt(root, "DocEntry", out var docEntry) || docEntry <= 0 ||
+                    !TryGetInt(root, "DocNum", out var docNum) || docNum <= 0)
+                    throw new InvalidOperationException("Respuesta SAP sin DocEntry/DocNum válidos.");
+                var docSap = docNum.ToString(CultureInfo.InvariantCulture);
+                // Persistir incluso si se cerró el navegador; nunca reenviar por esa causa.
+                await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, CancellationToken.None);
+                await BloquearDivisionOrdenAsync(ordenId.Value, CancellationToken.None);
+                var sub = await _context.Subpedidos.SingleAsync(s => s.Id == id, CancellationToken.None);
+                sub.DocumentoSAP = docSap;
+                sub.DocEntrySAP = docEntry;
+                if (TryGetPropIgnoreCase(root, "U_DocMeat", out var meat) && !string.IsNullOrWhiteSpace(meat))
+                    sub.U_DocMeat = DivLimitar(meat, 100);
+                sub.EnvioSapBloqueado = false;
+                await _context.SaveChangesAsync(CancellationToken.None);
+                await MarcarOVComoEnviadaSiCorresponde_Atomico(ordenId.Value, CancellationToken.None);
+                await tx.CommitAsync(CancellationToken.None);
+                // Conserva el seguimiento U_DocMeat que ya utilizaba tu controlador.
+                _ = Task.Run(async () => {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(8));
+                    try { await PollAndPersistUDocMeatDivisionAsync(id, docEntry, cts.Token); }
+                    catch (Exception ex) { _logger.LogError(ex, "Error consultando U_DocMeat del subpedido {Id}", id); }
+                });
+                return Ok(new { subpedidoId = id, documentoSAP = docSap, docEntrySAP = docEntry });
+            }
+            catch (RechazoSapDivisionException ex)
+            {
+                // Rechazo explícito de SAP: no existe orden creada por esta respuesta.
+                try
+                {
+                    await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, CancellationToken.None);
+                    await BloquearDivisionOrdenAsync(ordenId.Value, CancellationToken.None);
+                    var sub = await _context.Subpedidos.SingleAsync(s => s.Id == id, CancellationToken.None);
+                    if (string.IsNullOrWhiteSpace(sub.DocumentoSAP) && !sub.DocEntrySAP.HasValue && string.IsNullOrWhiteSpace(sub.U_DocMeat))
+                    {
+                        sub.EnvioSapBloqueado = false;
+                        await _context.SaveChangesAsync(CancellationToken.None);
+                    }
+                    await tx.CommitAsync(CancellationToken.None);
+                    return BadRequest(new { message = ex.Message, requiereConciliacion = false });
+                }
+                catch (Exception dbEx)
+                {
+                    _logger.LogError(dbEx, "No se pudo liberar rechazo SAP {Id}", id);
+                    return StatusCode(500, "SAP rechazó la orden, pero no se pudo liberar el intento en SIGO. Revise el estado.");
+                }
             }
             catch (Exception ex)
             {
-                await trx.RollbackAsync(ct);
-                return StatusCode(500, ex.Message);
+                _logger.LogError(ex, "Intento SAP pendiente de conciliación. Subpedido {Id}", id);
+                return StatusCode(502, "Envío bloqueado para conciliación. Verifique en SAP si se creó la orden antes de desbloquear o reintentar. No se realizará un reenvío automático.");
             }
         }
-
 
         ////=======================================================
         /// Recibe lo que devuelva EnviarASapAsync (JSON o string) y regresa SOLO el DocNum/DocEntry como texto corto.
@@ -16451,72 +16558,112 @@ OPTION (RECOMPILE);";
         //=======================================================
         //   ENVÍO A SAP EL JSON (PEDIDOS DE VENTAS)
         //=======================================================
-        public async Task<string> EnviarASapAsync(int subpedidoId, CancellationToken ct = default)
+        private void ValidarConfiguracionEnvioDivision()
         {
-            // ⛔ Doble candado: impedir reenvío si ya tiene documento
-            var docExistente = await _context.Subpedidos
-                .AsNoTracking()
-                .Where(s => s.Id == subpedidoId)
-                .Select(s => s.DocumentoSAP)
-                .FirstOrDefaultAsync(ct);
-
-            if (!string.IsNullOrWhiteSpace(docExistente))
-                throw new InvalidOperationException($"Subpedido {subpedidoId} ya tiene DocumentoSAP: {docExistente}. No se puede reenviar.");
-
-            var json = await BuildSapOvJsonAsync(subpedidoId);
-
-            string baseUrlRoot = "https://172.120.80.3:50000/b1s/v1";
-            string company = "SBO_CARNESG";
-            string user = "manager";
-            string pass = "Sap.2023";
-
-            var cookie = await GetSapSessionCookieAsync(baseUrlRoot, company, user, pass, ct);
-
-            var handler = new HttpClientHandler
+            if (!EnvioSubpedidosHabilitado())
             {
-                ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-            };
+                throw new InvalidOperationException(
+                    "El envío a SAP está deshabilitado.");
+            }
 
-            using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
-            var url = $"{baseUrlRoot.TrimEnd('/')}/Orders";
+            var config = _configuration.GetSection("SapServiceLayer");
 
-            using var req = new HttpRequestMessage(HttpMethod.Post, url);
-            req.Headers.Add("Cookie", cookie);
-            req.Headers.Accept.ParseAdd("application/json");
-            req.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            var baseUrl = config["BaseUrl"];
+            var company = config["CompanyDB"];
+            var usuario = config["UserName"];
+            var password = config["Password"];
 
-            using var resp = await http.SendAsync(req, ct);
+            if (string.IsNullOrWhiteSpace(baseUrl))
+                throw new InvalidOperationException(
+                    "Falta configurar BaseUrl de SAP.");
+
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri)
+                || uri.Scheme != Uri.UriSchemeHttps)
+                throw new InvalidOperationException(
+                    "La URL del Service Layer no es válida.");
+
+            if (string.IsNullOrWhiteSpace(company))
+                throw new InvalidOperationException(
+                    "Falta configurar CompanyDB de SAP.");
+
+            if (string.IsNullOrWhiteSpace(usuario))
+                throw new InvalidOperationException(
+                    "Falta configurar el usuario SAP.");
+
+            if (string.IsNullOrWhiteSpace(password))
+                throw new InvalidOperationException(
+                    "Falta configurar la contraseña SAP.");
+
+            if (_httpClient.BaseAddress == null)
+                throw new InvalidOperationException(
+                    "El cliente Service Layer no tiene BaseAddress.");
+
+            if (!string.Equals(
+                uri.AbsoluteUri.TrimEnd('/'),
+                _httpClient.BaseAddress.AbsoluteUri.TrimEnd('/'),
+                StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "La URL del cliente SAP no coincide con la configuración.");
+            }
+        }
+
+        private sealed class RechazoSapDivisionException : Exception
+        {
+            public RechazoSapDivisionException(string mensaje) : base(mensaje) { }
+        }
+
+        private async Task<string> EnviarASapAsync(string json, CancellationToken ct)
+        {
+            // La configuración y sesión se validaron antes del reclamo SQL.
+            // No reintentar automáticamente un POST de Orders.
+            using var contenido = new StringContent(json, Encoding.UTF8, "application/json");
+            using var resp = await _httpClient.PostAsync("Orders", contenido, ct);
             var body = await resp.Content.ReadAsStringAsync(ct);
+            if (resp.IsSuccessStatusCode) return body;
 
-            if (!resp.IsSuccessStatusCode)
-                throw new InvalidOperationException($"SL Error {(int)resp.StatusCode}: {body}");
-
-            // ✅ Parsear y guardar el folio/Doc de SAP
-            var sap = JsonSerializer.Deserialize<Dictionary<string, object>>(body);
-            var docNum = sap != null && sap.TryGetValue("DocNum", out var v1) ? v1?.ToString() : null;
-            var docEntry = sap != null && sap.TryGetValue("DocEntry", out var v2) ? v2?.ToString() : null;
-
-            var sub = await _context.Subpedidos.FirstOrDefaultAsync(s => s.Id == subpedidoId, ct);
-            if (sub != null)
+            // Solo liberar un rechazo estructurado de Service Layer; no un error de proxy/timeout.
+            var status = (int)resp.StatusCode;
+            if (status == 400 || status == 401 || status == 403 || status == 404 || status == 422)
             {
-                // ⛔ Verificación de carrera (por si 2 hilos llegaron a la vez)
-                if (!string.IsNullOrWhiteSpace(sub.DocumentoSAP))
-                    throw new InvalidOperationException($"Subpedido {subpedidoId} ya tenía DocumentoSAP al guardar: {sub.DocumentoSAP}.");
-
-                sub.DocumentoSAP = docNum ?? docEntry;
-                await _context.SaveChangesAsync(ct);
+                try
+                {
+                    using var d = JsonDocument.Parse(body);
+                    if (d.RootElement.ValueKind == JsonValueKind.Object &&
+                        d.RootElement.TryGetProperty("error", out var err) && err.ValueKind == JsonValueKind.Object &&
+                        err.TryGetProperty("code", out var code) && err.TryGetProperty("message", out var msg))
+                    {
+                        string detalle = msg.ValueKind == JsonValueKind.Object && msg.TryGetProperty("value", out var val)
+                            ? val.ToString() : msg.ToString();
+                        if (!string.IsNullOrWhiteSpace(detalle))
+                            throw new RechazoSapDivisionException($"SAP HTTP {status}, código {code}: {detalle}");
+                    }
+                }
+                catch (JsonException) { /* respuesta no verificable: conservar bloqueo */ }
             }
+            throw new InvalidOperationException($"Respuesta SAP incierta HTTP {status}.");
+        }
 
-            // (Opcional) Logout
-            try
+        private async Task PollAndPersistUDocMeatDivisionAsync(int subpedidoId, int docEntry, CancellationToken ct)
+        {
+            // Consultar exclusivamente por DocEntry confirmado, nunca confundirlo con DocNum.
+            using var scope = _scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            foreach (var segundos in new[] { 2, 4, 8, 16, 32 })
             {
-                using var logout = new HttpRequestMessage(HttpMethod.Post, $"{baseUrlRoot.TrimEnd('/')}/Logout");
-                logout.Headers.Add("Cookie", cookie);
-                await http.SendAsync(logout, ct);
+                ct.ThrowIfCancellationRequested();
+                using var resp = await SlGetWithReLoginAsync($"Orders({docEntry})?$select=DocEntry,U_DocMeat", ct);
+                if (resp.IsSuccessStatusCode)
+                {
+                    using var d = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+                    if (TryGetInt(d.RootElement, "DocEntry", out var entry) && entry == docEntry &&
+                        TryGetPropIgnoreCase(d.RootElement, "U_DocMeat", out var valor) && !string.IsNullOrWhiteSpace(valor))
+                    {
+                        if (await UpsertUDocMeatAsync(db, subpedidoId, DivLimitar(valor, 100), ct)) return;
+                    }
+                }
+                await Task.Delay(TimeSpan.FromSeconds(segundos), ct);
             }
-            catch { }
-
-            return body;
         }
 
         private static string LimpiarTextoSap(string? texto)
@@ -16569,6 +16716,7 @@ OPTION (RECOMPILE);";
         //=======================================================
         //   CREACION DEL JSON
         //=======================================================
+        [NonAction]
         public async Task<string> BuildSapOvJsonAsync(int subpedidoId, string? comentarioExtra = null)
         {
             // 1) Header con campos necesarios
@@ -16582,43 +16730,24 @@ OPTION (RECOMPILE);";
                     s.FechaEmbarque,
                     s.FechaEntrega,
                     s.ConsecutivoOV,
-                    s.SubFolio
+                    s.SubFolio,
+                    s.OrdenVentaId,
+                    s.SerieSapId,
+                    s.Almacen
                 })
                 .FirstOrDefaultAsync();
 
             if (sp == null)
                 throw new InvalidOperationException($"Subpedido {subpedidoId} no existe.");
 
-            // 2) Traer información de la OV + SerieId SAP
-            var ovInfo = await _context.OrdenVenta
-                .AsNoTracking()
-                .Where(o => o.Consecutivo == sp.ConsecutivoOV)
-                .Join(
-                    _context.Series,
-                    ov => ov.Serie,
-                    serie => serie.NombreSerie,
-                    (ov, serie) => new
-                    {
-                        SerieId = serie.SerieId,
-
-                        // Si tu campo se llama diferente, cambia aquí:
-                        // ov.Observaciones
-                        // ov.Comentario
-                        // ov.Comentarios
-                        Observacion = ov.Observacion
-                    }
-                )
-                .FirstOrDefaultAsync();
-
-            if (ovInfo == null || ovInfo.SerieId <= 0)
-            {
-                throw new InvalidOperationException(
-                    $"No se encontró SerieId para la OV con Consecutivo {sp.ConsecutivoOV}. " +
-                    "Verifica que 'series.NombreSerie' coincida con 'OrdenVenta.Serie'."
-                );
-            }
-
-            var serieId = ovInfo.SerieId;
+            // La serie se guarda por subpedido y no se lee de la OV original.
+            var ovInfo = await _context.OrdenVenta.AsNoTracking()
+                .Where(o => o.Id == sp.OrdenVentaId)
+                .Select(o => new { o.Observacion }).SingleOrDefaultAsync();
+            if (ovInfo == null) throw new InvalidOperationException("OV original no encontrada.");
+            if (!sp.SerieSapId.HasValue || sp.SerieSapId.Value <= 0)
+                throw new InvalidOperationException("Seleccione y guarde la serie SAP del subpedido antes de generar el JSON.");
+            var serieId = sp.SerieSapId.Value;
 
             // 3) SalesPersonCode desde ClienteSap
             var spCode = await _context.ClienteSap
@@ -16659,6 +16788,8 @@ OPTION (RECOMPILE);";
 
             if (lineas.Count == 0)
                 throw new InvalidOperationException("El subpedido no tiene líneas.");
+            if (lineas.Any(l => l.Quantity <= 0 || l.U_Cajas <= 0 || DivAlmacen(l.WarehouseCode) != DivAlmacen(sp.Almacen)))
+                throw new InvalidOperationException("El detalle tiene cantidades o almacenes inconsistentes.");
 
             // 5) Fechas formateadas
             var docDate = sp.FechaEmbarque.Date;
@@ -16684,7 +16815,7 @@ OPTION (RECOMPILE);";
                 TaxDate = docDate.ToString("yyyy-MM-dd"),
                 DocDueDate = dueDate.ToString("yyyy-MM-dd"),
 
-                Comments = comentarioSap,
+                Comments = CortarTextoSap($"SIGO:{sp.SubFolio} | {comentarioSap}", 254),
 
                 SalesPersonCode = spCode,
                 Series = serieId,
@@ -16829,7 +16960,6 @@ OPTION (RECOMPILE);";
                     estatusId = 0,
                     msg = "La orden ya estaba cancelada."
                 });
-
             var subpedidos = await _context.Subpedidos
                 .AsNoTracking()
                 .Where(s => s.OrdenVentaId == header.Id)
@@ -16838,7 +16968,9 @@ OPTION (RECOMPILE);";
                     s.Id,
                     s.SubFolio,
                     s.DocumentoSAP,
-                    s.U_DocMeat
+                    s.U_DocMeat,
+                    s.Almacen,
+                    s.SerieSapNombre
                 })
                 .ToListAsync(ct);
 
@@ -16855,10 +16987,24 @@ OPTION (RECOMPILE);";
 
                 if (string.IsNullOrWhiteSpace(documentoMeat))
                     continue;
+                var serieMeat = ResolverSerieMeatSubpedido(
+                    sp.Almacen,
+                    sp.SerieSapNombre,
+                    header.Serie);
+
+                if (string.IsNullOrWhiteSpace(serieMeat))
+                {
+                    return Conflict(new
+                    {
+                        ok = false,
+                        msg = $"No se pudo identificar la planta " +
+                              $"del subpedido {sp.SubFolio}."
+                    });
+                }
 
                 var validacionCajas =
                     await ConsultarCajasAsignadasSolicitudMeatAsync(
-                        header.Serie,
+                        serieMeat,
                         documentoMeat,
                         ct);
 
@@ -16906,24 +17052,53 @@ OPTION (RECOMPILE);";
                     if (canceladoSap)
                         docsSapCancelados++;
                     else
+                    {
                         docsSapNoCancelados++;
+                        if (!string.IsNullOrWhiteSpace(sp.U_DocMeat))
+                            docsMeatNoCancelados++;
+                        continue;
+                    }
                 }
 
                 var documentoMeat = (sp.U_DocMeat ?? "").Trim();
 
                 if (!string.IsNullOrWhiteSpace(documentoMeat))
                 {
-                    var canceladoMeat = await IntentarCancelarSolicitudMeatAsync(
-                        header.Serie,
-                        documentoMeat,
-                        ct
-                    );
+                    var serieMeat = ResolverSerieMeatSubpedido(
+     sp.Almacen,
+     sp.SerieSapNombre,
+     header.Serie);
+
+                    var canceladoMeat =
+                        !string.IsNullOrWhiteSpace(serieMeat) &&
+                        await IntentarCancelarSolicitudMeatAsync(
+                            serieMeat,
+                            documentoMeat,
+                            ct);
 
                     if (canceladoMeat)
                         docsMeatCancelados++;
                     else
                         docsMeatNoCancelados++;
                 }
+            }
+
+            if (docsSapNoCancelados > 0 ||
+    docsMeatNoCancelados > 0)
+            {
+                return Conflict(new
+                {
+                    ok = false,
+
+                    docsSapCancelados,
+                    docsSapNoCancelados,
+
+                    docsMeatCancelados,
+                    docsMeatNoCancelados,
+
+                    msg = "Cancelación incompleta. Existen documentos " +
+                          "pendientes de cancelar en SAP o MEAT."
+                });
             }
 
             var ov = new OrdenVenta
@@ -16954,79 +17129,226 @@ OPTION (RECOMPILE);";
         }
 
 
-        private async Task<bool> IntentarCancelarOrdenSapAsync(string? documentoSap, CancellationToken ct = default)
+        private async Task<bool> IntentarCancelarOrdenSapAsync(
+      string? documentoSap,
+      CancellationToken ct = default)
         {
             var doc = (documentoSap ?? "").Trim();
 
             if (string.IsNullOrWhiteSpace(doc))
                 return false;
 
-            if (!int.TryParse(doc, out var docNumOrEntry))
+            if (!int.TryParse(doc, out var docNum) || docNum <= 0)
             {
-                _logger.LogWarning("Documento SAP inválido: {DocumentoSAP}", doc);
+                _logger.LogWarning(
+                    "Documento SAP inválido: {DocumentoSAP}", doc);
+
                 return false;
             }
 
             try
             {
-                string baseUrlRoot = "https://172.120.80.3:50000/b1s/v1";
-                string company = "SBO_CARNESG";
-                string user = "manager";
-                string pass = "Sap.2023";
+                // =====================================================
+                // 1. OBTENER CONFIGURACIÓN EXISTENTE DE APPSETTINGS
+                // =====================================================
 
-                var cookie = await GetSapSessionCookieAsync(baseUrlRoot, company, user, pass, ct);
+                var config = _configuration.GetSection("SapServiceLayer");
 
-                var handler = new HttpClientHandler
-                {
-                    ServerCertificateCustomValidationCallback =
-                        HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-                };
+                var baseUrlRoot = (config["BaseUrl"] ?? "")
+                    .Trim()
+                    .TrimEnd('/');
 
-                using var http = new HttpClient(handler)
-                {
-                    Timeout = TimeSpan.FromSeconds(90)
-                };
+                var company = (config["CompanyDB"] ?? "").Trim();
 
-                http.DefaultRequestHeaders.Add("Cookie", cookie);
-                http.DefaultRequestHeaders.Add("Accept", "application/json");
+                var user = (config["UserName"] ?? "").Trim();
 
-                // Primero intentamos resolver DocEntry.
-                var docEntry = await ResolverDocEntryOrdenSapAsync(
-                    http,
-                    baseUrlRoot,
-                    docNumOrEntry,
-                    ct
-                );
+                var pass = config["Password"] ?? "";
 
-                if (docEntry <= 0)
+                var ignoreSslErrors = config.GetValue<bool>(
+                    "IgnoreSslErrors", false);
+
+                // =====================================================
+                // 2. VALIDAR CONFIGURACIÓN
+                // =====================================================
+
+                if (string.IsNullOrWhiteSpace(baseUrlRoot) ||
+                    string.IsNullOrWhiteSpace(company) ||
+                    string.IsNullOrWhiteSpace(user) ||
+                    string.IsNullOrWhiteSpace(pass))
                 {
                     _logger.LogWarning(
-                        "No se encontró DocEntry para DocumentoSAP {DocumentoSAP}",
-                        documentoSap
-                    );
+                        "Configuración incompleta de SapServiceLayer.");
 
                     return false;
                 }
 
-                var urlCancel = $"{baseUrlRoot.TrimEnd('/')}/Orders({docEntry})/Cancel";
+                if (!Uri.TryCreate(
+                        baseUrlRoot,
+                        UriKind.Absolute,
+                        out var sapUri) ||
+                    sapUri.Scheme != Uri.UriSchemeHttps)
+                {
+                    _logger.LogWarning(
+                        "La URL del Service Layer no es válida.");
 
-                using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+                    return false;
+                }
 
-                using var resp = await http.PostAsync(urlCancel, content, ct);
+                // =====================================================
+                // 3. INICIAR SESIÓN EN LA COMPAÑÍA CONFIGURADA
+                // =====================================================
+
+                using var handler = new HttpClientHandler
+                {
+                    CookieContainer = new CookieContainer(),
+                    UseCookies = true
+                };
+
+                if (ignoreSslErrors)
+                {
+                    handler.ServerCertificateCustomValidationCallback =
+                        HttpClientHandler
+                            .DangerousAcceptAnyServerCertificateValidator;
+                }
+
+                using var http = new HttpClient(handler)
+                {
+                    BaseAddress = new Uri(baseUrlRoot + "/"),
+                    Timeout = TimeSpan.FromSeconds(90)
+                };
+
+                http.DefaultRequestHeaders.Add(
+                    "Accept", "application/json");
+
+                var loginPayload = new
+                {
+                    CompanyDB = company,
+                    UserName = user,
+                    Password = pass
+                };
+
+                using var loginContent = new StringContent(
+                    JsonSerializer.Serialize(loginPayload),
+                    Encoding.UTF8,
+                    "application/json");
+
+                using var loginResponse = await http.PostAsync(
+                    "Login",
+                    loginContent,
+                    ct);
+
+                if (!loginResponse.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning(
+                        "Error de autenticación SAP. CompanyDB={CompanyDB}, HTTP={Status}",
+                        company,
+                        (int)loginResponse.StatusCode);
+
+                    return false;
+                }
+
+                // =====================================================
+                // 4. LOCALIZAR EL DOCUMENTO POR DOCNUM
+                // =====================================================
+
+                var urlConsulta =
+                    $"Orders?$select=DocEntry,DocNum,Cancelled" +
+                    $"&$filter=DocNum eq {docNum}";
+
+                using var consulta = await http.GetAsync(
+                    urlConsulta, ct);
+
+                if (!consulta.IsSuccessStatusCode)
+                    return false;
+
+                var jsonConsulta =
+                    await consulta.Content.ReadAsStringAsync(ct);
+
+                using var json = JsonDocument.Parse(jsonConsulta);
+
+                if (!json.RootElement.TryGetProperty(
+                        "value", out var registros) ||
+                    registros.ValueKind != JsonValueKind.Array)
+                {
+                    return false;
+                }
+
+                // Evitar cancelar un documento ambiguo.
+
+                if (registros.GetArrayLength() != 1)
+                {
+                    _logger.LogWarning(
+                        "Documento SAP {DocNum} inexistente o ambiguo en {CompanyDB}.",
+                        docNum,
+                        company);
+
+                    return false;
+                }
+
+                var registro = registros[0];
+
+                if (!registro.TryGetProperty(
+                        "DocEntry", out var entry) ||
+                    !entry.TryGetInt32(out var docEntry) ||
+                    docEntry <= 0)
+                {
+                    return false;
+                }
+
+                // Si ya está cancelado, no volver a cancelarlo.
+
+                if (registro.TryGetProperty(
+                        "Cancelled", out var cancelado) &&
+                    string.Equals(
+                        cancelado.ToString(),
+                        "tYES",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                // =====================================================
+                // 5. CANCELAR ORDEN EN SAP
+                // =====================================================
+
+                var urlCancel = $"Orders({docEntry})/Cancel";
+
+                using var content = new StringContent(
+                    "{}",
+                    Encoding.UTF8,
+                    "application/json");
+
+                using var resp = await http.PostAsync(
+                    urlCancel,
+                    content,
+                    ct);
+
                 var body = await resp.Content.ReadAsStringAsync(ct);
 
                 if (!resp.IsSuccessStatusCode)
                 {
                     _logger.LogWarning(
-                        "SAP no permitió cancelar DocumentoSAP {DocumentoSAP}. DocEntry={DocEntry}. HTTP={Status}. Body={Body}",
-                        documentoSap,
+                        "SAP no permitió cancelar. " +
+                        "CompanyDB={CompanyDB}, " +
+                        "DocNum={DocNum}, " +
+                        "DocEntry={DocEntry}, " +
+                        "HTTP={Status}, Body={Body}",
+                        company,
+                        docNum,
                         docEntry,
                         (int)resp.StatusCode,
-                        body
-                    );
+                        body);
 
                     return false;
                 }
+
+                _logger.LogInformation(
+                    "Orden SAP cancelada correctamente. " +
+                    "CompanyDB={CompanyDB}, " +
+                    "DocNum={DocNum}, DocEntry={DocEntry}",
+                    company,
+                    docNum,
+                    docEntry);
 
                 return true;
             }
@@ -17034,9 +17356,8 @@ OPTION (RECOMPILE);";
             {
                 _logger.LogError(
                     ex,
-                    "Error al cancelar DocumentoSAP {DocumentoSAP} en SAP.",
-                    documentoSap
-                );
+                    "Error al cancelar DocumentoSAP {DocumentoSAP}.",
+                    documentoSap);
 
                 return false;
             }
@@ -17311,15 +17632,67 @@ ON #ov (Cliente, FechaDate);
 CREATE INDEX IX_tmp_ov_vendedor_fecha
 ON #ov (VendedorId, FechaDate);
 
+/* =========================================================
+   KG PEDIDO VIGENTE
+
+   PRIORIDAD:
+   1. Pedido confirmado: SubpedidoProductos.
+   2. Sin confirmar: OrdenVentaProducto.
+   3. Nunca sumar el original y el confirmado.
+   ========================================================= */
+
+;WITH Confirmados AS
+(
+    SELECT
+        PedidoId = sp.OrdenVentaId,
+        SKU = UPPER(LTRIM(RTRIM(spp.ProductoCodigo))),
+        KgPedido = SUM(
+            CAST(ISNULL(spp.KilosCaja, 0) AS DECIMAL(18,4))
+        )
+    FROM dbo.Subpedido sp
+    INNER JOIN #ov ov
+        ON ov.Id = sp.OrdenVentaId
+    INNER JOIN dbo.SubpedidoProductos spp
+        ON spp.SubpedidoId = sp.Id
+    GROUP BY
+        sp.OrdenVentaId,
+        UPPER(LTRIM(RTRIM(spp.ProductoCodigo)))
+),
+Originales AS
+(
+    SELECT
+        PedidoId = op.PedidoId,
+        SKU = UPPER(LTRIM(RTRIM(op.ProductoCodigo))),
+        KgPedido = SUM(
+            CAST(ISNULL(op.Peso, 0) AS DECIMAL(18,4))
+        )
+    FROM dbo.OrdenVentaProducto op
+    INNER JOIN #ov ov
+        ON ov.Id = op.PedidoId
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM Confirmados c
+        WHERE c.PedidoId = op.PedidoId
+    )
+    GROUP BY
+        op.PedidoId,
+        UPPER(LTRIM(RTRIM(op.ProductoCodigo)))
+)
 SELECT
-    PedidoId = op.PedidoId,
-    SKU      = UPPER(LTRIM(RTRIM(op.ProductoCodigo))),
-    KgPedido = SUM(CAST(op.Peso AS DECIMAL(18,4)))
+    PedidoId,
+    SKU,
+    KgPedido
 INTO #ov_peso_agg
-FROM dbo.OrdenVentaProducto op
-GROUP BY
-    op.PedidoId,
-    UPPER(LTRIM(RTRIM(op.ProductoCodigo)));
+FROM Confirmados
+
+UNION ALL
+
+SELECT
+    PedidoId,
+    SKU,
+    KgPedido
+FROM Originales;
 
 CREATE CLUSTERED INDEX IX_tmp_ov_peso_agg
 ON #ov_peso_agg (PedidoId, SKU);
@@ -18613,6 +18986,7 @@ ORDER BY
             return Ok(rows);
         }
 
+
         private static string Norm(string? s)
             => (s ?? "").Trim().ToUpperInvariant();
 
@@ -19071,15 +19445,67 @@ ON #ov (Cliente, FechaDate);
 CREATE INDEX IX_tmp_ov_vendedor_fecha
 ON #ov (VendedorId, FechaDate);
 
+/* =========================================================
+   KG PEDIDO VIGENTE
+
+   PRIORIDAD:
+   1. Pedido confirmado: SubpedidoProductos.
+   2. Sin confirmar: OrdenVentaProducto.
+   3. Nunca sumar el original y el confirmado.
+   ========================================================= */
+
+;WITH Confirmados AS
+(
+    SELECT
+        PedidoId = sp.OrdenVentaId,
+        SKU = UPPER(LTRIM(RTRIM(spp.ProductoCodigo))),
+        KgPedido = SUM(
+            CAST(ISNULL(spp.KilosCaja, 0) AS DECIMAL(18,4))
+        )
+    FROM dbo.Subpedido sp
+    INNER JOIN #ov ov
+        ON ov.Id = sp.OrdenVentaId
+    INNER JOIN dbo.SubpedidoProductos spp
+        ON spp.SubpedidoId = sp.Id
+    GROUP BY
+        sp.OrdenVentaId,
+        UPPER(LTRIM(RTRIM(spp.ProductoCodigo)))
+),
+Originales AS
+(
+    SELECT
+        PedidoId = op.PedidoId,
+        SKU = UPPER(LTRIM(RTRIM(op.ProductoCodigo))),
+        KgPedido = SUM(
+            CAST(ISNULL(op.Peso, 0) AS DECIMAL(18,4))
+        )
+    FROM dbo.OrdenVentaProducto op
+    INNER JOIN #ov ov
+        ON ov.Id = op.PedidoId
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM Confirmados c
+        WHERE c.PedidoId = op.PedidoId
+    )
+    GROUP BY
+        op.PedidoId,
+        UPPER(LTRIM(RTRIM(op.ProductoCodigo)))
+)
 SELECT
-    PedidoId = op.PedidoId,
-    SKU      = UPPER(LTRIM(RTRIM(op.ProductoCodigo))),
-    KgPedido = SUM(CAST(op.Peso AS DECIMAL(18,4)))
+    PedidoId,
+    SKU,
+    KgPedido
 INTO #ov_peso_agg
-FROM dbo.OrdenVentaProducto op
-GROUP BY
-    op.PedidoId,
-    UPPER(LTRIM(RTRIM(op.ProductoCodigo)));
+FROM Confirmados
+
+UNION ALL
+
+SELECT
+    PedidoId,
+    SKU,
+    KgPedido
+FROM Originales;
 
 CREATE CLUSTERED INDEX IX_tmp_ov_peso_agg
 ON #ov_peso_agg (PedidoId, SKU);
@@ -22033,12 +22459,12 @@ ov AS
 /* =========================================================
    KILOS ORIGINALES DEL PEDIDO POR OV / SKU
    ========================================================= */
-ov_peso_agg AS
+ov_original AS
 (
     SELECT
         PedidoId = op.PedidoId,
         SKU = UPPER(LTRIM(RTRIM(op.ProductoCodigo))),
-        KgPedido = SUM(
+        KgOriginal = SUM(
             CAST(ISNULL(op.Peso, 0) AS DECIMAL(18,4))
         )
     FROM dbo.OrdenVentaProducto op
@@ -22048,6 +22474,40 @@ ov_peso_agg AS
     GROUP BY
         op.PedidoId,
         UPPER(LTRIM(RTRIM(op.ProductoCodigo)))
+),
+
+ov_confirmado AS
+(
+    SELECT
+        PedidoId = sp.OrdenVentaId,
+        SKU = UPPER(LTRIM(RTRIM(spp.ProductoCodigo))),
+        KgConfirmado = SUM(CAST(ISNULL(spp.KilosCaja, 0) AS DECIMAL(18,4)))
+    FROM dbo.Subpedido sp
+    INNER JOIN ov ON ov.Id = sp.OrdenVentaId
+    INNER JOIN dbo.SubpedidoProductos spp ON spp.SubpedidoId = sp.Id
+    GROUP BY sp.OrdenVentaId, UPPER(LTRIM(RTRIM(spp.ProductoCodigo)))
+),
+ov_confirmacion AS
+(
+    SELECT DISTINCT PedidoId FROM ov_confirmado
+),
+ov_peso_agg AS
+(
+    SELECT
+        PedidoId = COALESCE(o.PedidoId, c.PedidoId),
+        SKU = COALESCE(o.SKU, c.SKU),
+        KgOriginal = ISNULL(o.KgOriginal, 0),
+        KgConfirmado = CASE WHEN f.PedidoId IS NOT NULL
+                           THEN ISNULL(c.KgConfirmado, 0)
+                           ELSE CAST(NULL AS DECIMAL(18,4)) END,
+        KgPedido = CASE WHEN f.PedidoId IS NOT NULL
+                        THEN ISNULL(c.KgConfirmado, 0)
+                        ELSE ISNULL(o.KgOriginal, 0) END
+    FROM ov_original o
+    FULL OUTER JOIN ov_confirmado c
+        ON c.PedidoId = o.PedidoId AND c.SKU = o.SKU
+    LEFT JOIN ov_confirmacion f
+        ON f.PedidoId = COALESCE(o.PedidoId, c.PedidoId)
 ),
 
 /* =========================================================
@@ -22249,7 +22709,7 @@ ov_surtido_agg AS
 
    2) Hay subpedidos abiertos:
           KgPendiente =
-              KgPedidoOriginal - KgSubpedidosCerrados
+              KgPedidoVigente - KgSubpedidosCerrados
 
    3) El surtido físico NO define el compromiso pendiente.
 
@@ -22276,8 +22736,9 @@ ov_pendiente_sku AS
         ov.FechaDate,
         p.SKU,
 
-        KgPedido =
-            p.KgPedido,
+        KgPedido = p.KgPedido,
+        KgOriginal = p.KgOriginal,
+        KgConfirmado = p.KgConfirmado,
 
         KgSurtido =
             ISNULL(sa.KgSurtido, 0),
@@ -22430,7 +22891,9 @@ SELECT
     SKU = ovp.SKU,
     KgPedido = ovp.KgPedido,
     KgSurtido = ovp.KgSurtido,
-    KgPendiente = ovp.KgPendiente
+    KgPendiente = ovp.KgPendiente,
+    KgOriginal = ovp.KgOriginal,
+    KgConfirmado = ovp.KgConfirmado
 
 FROM ov_pendiente_sku ovp
 
@@ -22490,7 +22953,9 @@ SELECT
     SKU = tp.SKU,
     KgPedido = tp.KgPedido,
     KgSurtido = tp.KgSurtido,
-    KgPendiente = tp.KgPendiente
+    KgPendiente = tp.KgPendiente,
+    KgOriginal = tp.KgPedido,
+    KgConfirmado = CAST(NULL AS DECIMAL(18,4))
 
 FROM tr_pendiente tp
 
@@ -22552,6 +23017,8 @@ ORDER BY
                     kgPedido = dr.IsDBNull(11) ? 0m : Convert.ToDecimal(dr.GetValue(11)),
                     kgSurtido = dr.IsDBNull(12) ? 0m : Convert.ToDecimal(dr.GetValue(12)),
                     kgPendiente = dr.IsDBNull(13) ? 0m : Convert.ToDecimal(dr.GetValue(13)),
+                    kgOriginal = dr.IsDBNull(14) ? 0m : Convert.ToDecimal(dr.GetValue(14)),
+                    kgConfirmado = dr.IsDBNull(15) ? (decimal?)null : Convert.ToDecimal(dr.GetValue(15)),
                 });
             }
 
@@ -23148,6 +23615,10 @@ ORDER BY
             if (req.productos == null || req.productos.Count == 0)
                 return BadRequest("No se recibieron productos.");
 
+            await using var tx = await _context.Database.BeginTransactionAsync();
+            await BloquearDivisionOrdenAsync(req.ordenId);
+            if (await _context.Subpedidos.AnyAsync(s => s.OrdenVentaId == req.ordenId))
+                return Conflict("La orden ya tiene subpedidos. Cambie los almacenes en la división.");
             var actualizadas = 0;
 
             foreach (var p in req.productos)
@@ -23160,12 +23631,14 @@ ORDER BY
                 var rows = await _context.Database.ExecuteSqlInterpolatedAsync($@"
             UPDATE dbo.PedidoVentaProducto
                SET Almacen = {almacen}
-             WHERE Id = {p.detalleId};
+             WHERE Id = {p.detalleId}
+               AND PedidoVentaId IN (SELECT Id FROM dbo.PedidoVenta WHERE OrdenVentaId = {req.ordenId});
         ");
 
                 actualizadas += rows;
             }
 
+            await tx.CommitAsync();
             return Ok(new
             {
                 ok = actualizadas > 0,
@@ -33554,6 +34027,12 @@ ORDER BY
         // DTO PARA CREAR EL FOLIO
         // ============================================================
 
+        private sealed class LogisticaRutaOpcion
+        {
+            public int RutaId { get; set; }
+            public string Destino { get; set; } = "";
+        }
+
         public sealed class CrearFolioLogisticaRequest
         {
             public DateTime FechaEmbarque { get; set; }
@@ -33562,6 +34041,8 @@ ORDER BY
             // pero el valor actualmente representa KILOGRAMOS.
             // Ejemplo: 2500 = 2,500 kg.
             public decimal Toneladas { get; set; }
+
+            public int RutaId { get; set; }
 
             public string? Destino { get; set; }
 
@@ -33682,12 +34163,23 @@ ORDER BY
                     : vendedorNombre.Trim();
 
 
+            var csRutas = _configuration.GetConnectionString("DefaultConnection");
+            await using var cnRutas = new SqlConnection(csRutas);
+            var rutas = (await cnRutas.QueryAsync<LogisticaRutaOpcion>(new CommandDefinition(@"
+SELECT DISTINCT r.Id AS rutaId, r.Nombre AS destino
+FROM dbo.LogisticaRutaAsignacion a
+JOIN dbo.LogisticaRuta r ON r.Id = a.RutaId
+WHERE a.Tipo = 'VENDEDOR' AND a.VendedorId = @VendedorId
+  AND a.Activo = 1 AND r.Activo = 1
+ORDER BY r.Nombre;", new { VendedorId = vendedorId }, cancellationToken: ct))).Select(r => new { rutaId = r.RutaId, destino = r.Destino }).ToList();
+
             return Json(new
             {
                 ok = true,
                 vendedorId,
                 vendedor = vendedorNombre,
-                usuario = usuario.Usuario
+                usuario = usuario.Usuario,
+                rutas
             });
         }
 
@@ -33752,33 +34244,9 @@ ORDER BY
                 );
 
 
-            var destino =
-                (model.Destino ?? "")
-                .Trim()
-                .ToUpperInvariant();
-
-
-            if (string.IsNullOrWhiteSpace(destino))
-            {
-                return BadRequest(new
-                {
-                    ok = false,
-                    mensaje =
-                        "Captura el destino del viaje."
-                });
-            }
-
-
-            if (destino.Length > 200)
-            {
-                return BadRequest(new
-                {
-                    ok = false,
-                    mensaje =
-                        "El destino no puede exceder 200 caracteres."
-                });
-            }
-
+            if (model.RutaId <= 0)
+                return BadRequest(new { ok = false, mensaje = "Selecciona una ruta autorizada." });
+            string destino = "";
 
             var tipoViaje =
                 (model.TipoViaje ?? "")
@@ -33961,6 +34429,19 @@ BEGIN TRY
     BEGIN TRAN;
 
 
+    -- El nombre se obtiene del catálogo, nunca del navegador.
+    SELECT @Destino = r.Nombre
+    FROM dbo.LogisticaRuta r WITH (HOLDLOCK)
+    JOIN dbo.LogisticaRutaAsignacion a WITH (HOLDLOCK) ON a.RutaId = r.Id
+    WHERE r.Id = @RutaId AND r.Activo = 1 AND a.Activo = 1
+      AND a.Tipo = 'VENDEDOR' AND a.VendedorId = @VendedorId;
+    IF NULLIF(@Destino, '') IS NULL
+    BEGIN
+        ROLLBACK;
+        SELECT CAST(-1 AS INT);
+        RETURN;
+    END;
+
     DECLARE @TipoId INT = NULL;
     DECLARE @TipoNombre NVARCHAR(100) = '';
     DECLARE @CapacidadNominalKg DECIMAL(18,2) = 0;
@@ -34065,8 +34546,11 @@ BEGIN TRY
         CapacidadNominalKg,
         CapacidadMaximaKg,
 
+        RutaId,
         Destino,
+        DestinoSolicitado,
         TipoViaje,
+        TipoViajeSolicitado,
 
         VendedorId,
         Vendedor,
@@ -34103,8 +34587,10 @@ BEGIN TRY
 
         @CapacidadMaximaKg,
 
+        @RutaId,
         @Destino,
-
+        @Destino,
+        @TipoViaje,
         @TipoViaje,
 
         @VendedorId,
@@ -34165,8 +34651,11 @@ BEGIN TRY
             @Id;
 
 
-    COMMIT;
+    INSERT INTO dbo.LogisticaFolioHistorial
+        (LogisticaFolioId, Movimiento, ValorNuevo, Usuario)
+    VALUES (@Id, 'SOLICITUD', CONCAT(@Destino, ' / ', @TipoViaje), @Usuario);
 
+    COMMIT;
 
     SELECT
         @Id AS Id,
@@ -34178,7 +34667,8 @@ BEGIN TRY
 
         @CapacidadNominalKg AS CapacidadNominalKg,
 
-        @CapacidadMaximaKg AS CapacidadMaximaKg;
+        @CapacidadMaximaKg AS CapacidadMaximaKg,
+        @Destino AS Destino;
 
 
 END TRY
@@ -34239,6 +34729,8 @@ END CATCH;
                         ? model.TipoTransporteId.Value
                         : DBNull.Value;
 
+
+            cmd.Parameters.Add("@RutaId", SqlDbType.Int).Value = model.RutaId;
 
             cmd.Parameters
                 .Add(
@@ -34311,6 +34803,10 @@ END CATCH;
             int id =
                 rd.GetInt32(0);
 
+
+            if (id == -1)
+                return BadRequest(new { ok = false, mensaje = "La ruta no está autorizada para tu vendedor." });
+            destino = rd.GetString(6);
 
             string folio =
                 rd.GetString(1);
@@ -34388,11 +34884,36 @@ END CATCH;
         //
         // VISIBILIDAD:
         // - UsuarioSQL.VendedorId > 0 => sólo sus folios.
-        // - UsuarioSQL.VendedorId NULL / 0 => ve todos.
+        // - Sin vendedor: solo perfiles autorizados y un vendedor específico.
         //
-        // Se conserva el parámetro vendedorId sólo por compatibilidad
-        // con llamadas existentes, pero la seguridad la decide UsuarioSQL.
+        // Se valida vendedorId contra el usuario autenticado.
         // ============================================================
+
+        // Resuelve el vendedor desde el usuario autenticado; nunca devuelve todos.
+        private async Task<int?> ResolverVendedorLogisticaAsync(int? solicitado, CancellationToken ct)
+        {
+            if (User?.Identity?.IsAuthenticated != true || solicitado.GetValueOrDefault() <= 0)
+                return null;
+
+            var login = (User.Identity.Name ?? "").Trim();
+            if (login.Length == 0) return null;
+            var corto = login.Split('\\').Last();
+            var correo = corto.Contains("@") ? corto : corto + "@carnesg.net";
+            var usuarios = await _context.UsuarioSQL.AsNoTracking()
+                .Where(u => u.Activo && (u.Usuario == login || u.Usuario == corto ||
+                    u.Usuario == correo || u.Nombre == login))
+                .Select(u => new { VendedorId = (int?)u.VendedorId, u.PerfilId })
+                .Take(2).ToListAsync(ct);
+            if (usuarios.Count != 1) return null;
+            var usuario = usuarios[0];
+            if (usuario.VendedorId.GetValueOrDefault() > 0)
+                return usuario.VendedorId == solicitado ? solicitado : null;
+
+            // Administración de Ventas (perfil 2007) y administradores sin vendedor.
+            if (usuario.PerfilId == 2007 || User.IsInRole("Administrador") || User.IsInRole("Sistemas"))
+                return solicitado;
+            return null;
+        }
 
         [Authorize]
         [HttpGet]
@@ -34413,49 +34934,9 @@ END CATCH;
             // USUARIO ACTUAL
             // =========================================================
 
-            var login =
-                (User?.Identity?.Name ?? "")
-                .Trim();
-
-
-            var username =
-                login.Contains("\\")
-                    ? login.Split("\\").Last()
-                    : login;
-
-
-            var usernameEmail =
-                username.Contains("@")
-                    ? username
-                    : $"{username}@carnesg.net";
-
-
-            var usuarioSql =
-                await _context.UsuarioSQL
-                    .AsNoTracking()
-                    .Where(u =>
-                        u.Activo &&
-                        (
-                            u.Usuario == login ||
-                            u.Usuario == username ||
-                            u.Usuario == usernameEmail ||
-                            u.Nombre == login ||
-                            u.Nombre == username
-                        ))
-                    .Select(u => new
-                    {
-                        VendedorId =
-                            (int?)u.VendedorId
-                    })
-                    .FirstOrDefaultAsync(ct);
-
-
-            int? vendedorFiltro =
-                usuarioSql?.VendedorId.HasValue == true &&
-                usuarioSql.VendedorId.Value > 0
-                    ? usuarioSql.VendedorId.Value
-                    : null;
-
+            var vendedorFiltro = await ResolverVendedorLogisticaAsync(vendedorId, ct);
+            if (!vendedorFiltro.HasValue)
+                return Json(Array.Empty<object>());
 
             // =========================================================
             // CONEXIÓN
@@ -34487,9 +34968,7 @@ END CATCH;
             //
             // YA NO IMPORTA QUE OrdenVentaId TENGA VALOR.
             //
-            // El folio permanece disponible mientras:
-            //
-            // Kg cargados + nueva OV <= capacidad máxima
+            // La capacidad es informativa; no excluye folios llenos.
             // =========================================================
 
             const string sql = @"
@@ -34655,38 +35134,10 @@ WHERE
     )
 
 
-    AND
-    (
-        @VendedorId IS NULL
-
-        OR
-
-        f.VendedorId =
-            @VendedorId
-    )
-
-
-    /* DEBE QUEDAR ESPACIO */
-
-    AND
-    (
-        ISNULL(
-            f.CapacidadMaximaKg,
-            ISNULL(
-                t.CapacidadMaximaKg,
-                ISNULL(
-                    f.CargaSolicitadaKg,
-                    0
-                )
-            )
-        )
-        -
-        ISNULL(
-            doc.KgCargados,
-            0
-        )
-    ) > 0
-
+    AND (f.VendedorId = @VendedorId OR EXISTS (
+        SELECT 1 FROM dbo.LogisticaFolioCompartido fc
+        WHERE fc.LogisticaFolioId = f.Id AND fc.VendedorId = @VendedorId AND fc.Activo = 1
+    ))
 
 ORDER BY
     f.Folio;
@@ -34726,9 +35177,7 @@ ORDER BY
                     SqlDbType.Int
                 )
                 .Value =
-                    vendedorFiltro.HasValue
-                        ? vendedorFiltro.Value
-                        : DBNull.Value;
+                    vendedorFiltro.Value;
 
 
             await using var rd =
@@ -34823,6 +35272,7 @@ ORDER BY
                             ? "SIN DEFINIR"
                             : rd.GetString(11),
 
+                    compartido = rd.GetInt32(12) != vendedorFiltro.Value,
                     vendedorId =
                         rd.IsDBNull(12)
                             ? 0

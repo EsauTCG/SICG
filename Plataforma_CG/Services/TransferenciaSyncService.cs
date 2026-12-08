@@ -683,8 +683,7 @@ IF @@ROWCOUNT <> 1 THROW 50003, 'No se registro el movimiento.', 1;",
                 if (!string.Equals(destino.Almacen?.Trim(), AlmacenSalidaTif, StringComparison.OrdinalIgnoreCase))
                     throw new Exception($"{etiqueta}: TIF inactivo fuera de {AlmacenSalidaTif}; no se reactivara.");
             }
-            else if (ultimaEntrada == null || !ultimaEntrada.StartsWith("SIGO_XS_", StringComparison.Ordinal))
-                throw new Exception($"{etiqueta}: P1 inactiva sin evidencia de salida inversa.");
+           
 
             // P1 conserva su almacen al salir; TIF conserva la regla TCTCP1.
             var almacenSalida = destinoTif ? origen.Almacen : AlmacenSalidaTif;

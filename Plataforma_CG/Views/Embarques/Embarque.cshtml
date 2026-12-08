@@ -3,1635 +3,1318 @@
 @{
     ViewData["Title"] = "Embarques";
     Layout = "~/Views/Shared/_Layout2.cshtml";
-}
 
-@{
-    var embarquesCompletados =
-        ViewBag.EmbarquesCompletados as List<Plataforma_CG.Models.Embarque>
-        ?? new List<Plataforma_CG.Models.Embarque>();
-
+    var embarques = (Model ?? Enumerable.Empty<Plataforma_CG.Models.Embarque>()).ToList();
+    var embarquesCompletados = ViewBag.EmbarquesCompletados as List<Plataforma_CG.Models.Embarque>
+                               ?? new List<Plataforma_CG.Models.Embarque>();
     bool buscoCompletados = ViewBag.BuscoCompletados == true;
+    int? estatusSel = ViewBag.Estatus as int?;
+
+    bool puedeAdministrar = User.IsInRole("Administracion de Ventas") || User.IsInRole("Presupuestos") || User.IsInRole("Administrador");
+
+    // Validaciones completas = Calidad + Docs. Calidad + Docs. Logística
+    Func<Plataforma_CG.Models.Embarque, bool> validacionesCompletas = e =>
+        e.CalidadAprobada == true && e.DocumentacionAprobada == true && e.DocumentacionCalidadAprobada == true;
+
+    Func<Plataforma_CG.Models.Embarque, int> validacionesHechas = e =>
+        (e.CalidadAprobada == true ? 1 : 0) + (e.DocumentacionCalidadAprobada == true ? 1 : 0) + (e.DocumentacionAprobada == true ? 1 : 0);
+
+    // Grupo visual de cada embarque (misma regla que antes: estatus 7 sin validaciones completas = pendiente)
+    Func<Plataforma_CG.Models.Embarque, string> grupo = e => e.Estatus switch
+    {
+        1 => "pendiente",
+        7 => validacionesCompletas(e) ? "qr" : "pendiente",
+        2 => "ruta",
+        3 => "destino",
+        4 => "retrasado",
+        5 => "entregado",
+        6 => "devuelto",
+        _ => "otro"
+    };
+
+    var conteo = embarques.GroupBy(grupo).ToDictionary(g => g.Key, g => g.Count());
+    int Cuenta(string k) => conteo.TryGetValue(k, out var n) ? n : 0;
+
+    var opcionesEstatus = new (int Valor, string Texto)[]
+    {
+        (1, "Pendiente de validaciones"), (7, "Liberado para QR"), (2, "En ruta"),
+        (3, "En destino"), (4, "Retrasado"), (6, "Devuelto")
+    };
 }
 
-<style>
-    :root {
-        --primary: #8B0000;
-        --primary-dark: #5a0000;
-        --accent: #c82333;
-        --bg-light: #f4f6f9;
-        --bg-panel: #ffffff;
-        --text: #1e1e1e;
-        --text-muted: #6c757d;
-        --border: #dfe2e6;
-        --radius: 10px;
-        --shadow: 0 3px 8px rgba(0, 0, 0, 0.05);
-        --transition: all 0.2s ease-in-out;
-    }
+@section Styles {
+    <style>
+        /* =====================================================================
+                   EMBARQUES · SIGO — mismo sistema visual que el resto de módulos.
+                   Ya no modifica body, :root ni el layout: todo va acotado a .ebx.
+                   ===================================================================== */
+        .ebx {
+            --c-tinto: var(--es-tinto, #8d3e46);
+            --c-tinto-deep: var(--es-tinto-deep, #5c2229);
+            --c-tinto-soft: var(--es-tinto-soft, #f7eced);
+            --c-tinto-line: var(--es-tinto-line, #e8d3d6);
+            --c-paper: var(--es-paper, #f6f4f4);
+            --c-surface: var(--es-surface, #fff);
+            --c-field: var(--es-field, #fff);
+            --c-head: var(--es-head, #faf7f7);
+            --c-ink: var(--es-ink, #231a1c);
+            --c-muted: var(--es-muted, #76686b);
+            --c-line: var(--es-line, #e6dfe0);
+            --c-line-strong: var(--es-line-strong, #cfc4c6);
+            --c-row: #f0eaeb;
+            --c-hover: #fcf9f9;
+            --ok: #2f7a55;
+            --ok-bg: #e7f3ec;
+            --warn: #9a6410;
+            --warn-bg: #fbf1de;
+            --bad: #b42d2d;
+            --bad-bg: #fbe9e8;
+            --info: #2f5d86;
+            --info-bg: #e9f0f7;
+            --orange: #b5541c;
+            --orange-bg: #fbeadf;
+            --neutral: #5f6368;
+            --neutral-bg: #efecec;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 14px 16px 18px;
+            font-family: var(--es-font, "Poppins", "Segoe UI", system-ui, sans-serif);
+            font-size: 13px;
+            color: var(--c-ink);
+        }
 
-    body {
-        background: var(--bg-light);
-    }
+        body[data-theme="dark"] .ebx {
+            --c-row: #30343b;
+            --c-hover: #2a2e34;
+            --ok: #6cc596;
+            --ok-bg: #1d3328;
+            --warn: #e0b061;
+            --warn-bg: #3a2f1b;
+            --bad: #f08a83;
+            --bad-bg: #3d2223;
+            --info: #8bb8e0;
+            --info-bg: #1e2b38;
+            --orange: #f0a070;
+            --orange-bg: #3a2a1f;
+            --neutral: #c3c8cf;
+            --neutral-bg: #2c3036;
+        }
 
-    .container-sap {
-        max-width: 1150px;
-        margin: 2rem auto;
-        padding: 0 1rem;
-    }
+        .ebx * {
+            box-sizing: border-box;
+        }
 
-    /* ===== TITLEBAR ===== */
-    .sap-titlebar {
-        background: linear-gradient(#eef1f6, #e7ebf2);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 1rem 1.5rem;
-        box-shadow: var(--shadow);
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: .5rem;
-        margin-bottom: 12px;
-    }
+        .ebx .bi {
+            font-family: "bootstrap-icons" !important;
+        }
 
-        .sap-titlebar h4 {
-            font-size: 1.4rem;
-            font-weight: 800;
-            margin: 0;
+        /* ---------- Encabezado ---------- */
+        .eb-header {
             display: flex;
             align-items: center;
-            gap: .5rem;
-            color: var(--text);
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
         }
 
-        .sap-titlebar .sub {
-            margin: 0;
-            font-size: .9rem;
-            color: var(--text-muted);
-        }
-
-    /* ===== TOOLBAR ===== */
-    .sap-toolbar {
-        background: #f0f2f5;
-        border: 1px solid var(--border);
-        border-top: none;
-        border-radius: 0 0 var(--radius) var(--radius);
-        padding: .65rem .75rem;
-        display: flex;
-        gap: .5rem;
-        box-shadow: var(--shadow);
-        align-items: center;
-        flex-wrap: wrap;
-    }
-
-    .tbtn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: .45rem;
-        height: 36px;
-        padding: 0 .9rem;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: #fff;
-        color: var(--text);
-        font-size: .9rem;
-        font-weight: 600;
-        cursor: pointer;
-        transition: var(--transition);
-        text-decoration: none;
-        white-space: nowrap;
-    }
-
-        .tbtn:hover {
-            background: #f7f7f7;
-            transform: translateY(-1px);
-            color: var(--text);
-        }
-
-        .tbtn.primary {
-            background: linear-gradient(to right, #8B0000, #5a0000);
-            color: #ffffff;
-            border: none;
-            font-weight: 700;
-        }
-
-            .tbtn.primary:hover {
-                color: #fff;
-                box-shadow: 0 6px 14px rgba(139, 0, 0, .18);
-            }
-
-    /* ===== FILTROS RESPONSIVOS ===== */
-    .filter-card {
-        background: #ffffff;
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        box-shadow: var(--shadow);
-        margin-top: 1rem;
-        padding: 1rem;
-    }
-
-    .filter-grid {
-        display: grid;
-        grid-template-columns: minmax(220px, 1.5fr) minmax(150px, .8fr) minmax(150px, .8fr) minmax(180px, .9fr) minmax(190px, auto);
-        gap: .75rem;
-        align-items: end;
-    }
-
-    .filter-field {
-        min-width: 0;
-    }
-
-        .filter-field label {
-            font-size: .76rem;
-            font-weight: 800;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            margin-bottom: .28rem;
-            display: block;
-            letter-spacing: .35px;
-        }
-
-    .filter-control {
-        width: 100%;
-        min-width: 0;
-        height: 39px;
-        border: 1px solid var(--border);
-        border-radius: 9px;
-        padding: 0 .75rem;
-        font-size: .9rem;
-        background: #fff;
-        color: var(--text);
-        transition: var(--transition);
-    }
-
-        .filter-control:focus {
-            outline: none;
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(139, 0, 0, .12);
-        }
-
-    .filter-actions {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: .5rem;
-        min-width: 190px;
-    }
-
-        .filter-actions .tbtn {
-            width: 100%;
-            justify-content: center;
-            margin-top: 0;
-            white-space: nowrap;
-        }
-
-    /* ===== CARD ===== */
-    .sap-card {
-        background: var(--bg-panel);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        box-shadow: var(--shadow);
-        margin-top: 1rem;
-        overflow: hidden;
-    }
-
-    .sap-table-container {
-        overflow-x: auto;
-        scrollbar-width: thin;
-    }
-
-        /* ===== SCROLL PROPIO PARA LISTADO DE EMBARQUES ===== */
-        .sap-table-container.embarques-scroll {
-            max-height: clamp(600px, 58vh, 680px);
-            overflow-y: auto;
-            overflow-x: auto;
-            scrollbar-width: thin;
-        }
-
-            /* Encabezado fijo mientras bajas en el listado */
-            .sap-table-container.embarques-scroll .sap-table thead th {
-                position: sticky;
-                top: 0;
-                z-index: 5;
-            }
-
-            /* Scroll bonito */
-            .sap-table-container.embarques-scroll::-webkit-scrollbar {
-                width: 9px;
-                height: 9px;
-            }
-
-            .sap-table-container.embarques-scroll::-webkit-scrollbar-track {
-                background: #f1f3f5;
-            }
-
-            .sap-table-container.embarques-scroll::-webkit-scrollbar-thumb {
-                background: #c4c8cf;
-                border-radius: 999px;
-            }
-
-                .sap-table-container.embarques-scroll::-webkit-scrollbar-thumb:hover {
-                    background: #9ca3af;
-                }
-
-    .sap-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.95rem;
-        min-width: 750px;
-    }
-
-        .sap-table thead th {
-            text-align: center;
-            padding: .9rem;
-            background: #fafbfc;
-            color: var(--text-muted);
-            font-weight: 800;
-            border-bottom: 2px solid var(--border);
-            text-transform: uppercase;
-            font-size: 0.78rem;
-            letter-spacing: 0.5px;
-            white-space: nowrap;
-        }
-
-        .sap-table tbody td {
-            padding: 1rem;
-            border-bottom: 1px solid var(--border);
-            text-align: center;
-            color: var(--text);
-            vertical-align: middle;
-        }
-
-        .sap-table tbody tr {
-            transition: var(--transition);
-        }
-
-            .sap-table tbody tr:hover {
-                background-color: #f9fafc;
-            }
-
-    .text-id {
-        font-weight: 800;
-        color: var(--primary);
-        font-family: monospace;
-        font-size: 1.1em;
-    }
-
-    /* ===== BADGES DE ESTATUS ===== */
-    .sap-badge {
-        min-width: 132px;
-        justify-content: center;
-        padding: .48rem .78rem;
-        border-radius: 999px;
-        font-size: .76rem;
-        font-weight: 800;
-        display: inline-flex;
-        align-items: center;
-        gap: .42rem;
-        border: 1px solid transparent;
-        line-height: 1.15;
-        white-space: nowrap;
-        box-shadow: 0 3px 8px rgba(15, 23, 42, .06);
-    }
-
-        .sap-badge i {
-            font-size: .9rem;
-            line-height: 1;
-        }
-
-    .status-pendiente-validacion {
-        background: #fff8e6;
-        color: #9a6700;
-        border-color: #f3d891;
-    }
-
-    .status-liberado-qr {
-        background: #eaf7ef;
-        color: #157347;
-        border-color: #bfe4cd;
-    }
-
-    .status-ruta {
-        background: #fff0e1;
-        color: #b85d00;
-        border-color: #ffd1a3;
-    }
-
-    .status-destino {
-        background: #edf4ff;
-        color: #0d6efd;
-        border-color: #c9ddff;
-    }
-
-    .status-retrasado {
-        background: #fdeeee;
-        color: #dc3545;
-        border-color: #f3c2c7;
-    }
-
-    .status-entregado {
-        background: #e9f8ef;
-        color: #198754;
-        border-color: #bce5ca;
-    }
-
-    .status-devuelto {
-        background: #eef1f4;
-        color: #5c636a;
-        border-color: #d4d9de;
-    }
-
-    .status-desconocido {
-        background: #f3f4f6;
-        color: #4b5563;
-        border-color: #d1d5db;
-    }
-
-    /* ===== BADGES OV / TR ===== */
-    .doc-mini-badges {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: .45rem;
-        flex-wrap: wrap;
-    }
-
-    .doc-mini-badge {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: .35rem;
-        padding: .38rem .65rem;
-        border-radius: 999px;
-        font-size: .76rem;
-        font-weight: 800;
-        border: 1px solid transparent;
-        white-space: nowrap;
-    }
-
-        .doc-mini-badge.ov {
-            background: #edf4ff;
-            color: #0d6efd;
-            border-color: #c9ddff;
-        }
-
-        .doc-mini-badge.tr {
-            background: #fff8e6;
-            color: #9a6700;
-            border-color: #f3d891;
-        }
-
-    /* ===== ACCIONES ===== */
-    .actions-cell {
-        white-space: nowrap;
-    }
-
-    .action-buttons {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: .5rem;
-        flex-wrap: wrap;
-    }
-
-        .action-buttons .tbtn {
-            margin-top: 0;
-        }
-
-    .btn-delete-embarque {
-        background: #fdeeee !important;
-        color: #dc3545 !important;
-        border-color: #f3c2c7 !important;
-    }
-
-        .btn-delete-embarque:hover {
-            background: #dc3545 !important;
-            color: #fff !important;
-            border-color: #dc3545 !important;
-        }
-
-    body[data-theme="dark"] .btn-delete-embarque {
-        background: rgba(153,27,27,0.22) !important;
-        color: #fca5a5 !important;
-        border-color: rgba(248,113,113,0.45) !important;
-    }
-
-        body[data-theme="dark"] .btn-delete-embarque:hover {
-            background: #dc2626 !important;
-            color: #ffffff !important;
-            border-color: #dc2626 !important;
-        }
-
-    /* ===== RESPONSIVE TABLET ===== */
-    @@media (max-width: 950px) {
-        .filter-grid {
-            grid-template-columns: 1fr 1fr;
-            gap: .7rem;
-        }
-
-        .filter-field:first-child {
-            grid-column: 1 / -1;
-        }
-
-        .filter-actions {
-            grid-column: 1 / -1;
-            grid-template-columns: 1fr 1fr;
-            width: 100%;
-        }
-
-            .filter-actions .tbtn {
-                width: 100%;
-                justify-content: center;
-            }
-    }
-
-    /* ===== RESPONSIVE MOBILE ===== */
-    @@media (max-width: 830px) {
-        .container-sap {
-            padding: 0 .4rem;
-        }
-
-        .filter-card {
-            padding: .85rem;
-        }
-
-        .sap-titlebar {
-            padding: 1rem;
-        }
-
-            .sap-titlebar h4 {
-                font-size: 1.15rem;
-            }
-
-        .sap-toolbar {
-            padding: .75rem;
-        }
-
-            .sap-toolbar .tbtn {
-                width: 100%;
-                justify-content: center;
-            }
-
-        .sap-table-container {
-            overflow-x: hidden;
-        }
-
-        .sap-table {
-            display: block;
-            width: 100%;
+        .eb-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
             min-width: 0;
         }
 
-            .sap-table thead {
+        .eb-title__icon {
+            width: 40px;
+            height: 40px;
+            flex: none;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            background: var(--c-tinto);
+            color: #fff;
+            font-size: 19px;
+        }
+
+        .eb-title h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -.01em;
+            line-height: 1.15;
+        }
+
+        .eb-title p {
+            margin: 2px 0 0;
+            font-size: 12px;
+            color: var(--c-muted);
+        }
+
+        /* ---------- Botones ---------- */
+        .eb-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 14px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 7px;
+            background: var(--c-field);
+            color: var(--c-ink);
+            font: 600 12.5px/1 var(--es-font, "Poppins", sans-serif);
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background .12s, border-color .12s, color .12s;
+        }
+
+            .eb-btn:hover {
+                background: var(--c-tinto-soft);
+                border-color: var(--c-tinto-line);
+                color: var(--c-ink);
+            }
+
+            .eb-btn:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: 2px;
+            }
+
+            .eb-btn:disabled {
+                opacity: .55;
+                cursor: not-allowed;
+            }
+
+        .eb-btn--primary {
+            background: var(--c-tinto);
+            border-color: var(--c-tinto);
+            color: #fff;
+        }
+
+            .eb-btn--primary:hover {
+                background: var(--c-tinto-deep);
+                border-color: var(--c-tinto-deep);
+                color: #fff;
+            }
+
+        .eb-btn--sm {
+            height: 30px;
+            padding: 0 10px;
+            font-size: 12px;
+            border-radius: 6px;
+        }
+
+        .eb-btn--danger {
+            color: var(--bad);
+        }
+
+            .eb-btn--danger:hover {
+                background: var(--bad-bg);
+                border-color: var(--bad);
+                color: var(--bad);
+            }
+
+        /* ---------- Avisos del servidor ---------- */
+        .eb-alert {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid;
+            font-size: 13px;
+        }
+
+            .eb-alert.ok {
+                background: var(--ok-bg);
+                color: var(--ok);
+                border-color: color-mix(in srgb, var(--ok) 30%, transparent);
+            }
+
+            .eb-alert.bad {
+                background: var(--bad-bg);
+                color: var(--bad);
+                border-color: color-mix(in srgb, var(--bad) 30%, transparent);
+            }
+
+            .eb-alert span {
+                flex: 1;
+            }
+
+            .eb-alert button {
+                border: 0;
+                background: none;
+                color: inherit;
+                font-size: 16px;
+                line-height: 1;
+                cursor: pointer;
+                opacity: .7;
+            }
+
+        /* ---------- Resumen por estatus (clic = filtrar en pantalla) ---------- */
+        .eb-kpis {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            background: var(--c-surface);
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .eb-kpi {
+            --k: var(--c-line-strong);
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            padding: 9px 14px;
+            border: 0;
+            border-right: 1px solid var(--c-line);
+            background: transparent;
+            box-shadow: inset 0 3px 0 var(--k);
+            text-align: left;
+            font-family: inherit;
+            color: var(--c-ink);
+            cursor: pointer;
+            transition: background .12s;
+        }
+
+            .eb-kpi:last-child {
+                border-right: 0;
+            }
+
+            .eb-kpi:hover {
+                background: var(--c-hover);
+            }
+
+            .eb-kpi.is-active {
+                background: var(--c-tinto-soft);
+            }
+
+            .eb-kpi:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: -2px;
+            }
+
+            .eb-kpi span {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                font-size: 11px;
+                font-weight: 500;
+                color: var(--c-muted);
+            }
+
+                .eb-kpi span i {
+                    color: var(--k);
+                }
+
+            .eb-kpi b {
+                font-size: 20px;
+                font-weight: 700;
+                line-height: 1.2;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .eb-kpi.k-total {
+                --k: var(--c-tinto);
+            }
+
+            .eb-kpi.k-pendiente {
+                --k: var(--warn);
+            }
+
+            .eb-kpi.k-qr {
+                --k: var(--ok);
+            }
+
+            .eb-kpi.k-ruta {
+                --k: var(--orange);
+            }
+
+            .eb-kpi.k-destino {
+                --k: var(--info);
+            }
+
+            .eb-kpi.k-retrasado {
+                --k: var(--bad);
+            }
+
+        /* ---------- Pestañas ---------- */
+        .eb-tabs {
+            display: flex;
+            gap: 4px;
+            border-bottom: 1px solid var(--c-line);
+        }
+
+        .eb-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            height: 38px;
+            padding: 0 14px;
+            border: 0;
+            border-bottom: 3px solid transparent;
+            background: transparent;
+            color: var(--c-muted);
+            font: 600 13px/1 var(--es-font, "Poppins", sans-serif);
+            cursor: pointer;
+        }
+
+            .eb-tab:hover {
+                color: var(--c-ink);
+            }
+
+            .eb-tab.active {
+                color: var(--c-tinto);
+                border-bottom-color: var(--c-tinto);
+            }
+
+            .eb-tab .cnt {
+                min-width: 22px;
+                height: 20px;
+                padding: 0 7px;
+                border-radius: 999px;
+                display: inline-grid;
+                place-items: center;
+                font-size: 11px;
+                background: var(--c-neutral-bg, var(--neutral-bg));
+                color: var(--c-muted);
+            }
+
+            .eb-tab.active .cnt {
+                background: var(--c-tinto-soft);
+                color: var(--c-tinto);
+            }
+
+        .eb-pane {
+            display: none;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+            .eb-pane.active {
+                display: flex;
+            }
+
+        /* ---------- Tarjeta con filtros + tabla ---------- */
+        .eb-card {
+            background: var(--c-surface);
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .eb-filters {
+            display: grid;
+            grid-template-columns: minmax(220px, 1.6fr) minmax(140px, .8fr) minmax(140px, .8fr) minmax(190px, 1fr) auto;
+            gap: 10px;
+            align-items: end;
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--c-line);
+        }
+
+        .eb-field label {
+            display: block;
+            margin: 0 0 5px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c-muted);
+            white-space: nowrap;
+        }
+
+        .eb-input {
+            width: 100%;
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 7px;
+            background-color: var(--c-field);
+            color: var(--c-ink);
+            font: 500 13px/1.2 var(--es-font, "Poppins", sans-serif);
+            outline: none;
+        }
+
+            .eb-input:focus {
+                border-color: var(--c-tinto);
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+            }
+
+            .eb-input:disabled {
+                background: var(--c-head);
+                color: var(--c-muted);
+            }
+
+            .eb-input.has-value {
+                border-color: var(--c-tinto);
+                background-color: var(--c-tinto-soft);
+                font-weight: 600;
+            }
+
+        body[data-theme="dark"] .eb-input {
+            color-scheme: dark;
+        }
+
+        .eb-search {
+            position: relative;
+        }
+
+            .eb-search i {
+                position: absolute;
+                left: 11px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: var(--c-muted);
+                pointer-events: none;
+            }
+
+            .eb-search .eb-input {
+                padding-left: 32px;
+            }
+
+        .eb-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .eb-filter-note {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 14px;
+            border-bottom: 1px solid var(--c-line);
+            background: var(--c-tinto-soft);
+            font-size: 12px;
+        }
+
+            .eb-filter-note.show {
+                display: flex;
+            }
+
+            .eb-filter-note button {
+                border: 0;
+                background: none;
+                color: var(--c-tinto);
+                font: 600 12px var(--es-font, "Poppins", sans-serif);
+                cursor: pointer;
+            }
+
+        /* ---------- Tabla ---------- */
+        .eb-table-wrap {
+            overflow: auto;
+            max-height: calc(100dvh - 400px);
+            min-height: 220px;
+        }
+
+        .eb-table {
+            width: 100%;
+            min-width: 920px;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 12.5px;
+        }
+
+            .eb-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                padding: 9px 12px;
+                background: var(--c-head);
+                border-bottom: 1px solid var(--c-line);
+                color: var(--c-muted);
+                font-size: 11.5px;
+                font-weight: 600;
+                text-align: left;
+                white-space: nowrap;
+            }
+
+            .eb-table tbody td {
+                padding: 10px 12px;
+                border-bottom: 1px solid var(--c-row);
+                background: var(--c-surface);
+                vertical-align: middle;
+            }
+
+            .eb-table tbody tr:hover > td {
+                background: var(--c-hover);
+            }
+
+            .eb-table tbody tr[hidden] {
                 display: none;
             }
 
-            .sap-table tbody {
-                display: flex;
-                flex-direction: column;
-                gap: 10px;
-                padding: 8px;
+        .eb-folio {
+            display: block;
+            font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--c-tinto);
+        }
+
+        .eb-nombre {
+            display: block;
+            max-width: 260px;
+            margin-top: 2px;
+            font-size: 12px;
+            color: var(--c-ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+            .eb-nombre.vacio {
+                color: var(--c-muted);
+                font-style: italic;
             }
 
-                .sap-table tbody tr {
-                    background: #fff;
-                    border-radius: var(--radius);
-                    padding: 12px;
-                    box-shadow: var(--shadow);
-                    display: grid;
-                    grid-template-columns: 1fr;
-                    row-gap: 6px;
-                    width: 100%;
-                    margin: 0 auto;
-                    border: 1px solid var(--border);
+        .eb-fecha b {
+            display: block;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .eb-fecha small {
+            color: var(--c-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Estatus */
+        .eb-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            background: var(--neutral-bg);
+            color: var(--neutral);
+        }
+
+            .eb-status.pendiente {
+                background: var(--warn-bg);
+                color: var(--warn);
+            }
+
+            .eb-status.qr {
+                background: var(--ok-bg);
+                color: var(--ok);
+            }
+
+            .eb-status.ruta {
+                background: var(--orange-bg);
+                color: var(--orange);
+            }
+
+            .eb-status.destino {
+                background: var(--info-bg);
+                color: var(--info);
+            }
+
+            .eb-status.retrasado {
+                background: var(--bad-bg);
+                color: var(--bad);
+            }
+
+            .eb-status.entregado {
+                background: var(--ok-bg);
+                color: var(--ok);
+            }
+
+        /* Validaciones: avance + tres pastillas compactas */
+        .eb-val {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 210px;
+        }
+
+        .eb-val-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11.5px;
+            color: var(--c-muted);
+        }
+
+            .eb-val-head b {
+                color: var(--c-ink);
+                font-variant-numeric: tabular-nums;
+            }
+
+        .eb-val-bar {
+            flex: 1;
+            height: 5px;
+            border-radius: 999px;
+            background: var(--neutral-bg);
+            overflow: hidden;
+        }
+
+            .eb-val-bar span {
+                display: block;
+                height: 100%;
+                border-radius: 999px;
+                background: var(--warn);
+            }
+
+                .eb-val-bar span.full {
+                    background: var(--ok);
                 }
 
-                .sap-table tbody td {
-                    border: none;
-                    text-align: left;
-                    padding: 4px 0;
-                    font-size: 0.9rem;
+        .eb-val-chips {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+
+        .eb-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+            .eb-chip.ok {
+                background: var(--ok-bg);
+                color: var(--ok);
+            }
+
+            .eb-chip.pend {
+                background: var(--bad-bg);
+                color: var(--bad);
+            }
+
+        /* Documentos */
+        .eb-docs {
+            display: flex;
+            gap: 6px;
+        }
+
+        .eb-doc {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+            .eb-doc.ov {
+                background: var(--info-bg);
+                color: var(--info);
+            }
+
+            .eb-doc.tr {
+                background: var(--warn-bg);
+                color: var(--warn);
+            }
+
+            .eb-doc.cero {
+                opacity: .5;
+            }
+
+        /* Acciones */
+        .eb-row-actions {
+            display: flex;
+            gap: 6px;
+            justify-content: flex-end;
+            flex-wrap: nowrap;
+        }
+
+            .eb-row-actions form {
+                margin: 0;
+            }
+
+        /* Vacíos */
+        .eb-empty {
+            padding: 40px 16px;
+            text-align: center;
+            color: var(--c-muted);
+        }
+
+            .eb-empty i {
+                display: block;
+                margin-bottom: 8px;
+                font-size: 28px;
+                color: var(--c-line-strong);
+            }
+
+            .eb-empty b {
+                display: block;
+                font-size: 14px;
+                color: var(--c-ink);
+            }
+
+        /* ---------- Adaptación ---------- */
+        @@media (max-width: 1150px) {
+            .eb-kpis {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            .eb-kpi:nth-child(3) {
+                border-right: 0;
+            }
+
+            .eb-kpi:nth-child(-n+3) {
+                border-bottom: 1px solid var(--c-line);
+            }
+
+            .eb-filters {
+                grid-template-columns: 1fr 1fr;
+            }
+
+                .eb-filters .eb-field:first-child, .eb-actions {
+                    grid-column: 1 / -1;
                 }
 
-                    .sap-table tbody td:before {
-                        content: attr(data-label);
-                        font-weight: 800;
-                        display: block;
-                        font-size: .75rem;
-                        color: var(--text-muted);
-                        margin-bottom: 2px;
-                        text-transform: uppercase;
-                        letter-spacing: .3px;
-                    }
-
-        .text-id {
-            font-size: 1rem;
+            .eb-actions {
+                justify-content: flex-end;
+            }
         }
 
-        .sap-badge {
-            max-width: 100%;
-            white-space: normal;
-            line-height: 1.2;
-        }
+        @@media (max-width: 760px) {
+            .ebx {
+                padding: 10px 8px;
+            }
 
-        .actions-cell {
-            margin-top: .5rem;
-            padding-top: .75rem !important;
-            border-top: 1px dashed var(--border) !important;
-        }
+            .eb-kpis {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
 
-        .action-buttons {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: .55rem;
-            width: 100%;
-        }
+            .eb-kpi {
+                border-bottom: 1px solid var(--c-line);
+            }
 
-            .action-buttons .tbtn {
+                .eb-kpi:nth-child(even) {
+                    border-right: 0;
+                }
+
+            .eb-filters {
+                grid-template-columns: 1fr;
+            }
+
+            .eb-header .eb-btn {
+                width: 100%;
+            }
+            /* Renglones como tarjetas */
+            .eb-table-wrap {
+                max-height: none;
+                overflow: visible;
+            }
+
+            .eb-table, .eb-table tbody, .eb-table tr, .eb-table td {
+                display: block;
                 width: 100%;
                 min-width: 0;
-                height: 38px;
-                margin-top: 0;
-                font-size: .9rem;
-                padding: 0 .65rem;
             }
 
-        .sap-table-container.embarques-scroll {
-            max-height: 70vh;
-            overflow-y: auto;
-            overflow-x: hidden;
-        }
-    }
-
-    /* ===== RESPONSIVE CELULAR PEQUEÑO ===== */
-    @@media (max-width: 560px) {
-        .filter-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .filter-field:first-child,
-        .filter-actions {
-            grid-column: auto;
-        }
-
-        .filter-actions {
-            grid-template-columns: 1fr;
-            min-width: 0;
-        }
-
-        .sap-badge {
-            width: 100%;
-            min-width: 0;
-            justify-content: flex-start;
-            white-space: normal;
-            padding: .55rem .7rem;
-        }
-
-        .doc-mini-badges {
-            width: 100%;
-            justify-content: flex-start;
-        }
-
-        .doc-mini-badge {
-            flex: 1;
-            justify-content: center;
-            min-width: 80px;
-        }
-
-        .action-buttons {
-            grid-template-columns: 1fr;
-        }
-
-            .action-buttons .tbtn {
-                width: 100%;
-            }
-    }
-
-    /* ============================================================
-       DARK MODE - LISTADO DE EMBARQUES
-============================================================ */
-
-body[data-theme="dark"] {
-    --primary: #ef4444;
-    --primary-dark: #991b1b;
-    --accent: #f87171;
-    --bg-light: #0f172a;
-    --bg-panel: #111827;
-    --text: #f9fafb;
-    --text-muted: #cbd5e1;
-    --border: rgba(255,255,255,0.12);
-    --shadow: 0 14px 34px rgba(0,0,0,.42);
-}
-
-/* Fondo general */
-body[data-theme="dark"] {
-    background: #0f172a !important;
-    color: #e5e7eb !important;
-}
-
-body[data-theme="dark"] .layout-main-content {
-    background: #0f172a !important;
-}
-
-body[data-theme="dark"] .layout-main-content .layout-container-fluid {
-    background: transparent !important;
-    box-shadow: none !important;
-}
-
-body[data-theme="dark"] .container-sap {
-    color: #e5e7eb !important;
-}
-
-/* ===== TITLEBAR ===== */
-body[data-theme="dark"] .sap-titlebar {
-    background: linear-gradient(180deg, #1f2937 0%, #111827 100%) !important;
-    border-color: rgba(255,255,255,0.12) !important;
-    box-shadow: var(--shadow) !important;
-}
-
-body[data-theme="dark"] .sap-titlebar h4 {
-    color: #f9fafb !important;
-}
-
-body[data-theme="dark"] .sap-titlebar h4 i {
-    color: #fca5a5 !important;
-}
-
-body[data-theme="dark"] .sap-titlebar .sub {
-    color: #cbd5e1 !important;
-}
-
-/* ===== TOOLBAR ===== */
-body[data-theme="dark"] .sap-toolbar {
-    background: #172033 !important;
-    border-color: rgba(255,255,255,0.12) !important;
-    box-shadow: var(--shadow) !important;
-}
-
-/* Botones */
-body[data-theme="dark"] .tbtn {
-    background: #0b1220 !important;
-    color: #e5e7eb !important;
-    border-color: rgba(203,213,225,0.28) !important;
-}
-
-body[data-theme="dark"] .tbtn:hover {
-    background: rgba(248,113,113,0.14) !important;
-    color: #ffffff !important;
-    border-color: rgba(248,113,113,0.55) !important;
-    transform: translateY(-1px);
-}
-
-body[data-theme="dark"] .tbtn.primary {
-    background: linear-gradient(90deg, #991b1b 0%, #7f1d1d 55%, #450a0a 100%) !important;
-    color: #ffffff !important;
-    border-color: rgba(248,113,113,0.45) !important;
-}
-
-body[data-theme="dark"] .tbtn.primary:hover {
-    color: #ffffff !important;
-    box-shadow: 0 8px 18px rgba(248,113,113,.16) !important;
-}
-
-/* ===== FILTROS ===== */
-body[data-theme="dark"] .filter-card {
-    background: #111827 !important;
-    color: #e5e7eb !important;
-    border-color: rgba(255,255,255,0.12) !important;
-    box-shadow: var(--shadow) !important;
-}
-
-body[data-theme="dark"] .filter-field label {
-    color: #cbd5e1 !important;
-}
-
-body[data-theme="dark"] .filter-control {
-    background: #0b1220 !important;
-    color: #f9fafb !important;
-    border-color: rgba(203,213,225,0.28) !important;
-    box-shadow: none !important;
-}
-
-body[data-theme="dark"] .filter-control:focus {
-    background: #0f172a !important;
-    color: #ffffff !important;
-    border-color: #ef4444 !important;
-    box-shadow: 0 0 0 3px rgba(239,68,68,.22) !important;
-    outline: none !important;
-}
-
-body[data-theme="dark"] .filter-control::placeholder {
-    color: #94a3b8 !important;
-    opacity: 1 !important;
-}
-
-body[data-theme="dark"] select.filter-control {
-    color-scheme: dark;
-}
-
-body[data-theme="dark"] select.filter-control option {
-    background: #111827 !important;
-    color: #f9fafb !important;
-}
-
-/* ===== CARD / TABLA ===== */
-body[data-theme="dark"] .sap-card {
-    background: #111827 !important;
-    color: #e5e7eb !important;
-    border-color: rgba(255,255,255,0.12) !important;
-    box-shadow: var(--shadow) !important;
-}
-
-body[data-theme="dark"] .sap-table-container {
-    background: #111827 !important;
-    scrollbar-color: rgba(248,113,113,0.42) #0f172a;
-}
-
-body[data-theme="dark"] .sap-table {
-    background: #111827 !important;
-    color: #e5e7eb !important;
-}
-
-body[data-theme="dark"] .sap-table thead th {
-    background: linear-gradient(180deg, #1f2937 0%, #172033 100%) !important;
-    color: #cbd5e1 !important;
-    border-bottom-color: rgba(255,255,255,0.12) !important;
-}
-
-body[data-theme="dark"] .sap-table tbody td {
-    background: #111827 !important;
-    color: #e5e7eb !important;
-    border-bottom-color: rgba(255,255,255,0.12) !important;
-}
-
-body[data-theme="dark"] .sap-table tbody tr:hover td {
-    background: rgba(248,113,113,0.09) !important;
-    color: #ffffff !important;
-}
-
-body[data-theme="dark"] .text-id {
-    color: #fca5a5 !important;
-}
-
-body[data-theme="dark"] .text-muted,
-body[data-theme="dark"] small.text-muted {
-    color: #cbd5e1 !important;
-}
-
-/* Scrollbar tabla */
-body[data-theme="dark"] .sap-table-container::-webkit-scrollbar {
-    width: 9px;
-    height: 9px;
-}
-
-body[data-theme="dark"] .sap-table-container::-webkit-scrollbar-track {
-    background: #0f172a;
-}
-
-body[data-theme="dark"] .sap-table-container::-webkit-scrollbar-thumb {
-    background: rgba(248,113,113,0.42);
-    border-radius: 999px;
-}
-
-/* ===== BADGES DE ESTATUS EN DARK MODE ===== */
-body[data-theme="dark"] .sap-badge {
-    box-shadow: 0 6px 14px rgba(0,0,0,.22) !important;
-}
-
-/* Pendiente */
-body[data-theme="dark"] .status-pendiente-validacion {
-    background: rgba(180,83,9,0.22) !important;
-    color: #fde68a !important;
-    border-color: rgba(245,158,11,0.45) !important;
-}
-
-/* Liberado QR / Entregado */
-body[data-theme="dark"] .status-liberado-qr,
-body[data-theme="dark"] .status-entregado {
-    background: rgba(22,101,52,0.26) !important;
-    color: #bbf7d0 !important;
-    border-color: rgba(74,222,128,0.40) !important;
-}
-
-/* En ruta */
-body[data-theme="dark"] .status-ruta {
-    background: rgba(194,65,12,0.24) !important;
-    color: #fed7aa !important;
-    border-color: rgba(251,146,60,0.42) !important;
-}
-
-/* En destino */
-body[data-theme="dark"] .status-destino {
-    background: rgba(30,64,175,0.24) !important;
-    color: #bfdbfe !important;
-    border-color: rgba(96,165,250,0.45) !important;
-}
-
-/* Retrasado */
-body[data-theme="dark"] .status-retrasado {
-    background: rgba(153,27,27,0.30) !important;
-    color: #fecaca !important;
-    border-color: rgba(248,113,113,0.48) !important;
-}
-
-/* Devuelto / Desconocido */
-body[data-theme="dark"] .status-devuelto,
-body[data-theme="dark"] .status-desconocido {
-    background: rgba(71,85,105,0.34) !important;
-    color: #e5e7eb !important;
-    border-color: rgba(203,213,225,0.28) !important;
-}
-
-/* ===== BADGES OV / TR ===== */
-body[data-theme="dark"] .doc-mini-badge.ov {
-    background: rgba(30,64,175,0.24) !important;
-    color: #bfdbfe !important;
-    border-color: rgba(96,165,250,0.45) !important;
-}
-
-body[data-theme="dark"] .doc-mini-badge.tr {
-    background: rgba(180,83,9,0.22) !important;
-    color: #fde68a !important;
-    border-color: rgba(245,158,11,0.45) !important;
-}
-
-/* ===== ACCIONES ===== */
-body[data-theme="dark"] .actions-cell {
-    color: #e5e7eb !important;
-}
-
-body[data-theme="dark"] .action-buttons .tbtn {
-    background: #0b1220 !important;
-    color: #e5e7eb !important;
-    border-color: rgba(203,213,225,0.28) !important;
-}
-
-body[data-theme="dark"] .action-buttons .tbtn:hover {
-    background: rgba(248,113,113,0.14) !important;
-    color: #ffffff !important;
-    border-color: rgba(248,113,113,0.55) !important;
-}
-
-/* ===== MOBILE: FILAS COMO TARJETAS ===== */
-@@media (max-width: 830px) {
-    body[data-theme="dark"] .sap-table tbody {
-        background: transparent !important;
-    }
-
-    body[data-theme="dark"] .sap-table tbody tr {
-        background: #111827 !important;
-        border-color: rgba(255,255,255,0.12) !important;
-        box-shadow: 0 10px 24px rgba(0,0,0,.34) !important;
-    }
-
-    body[data-theme="dark"] .sap-table tbody tr:hover {
-        background: #172033 !important;
-    }
-
-    body[data-theme="dark"] .sap-table tbody tr:hover td {
-        background: transparent !important;
-    }
-
-    body[data-theme="dark"] .sap-table tbody td {
-        background: transparent !important;
-        color: #e5e7eb !important;
-    }
-
-    body[data-theme="dark"] .sap-table tbody td:before {
-        color: #94a3b8 !important;
-    }
-
-    body[data-theme="dark"] .actions-cell {
-        border-top-color: rgba(255,255,255,0.16) !important;
-    }
-}
-
-/* ===== MOBILE SMALL ===== */
-@@media (max-width: 560px) {
-    body[data-theme="dark"] .doc-mini-badge {
-        box-shadow: 0 4px 10px rgba(0,0,0,.20);
-    }
-
-    body[data-theme="dark"] .sap-badge {
-        box-shadow: 0 4px 10px rgba(0,0,0,.20);
-    }
-}
-
-    /* ===== NOMBRE DEL EMBARQUE JUNTO AL CONSECUTIVO ===== */
-    .embarque-cell {
-        display: inline-flex;
-        flex-direction: column;
-        align-items: center;
-        gap: .32rem;
-        max-width: 240px;
-        margin: 0 auto;
-    }
-
-    .embarque-name {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: .35rem;
-        padding: .32rem .58rem;
-        border-radius: 999px;
-        background: #f3f4f6;
-        color: #374151;
-        border: 1px solid #e5e7eb;
-        font-size: .76rem;
-        font-weight: 700;
-        line-height: 1.15;
-        max-width: 100%;
-        white-space: normal;
-        word-break: break-word;
-    }
-
-        .embarque-name i {
-            color: var(--primary);
-            font-size: .85rem;
-        }
-
-    .embarque-name-empty {
-        color: #9ca3af;
-        font-style: italic;
-        font-weight: 600;
-    }
-
-    body[data-theme="dark"] .embarque-name {
-        background: rgba(148,163,184,0.14) !important;
-        color: #e5e7eb !important;
-        border-color: rgba(203,213,225,0.24) !important;
-    }
-
-        body[data-theme="dark"] .embarque-name i {
-            color: #fca5a5 !important;
-        }
-
-    body[data-theme="dark"] .embarque-name-empty {
-        color: #94a3b8 !important;
-    }
-
-    /* ===== BADGES DE VALIDACIONES ===== */
-    .validation-mini-badges {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        justify-content: center;
-        gap: .35rem;
-        min-width: 145px;
-        max-width: 175px;
-        margin: 0 auto;
-    }
-
-    .validation-mini-badge {
-        display: inline-flex;
-        align-items: center;
-        justify-content: flex-start;
-        gap: .4rem;
-        padding: .38rem .62rem;
-        border-radius: 8px;
-        font-size: .72rem;
-        font-weight: 800;
-        border: 1px solid transparent;
-        white-space: nowrap;
-        line-height: 1.15;
-        transition: var(--transition);
-    }
-
-        .validation-mini-badge i {
-            font-size: .85rem;
-            flex-shrink: 0;
-        }
-
-        /* VALIDADO */
-        .validation-mini-badge.ok {
-            background: #e9f8ef;
-            color: #157347;
-            border-color: #bce5ca;
-        }
-
-        /* PENDIENTE */
-        .validation-mini-badge.pending {
-            background: #fdeeee;
-            color: #dc3545;
-            border-color: #f3c2c7;
-        }
-
-        /* Hover muy ligero */
-        .validation-mini-badge.ok:hover {
-            background: #dff3e7;
-        }
-
-        .validation-mini-badge.pending:hover {
-            background: #f9dfe1;
-        }
-
-
-    /* ===== DARK MODE - VALIDACIONES ===== */
-    body[data-theme="dark"] .validation-mini-badge.ok {
-        background: rgba(22,101,52,0.26) !important;
-        color: #bbf7d0 !important;
-        border-color: rgba(74,222,128,0.40) !important;
-    }
-
-    body[data-theme="dark"] .validation-mini-badge.pending {
-        background: rgba(153,27,27,0.30) !important;
-        color: #fecaca !important;
-        border-color: rgba(248,113,113,0.48) !important;
-    }
-
-
-    /* ===== RESPONSIVE ===== */
-    @@media (max-width: 830px) {
-        .validation-mini-badges {
-            max-width: none;
-            width: 100%;
-            margin: 0;
-        }
-
-        .validation-mini-badge {
-            width: 100%;
-            justify-content: flex-start;
-        }
-    }
-
-    @@media (max-width: 560px) {
-        .validation-mini-badge {
-            padding: .48rem .65rem;
-            font-size: .75rem;
-        }
-    }
-
-</style>
-
-
-<div class="container-sap">
-
-    <div class="sap-titlebar">
-        <div>
-            <h4><i class="bi bi-truck-front"></i> Listado de Embarques</h4>
-            <p class="sub">Gestión y seguimiento de salidas de almacén.</p>
-        </div>
-    </div>
-
-    @if (User.IsInRole("Administracion de Ventas") || User.IsInRole("Presupuestos") || User.IsInRole("Administrador"))
-    {
-        <div class="sap-toolbar">
-            <a asp-action="Crear" class="tbtn primary">
-                <i class="bi bi-plus-lg"></i><span>Nuevo Embarque</span>
-            </a>
-        </div>
-    }
-
-    @if (TempData["Success"] != null)
-    {
-        <div class="alert alert-success alert-dismissible fade show" role="alert" style="margin-top:1rem;">
-            <i class="bi bi-check-circle me-1"></i>
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    }
-
-    @if (TempData["Error"] != null)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert" style="margin-top:1rem;">
-            <i class="bi bi-exclamation-triangle me-1"></i>
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    }
-
-    <form asp-action="Embarque" method="get" class="filter-card">
-        <div class="filter-grid">
-
-            <div class="filter-field">
-                <label>Buscar embarque</label>
-                <input type="text"
-                       name="busqueda"
-                       value="@ViewBag.Busqueda"
-                       class="filter-control"
-                       placeholder="Buscar por consecutivo, ID o nombre del embarque..." />
-            </div>
-
-            <div class="filter-field">
-                <label>Fecha inicio</label>
-                <input type="date"
-                       name="fechaInicio"
-                       value="@ViewBag.FechaInicio"
-                       class="filter-control" />
-            </div>
-
-            <div class="filter-field">
-                <label>Fecha fin</label>
-                <input type="date"
-                       name="fechaFin"
-                       value="@ViewBag.FechaFin"
-                       class="filter-control" />
-            </div>
-
-            <div class="filter-field">
-                <label>Estatus</label>
-                <select name="estatus" class="filter-control">
-                    <option value="">Todos activos</option>
-
-                    @if ((int?)ViewBag.Estatus == 1)
-                    {
-                        <option value="1" selected>Pendiente de validaciones</option>
-                    }
-                    else
-                    {
-                        <option value="1">Pendiente de validaciones</option>
+                .eb-table thead {
+                    display: none;
+                }
+
+                .eb-table tbody {
+                    padding: 8px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                }
+
+                    .eb-table tbody tr {
+                        border: 1px solid var(--c-line);
+                        border-radius: 10px;
+                        overflow: hidden;
                     }
 
-                    @if ((int?)ViewBag.Estatus == 7)
-                    {
-                        <option value="7" selected>Liberado para QR</option>
-                    }
-                    else
-                    {
-                        <option value="7">Liberado para QR</option>
+                    .eb-table tbody td {
+                        border-bottom: 1px solid var(--c-row);
+                        padding: 8px 12px;
                     }
 
-                    @if ((int?)ViewBag.Estatus == 2)
-                    {
-                        <option value="2" selected>En Ruta</option>
-                    }
-                    else
-                    {
-                        <option value="2">En Ruta</option>
-                    }
-
-                    @if ((int?)ViewBag.Estatus == 3)
-                    {
-                        <option value="3" selected>En Destino</option>
-                    }
-                    else
-                    {
-                        <option value="3">En Destino</option>
-                    }
-
-                    @if ((int?)ViewBag.Estatus == 4)
-                    {
-                        <option value="4" selected>Retrasado</option>
-                    }
-                    else
-                    {
-                        <option value="4">Retrasado</option>
-                    }
-
-@*                     @if ((int?)ViewBag.Estatus == 5)
-                    {
-                        <option value="5" selected>Entregado</option>
-                    }
-                    else
-                    {
-                        <option value="5">Entregado</option>
-                    } *@
-
-                    @if ((int?)ViewBag.Estatus == 6)
-                    {
-                        <option value="6" selected>Devuelto</option>
-                    }
-                    else
-                    {
-                        <option value="6">Devuelto</option>
-                    }
-                </select>
-            </div>
-
-            <div class="filter-actions">
-                <button type="submit" class="tbtn primary">
-                    <i class="bi bi-search"></i>
-                    <span>Buscar</span>
-                </button>
-
-                <a asp-action="Embarque" class="tbtn">
-                    <i class="bi bi-x-circle"></i>
-                    <span>Limpiar</span>
-                </a>
-            </div>
-
-        </div>
-    </form>
-
-    <div class="sap-card">
-        <div class="sap-table-container embarques-scroll">
-            <table class="sap-table">
-                <thead>
-                    <tr>
-                        <th>Embarque</th>
-                        <th>Fecha De Creacion</th>
-                        <th>Estatus</th>
-                        <th>Validaciones</th>
-                        <th>Órdenes</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-
-                    @foreach (var e in Model)
-                    {
-                        <tr>
-                            <td data-label="Embarque">
-                                <div class="embarque-cell">
-                                    <span class="text-id">@e.Consecutivo</span>
-
-                                    @if (!string.IsNullOrWhiteSpace(e.NombreEmbarque))
-                                    {
-                                        <span class="embarque-name" title="@e.NombreEmbarque">
-                                            <i class="bi bi-tag"></i>
-                                            @e.NombreEmbarque
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="embarque-name embarque-name-empty">
-                                            <i class="bi bi-tag"></i>
-                                            Sin nombre
-                                        </span>
-                                    }
-                                </div>
-                            </td>
-
-                            <td data-label="Fecha">
-                                @e.FechaCreacion.ToString("yyyy-MM-dd")
-                                <br />
-                                <small class="text-muted">
-                                    @e.FechaCreacion.ToString("HH:mm")
-                                </small>
-                            </td>
-
-                            <td data-label="Estatus">
-                                @{
-                                    bool validacionesCompletas =
-                                    e.CalidadAprobada == true &&
-                                    e.DocumentacionAprobada == true &&
-                                    e.DocumentacionCalidadAprobada == true;
-                                }
-
-                                @switch (e.Estatus)
-                                {
-                                    case 1:
-                                        <span class="sap-badge status-pendiente-validacion">
-                                            <i class="bi bi-hourglass-split"></i> Pendiente de validaciones
-                                        </span>
-                                        break;
-
-                                    case 7:
-                                        if (validacionesCompletas)
-                                        {
-                                            <span class="sap-badge status-liberado-qr">
-                                                <i class="bi bi-qr-code"></i> Liberado para QR
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="sap-badge status-pendiente-validacion">
-                                                <i class="bi bi-hourglass-split"></i> Pendiente de validaciones
-                                            </span>
-                                        }
-                                        break;
-
-                                    case 2:
-                                        <span class="sap-badge status-ruta">
-                                            <i class="bi bi-truck"></i> En Ruta
-                                        </span>
-                                        break;
-
-                                    case 3:
-                                        <span class="sap-badge status-destino">
-                                            <i class="bi bi-geo-alt-fill"></i> En Destino
-                                        </span>
-                                        break;
-
-                                    case 4:
-                                        <span class="sap-badge status-retrasado">
-                                            <i class="bi bi-exclamation-triangle-fill"></i> Retrasado
-                                        </span>
-                                        break;
-
-                                    case 5:
-                                        <span class="sap-badge status-entregado">
-                                            <i class="bi bi-check-circle-fill"></i> Entregado
-                                        </span>
-                                        break;
-
-                                    case 6:
-                                        <span class="sap-badge status-devuelto">
-                                            <i class="bi bi-arrow-counterclockwise"></i> Devuelto
-                                        </span>
-                                        break;
-
-                                    default:
-                                        <span class="sap-badge status-desconocido">
-                                            <i class="bi bi-question-circle-fill"></i> Desconocido
-                                        </span>
-                                        break;
-                                }
-                            </td>
-
-                            <td data-label="Validaciones">
-                                <div class="validation-mini-badges">
-
-                                    <span class="validation-mini-badge @(e.CalidadAprobada == true ? "ok" : "pending")"
-                                          title="Formulario de Calidad">
-                                        <i class="bi @(e.CalidadAprobada == true ? "bi-check-circle-fill" : "bi-x-circle-fill")"></i>
-                                        Calidad
-                                    </span>
-
-                                    <span class="validation-mini-badge @(e.DocumentacionCalidadAprobada == true ? "ok" : "pending")"
-                                          title="Documentación de Calidad">
-                                        <i class="bi @(e.DocumentacionCalidadAprobada == true ? "bi-check-circle-fill" : "bi-x-circle-fill")"></i>
-                                        Docs. Calidad
-                                    </span>
-
-                                    <span class="validation-mini-badge @(e.DocumentacionAprobada == true ? "ok" : "pending")"
-                                          title="Documentación de Logística">
-                                        <i class="bi @(e.DocumentacionAprobada == true ? "bi-check-circle-fill" : "bi-x-circle-fill")"></i>
-                                        Docs. Logística
-                                    </span>
-
-                                </div>
-                            </td>
-
-                            <td data-label="Documentos">
-                                @{
-                                    var ov = e.Documentos?.Count(d => d.TipoDocumento == "OV") ?? 0;
-                                    var tr = e.Documentos?.Count(d => d.TipoDocumento == "TRANSFERENCIA") ?? 0;
-                                }
-
-                                <div class="doc-mini-badges">
-                                    <span class="doc-mini-badge ov">
-                                        <i class="bi bi-file-earmark-text"></i>
-                                        OV: @ov
-                                    </span>
-
-                                    <span class="doc-mini-badge tr">
-                                        <i class="bi bi-arrow-left-right"></i>
-                                        TR: @tr
-                                    </span>
-                                </div>
-
-                            </td>
-
-
-                            <td data-label="Acciones" class="actions-cell">
-                                <div class="action-buttons">
-
-                                    <a asp-action="Detalle"
-                                       asp-route-id="@e.Id"
-                                       class="tbtn">
-                                        <i class="bi bi-eye"></i>
-                                        <span>Detalle</span>
-                                    </a>
-
-                                    @if (User.IsInRole("Administracion de Ventas") || User.IsInRole("Presupuestos") || User.IsInRole("Administrador"))
-                                {
-                                    <a asp-action="MapaCarga"
-                                       asp-route-id="@e.Id"
-                                       class="tbtn">
-                                        <i class="bi bi-map"></i>
-                                        <span>Mapa</span>
-                                    </a>
-
-                                    @if (e.FechaSalida == null && e.QR == null && (e.Estatus == 1 || e.Estatus == 7))
-                                    {
-                                        <form asp-action="EliminarEmbarque"
-                                              asp-controller="Embarques"
-                                              method="post"
-                                              class="d-inline"
-                                              onsubmit="return confirm('¿Seguro que deseas eliminar el embarque @e.Consecutivo?\n\nTodas las Órdenes de Venta regresarán a estatus autorizado.\nEsta acción NO se puede deshacer.');">
-
-                                            @Html.AntiForgeryToken()
-
-                                            <input type="hidden" name="embarqueId" value="@e.Id" />
-
-                                            <button type="submit" class="tbtn btn-delete-embarque">
-                                                <i class="bi bi-trash3"></i>
-                                                <span>Eliminar</span>
-                                            </button>
-                                        </form>
-                                    }
-                                }
-                                </div>
-                            </td>
-
-                        </tr>
-                    }
-
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="sap-titlebar" style="margin-top: 1.5rem;">
-        <div>
-            <h4>
-                <i class="bi bi-archive"></i>
-                Histórico de Embarques Entregados
-            </h4>
-            <p class="sub">
-                Consulta embarques ya completados únicamente por rango de fechas.
-            </p>
-        </div>
-    </div>
-
-    <form asp-action="Embarque" method="get" class="filter-card">
-        <div class="filter-grid">
-
-            <div class="filter-field">
-                <label>Buscar completado</label>
-                <input type="text"
-                       name="busquedaCompletados"
-                       value="@ViewBag.BusquedaCompletados"
-                       class="filter-control"
-                       placeholder="Buscar por consecutivo, ID o nombre." />
-            </div>
-
-            <div class="filter-field">
-                <label>Fecha inicio entregado</label>
-                <input type="date"
-                       name="fechaInicioCompletados"
-                       value="@ViewBag.FechaInicioCompletados"
-                       class="filter-control"
-                       required />
-            </div>
-
-            <div class="filter-field">
-                <label>Fecha fin entregado</label>
-                <input type="date"
-                       name="fechaFinCompletados"
-                       value="@ViewBag.FechaFinCompletados"
-                       class="filter-control"
-                       required />
-            </div>
-
-            <div class="filter-field">
-                <label>Estatus</label>
-                <input type="text"
-                       value="Entregado"
-                       class="filter-control"
-                       disabled />
-            </div>
-
-            <div class="filter-actions">
-                <button type="submit" class="tbtn primary">
-                    <i class="bi bi-search"></i>
-                    <span>Consultar</span>
-                </button>
-
-                <a asp-action="Embarque" class="tbtn">
-                    <i class="bi bi-x-circle"></i>
-                    <span>Limpiar</span>
-                </a>
-            </div>
-
-        </div>
-    </form>
-
-    @if (!buscoCompletados)
-    {
-        <div class="sap-card" style="padding: 1rem;">
-            <div class="text-muted" style="text-align:center; font-weight:700;">
-                <i class="bi bi-calendar-range"></i>
-                Selecciona una fecha inicio y una fecha fin para consultar embarques entregados.
-            </div>
-        </div>
-    }
-    else if (!embarquesCompletados.Any())
-    {
-        <div class="sap-card" style="padding: 1rem;">
-            <div class="text-muted" style="text-align:center; font-weight:700;">
-                <i class="bi bi-info-circle"></i>
-                No se encontraron embarques entregados en el rango seleccionado.
-            </div>
-        </div>
-    }
-    else
-    {
-        <div class="sap-card">
-            <div class="sap-table-container embarques-scroll">
-                <table class="sap-table">
-                    <thead>
-                        <tr>
-                            <th>Embarque</th>
-                            <th>Fecha Entregado</th>
-                            <th>Estatus</th>
-                            <th>Validaciones</th>
-                            <th>Órdenes</th>
-                            <th>Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-
-                        @foreach (var e in embarquesCompletados)
-                        {
-                            <tr>
-                                <td data-label="Embarque">
-                                    <div class="embarque-cell">
-                                        <span class="text-id">@e.Consecutivo</span>
-
-                                        @if (!string.IsNullOrWhiteSpace(e.NombreEmbarque))
-                                        {
-                                            <span class="embarque-name" title="@e.NombreEmbarque">
-                                                <i class="bi bi-tag"></i>
-                                                @e.NombreEmbarque
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="embarque-name embarque-name-empty">
-                                                <i class="bi bi-tag"></i>
-                                                Sin nombre
-                                            </span>
-                                        }
-                                    </div>
-                                </td>
-
-                                <td data-label="Fecha Entregado">
-                                    @((e.FechaEntregado ?? e.FechaCreacion).ToString("yyyy-MM-dd"))
-                                    <br />
-                                    <small class="text-muted">
-                                        @((e.FechaEntregado ?? e.FechaCreacion).ToString("HH:mm"))
-                                    </small>
-                                </td>
-
-                                <td data-label="Estatus">
-                                    <span class="sap-badge status-entregado">
-                                        <i class="bi bi-check-circle-fill"></i> Entregado
-                                    </span>
-                                </td>
-
-                                <td data-label="Validaciones">
-                                    <div class="validation-mini-badges">
-
-                                        <span class="validation-mini-badge @(e.CalidadAprobada == true ? "ok" : "pending")"
-                                              title="Formulario de Calidad">
-                                            <i class="bi @(e.CalidadAprobada == true ? "bi-check-circle-fill" : "bi-x-circle-fill")"></i>
-                                            Calidad
-                                        </span>
-
-                                        <span class="validation-mini-badge @(e.DocumentacionCalidadAprobada == true ? "ok" : "pending")"
-                                              title="Documentación de Calidad">
-                                            <i class="bi @(e.DocumentacionCalidadAprobada == true ? "bi-check-circle-fill" : "bi-x-circle-fill")"></i>
-                                            Docs. Calidad
-                                        </span>
-
-                                        <span class="validation-mini-badge @(e.DocumentacionAprobada == true ? "ok" : "pending")"
-                                              title="Documentación de Logística">
-                                            <i class="bi @(e.DocumentacionAprobada == true ? "bi-check-circle-fill" : "bi-x-circle-fill")"></i>
-                                            Docs. Logística
-                                        </span>
-
-                                    </div>
-                                </td>
-
-                                <td data-label="Documentos">
-                                    @{
-                                        var ov = e.Documentos?.Count(d => d.TipoDocumento == "OV") ?? 0;
-                                        var tr = e.Documentos?.Count(d => d.TipoDocumento == "TRANSFERENCIA") ?? 0;
-                                    }
-
-                                    <div class="doc-mini-badges">
-                                        <span class="doc-mini-badge ov">
-                                            <i class="bi bi-file-earmark-text"></i>
-                                            OV: @ov
-                                        </span>
-
-                                        <span class="doc-mini-badge tr">
-                                            <i class="bi bi-arrow-left-right"></i>
-                                            TR: @tr
-                                        </span>
-                                    </div>
-                                </td>
-
-                                <td data-label="Acciones" class="actions-cell">
-                                    <div class="action-buttons">
-
-                                        <a asp-action="Detalle"
-                                           asp-route-id="@e.Id"
-                                           class="tbtn">
-                                            <i class="bi bi-eye"></i>
-                                            <span>Detalle</span>
-                                        </a>
-
-                                        @if (User.IsInRole("Administracion de Ventas") || User.IsInRole("Presupuestos") || User.IsInRole("Administrador"))
-                                        {
-                                            <a asp-action="MapaCarga"
-                                               asp-route-id="@e.Id"
-                                               class="tbtn">
-                                                <i class="bi bi-map"></i>
-                                                <span>Mapa</span>
-                                            </a>
-                                        }
-
-                                    </div>
-                                </td>
-                            </tr>
+                        .eb-table tbody td:last-child {
+                            border-bottom: 0;
                         }
 
-                    </tbody>
-                </table>
+                        .eb-table tbody td::before {
+                            content: attr(data-label);
+                            display: block;
+                            margin-bottom: 3px;
+                            font-size: 11px;
+                            font-weight: 600;
+                            color: var(--c-muted);
+                        }
+
+            .eb-row-actions {
+                justify-content: stretch;
+                flex-wrap: wrap;
+            }
+
+                .eb-row-actions > *, .eb-row-actions form, .eb-row-actions form .eb-btn {
+                    flex: 1;
+                    width: 100%;
+                }
+
+            .eb-val {
+                min-width: 0;
+            }
+        }
+    </style>
+}
+
+<div class="ebx">
+
+    <!-- Encabezado -->
+    <header class="eb-header">
+        <div class="eb-title">
+            <span class="eb-title__icon"><i class="bi bi-truck-front"></i></span>
+            <div>
+                <h1>Embarques</h1>
+                <p>Gestión y seguimiento de salidas de almacén: validaciones, documentos y estatus de entrega.</p>
             </div>
+        </div>
+        @if (puedeAdministrar)
+        {
+            <a asp-action="Crear" class="eb-btn eb-btn--primary"><i class="bi bi-plus-lg"></i> Nuevo embarque</a>
+        }
+    </header>
+
+    <!-- Avisos del servidor -->
+    @if (TempData["Success"] != null)
+    {
+        <div class="eb-alert ok" role="status">
+            <i class="bi bi-check-circle-fill"></i><span>@TempData["Success"]</span>
+            <button type="button" aria-label="Cerrar aviso" onclick="this.parentElement.remove()">×</button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="eb-alert bad" role="alert">
+            <i class="bi bi-exclamation-triangle-fill"></i><span>@TempData["Error"]</span>
+            <button type="button" aria-label="Cerrar aviso" onclick="this.parentElement.remove()">×</button>
         </div>
     }
 
+    <!-- Pestañas -->
+    <nav class="eb-tabs" role="tablist" aria-label="Embarques">
+        <button type="button" class="eb-tab @(buscoCompletados ? "" : "active")" data-tab="activos" role="tab" aria-selected="@(buscoCompletados ? "false" : "true")">
+            <i class="bi bi-truck"></i> Activos <span class="cnt">@embarques.Count</span>
+        </button>
+        <button type="button" class="eb-tab @(buscoCompletados ? "active" : "")" data-tab="historico" role="tab" aria-selected="@(buscoCompletados ? "true" : "false")">
+            <i class="bi bi-archive"></i> Histórico de entregados
+            @if (buscoCompletados)
+            {
+                <span class="cnt">@embarquesCompletados.Count</span>
+            }
+        </button>
+    </nav>
+
+    <!-- ===================== ACTIVOS ===================== -->
+    <section class="eb-pane @(buscoCompletados ? "" : "active")" id="pane-activos" role="tabpanel">
+
+        <!-- Resumen: clic en un indicador filtra la tabla en pantalla -->
+        <div class="eb-kpis" aria-label="Resumen de embarques activos">
+            <button type="button" class="eb-kpi k-total is-active" data-grupo="" title="Mostrar todos">
+                <span><i class="bi bi-collection"></i> Activos</span><b>@embarques.Count</b>
+            </button>
+            <button type="button" class="eb-kpi k-pendiente" data-grupo="pendiente" title="Mostrar solo pendientes de validaciones">
+                <span><i class="bi bi-hourglass-split"></i> Pendientes de validar</span><b>@Cuenta("pendiente")</b>
+            </button>
+            <button type="button" class="eb-kpi k-qr" data-grupo="qr" title="Mostrar solo liberados para QR">
+                <span><i class="bi bi-qr-code"></i> Liberados para QR</span><b>@Cuenta("qr")</b>
+            </button>
+            <button type="button" class="eb-kpi k-ruta" data-grupo="ruta" title="Mostrar solo en ruta">
+                <span><i class="bi bi-truck"></i> En ruta</span><b>@Cuenta("ruta")</b>
+            </button>
+            <button type="button" class="eb-kpi k-destino" data-grupo="destino" title="Mostrar solo en destino">
+                <span><i class="bi bi-geo-alt"></i> En destino</span><b>@Cuenta("destino")</b>
+            </button>
+            <button type="button" class="eb-kpi k-retrasado" data-grupo="retrasado" title="Mostrar solo retrasados">
+                <span><i class="bi bi-exclamation-triangle"></i> Retrasados</span><b>@Cuenta("retrasado")</b>
+            </button>
+        </div>
+
+        <div class="eb-card">
+            <form asp-action="Embarque" method="get" class="eb-filters js-rango" novalidate>
+                <div class="eb-field">
+                    <label for="f-busqueda">Buscar embarque</label>
+                    <div class="eb-search">
+                        <i class="bi bi-search"></i>
+                        <input id="f-busqueda" type="text" name="busqueda" value="@ViewBag.Busqueda" class="eb-input"
+                               placeholder="Consecutivo, ID o nombre del embarque" autocomplete="off" />
+                    </div>
+                </div>
+                <div class="eb-field">
+                    <label for="f-ini">Fecha inicio</label>
+                    <input id="f-ini" type="date" name="fechaInicio" value="@ViewBag.FechaInicio" class="eb-input js-ini" />
+                </div>
+                <div class="eb-field">
+                    <label for="f-fin">Fecha fin</label>
+                    <input id="f-fin" type="date" name="fechaFin" value="@ViewBag.FechaFin" class="eb-input js-fin" />
+                </div>
+                <div class="eb-field">
+                    <label for="f-estatus">Estatus</label>
+                    <select id="f-estatus" name="estatus" class="eb-input">
+                        <option value="">Todos los activos</option>
+                        @foreach (var op in opcionesEstatus)
+                        {
+                            <option value="@op.Valor" selected="@(estatusSel == op.Valor)">@op.Texto</option>
+                        }
+                    </select>
+                </div>
+                <div class="eb-actions">
+                    <a asp-action="Embarque" class="eb-btn" title="Quitar filtros"><i class="bi bi-eraser"></i> Limpiar</a>
+                    <button type="submit" class="eb-btn eb-btn--primary"><i class="bi bi-search"></i> Buscar</button>
+                </div>
+            </form>
+
+            <div class="eb-filter-note" id="ebFiltroNota" aria-live="polite">
+                <span id="ebFiltroTexto"></span>
+                <button type="button" id="ebQuitarFiltro">Ver todos</button>
+            </div>
+
+            <div class="eb-table-wrap">
+                @if (!embarques.Any())
+                {
+                    <div class="eb-empty">
+                        <i class="bi bi-inbox"></i>
+                        <b>No hay embarques con estos filtros</b>
+                        Ajusta la búsqueda o las fechas, o crea un nuevo embarque.
+                    </div>
+                }
+                else
+                {
+                    <table class="eb-table" id="ebTablaActivos">
+                        <thead>
+                            <tr>
+                                <th>Embarque</th>
+                                <th>Creado</th>
+                                <th>Estatus</th>
+                                <th>Validaciones</th>
+                                <th>Documentos</th>
+                                <th style="text-align:right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var e in embarques)
+                            {
+                                var g = grupo(e);
+                                var hechas = validacionesHechas(e);
+                                var ov = e.Documentos?.Count(d => d.TipoDocumento == "OV") ?? 0;
+                                var tr = e.Documentos?.Count(d => d.TipoDocumento == "TRANSFERENCIA") ?? 0;
+                                bool puedeEliminar = puedeAdministrar && e.FechaSalida == null && e.QR == null && (e.Estatus == 1 || e.Estatus == 7);
+
+                                <tr data-grupo="@g">
+                                    <td data-label="Embarque">
+                                        <span class="eb-folio">@e.Consecutivo</span>
+                                        @if (!string.IsNullOrWhiteSpace(e.NombreEmbarque))
+                                        {
+                                            <span class="eb-nombre" title="@e.NombreEmbarque">@e.NombreEmbarque</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="eb-nombre vacio">Sin nombre</span>
+                                        }
+                                    </td>
+
+                                    <td data-label="Creado" class="eb-fecha">
+                                        <b>@e.FechaCreacion.ToString("dd/MM/yyyy")</b>
+                                        <small>@e.FechaCreacion.ToString("HH:mm") h</small>
+                                    </td>
+
+                                    <td data-label="Estatus">
+                                        @switch (g)
+                                        {
+                                            case "pendiente":
+                                                <span class="eb-status pendiente"><i class="bi bi-hourglass-split"></i> Pendiente de validaciones</span>
+                                                break;
+                                            case "qr":
+                                                <span class="eb-status qr"><i class="bi bi-qr-code"></i> Liberado para QR</span>
+                                                break;
+                                            case "ruta":
+                                                <span class="eb-status ruta"><i class="bi bi-truck"></i> En ruta</span>
+                                                break;
+                                            case "destino":
+                                                <span class="eb-status destino"><i class="bi bi-geo-alt-fill"></i> En destino</span>
+                                                break;
+                                            case "retrasado":
+                                                <span class="eb-status retrasado"><i class="bi bi-exclamation-triangle-fill"></i> Retrasado</span>
+                                                break;
+                                            case "entregado":
+                                                <span class="eb-status entregado"><i class="bi bi-check-circle-fill"></i> Entregado</span>
+                                                break;
+                                            case "devuelto":
+                                                <span class="eb-status"><i class="bi bi-arrow-counterclockwise"></i> Devuelto</span>
+                                                break;
+                                            default:
+                                                <span class="eb-status"><i class="bi bi-question-circle"></i> Desconocido</span>
+                                                break;
+                                        }
+                                    </td>
+
+                                    <td data-label="Validaciones">
+                                        <div class="eb-val">
+                                            <div class="eb-val-head">
+                                                <b>@hechas de 3</b>
+                                                <div class="eb-val-bar" title="Avance de validaciones"><span class="@(hechas == 3 ? "full" : "")" style="width:@(hechas * 100 / 3)%"></span></div>
+                                            </div>
+                                            <div class="eb-val-chips">
+                                                <span class="eb-chip @(e.CalidadAprobada == true ? "ok" : "pend")" title="Formulario de Calidad">
+                                                    <i class="bi @(e.CalidadAprobada == true ? "bi-check-lg" : "bi-x-lg")"></i> Calidad
+                                                </span>
+                                                <span class="eb-chip @(e.DocumentacionCalidadAprobada == true ? "ok" : "pend")" title="Documentación de Calidad">
+                                                    <i class="bi @(e.DocumentacionCalidadAprobada == true ? "bi-check-lg" : "bi-x-lg")"></i> Docs. calidad
+                                                </span>
+                                                <span class="eb-chip @(e.DocumentacionAprobada == true ? "ok" : "pend")" title="Documentación de Logística">
+                                                    <i class="bi @(e.DocumentacionAprobada == true ? "bi-check-lg" : "bi-x-lg")"></i> Docs. logística
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </td>
+
+                                    <td data-label="Documentos">
+                                        <div class="eb-docs">
+                                            <span class="eb-doc ov @(ov == 0 ? "cero" : "")" title="Órdenes de venta"><i class="bi bi-file-earmark-text"></i> OV @ov</span>
+                                            <span class="eb-doc tr @(tr == 0 ? "cero" : "")" title="Transferencias"><i class="bi bi-arrow-left-right"></i> TR @tr</span>
+                                        </div>
+                                    </td>
+
+                                    <td data-label="Acciones">
+                                        <div class="eb-row-actions">
+                                            <a asp-action="Detalle" asp-route-id="@e.Id" class="eb-btn eb-btn--sm"><i class="bi bi-eye"></i> Detalle</a>
+                                            @if (puedeAdministrar)
+                                            {
+                                                <a asp-action="MapaCarga" asp-route-id="@e.Id" class="eb-btn eb-btn--sm"><i class="bi bi-map"></i> Mapa</a>
+                                            }
+                                            @if (puedeEliminar)
+                                            {
+                                                @* CORRECCIÓN: la confirmación ya no arma JavaScript con el consecutivo dentro del atributo
+                                                   (un apóstrofo lo rompía) y el botón se bloquea al enviar para evitar doble eliminación. *@
+                                                <form asp-action="EliminarEmbarque" asp-controller="Embarques" method="post"
+                                                      class="js-eliminar" data-consecutivo="@e.Consecutivo">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="embarqueId" value="@e.Id" />
+                                                    <button type="submit" class="eb-btn eb-btn--sm eb-btn--danger" title="Eliminar embarque">
+                                                        <i class="bi bi-trash3"></i> Eliminar
+                                                    </button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== HISTÓRICO DE ENTREGADOS ===================== -->
+    <section class="eb-pane @(buscoCompletados ? "active" : "")" id="pane-historico" role="tabpanel">
+        <div class="eb-card">
+            <form asp-action="Embarque" method="get" class="eb-filters js-rango" novalidate>
+                <div class="eb-field">
+                    <label for="h-busqueda">Buscar entregado</label>
+                    <div class="eb-search">
+                        <i class="bi bi-search"></i>
+                        <input id="h-busqueda" type="text" name="busquedaCompletados" value="@ViewBag.BusquedaCompletados" class="eb-input"
+                               placeholder="Consecutivo, ID o nombre" autocomplete="off" />
+                    </div>
+                </div>
+                <div class="eb-field">
+                    <label for="h-ini">Entregado desde</label>
+                    <input id="h-ini" type="date" name="fechaInicioCompletados" value="@ViewBag.FechaInicioCompletados" class="eb-input js-ini" required />
+                </div>
+                <div class="eb-field">
+                    <label for="h-fin">Entregado hasta</label>
+                    <input id="h-fin" type="date" name="fechaFinCompletados" value="@ViewBag.FechaFinCompletados" class="eb-input js-fin" required />
+                </div>
+                <div class="eb-field">
+                    <label>Estatus</label>
+                    <input type="text" value="Entregado" class="eb-input" disabled />
+                </div>
+                <div class="eb-actions">
+                    <a asp-action="Embarque" class="eb-btn" title="Quitar filtros"><i class="bi bi-eraser"></i> Limpiar</a>
+                    <button type="submit" class="eb-btn eb-btn--primary"><i class="bi bi-search"></i> Consultar</button>
+                </div>
+            </form>
+
+            <div class="eb-table-wrap">
+                @if (!buscoCompletados)
+                {
+                    <div class="eb-empty">
+                        <i class="bi bi-calendar-range"></i>
+                        <b>Elige un rango de fechas</b>
+                        Indica desde y hasta qué fecha de entrega quieres consultar.
+                    </div>
+                }
+                else if (!embarquesCompletados.Any())
+                {
+                    <div class="eb-empty">
+                        <i class="bi bi-inbox"></i>
+                        <b>Sin embarques entregados en ese rango</b>
+                        Prueba con otras fechas o quita la búsqueda.
+                    </div>
+                }
+                else
+                {
+                    <table class="eb-table">
+                        <thead>
+                            <tr>
+                                <th>Embarque</th>
+                                <th>Entregado</th>
+                                <th>Estatus</th>
+                                <th>Validaciones</th>
+                                <th>Documentos</th>
+                                <th style="text-align:right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var e in embarquesCompletados)
+                            {
+                                var hechas = validacionesHechas(e);
+                                var fechaEnt = e.FechaEntregado ?? e.FechaCreacion;
+                                var ov = e.Documentos?.Count(d => d.TipoDocumento == "OV") ?? 0;
+                                var tr = e.Documentos?.Count(d => d.TipoDocumento == "TRANSFERENCIA") ?? 0;
+
+                                <tr>
+                                    <td data-label="Embarque">
+                                        <span class="eb-folio">@e.Consecutivo</span>
+                                        @if (!string.IsNullOrWhiteSpace(e.NombreEmbarque))
+                                        {
+                                            <span class="eb-nombre" title="@e.NombreEmbarque">@e.NombreEmbarque</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="eb-nombre vacio">Sin nombre</span>
+                                        }
+                                    </td>
+                                    <td data-label="Entregado" class="eb-fecha">
+                                        <b>@fechaEnt.ToString("dd/MM/yyyy")</b>
+                                        <small>@fechaEnt.ToString("HH:mm") h</small>
+                                    </td>
+                                    <td data-label="Estatus">
+                                        <span class="eb-status entregado"><i class="bi bi-check-circle-fill"></i> Entregado</span>
+                                    </td>
+                                    <td data-label="Validaciones">
+                                        <div class="eb-val">
+                                            <div class="eb-val-head">
+                                                <b>@hechas de 3</b>
+                                                <div class="eb-val-bar"><span class="@(hechas == 3 ? "full" : "")" style="width:@(hechas * 100 / 3)%"></span></div>
+                                            </div>
+                                            <div class="eb-val-chips">
+                                                <span class="eb-chip @(e.CalidadAprobada == true ? "ok" : "pend")" title="Formulario de Calidad"><i class="bi @(e.CalidadAprobada == true ? "bi-check-lg" : "bi-x-lg")"></i> Calidad</span>
+                                                <span class="eb-chip @(e.DocumentacionCalidadAprobada == true ? "ok" : "pend")" title="Documentación de Calidad"><i class="bi @(e.DocumentacionCalidadAprobada == true ? "bi-check-lg" : "bi-x-lg")"></i> Docs. calidad</span>
+                                                <span class="eb-chip @(e.DocumentacionAprobada == true ? "ok" : "pend")" title="Documentación de Logística"><i class="bi @(e.DocumentacionAprobada == true ? "bi-check-lg" : "bi-x-lg")"></i> Docs. logística</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td data-label="Documentos">
+                                        <div class="eb-docs">
+                                            <span class="eb-doc ov @(ov == 0 ? "cero" : "")" title="Órdenes de venta"><i class="bi bi-file-earmark-text"></i> OV @ov</span>
+                                            <span class="eb-doc tr @(tr == 0 ? "cero" : "")" title="Transferencias"><i class="bi bi-arrow-left-right"></i> TR @tr</span>
+                                        </div>
+                                    </td>
+                                    <td data-label="Acciones">
+                                        <div class="eb-row-actions">
+                                            <a asp-action="Detalle" asp-route-id="@e.Id" class="eb-btn eb-btn--sm"><i class="bi bi-eye"></i> Detalle</a>
+                                            @if (puedeAdministrar)
+                                            {
+                                                <a asp-action="MapaCarga" asp-route-id="@e.Id" class="eb-btn eb-btn--sm"><i class="bi bi-map"></i> Mapa</a>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </section>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            'use strict';
+
+            // ---------- Pestañas ----------
+            const tabs = document.querySelectorAll('.eb-tab');
+            tabs.forEach(t => t.addEventListener('click', () => {
+                tabs.forEach(x => { const on = x === t; x.classList.toggle('active', on); x.setAttribute('aria-selected', String(on)); });
+                document.querySelectorAll('.eb-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + t.dataset.tab));
+            }));
+
+            // ---------- Filtro en pantalla por estatus (clic en el resumen) ----------
+            const tabla = document.getElementById('ebTablaActivos');
+            const nota = document.getElementById('ebFiltroNota');
+            const notaTxt = document.getElementById('ebFiltroTexto');
+            const kpis = document.querySelectorAll('.eb-kpi');
+
+            function filtrar(grupoSel, etiqueta) {
+                kpis.forEach(k => k.classList.toggle('is-active', k.dataset.grupo === grupoSel));
+                if (!tabla) return;
+                let visibles = 0;
+                tabla.querySelectorAll('tbody tr').forEach(tr => {
+                    const ver = !grupoSel || tr.dataset.grupo === grupoSel;
+                    tr.hidden = !ver;
+                    if (ver) visibles++;
+                });
+                nota.classList.toggle('show', !!grupoSel);
+                notaTxt.textContent = grupoSel ? `Mostrando ${visibles} embarque${visibles === 1 ? '' : 's'}: ${etiqueta}.` : '';
+            }
+            kpis.forEach(k => k.addEventListener('click', () => {
+                const etiqueta = k.querySelector('span')?.textContent.trim() || '';
+                const actual = document.querySelector('.eb-kpi.is-active')?.dataset.grupo || '';
+                filtrar(actual === k.dataset.grupo ? '' : k.dataset.grupo, etiqueta);
+            }));
+            document.getElementById('ebQuitarFiltro')?.addEventListener('click', () => filtrar('', ''));
+
+            // ---------- Filtros con valor resaltados ----------
+            document.querySelectorAll('.eb-filters .eb-input:not([disabled])').forEach(el => {
+                const marcar = () => el.classList.toggle('has-value', !!el.value);
+                marcar();
+                el.addEventListener('input', marcar);
+                el.addEventListener('change', marcar);
+            });
+
+            // ---------- CORRECCIÓN: rango de fechas válido antes de consultar ----------
+            document.querySelectorAll('form.js-rango').forEach(f => {
+                f.addEventListener('submit', e => {
+                    const ini = f.querySelector('.js-ini'), fin = f.querySelector('.js-fin');
+                    if (ini?.required && (!ini.value || !fin.value)) {
+                        e.preventDefault();
+                        alert('Indica la fecha inicial y la fecha final para consultar.');
+                        (ini.value ? fin : ini).focus();
+                        return;
+                    }
+                    if (ini?.value && fin?.value && fin.value < ini.value) {
+                        e.preventDefault();
+                        alert('La fecha final no puede ser anterior a la fecha inicial.');
+                        fin.focus();
+                    }
+                });
+            });
+
+            // ---------- Eliminar: confirmación clara y sin doble envío ----------
+            document.querySelectorAll('form.js-eliminar').forEach(f => {
+                f.addEventListener('submit', e => {
+                    const folio = f.dataset.consecutivo || '';
+                    const ok = confirm(`¿Eliminar el embarque ${folio}?\n\nTodas sus órdenes de venta regresarán a estatus autorizado.\nEsta acción no se puede deshacer.`);
+                    if (!ok) { e.preventDefault(); return; }
+                    const btn = f.querySelector('button[type="submit"]');
+                    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Eliminando…'; }
+                });
+            });
+        })();
+    </script>
+}
