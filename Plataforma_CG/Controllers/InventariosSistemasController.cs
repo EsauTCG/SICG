@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Plataforma_CG.Data;
 using Plataforma_CG.Filters;
@@ -13,6 +15,7 @@ using System.Net.NetworkInformation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Plataforma_CG.Services;
+using QuestPDF.Fluent;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Threading;
@@ -25,7 +28,9 @@ namespace Plataforma_CG.Controllers
 {
     public class InventariosSistemasController : Controller
     {
+        private const string PrefijoContrasenaWifiCifrada = "WIFIENC:v1:";
         private readonly AppDbContext _context;
+        private readonly IDataProtector _protectorContrasenasWifi;
         private readonly IWebHostEnvironment _env;
         private readonly ILogger<InventariosSistemasController> _logger;
         private readonly SapServiceLayerClient _sap;
@@ -34,18 +39,375 @@ namespace Plataforma_CG.Controllers
             AppDbContext context,
             IWebHostEnvironment env,
             ILogger<InventariosSistemasController> logger,
-            SapServiceLayerClient sap)
+            SapServiceLayerClient sap,
+            IDataProtectionProvider dataProtectionProvider)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _env = env ?? throw new ArgumentNullException(nameof(env));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _sap = sap ?? throw new ArgumentNullException(nameof(sap));
+            _protectorContrasenasWifi = (dataProtectionProvider ?? throw new ArgumentNullException(nameof(dataProtectionProvider)))
+                .CreateProtector("Plataforma_CG.UsuariosWifi.Contrasena.v1");
+        }
+
+        private string CifrarContrasenaWifi(string contrasena)
+        {
+            return PrefijoContrasenaWifiCifrada + _protectorContrasenasWifi.Protect(contrasena);
+        }
+
+        private bool ContrasenaWifiEstaCifrada(string contrasena)
+        {
+            return contrasena.StartsWith(PrefijoContrasenaWifiCifrada, StringComparison.Ordinal);
+        }
+
+        private void MigrarContrasenasWifiSinCifrar()
+        {
+            var legadas = _context.UsuariosWifi
+                .Where(u => !u.Contrasena.StartsWith(PrefijoContrasenaWifiCifrada))
+                .ToList();
+
+            foreach (var usuario in legadas)
+            {
+                usuario.Contrasena = CifrarContrasenaWifi(usuario.Contrasena ?? "");
+                _context.UsuariosWifiAuditoria.Add(CrearEventoWifi(usuario, "CIFRADO_CREDENCIAL"));
+            }
+
+            if (legadas.Count > 0)
+                _context.SaveChanges();
+        }
+
+        private UsuarioWifiAuditoria CrearEventoWifi(UsuarioWifi usuario, string accion)
+        {
+            var actor = (User?.Identity?.Name ?? "Sistema").Trim();
+            if (actor.Length > 256)
+                actor = actor[..256];
+
+            return new UsuarioWifiAuditoria
+            {
+                UsuarioWifiId = usuario.Id,
+                NombreCompleto = usuario.NombreCompleto,
+                NumeroEmpleado = usuario.NumeroEmpleado,
+                Accion = accion,
+                RealizadoPor = actor,
+                Fecha = DateTime.UtcNow
+            };
         }
 
         [HttpGet]
         public IActionResult Index()
         {
             return View("Seleccion");
+        }
+
+        [HttpGet]
+        [RevisarPermiso("INVENTARIOSISTEMAS", "LEER")]
+        public IActionResult GestionUsuariosWifi()
+        {
+            ViewBag.AreasInventario = _context.AreasInventario
+                .AsNoTracking()
+                .Where(a => a.Activa)
+                .OrderBy(a => a.Nombre)
+                .Select(a => new { a.Id, a.Nombre })
+                .ToList();
+
+            var baseDatosUsuariosWifi = _context.Database.GetDbConnection().Database;
+            ViewBag.BaseDatosUsuariosWifi = baseDatosUsuariosWifi;
+            ViewBag.TablaUsuariosWifiNoExiste = false;
+            ViewBag.WifiSecuritySchemaReady = false;
+
+            var schemaState = _context.Database.SqlQueryRaw<int>(@"
+                SELECT CAST(CASE
+                    WHEN OBJECT_ID(N'dbo.UsuariosWifi', N'U') IS NULL THEN 0
+                    WHEN ISNULL(COL_LENGTH(N'dbo.UsuariosWifi', N'Contrasena'), 0) < 2048 THEN 1
+                    WHEN OBJECT_ID(N'dbo.UsuariosWifiAuditoria', N'U') IS NULL THEN 2
+                    ELSE 3
+                END AS int) AS [Value]")
+                .Single();
+
+            if (schemaState != 3)
+            {
+                ViewBag.TablaUsuariosWifiNoExiste = schemaState == 0;
+                ViewBag.WifiSecuritySchemaReady = false;
+                ViewBag.WifiSecuritySchemaMessage = schemaState == 0
+                    ? $"No se encontró dbo.UsuariosWifi en la base «{baseDatosUsuariosWifi}»."
+                    : "Ejecuta el script Plataforma_CG/Sql/UsuariosWifi_Seguridad.sql en la base de UsuariosWifi antes de usar el módulo.";
+                ViewBag.UsuariosWifi = Array.Empty<object>();
+                ViewBag.TotalUsuariosWifi = 0;
+                ViewBag.TotalUsuariosWifiActivos = 0;
+                ViewBag.TotalUsuariosWifiSuspendidos = 0;
+                ViewBag.TotalUsuariosWifiInactivos = 0;
+                return View("~/Views/InventariosSistemas/GestionUsuariosWifi.cshtml");
+            }
+
+            ViewBag.WifiSecuritySchemaReady = true;
+
+            try
+            {
+                MigrarContrasenasWifiSinCifrar();
+
+                var usuarios = _context.UsuariosWifi
+                    .AsNoTracking()
+                    .OrderBy(u => u.NombreCompleto)
+                    .Select(u => new
+                    {
+                        u.Id,
+                        u.NombreCompleto,
+                        u.NumeroEmpleado,
+                        u.Usuario,
+                        u.FechaCreacion,
+                        Area = u.AreaInventario.Nombre,
+                        u.AreaInventarioId,
+                        u.Estado,
+                        u.ModificadoPor
+                    })
+                    .ToList();
+
+                ViewBag.UsuariosWifi = usuarios;
+                ViewBag.TotalUsuariosWifi = usuarios.Count;
+                ViewBag.TotalUsuariosWifiActivos = usuarios.Count(u => u.Estado == "Activo");
+                ViewBag.TotalUsuariosWifiSuspendidos = usuarios.Count(u => u.Estado == "Suspendido");
+                ViewBag.TotalUsuariosWifiInactivos = usuarios.Count(u => u.Estado == "Inactivo");
+            }
+            catch (SqlException ex) when (ex.Number == 208)
+            {
+                ViewBag.TablaUsuariosWifiNoExiste = true;
+                ViewBag.UsuariosWifi = Array.Empty<object>();
+                ViewBag.TotalUsuariosWifi = 0;
+                ViewBag.TotalUsuariosWifiActivos = 0;
+                ViewBag.TotalUsuariosWifiSuspendidos = 0;
+                ViewBag.TotalUsuariosWifiInactivos = 0;
+                _logger.LogWarning(ex,
+                    "No se encontró dbo.UsuariosWifi en la base de datos {BaseDatos}.",
+                    baseDatosUsuariosWifi);
+            }
+
+            return View("~/Views/InventariosSistemas/GestionUsuariosWifi.cshtml");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RevisarPermiso("INVENTARIOSISTEMAS", "ESCRIBIR")]
+        public IActionResult GuardarUsuarioWifi(
+            int id,
+            string nombreCompleto,
+            string numeroEmpleado,
+            string usuario,
+            string contrasena,
+            int areaInventarioId,
+            string estado)
+        {
+            nombreCompleto = (nombreCompleto ?? "").Trim();
+            numeroEmpleado = (numeroEmpleado ?? "").Trim();
+            usuario = (usuario ?? "").Trim();
+            estado = (estado ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(nombreCompleto) ||
+                string.IsNullOrWhiteSpace(numeroEmpleado) ||
+                string.IsNullOrWhiteSpace(usuario))
+                return Json(new { ok = false, mensaje = "Completa nombre, número de empleado y usuario." });
+
+            if (nombreCompleto.Length > 150 || numeroEmpleado.Length > 20 || usuario.Length > 60)
+                return Json(new { ok = false, mensaje = "Uno de los campos excede la longitud permitida." });
+
+            if (estado != "Activo" && estado != "Suspendido" && estado != "Inactivo")
+                return Json(new { ok = false, mensaje = "El estado seleccionado no es válido." });
+
+            if (id <= 0 && string.IsNullOrWhiteSpace(contrasena))
+                return Json(new { ok = false, mensaje = "Captura la contraseña para crear el usuario." });
+
+            if (!string.IsNullOrWhiteSpace(contrasena) && contrasena.Length < 8)
+                return Json(new { ok = false, mensaje = "La contraseña debe tener al menos 8 caracteres." });
+
+            if (!string.IsNullOrWhiteSpace(contrasena) && contrasena.Length > 255)
+                return Json(new { ok = false, mensaje = "La contraseña excede la longitud permitida." });
+
+            var areaExiste = _context.AreasInventario.Any(a => a.Id == areaInventarioId && a.Activa);
+            if (!areaExiste)
+                return Json(new { ok = false, mensaje = "Selecciona un área activa del catálogo." });
+
+            var duplicado = _context.UsuariosWifi.Any(u =>
+                u.Id != id && (u.NumeroEmpleado == numeroEmpleado || u.Usuario == usuario));
+            if (duplicado)
+                return Json(new { ok = false, mensaje = "El número de empleado o el usuario ya están registrados." });
+
+            var registro = id > 0
+                ? _context.UsuariosWifi.FirstOrDefault(u => u.Id == id)
+                : null;
+            var esAlta = id <= 0;
+
+            if (id > 0 && registro == null)
+                return Json(new { ok = false, mensaje = "No se encontró el usuario que intentas editar." });
+
+            var camposEditados = new List<string>();
+            if (registro != null)
+            {
+                if (registro.NombreCompleto != nombreCompleto) camposEditados.Add("nombre completo");
+                if (registro.NumeroEmpleado != numeroEmpleado) camposEditados.Add("número de empleado");
+                if (registro.Usuario != usuario) camposEditados.Add("usuario");
+                if (registro.AreaInventarioId != areaInventarioId) camposEditados.Add("área de trabajo");
+                if (registro.Estado != estado) camposEditados.Add("estado");
+                if (!string.IsNullOrWhiteSpace(contrasena)) camposEditados.Add("contraseña");
+
+                if (camposEditados.Count == 0)
+                    return Json(new { ok = true, mensaje = "No hay cambios que guardar." });
+            }
+
+            if (registro == null)
+            {
+                registro = new UsuarioWifi
+                {
+                    FechaCreacion = DateTime.Today
+                };
+                _context.UsuariosWifi.Add(registro);
+            }
+
+            registro.NombreCompleto = nombreCompleto;
+            registro.NumeroEmpleado = numeroEmpleado;
+            registro.Usuario = usuario;
+            registro.AreaInventarioId = areaInventarioId;
+            registro.Estado = estado;
+            registro.ModificadoPor = (User?.Identity?.Name ?? "Sistema").Trim();
+            if (registro.ModificadoPor.Length > 120)
+                registro.ModificadoPor = registro.ModificadoPor[..120];
+            if (!string.IsNullOrWhiteSpace(contrasena))
+                registro.Contrasena = CifrarContrasenaWifi(contrasena);
+
+            var accion = esAlta
+                ? "ALTA DE USUARIO"
+                : $"EDICIÓN: {string.Join(", ", camposEditados)}";
+
+            using var tx = _context.Database.BeginTransaction();
+            try
+            {
+                _context.SaveChanges();
+                _context.UsuariosWifiAuditoria.Add(CrearEventoWifi(registro, accion));
+                _context.SaveChanges();
+                tx.Commit();
+                return Json(new { ok = true, mensaje = "Usuario Wi-Fi guardado." });
+            }
+            catch (DbUpdateException)
+            {
+                tx.Rollback();
+                return Json(new { ok = false, mensaje = "No se pudo guardar. Verifica que el usuario y número de empleado sean únicos." });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RevisarPermiso("INVENTARIOSISTEMAS", "ELIMINAR")]
+        public IActionResult EliminarUsuarioWifi(int id)
+        {
+            var registro = _context.UsuariosWifi.FirstOrDefault(u => u.Id == id);
+            if (registro == null)
+                return Json(new { ok = false, mensaje = "No se encontró el usuario." });
+
+            using var tx = _context.Database.BeginTransaction();
+            _context.UsuariosWifiAuditoria.Add(CrearEventoWifi(registro, "ELIMINACION"));
+            _context.UsuariosWifi.Remove(registro);
+            _context.SaveChanges();
+            tx.Commit();
+            return Json(new { ok = true, mensaje = "Usuario eliminado." });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RevisarPermiso("INVENTARIOSISTEMAS", "ESCRIBIR")]
+        public IActionResult ConsultarContrasenaWifi(int id)
+        {
+            Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+            Response.Headers.Pragma = "no-cache";
+
+            var registro = _context.UsuariosWifi.FirstOrDefault(u => u.Id == id);
+            if (registro == null)
+                return Json(new { ok = false, mensaje = "No se encontró el usuario." });
+
+            try
+            {
+                var estabaSinCifrar = !ContrasenaWifiEstaCifrada(registro.Contrasena ?? "");
+                var contrasena = estabaSinCifrar
+                    ? registro.Contrasena
+                    : _protectorContrasenasWifi.Unprotect(registro.Contrasena[PrefijoContrasenaWifiCifrada.Length..]);
+
+                if (estabaSinCifrar)
+                    registro.Contrasena = CifrarContrasenaWifi(contrasena);
+
+                _context.UsuariosWifiAuditoria.Add(CrearEventoWifi(registro, "CONSULTA_CREDENCIAL"));
+                _context.SaveChanges();
+
+                return Json(new { ok = true, contrasena });
+            }
+            catch (CryptographicException ex)
+            {
+                _logger.LogError(ex, "No se pudo descifrar la credencial Wi-Fi del registro {Id}.", id);
+                return Json(new { ok = false, mensaje = "No se pudo leer la contraseña. Verifica que las claves de protección estén disponibles." });
+            }
+        }
+
+        [HttpGet]
+        [RevisarPermiso("INVENTARIOSISTEMAS", "LEER")]
+        public IActionResult ObtenerAuditoriaUsuariosWifi()
+        {
+            var eventos = _context.UsuariosWifiAuditoria
+                .AsNoTracking()
+                .OrderByDescending(e => e.Fecha)
+                .Take(200)
+                .Select(e => new
+                {
+                    e.UsuarioWifiId,
+                    e.NombreCompleto,
+                    e.NumeroEmpleado,
+                    e.Accion,
+                    e.RealizadoPor,
+                    e.Fecha
+                })
+                .ToList();
+
+            return Json(new { ok = true, eventos });
+        }
+
+        [HttpGet]
+        [RevisarPermiso("INVENTARIOSISTEMAS", "LEER")]
+        public IActionResult ExportarReporteUsuariosWifi()
+        {
+            var generado = DateTime.Now;
+            var registros = _context.UsuariosWifi
+                .AsNoTracking()
+                .Include(u => u.AreaInventario)
+                .OrderBy(u => u.NombreCompleto)
+                .Select(u => new UsuarioWifiPdfItem
+                {
+                    NombreCompleto = u.NombreCompleto,
+                    NumeroEmpleado = u.NumeroEmpleado,
+                    Usuario = u.Usuario,
+                    FechaCreacion = u.FechaCreacion,
+                    Area = u.AreaInventario != null ? u.AreaInventario.Nombre : "Sin área",
+                    Estado = u.Estado,
+                    ModificadoPor = u.ModificadoPor
+                })
+                .ToList();
+
+            var areas = registros
+                .GroupBy(u => string.IsNullOrWhiteSpace(u.Area) ? "Sin área" : u.Area.Trim())
+                .Select(g => new AreaWifiPdfItem { Nombre = g.Key, Total = g.Count() })
+                .OrderBy(a => a.Nombre)
+                .ToList();
+
+            var logoPath = Path.Combine(_env.WebRootPath ?? "wwwroot", "images", "logoPDF.png");
+            var model = new ReporteUsuariosWifiPdfModel
+            {
+                Generado = generado,
+                Desde = registros.Count > 0 ? registros.Min(u => u.FechaCreacion) : generado.Date,
+                Elaboro = string.IsNullOrWhiteSpace(User?.Identity?.Name) ? "Soporte TI" : User.Identity.Name!,
+                Usuarios = registros,
+                PorArea = areas,
+                Logo = System.IO.File.Exists(logoPath) ? System.IO.File.ReadAllBytes(logoPath) : null
+            };
+
+            var pdf = new ReporteUsuariosWifiPdf(model).GeneratePdf();
+            Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+            Response.Headers.Pragma = "no-cache";
+            var nombreArchivo = $"Reporte_Usuarios_WiFi_{generado:yyyyMMdd_HHmm}.pdf";
+            return File(pdf, "application/pdf", nombreArchivo);
         }
 
         public IActionResult InventariosSis(string modo = "ambos")

@@ -1,5 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations.Schema;
 
+using System.ComponentModel.DataAnnotations;
+
 namespace Plataforma_CG.Models
 {
     public class InventarioSistemas
@@ -91,6 +93,38 @@ namespace Plataforma_CG.Models
         public int Id { get; set; }
         public string Nombre { get; set; }
         public bool Activa { get; set; } = true;
+    }
+
+    [Table("UsuariosWifi", Schema = "dbo")]
+    public class UsuarioWifi
+    {
+        public int Id { get; set; }
+        public string NombreCompleto { get; set; } = "";
+        public string NumeroEmpleado { get; set; } = "";
+        public string Usuario { get; set; } = "";
+        [MaxLength(1024)]
+        public string Contrasena { get; set; } = "";
+        public DateTime FechaCreacion { get; set; }
+        public int AreaInventarioId { get; set; }
+        public AreaInventario AreaInventario { get; set; } = null!;
+        public string Estado { get; set; } = "Activo";
+        public string ModificadoPor { get; set; } = "";
+    }
+
+    [Table("UsuariosWifiAuditoria", Schema = "dbo")]
+    public class UsuarioWifiAuditoria
+    {
+        public int Id { get; set; }
+        public int? UsuarioWifiId { get; set; }
+        [MaxLength(150)]
+        public string NombreCompleto { get; set; } = "";
+        [MaxLength(20)]
+        public string NumeroEmpleado { get; set; } = "";
+        [MaxLength(400)]
+        public string Accion { get; set; } = "";
+        [MaxLength(256)]
+        public string RealizadoPor { get; set; } = "";
+        public DateTime Fecha { get; set; }
     }
 
     public class ProveedorInventario
