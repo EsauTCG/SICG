@@ -6,6 +6,14 @@
         ? $"{sigoPartes[0][0]}{sigoPartes[1][0]}"
         : (sigoUsuario.Length >= 2 ? sigoUsuario.Substring(0, 2) : (sigoUsuario.Length == 1 ? sigoUsuario : "?"));
     sigoIniciales = sigoIniciales.ToUpperInvariant();
+    var sidebarImages = new Dictionary<string, string>
+    {
+        ["vaca lola"] = "~/images/Vaca Lola.jpeg",
+        ["Ho Lee Sheet"] = "~/images/Ho Na.png",
+        ["Navidad"] = "~/images/vaquita-comiendo.gif",
+        ["95"] = "~/images/95.gif",
+        ["SIGO"] = "~/images/SIGO CHAD.jpeg",
+    };
 }
 <!DOCTYPE html>
 <html lang="es">
@@ -593,6 +601,56 @@
         body.layout-body .sb-search-icon {
             color: var(--sb-text-soft) !important;
             font-size: 13px;
+        }
+
+        .sb-preview-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 3100;
+            display: grid;
+            place-items: center;
+            padding: clamp(8px, 3vw, 32px);
+            overflow: hidden;
+            background: rgba(14, 10, 12, .84);
+            pointer-events: none;
+            animation: sb-preview-fade 1100ms both;
+        }
+
+            .sb-preview-layer > img {
+                width: min(100%, 1100px);
+                height: 100%;
+                min-height: 0;
+                object-fit: contain;
+            }
+
+        @@keyframes sb-preview-fade {
+            0%, 100% {
+                opacity: 0;
+            }
+
+            12%, 72% {
+                opacity: 1;
+            }
+        }
+
+        @@media (prefers-reduced-motion: no-preference) {
+            .sb-preview-layer > img {
+                animation: sb-preview-scale 420ms ease-out both;
+            }
+
+            @@keyframes sb-preview-scale {
+                0% {
+                    transform: scale(.7);
+                }
+
+                35% {
+                    transform: scale(1.1);
+                }
+
+                100% {
+                    transform: scale(1);
+                }
+            }
         }
 
         /* Secciones */
@@ -2251,6 +2309,63 @@
         function normalizeText(text) {
             return (text || "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
         }
+
+        (function initSidebarPreview() {
+            const searchInput = document.getElementById("sb-search-input");
+            if (!searchInput) return;
+
+            const imagePaths = @Json.Serialize(sidebarImages.ToDictionary(entry => entry.Key, entry => Url.Content(entry.Value)));
+            const imagesByQuery = new Map(Object.entries(imagePaths)
+                .map(([word, imageUrl]) => [normalizeText(word), imageUrl]));
+            if (!imagesByQuery.size) return;
+
+            let lastQuery = "";
+            let activationTimer;
+            let visibleOverlay;
+
+            function checkQuery(event) {
+                if (event.isComposing) return;
+
+                const query = normalizeText(searchInput.value);
+                if (query === lastQuery) return;
+
+                lastQuery = query;
+                clearTimeout(activationTimer);
+                activationTimer = undefined;
+                const imageUrl = imagesByQuery.get(query);
+                if (!query || !imageUrl) return;
+
+                const timer = setTimeout(async () => {
+                    const image = new Image();
+                    image.alt = "";
+                    image.src = imageUrl;
+                    try {
+                        await image.decode();
+                    } catch {
+                        return;
+                    }
+                    if (activationTimer !== timer) return;
+
+                    const overlay = document.createElement("div");
+                    overlay.className = "sb-preview-layer";
+                    overlay.setAttribute("aria-hidden", "true");
+                    overlay.append(image);
+                    overlay.addEventListener("animationend", event => {
+                        if (event.target !== overlay) return;
+                        overlay.remove();
+                        if (visibleOverlay === overlay) visibleOverlay = undefined;
+                    });
+
+                    visibleOverlay?.remove();
+                    visibleOverlay = overlay;
+                    document.body.append(overlay);
+                }, 220);
+                activationTimer = timer;
+            }
+
+            searchInput.addEventListener("input", checkQuery);
+            searchInput.addEventListener("compositionend", checkQuery);
+        })();
 
         // Íconos para un módulo: { linea, relleno }. Primero por nombre (estilo uniforme); si no
         // coincide, el de la BD cuando se permite, y al final un ícono genérico.

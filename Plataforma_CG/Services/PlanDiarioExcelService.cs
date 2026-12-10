@@ -10,6 +10,7 @@ public static class PlanDiarioExcelService
 {
     private const string TemplateResource = "Plataforma_CG.Plantillas.PlanDiarioReferencia.xlsx";
     private const string DestinosResource = "Plataforma_CG.Plantillas.PlanDiarioDestinosReferencia.xlsx";
+    private const int ParesDestinosPlantilla = 4;
     private const string SinDato = "Sin dato";
 
     public static byte[] Generar(PlanDiarioExcelRequest plan, IReadOnlyList<PlanDiarioDestino>? destinos = null,
@@ -60,7 +61,11 @@ public static class PlanDiarioExcelService
         var piezasCol = skuInyCol + 5;
         var etiquetaCol = skuInyCol + 6;
         var destinoCol = etiquetaCol + 4;
-        var lastCol = destinoCol + 8;
+        var columnasDestinos = PlanDiarioDestinosConfiguracion.Formatos
+            .Select((formato, i) => (Formato: formato, Columna: destinoCol + i * 2)).ToArray();
+        var columnasFijas = columnasDestinos.Where(d => d.Formato.Lugar != PlanDiarioDestinosConfiguracion.Restante)
+            .Select(d => Col(d.Columna)).ToArray();
+        var lastCol = destinoCol + columnasDestinos.Length * 2;
         var lastRow = 5 + plan.Productos.Count;
 
         // Reutilizar los estilos de cada función de columna, aunque cambie el número de subclasificaciones.
@@ -72,7 +77,8 @@ public static class PlanDiarioExcelService
             if (col >= destinoCol && col < lastCol)
             {
                 styleSource = destinosFormato;
-                originalCol = 20 + col - destinoCol;
+                var desplazamiento = col - destinoCol;
+                originalCol = 20 + Math.Min(desplazamiento / 2, ParesDestinosPlantilla - 1) * 2 + desplazamiento % 2;
             }
             else if (col == lastCol) originalCol = originalCount + 17;
             sheet.Column(col).Width = styleSource.Column(originalCol).Width;
@@ -132,9 +138,11 @@ public static class PlanDiarioExcelService
             sheet.Column(4 + i).Width = Math.Max(12, Math.Min(20, canales[i].Nombre.Length + 2));
         }
         var headers = new[] { "MÁSTER", "SKU", "Producto" }.Concat(canales.Select(c => c.Nombre))
-            .Concat(new[] { "%", "KG", "CANALES", "SKU", "Producto", "% Iny", "Mejorado/Natural", "KG", "PZ", "Etiqueta", "Caducidad", "Almacén", "Manejo", "Ráfaga P1", "KG", "Fresco", "KG", "Abatimiento TIF", "KG", "Ráfaga TIF", "KG", "Observaciones" }).ToArray();
+            .Concat(new[] { "%", "KG", "CANALES", "SKU", "Producto", "% Iny", "Mejorado/Natural", "KG", "PZ", "Etiqueta", "Caducidad", "Almacén", "Manejo" })
+            .Concat(columnasDestinos.SelectMany(d => new[] { d.Formato.Lugar, "KG" }))
+            .Append("Observaciones").ToArray();
         for (var col = 1; col <= headers.Length; col++) sheet.Cell(5, col).Value = headers[col - 1];
-        foreach (var col in new[] { kgInyCol, destinoCol + 1, destinoCol + 3, destinoCol + 5, destinoCol + 7 })
+        foreach (var col in columnasDestinos.Select(d => d.Columna + 1).Prepend(kgInyCol))
         {
             sheet.Cell(4, col).FormulaA1 = $"SUM({Col(col)}6:{Col(col)}{lastRow})";
             sheet.Cell(4, col).Style = sheet.Cell(5, col).Style;
@@ -180,13 +188,12 @@ public static class PlanDiarioExcelService
             sheet.Cell(row, etiquetaCol + 1).FormulaA1 = $"VLOOKUP({selected},{lookup},11,FALSE)";
             sheet.Cell(row, etiquetaCol + 2).FormulaA1 = $"VLOOKUP({selected},{lookup},4,FALSE)";
             sheet.Cell(row, etiquetaCol + 3).FormulaA1 = $"VLOOKUP({selected},{lookup},5,FALSE)";
-            // La referencia asigna los tres primeros destinos por SKU convertido y el remanente a Ráfaga TIF.
-            for (var destino = 0; destino < 4; destino++)
+            // Los destinos explícitos se buscan por SKU convertido y Ráfaga TIF recibe el restante.
+            foreach (var (formato, col) in columnasDestinos)
             {
-                var col = destinoCol + destino * 2;
-                sheet.Cell(row, col).FormulaA1 = destino < 3
-                    ? $"SUMIFS({destinosValores},{destinosLookup},${selected},{destinosNombres},{Col(col)}$5)"
-                    : $"1-{Col(destinoCol)}{row}-{Col(destinoCol + 2)}{row}-{Col(destinoCol + 4)}{row}";
+                sheet.Cell(row, col).FormulaA1 = formato.Lugar == PlanDiarioDestinosConfiguracion.Restante
+                    ? $"1-SUM({string.Join(",", columnasFijas.Select(letra => $"{letra}{row}"))})"
+                    : $"SUMIFS({destinosValores},{destinosLookup},${selected},{destinosNombres},{Col(col)}$5)";
                 sheet.Cell(row, col + 1).FormulaA1 = $"{Col(col)}{row}*${Col(kgInyCol)}{row}";
             }
             sheet.Cell(row, lastCol).FormulaA1 = $"IF(VLOOKUP({selected},{lookup},9,FALSE)=0,\"\",VLOOKUP({selected},{lookup},9,FALSE))";
@@ -202,13 +209,6 @@ public static class PlanDiarioExcelService
 
         // Los destinos sin asignación se ven vacíos. El formato conserva sus valores
         // numéricos para que las fórmulas y el reparto sigan recalculándose en Excel.
-        var coloresDestinos = new (string Datos, string Total)[]
-        {
-            ("#ABCBEA", "#81AED6"), // Ráfaga P1: azul
-            ("#FFE39D", "#F7CE68"), // Fresco: amarillo
-            ("#F3ADAA", "#E98A85"), // Abatimiento TIF: rojo
-            ("#B4D7A4", "#8DBD78")  // Ráfaga TIF: verde
-        };
         // Excluir ambos SKU y las subclasificaciones. El bloque CEDIS se pinta por destino.
         var segmentosRenglon = new[]
         {
@@ -218,14 +218,18 @@ public static class PlanDiarioExcelService
             sheet.Range(6, skuInyCol + 1, lastRow, destinoCol - 1),
             sheet.Range(6, lastCol, lastRow, lastCol)
         };
-        var proporciones = Enumerable.Range(0, coloresDestinos.Length)
-            .Select(destino => $"${Col(destinoCol + destino * 2)}6").ToArray();
+        var proporciones = columnasDestinos.Select(d => $"${Col(d.Columna)}6").ToArray();
 
-        for (var destino = 0; destino < coloresDestinos.Length; destino++)
+        for (var destino = 0; destino < columnasDestinos.Length; destino++)
         {
-            var col = destinoCol + destino * 2;
-            var (datos, total) = coloresDestinos[destino];
-            var color = XLColor.FromHtml(datos);
+            var (formato, col) = columnasDestinos[destino];
+            var color = XLColor.FromHtml(formato.ColorDatosExcel);
+            if (formato.Lugar == PlanDiarioDestinosConfiguracion.PedidosEspeciales)
+            {
+                var encabezado = sheet.Range(5, col, 5, col + 1);
+                encabezado.Style.Fill.BackgroundColor = color;
+                encabezado.Style.Font.FontColor = XLColor.Black;
+            }
             sheet.Range(6, col, lastRow, col).Style.NumberFormat.Format = "General;General;\"\";@";
             sheet.Range(6, col + 1, lastRow, col + 1).Style.NumberFormat.Format = "#,##0.0;-#,##0.0;\"\";@";
             var parDestino = sheet.Range(6, col, lastRow, col + 1);
@@ -238,7 +242,7 @@ public static class PlanDiarioExcelService
             formatoRenglon.WhenIsTrue($"AND({string.Join(",", criterios)})").Fill.SetBackgroundColor(color);
 
             var celdaTotal = sheet.Cell(4, col + 1);
-            celdaTotal.Style.Fill.BackgroundColor = XLColor.FromHtml(total);
+            celdaTotal.Style.Fill.BackgroundColor = XLColor.FromHtml(formato.ColorTotalExcel);
             celdaTotal.Style.Font.FontColor = XLColor.Black;
         }
 

@@ -101,9 +101,9 @@ public static class PlanDiarioDestinosCalculo
     {
         var restante = PlanDiarioDestinosConfiguracion.Restante;
         var totalFijo = lugares.Where(l => l.Lugar != restante).Sum(l => l.Valor ?? 0);
-        var proporciones = PlanDiarioDestinosConfiguracion.Destinos
-            .Select(nombre => (Nombre: nombre, Regla: lugares.SingleOrDefault(l => l.Lugar == nombre)))
-            .Select(l => (l.Nombre, l.Regla, Valor: l.Nombre == restante ? 1 - totalFijo : l.Regla?.Valor ?? 0)).ToArray();
+        var proporciones = PlanDiarioDestinosConfiguracion.Formatos
+            .Select(formato => (Formato: formato, Regla: lugares.SingleOrDefault(l => l.Lugar == formato.Lugar)))
+            .Select(l => (l.Formato, l.Regla, Valor: l.Formato.Lugar == restante ? 1 - totalFijo : l.Regla?.Valor ?? 0)).ToArray();
         if (proporciones.Any(p => p.Valor is < 0 or > 1))
         {
             pendientes.Add(new(sku, null, "La distribución del catálogo está fuera del rango de 0 a 100%."));
@@ -113,7 +113,8 @@ public static class PlanDiarioDestinosCalculo
         var reparto = Repartir(kilos, valores.Select(p => p.Valor).ToArray());
         for (var i = 0; i < valores.Length; i++)
         {
-            var (nombre, asignacion, valor) = valores[i];
+            var (formato, asignacion, valor) = valores[i];
+            var nombre = formato.Lugar;
             var seleccion = asignacion is null ? [] : PlanDiarioDestinosConfiguracion.AlmacenesAplicables(asignacion, permitidos[nombre]);
             var cedis = seleccion.Where(ids.Contains).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal).ToArray();
             if (reparto[i] > 0 && cedis.Length == 0)
@@ -123,15 +124,7 @@ public static class PlanDiarioDestinosCalculo
             else if (reparto[i] > 0 && asignacion is not null && !PlanDiarioDestinosConfiguracion.UsaAlmacenesDelLugar(asignacion)
                 && seleccion.Any(id => !ids.Contains(id)))
                 pendientes.Add(new(sku, nombre, "Revisa los CEDIS asignados. Hay almacenes que ya no están en appsettings."));
-            var (lugarPublicado, color) = nombre switch
-            {
-                "Ráfaga P1" => ("Rafaga P1", "Azul"),
-                "Fresco" => ("Fresco", "Amarillo"),
-                "Abatimiento TIF" => ("Abatimiento TIF", "Rojo"),
-                PlanDiarioDestinosConfiguracion.Restante => ("Rafaga TIF", "Verde"),
-                _ => throw new InvalidOperationException($"Lugar de congelamiento sin color: {nombre}.")
-            };
-            destinos.Add(new(sku, master, lugarPublicado, cedis, valor, reparto[i], color));
+            destinos.Add(new(sku, master, formato.LugarPublicado, cedis, valor, reparto[i], formato.Color));
         }
     }
 

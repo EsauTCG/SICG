@@ -73,7 +73,7 @@ public sealed class PlaneadorPlanDiarioDestinosService(IConfiguration configurat
             var fila = await cn.QuerySingleOrDefaultAsync<PlanDiarioDestino>(Cmd(
                 $"SELECT {ColumnasAlmacenes} FROM dbo.PlanDiarioDestino WHERE EsConfiguracion=1;", null, tx, ct));
             if (fila is not null)
-                return new(fila.Version, LeerLugares(fila.AlmacenesPorDestinoJson!));
+                return PlanDiarioDestinosConfiguracion.CompletarMapa(new(fila.Version, LeerLugares(fila.AlmacenesPorDestinoJson!)), ids);
         }
         return PlanDiarioDestinosConfiguracion.MapaInicial(ids);
     }

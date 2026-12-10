@@ -5608,15 +5608,26 @@ SELECT
                     });
                 }
 
+                // Enviar precio unitario neto explícito a SAP.
+                var precioUnitario = decimal.Round(
+                    precio,
+                    2,
+                    MidpointRounding.AwayFromZero);
+
+                if (precioUnitario <= 0m)
+                {
+                    throw new InvalidOperationException(
+                        $"Autocompletado SAP: precio unitario inválido " +
+                        $"para el SKU {grupo.First().Articulo}.");
+                }
+
                 documentLines.Add(new JsonObject
                 {
                     ["ItemCode"] = grupo.First().Articulo,
                     ["Quantity"] = cantidadLinea,
                     ["WarehouseCode"] = grupo.First().Almacen,
-                    ["PriceAfterVAT"] = decimal.Round(
-                        precio,
-                        4,
-                        MidpointRounding.AwayFromZero),
+                    ["UnitPrice"] = precioUnitario,
+                    ["DiscountPercent"] = 0m,
                     ["BatchNumbers"] = batches
                 });
             }

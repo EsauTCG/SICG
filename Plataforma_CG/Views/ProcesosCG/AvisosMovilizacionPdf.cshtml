@@ -1,32 +1,30 @@
 ﻿@model Plataforma_CG.ViewModels.AvisosMovilizacionPdfVM
+@using System.Globalization
 
 @{
     Layout = null;
 
+    // Formato mexicano fijo (no depende de la configuración regional del servidor)
+    var mx = CultureInfo.GetCultureInfo("es-MX");
+
     string Normalizar(string value)
         => (value ?? string.Empty).Trim().ToUpperInvariant();
+
+    // CORRECCIÓN: si Rows venía nulo la vista fallaba con error 500
+    IEnumerable<T> Seguro<T>(IEnumerable<T> origen) => origen ?? Enumerable.Empty<T>();
 
     /*
         IMPORTANTE:
         P1 puede devolver una fila por cada etiqueta/caja.
 
         Antes de construir el PDF, consolidamos las filas por:
-        - Solicitud
-        - Venta
-        - Cliente
-        - Fecha de venta
-        - SKU
-        - Producto
-        - Lote
-        - Fecha de sacrificio
-        - Fecha de producción
-        - Fecha de caducidad
+        Planta, Solicitud, Venta, Cliente, Fecha de venta, SKU, Producto, Lote,
+        Fecha de sacrificio, Fecha de producción y Fecha de caducidad.
 
-        Después sumamos:
-        - CuentaDeEtiqueta
-        - SumaDeKg
+        Después sumamos CuentaDeEtiqueta y SumaDeKg.
     */
-    var filasAgrupadas = Model.Rows
+    var filasAgrupadas = Seguro(Model?.Rows)
+        .Where(x => x != null)
         .GroupBy(x => new
         {
             Planta = Normalizar(x.Planta),
@@ -51,6 +49,7 @@
             {
                 Planta = (primero.Planta ?? string.Empty).Trim(),
                 SolicitudSurtidoId = (primero.SolicitudSurtidoId ?? string.Empty).Trim(),
+                SolicitudClave = g.Key.SolicitudSurtidoId,
                 Venta = (primero.Venta ?? string.Empty).Trim(),
                 Cliente = (primero.Cliente ?? string.Empty).Trim(),
 
@@ -62,16 +61,13 @@
                 Lote = (primero.Lote ?? string.Empty).Trim(),
 
                 FechaSacrificio = g.Key.FechaSacrificio,
-                FechaSacrificioTxt =
-                    g.Key.FechaSacrificio?.ToString("dd/MM/yyyy") ?? string.Empty,
+                FechaSacrificioTxt = g.Key.FechaSacrificio?.ToString("dd/MM/yyyy") ?? string.Empty,
 
                 FechaProduccion = g.Key.FechaProduccion,
-                FechaProduccionTxt =
-                    g.Key.FechaProduccion?.ToString("dd/MM/yyyy") ?? string.Empty,
+                FechaProduccionTxt = g.Key.FechaProduccion?.ToString("dd/MM/yyyy") ?? string.Empty,
 
                 FechaCaducidad = g.Key.FechaCaducidad,
-                FechaCaducidadTxt =
-                    g.Key.FechaCaducidad?.ToString("dd/MM/yyyy") ?? string.Empty,
+                FechaCaducidadTxt = g.Key.FechaCaducidad?.ToString("dd/MM/yyyy") ?? string.Empty,
 
                 CuentaDeEtiqueta = g.Sum(x => x.CuentaDeEtiqueta),
                 SumaDeKg = g.Sum(x => x.SumaDeKg)
@@ -87,137 +83,390 @@
         .ToList();
 
     /*
-        Una vez consolidadas las partidas, agrupamos por solicitud
-        para crear cada bloque del PDF.
+        Una vez consolidadas las partidas, agrupamos por solicitud para crear cada bloque.
+        CORRECCIÓN: antes se agrupaba también por venta, cliente y fecha tal como venían;
+        si una solicitud traía el cliente escrito distinto (mayúsculas o espacios)
+        salía partida en dos bloques con totales separados.
     */
     var grupos = filasAgrupadas
-        .GroupBy(x => new
+        .GroupBy(x => x.SolicitudClave)
+        .Select(g => new
         {
-            x.SolicitudSurtidoId,
-            x.Venta,
-            x.Cliente,
-            x.FechaVenta,
-            x.FechaVentaTxt
+            SolicitudSurtidoId = g.First().SolicitudSurtidoId,
+            Venta = g.Select(x => x.Venta).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "",
+            Cliente = g.Select(x => x.Cliente).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "",
+            Planta = g.Select(x => x.Planta).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "",
+            FechaVenta = g.Min(x => x.FechaVenta),
+            Filas = g.OrderBy(x => x.Sku)
+                     .ThenBy(x => x.Producto)
+                     .ThenBy(x => x.Lote)
+                     .ThenBy(x => x.FechaProduccion)
+                     .ThenBy(x => x.FechaCaducidad)
+                     .ToList()
         })
-        .OrderBy(g => g.Key.FechaVenta)
-        .ThenBy(g => g.Key.SolicitudSurtidoId)
+        .OrderBy(g => g.FechaVenta)
+        .ThenBy(g => g.SolicitudSurtidoId)
         .ToList();
 
     /*
-        Los totales se recalculan utilizando las partidas agrupadas.
-        No usamos Model.TotalPartidas porque P1 podría traer una fila
-        por etiqueta y mostrar un total incorrecto.
+        Los totales se recalculan con las partidas agrupadas.
+        No usamos Model.TotalPartidas porque P1 podría traer una fila por etiqueta.
     */
     var totalSolicitudes = grupos.Count;
     var totalPartidas = filasAgrupadas.Count;
     var totalCajas = filasAgrupadas.Sum(x => x.CuentaDeEtiqueta);
     var totalKg = filasAgrupadas.Sum(x => x.SumaDeKg);
 
+    // MEJORA: datos sanitarios faltantes, para revisarlos antes de enviar al médico
+    bool LoteVacio(string l) => string.IsNullOrWhiteSpace(l) || l.Trim().Equals("SIN LOTE", StringComparison.OrdinalIgnoreCase);
+    var sinSacrificio = filasAgrupadas.Count(x => x.FechaSacrificio == null);
+    var sinCaducidad = filasAgrupadas.Count(x => x.FechaCaducidad == null);
+    var sinLote = filasAgrupadas.Count(x => LoteVacio(x.Lote));
+    var solicitudesIncompletas = grupos
+        .Where(g => g.Filas.Any(x => x.FechaSacrificio == null || x.FechaCaducidad == null || LoteVacio(x.Lote)))
+        .Select(g => g.SolicitudSurtidoId)
+        .ToList();
+
+    var fechasVenta = filasAgrupadas.Where(x => x.FechaVenta != null).Select(x => x.FechaVenta!.Value).ToList();
+    var rangoVenta = !fechasVenta.Any()
+        ? "—"
+        : (fechasVenta.Min() == fechasVenta.Max()
+            ? fechasVenta.Min().ToString("dd/MM/yyyy")
+            : $"{fechasVenta.Min():dd/MM/yyyy} al {fechasVenta.Max():dd/MM/yyyy}");
+
     /*
-        Título dinámico:
-        primero intenta obtenerlo de ViewBag.Planta;
-        si no existe, utiliza la planta recibida en las filas.
+        Título dinámico: primero ViewBag.Planta; si no existe, la planta de las filas.
+        MEJORA: si llega la clave (P1, TIF, TRANSFER) se muestra el nombre.
     */
     var plantaTitulo = ((ViewBag.Planta as string) ?? string.Empty).Trim();
-
     if (string.IsNullOrWhiteSpace(plantaTitulo))
     {
-        plantaTitulo = filasAgrupadas
-            .Select(x => x.Planta)
-            .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
-            ?? "Planta";
+        plantaTitulo = filasAgrupadas.Select(x => x.Planta).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? "Planta";
     }
+    plantaTitulo = Normalizar(plantaTitulo) switch
+    {
+        "P1" or "PLANTA1" or "PLANTA 1" => "Planta 1",
+        "TIF" => "Planta TIF",
+        "TRANSFER" or "TRANSFERENCIA" or "TRANSFERENCIAS" => "Transferencias",
+        _ => plantaTitulo
+    };
+
+    var generado = Model?.FechaGeneracion ?? DateTime.Now;
+    var usuario = string.IsNullOrWhiteSpace(Model?.Usuario) ? "—" : Model!.Usuario;
+    var comentarios = (Model?.Comentarios ?? string.Empty).Trim();
+
+    // El título se usa como nombre del archivo al "Guardar como PDF"
+    var tituloArchivo = $"Avisos de movilización - {plantaTitulo} - {generado:yyyy-MM-dd HHmm}";
 }
 
 <!doctype html>
 <html lang="es">
 <head>
     <meta charset="utf-8" />
-
-    <title>Avisos de movilización SENASICA</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@tituloArchivo</title>
 
     <style>
+        :root {
+            --tinto: #8d3e46;
+            --tinto-deep: #5c2229;
+            --tinto-soft: #f7eced;
+            --tinto-line: #e8d3d6;
+            --ink: #231a1c;
+            --muted: #6f6265;
+            --line: #ddd3d5;
+            --row: #efe8e9;
+            --bad: #b42d2d;
+            --bad-bg: #fbe9e8;
+            --warn: #8a5a0c;
+            --warn-bg: #fbf1de;
+        }
+
         * {
             box-sizing: border-box;
         }
 
-        body {
-            font-family: Arial, Helvetica, sans-serif;
-            color: #222;
-            margin: 28px;
-            font-size: 12px;
-            background: #fff;
+        html {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
 
+        body {
+            margin: 0;
+            background: #e9e5e6;
+            color: var(--ink);
+            font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+            font-size: 11.5px;
+            line-height: 1.35;
+        }
+
+        /* ---------- Barra (solo pantalla) ---------- */
+        .no-print {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 10px 18px;
+            background: var(--tinto-deep);
+            color: #fff;
+            font-size: 13px;
+        }
+
+            .no-print b {
+                font-weight: 600;
+            }
+
+            .no-print .acciones {
+                display: flex;
+                gap: 8px;
+            }
+
+            .no-print button {
+                height: 34px;
+                padding: 0 16px;
+                border: 1px solid rgba(255,255,255,.35);
+                border-radius: 8px;
+                background: rgba(255,255,255,.1);
+                color: #fff;
+                font: 600 13px "Segoe UI", Arial, sans-serif;
+                cursor: pointer;
+            }
+
+                .no-print button.primario {
+                    background: #fff;
+                    border-color: #fff;
+                    color: var(--tinto-deep);
+                }
+
+                .no-print button:hover {
+                    filter: brightness(1.08);
+                }
+
+        /* ---------- Hoja ---------- */
+        .hoja {
+            width: 100%;
+            max-width: 216mm;
+            margin: 18px auto 30px;
+            padding: 14mm 12mm;
+            background: #fff;
+            box-shadow: 0 10px 30px -12px rgba(0,0,0,.3);
+        }
+
+        /* ---------- Encabezado ---------- */
         .header {
-            border-bottom: 3px solid #8b0000;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
             padding-bottom: 10px;
-            margin-bottom: 16px;
+            border-bottom: 3px solid var(--tinto);
+        }
+
+        .marca {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--tinto);
         }
 
         .title {
-            color: #8b0000;
-            font-size: 22px;
+            margin: 2px 0 0;
+            font-size: 20px;
             font-weight: 800;
-            margin: 0;
+            color: var(--tinto-deep);
+            line-height: 1.15;
         }
 
         .subtitle {
-            color: #555;
-            margin-top: 4px;
+            margin-top: 3px;
+            font-size: 12px;
+            color: var(--muted);
         }
 
+        .origen {
+            flex: none;
+            padding: 6px 12px;
+            border: 1px solid var(--tinto-line);
+            border-radius: 999px;
+            background: var(--tinto-soft);
+            color: var(--tinto);
+            font-weight: 700;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .meta {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0;
+            margin: 10px 0 0;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+            .meta div {
+                padding: 6px 9px;
+                border-right: 1px solid var(--line);
+            }
+
+                .meta div:last-child {
+                    border-right: 0;
+                }
+
+            .meta small {
+                display: block;
+                font-size: 9.5px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: .04em;
+                color: var(--muted);
+            }
+
+            .meta span {
+                display: block;
+                font-weight: 600;
+                overflow-wrap: anywhere;
+            }
+
+        /* ---------- Totales ---------- */
         .summary {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 8px;
-            margin: 12px 0 18px;
+            margin: 12px 0;
         }
 
         .card {
-            border: 1px solid #d8bcbc;
-            background: #fff7f7;
-            padding: 9px;
-            min-height: 58px;
+            padding: 8px 10px;
+            border: 1px solid var(--tinto-line);
+            border-radius: 6px;
+            background: var(--tinto-soft);
         }
 
-        .card .label {
-            color: #6a3a3a;
-            font-weight: 700;
+            .card .label {
+                font-size: 9.5px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: .04em;
+                color: var(--muted);
+            }
+
+            .card .value {
+                margin-top: 2px;
+                font-size: 17px;
+                font-weight: 800;
+                color: var(--tinto-deep);
+                font-variant-numeric: tabular-nums;
+            }
+
+        /* ---------- Avisos ---------- */
+        .alerta {
+            margin: 0 0 12px;
+            padding: 8px 11px;
+            border: 1px solid #ecd3a3;
+            border-left: 4px solid var(--warn);
+            border-radius: 6px;
+            background: var(--warn-bg);
+            color: var(--warn);
             font-size: 11px;
-            text-transform: uppercase;
         }
 
-        .card .value {
-            color: #8b0000;
-            font-weight: 900;
-            font-size: 17px;
-            margin-top: 3px;
-        }
+            .alerta b {
+                font-weight: 700;
+            }
 
         .comentarios {
-            border: 1px solid #d8bcbc;
-            padding: 10px;
-            margin: 12px 0;
-            background: #fffafa;
+            margin: 0 0 12px;
+            padding: 9px 11px;
+            border: 1px solid var(--line);
+            border-left: 4px solid var(--tinto);
+            border-radius: 6px;
+            background: #fcfafa;
         }
 
+            .comentarios strong {
+                display: block;
+                margin-bottom: 3px;
+                font-size: 9.5px;
+                text-transform: uppercase;
+                letter-spacing: .04em;
+                color: var(--muted);
+            }
+
+            .comentarios p {
+                margin: 0;
+                white-space: pre-line;
+                overflow-wrap: anywhere;
+            }
+
+        /* ---------- Bloque por solicitud ---------- */
         .solicitud {
-            margin-top: 18px;
+            margin-top: 14px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            overflow: hidden;
+            break-inside: avoid;
+            page-break-inside: avoid;
         }
 
         .solicitud-title {
-            background: #8b0000;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+            gap: 4px 14px;
+            padding: 7px 10px;
+            background: var(--tinto);
             color: #fff;
-            padding: 7px 9px;
-            font-weight: 800;
+            break-after: avoid;
             page-break-after: avoid;
         }
+
+            .solicitud-title .folio {
+                font-size: 13px;
+                font-weight: 800;
+                letter-spacing: .02em;
+            }
+
+                .solicitud-title .folio small {
+                    display: block;
+                    font-size: 9px;
+                    font-weight: 600;
+                    text-transform: uppercase;
+                    letter-spacing: .06em;
+                    opacity: .8;
+                }
+
+            .solicitud-title .cliente {
+                font-weight: 700;
+                overflow-wrap: anywhere;
+            }
+
+                .solicitud-title .cliente small {
+                    display: block;
+                    font-weight: 400;
+                    opacity: .85;
+                }
+
+            .solicitud-title .fecha {
+                text-align: right;
+                font-size: 10.5px;
+                white-space: nowrap;
+            }
+
+                .solicitud-title .fecha b {
+                    display: block;
+                    font-size: 12px;
+                }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 8px;
         }
 
         thead {
@@ -225,219 +474,346 @@
         }
 
         tr {
+            break-inside: avoid;
             page-break-inside: avoid;
         }
 
         th {
-            background: #f1dede;
-            color: #3b1717;
-            border: 1px solid #c79d9d;
-            padding: 5px;
+            padding: 5px 7px;
+            background: var(--tinto-soft);
+            border-bottom: 1px solid var(--tinto-line);
+            color: var(--tinto-deep);
+            font-size: 9.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .03em;
             text-align: left;
+            white-space: nowrap;
         }
 
         td {
-            border: 1px solid #ddd;
-            padding: 5px;
+            padding: 5px 7px;
+            border-bottom: 1px solid var(--row);
             vertical-align: top;
+        }
+
+        tbody tr:nth-child(even) td {
+            background: #fcfafa;
         }
 
         .right {
             text-align: right;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .fecha-c {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sku {
+            white-space: nowrap;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 10.5px;
+        }
+
+        .falta {
+            display: inline-block;
+            padding: 0 5px;
+            border-radius: 3px;
+            background: var(--bad-bg);
+            color: var(--bad);
+            font-size: 9.5px;
+            font-weight: 700;
+            white-space: nowrap;
         }
 
         .total-row td {
-            background: #fff4f4;
-            border-top: 2px solid #8b0000;
-        }
-
-        .sin-datos {
-            border: 1px solid #d8bcbc;
-            background: #fffafa;
-            color: #6a3a3a;
-            padding: 16px;
-            text-align: center;
+            background: var(--tinto-soft) !important;
+            border-top: 2px solid var(--tinto);
+            border-bottom: 0;
             font-weight: 700;
         }
 
+        .sin-datos {
+            margin-top: 14px;
+            padding: 22px 16px;
+            border: 1px dashed var(--tinto-line);
+            border-radius: 6px;
+            background: #fcfafa;
+            color: var(--muted);
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .gran-total {
+            display: flex;
+            justify-content: flex-end;
+            gap: 22px;
+            margin-top: 12px;
+            padding: 8px 10px;
+            border-top: 2px solid var(--tinto);
+            font-weight: 700;
+            break-inside: avoid;
+        }
+
+            .gran-total span {
+                color: var(--muted);
+                font-weight: 600;
+                margin-right: 6px;
+            }
+
         .footer {
-            margin-top: 24px;
-            color: #666;
-            font-size: 11px;
-            border-top: 1px solid #ddd;
-            padding-top: 8px;
-        }
-
-        .no-print {
             margin-top: 18px;
+            padding-top: 8px;
+            border-top: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 10px;
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
         }
 
-        .print-button {
-            padding: 8px 14px;
-            font-weight: bold;
-            cursor: pointer;
+        /* ---------- Impresión ---------- */
+        @@page {
+            size: letter;
+            margin: 11mm 10mm 13mm;
+
+            @@bottom-left {
+                content: "Avisos de movilización · SIGO";
+                font: 9px Arial, sans-serif;
+                color: #6f6265;
+            }
+
+            @@bottom-right {
+                content: "Página " counter(page) " de " counter(pages);
+                font: 9px Arial, sans-serif;
+                color: #6f6265;
+            }
         }
 
         @@media print {
             body {
-                margin: 12mm;
+                background: #fff;
             }
 
             .no-print {
-                display: none;
+                display: none !important;
             }
+
+            .hoja {
+                max-width: none;
+                margin: 0;
+                padding: 0;
+                box-shadow: none;
+            }
+            /* Si una solicitud no cabe en una hoja, se permite partirla */
+            .solicitud.larga {
+                break-inside: auto;
+                page-break-inside: auto;
+            }
+        }
+
+        @@media screen and (max-width: 700px) {
+            .hoja {
+                padding: 16px 12px;
+                margin: 0;
+            }
+
+            .meta, .summary {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+                .meta div:nth-child(2) {
+                    border-right: 0;
+                }
+
+                .meta div:nth-child(-n+2) {
+                    border-bottom: 1px solid var(--line);
+                }
 
             .solicitud-title {
-                page-break-after: avoid;
+                grid-template-columns: 1fr;
             }
 
-            thead {
-                display: table-header-group;
+                .solicitud-title .fecha {
+                    text-align: left;
+                }
+
+            .tabla-scroll {
+                overflow-x: auto;
             }
 
-            tr {
-                page-break-inside: avoid;
-            }
+                .tabla-scroll table {
+                    min-width: 640px;
+                }
         }
     </style>
 </head>
 
 <body>
 
-    <div class="header">
-        <h1 class="title">Avisos de movilización SENASICA</h1>
-
-        <div class="subtitle">
-            @plantaTitulo |
-            Generado: @Model.FechaGeneracion.ToString("dd/MM/yyyy HH:mm") |
-            Usuario: @Model.Usuario
-        </div>
+    <div class="no-print">
+        <span><b>Vista previa del aviso.</b> Usa “Guardar como PDF” en el destino de impresión.</span>
+        <span class="acciones">
+            <button type="button" onclick="window.close()">Cerrar</button>
+            <button type="button" class="primario print-button" onclick="window.print()">Imprimir / Guardar PDF</button>
+        </span>
     </div>
 
-    <div class="summary">
-        <div class="card">
-            <div class="label">Solicitudes</div>
-            <div class="value">@totalSolicitudes.ToString("N0")</div>
+    <main class="hoja">
+
+        <div class="header">
+            <div>
+                <div class="marca">Carnes G · Plataforma SIGO</div>
+                <h1 class="title">Avisos de movilización SENASICA</h1>
+                <div class="subtitle">Consolidado de partidas por solicitud de surtido</div>
+            </div>
+            <div class="origen">@plantaTitulo</div>
         </div>
 
-        <div class="card">
-            <div class="label">Partidas</div>
-            <div class="value">@totalPartidas.ToString("N0")</div>
+        <div class="meta">
+            <div><small>Origen</small><span>@plantaTitulo</span></div>
+            <div><small>Fechas de venta</small><span>@rangoVenta</span></div>
+            <div><small>Generado</small><span>@generado.ToString("dd/MM/yyyy HH:mm")</span></div>
+            <div><small>Usuario</small><span>@usuario</span></div>
         </div>
 
-        <div class="card">
-            <div class="label">Cajas</div>
-            <div class="value">@totalCajas.ToString("N0")</div>
+        <div class="summary">
+            <div class="card"><div class="label">Solicitudes</div><div class="value">@totalSolicitudes.ToString("N0", mx)</div></div>
+            <div class="card"><div class="label">Partidas</div><div class="value">@totalPartidas.ToString("N0", mx)</div></div>
+            <div class="card"><div class="label">Cajas</div><div class="value">@totalCajas.ToString("N0", mx)</div></div>
+            <div class="card"><div class="label">Kg</div><div class="value">@totalKg.ToString("N3", mx)</div></div>
         </div>
 
-        <div class="card">
-            <div class="label">Kg</div>
-            <div class="value">@totalKg.ToString("N3")</div>
-        </div>
-    </div>
-
-    @if (!string.IsNullOrWhiteSpace(Model.Comentarios))
-    {
-        <div class="comentarios">
-            <strong>Comentarios:</strong><br />
-            @Model.Comentarios
-        </div>
-    }
-
-    @if (!grupos.Any())
-    {
-        <div class="sin-datos">
-            No se encontró información para generar el aviso de movilización.
-        </div>
-    }
-    else
-    {
-        @foreach (var g in grupos)
+        @if (solicitudesIncompletas.Any())
         {
-            var totalCajasSolicitud = g.Sum(x => x.CuentaDeEtiqueta);
-            var totalKgSolicitud = g.Sum(x => x.SumaDeKg);
-
-            <div class="solicitud">
-                <div class="solicitud-title">
-                    Solicitud: @g.Key.SolicitudSurtidoId |
-                    Venta: @g.Key.Venta |
-                    Cliente: @g.Key.Cliente |
-                    Fecha venta: @g.Key.FechaVentaTxt
-                </div>
-
-                <table>
-                    <thead>
-                        <tr>
-                            <th>SKU</th>
-                            <th>Producto</th>
-                            <th>Lote</th>
-                            <th>F. sacrificio</th>
-                            <th>F. producción</th>
-                            <th>F. caducidad</th>
-                            <th class="right">Cajas</th>
-                            <th class="right">Kg</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        @foreach (var x in g
-                            .OrderBy(x => x.Sku)
-                            .ThenBy(x => x.Producto)
-                            .ThenBy(x => x.Lote)
-                            .ThenBy(x => x.FechaProduccion)
-                            .ThenBy(x => x.FechaCaducidad))
-                        {
-                            <tr>
-                                <td>@x.Sku</td>
-                                <td>@x.Producto</td>
-                                <td>@x.Lote</td>
-                                <td>@x.FechaSacrificioTxt</td>
-                                <td>@x.FechaProduccionTxt</td>
-                                <td>@x.FechaCaducidadTxt</td>
-                                <td class="right">
-                                    @x.CuentaDeEtiqueta.ToString("N0")
-                                </td>
-                                <td class="right">
-                                    @x.SumaDeKg.ToString("N3")
-                                </td>
-                            </tr>
-                        }
-
-                        <tr class="total-row">
-                            <td colspan="6" class="right">
-                                <strong>Total solicitud</strong>
-                            </td>
-
-                            <td class="right">
-                                <strong>
-                                    @totalCajasSolicitud.ToString("N0")
-                                </strong>
-                            </td>
-
-                            <td class="right">
-                                <strong>
-                                    @totalKgSolicitud.ToString("N3")
-                                </strong>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="alerta">
+                <b>Revisar antes de enviar:</b>
+                @if (sinSacrificio > 0)
+                {
+                    <text>@sinSacrificio partida(s) sin fecha de sacrificio. </text>
+                }
+                @if (sinCaducidad > 0)
+                {
+                    <text>@sinCaducidad sin fecha de caducidad. </text>
+                }
+                @if (sinLote > 0)
+                {
+                    <text>@sinLote sin lote. </text>
+                }
+                Solicitudes: @(string.Join(", ", solicitudesIncompletas.Take(12)))@(solicitudesIncompletas.Count > 12 ? $" y {solicitudesIncompletas.Count - 12} más" : "").
             </div>
         }
-    }
 
-    <div class="footer">
-        Documento generado desde Plataforma SIGO.
-        Información consolidada de @plantaTitulo.
-    </div>
+        @if (!string.IsNullOrWhiteSpace(comentarios))
+        {
+            <div class="comentarios">
+                <strong>Comentarios</strong>
+                <p>@comentarios</p>
+            </div>
+        }
 
-    <div class="no-print">
-        <button type="button"
-                class="print-button"
-                onclick="window.print()">
-            Imprimir / Guardar PDF
-        </button>
+        @if (!grupos.Any())
+        {
+            <div class="sin-datos">
+                No se encontró información para generar el aviso de movilización.
+            </div>
+        }
+        else
+        {
+            foreach (var g in grupos)
+            {
+                var totalCajasSolicitud = g.Filas.Sum(x => x.CuentaDeEtiqueta);
+                var totalKgSolicitud = g.Filas.Sum(x => x.SumaDeKg);
+
+                <section class="solicitud @(g.Filas.Count > 18 ? "larga" : "")">
+                    <div class="solicitud-title">
+                        <div class="folio"><small>Solicitud</small>@g.SolicitudSurtidoId</div>
+                        <div class="cliente">@(string.IsNullOrWhiteSpace(g.Cliente) ? "Sin cliente" : g.Cliente)<small>Venta: @(string.IsNullOrWhiteSpace(g.Venta) ? "—" : g.Venta) · @g.Filas.Count partida(s)</small></div>
+                        <div class="fecha">Fecha de venta<b>@(g.FechaVenta?.ToString("dd/MM/yyyy") ?? "—")</b></div>
+                    </div>
+
+                    <div class="tabla-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>Producto</th>
+                                    <th>Lote</th>
+                                    <th>F. sacrificio</th>
+                                    <th>F. producción</th>
+                                    <th>F. caducidad</th>
+                                    <th class="right">Cajas</th>
+                                    <th class="right">Kg</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @foreach (var x in g.Filas)
+                                {
+                                    <tr>
+                                        <td class="sku">@x.Sku</td>
+                                        <td>@x.Producto</td>
+                                        <td>@if (LoteVacio(x.Lote)) {
+                                            <span class="falta">Sin lote</span>
+                                        } else
+                                        {
+
+                                            @x.Lote
+                                        }
+                                    </td>
+                                    <td class="fecha-c">@if (x.FechaSacrificio == null) {
+                                        <span class="falta">Sin fecha</span>
+                                    } else
+                                    {
+
+                                        @x.FechaSacrificioTxt
+                                    }
+                                </td>
+                                <td class="fecha-c">@(string.IsNullOrEmpty(x.FechaProduccionTxt) ? "—" : x.FechaProduccionTxt)</td>
+                                <td class="fecha-c">@if (x.FechaCaducidad == null) {
+                                    <span class="falta">Sin fecha</span>
+                                } else
+                                {
+
+                                    @x.FechaCaducidadTxt
+                                }
+                            </td>
+                            <td class="right">@x.CuentaDeEtiqueta.ToString("N0", mx)</td>
+                            <td class="right">@x.SumaDeKg.ToString("N3", mx)</td>
+                        </tr>
+                    }
+
+                    <tr class="total-row">
+                        <td colspan="6" class="right">Total solicitud @g.SolicitudSurtidoId</td>
+                        <td class="right">@totalCajasSolicitud.ToString("N0", mx)</td>
+                        <td class="right">@totalKgSolicitud.ToString("N3", mx)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+if (grupos.Count > 1)
+{
+    <div class="gran-total">
+        <div><span>Solicitudes</span>@totalSolicitudes.ToString("N0", mx)</div>
+        <div><span>Cajas</span>@totalCajas.ToString("N0", mx)</div>
+        <div><span>Kg</span>@totalKg.ToString("N3", mx)</div>
     </div>
+}
+        }
+
+<div class="footer">
+    <span>Documento generado desde Plataforma SIGO. Información consolidada de @plantaTitulo.</span>
+    <span>@generado.ToString("dd/MM/yyyy HH:mm") · @usuario</span>
+</div>
+
+</main>
 
 </body>
 </html>

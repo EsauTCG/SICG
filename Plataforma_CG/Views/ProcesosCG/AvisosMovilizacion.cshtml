@@ -35,216 +35,1540 @@
         : (origenSel == "TRANSFER" ? "Transferencias" : "Planta TIF");
 }
 
-<link rel="stylesheet" href="~/css/avisos-movilizacion-grid.css" asp-append-version="true" />
-<link rel="stylesheet" href="~/css/avisos-movilizacion-erp-compacto.css" asp-append-version="true" />
-<link rel="stylesheet" href="~/css/avisos-movilizacion-filtros-sin-scroll.css" asp-append-version="true" />
-<link rel="stylesheet" href="~/css/avisos-movilizacion-kpis-titulos-blancos.css" asp-append-version="true" />
-<link rel="stylesheet" href="~/css/avisos-movilizacion-filtros-fecha-mini.css" asp-append-version="true" />
+@section Styles {
+    <style>
+        /* =====================================================================
+                   AVISOS DE MOVILIZACIÓN · SIGO
+                   Mismo sistema visual que el resto de módulos, a pantalla completa.
+                   Todo va acotado a .amx y a los modales .am-modal: ya no depende de los
+                   5 archivos avisos-movilizacion-*.css ni cambia estilos de otras páginas.
+                   ===================================================================== */
+        .amx, .am-modal {
+            --c-tinto: var(--es-tinto, #8d3e46);
+            --c-tinto-deep: var(--es-tinto-deep, #5c2229);
+            --c-tinto-soft: var(--es-tinto-soft, #f7eced);
+            --c-tinto-line: var(--es-tinto-line, #e8d3d6);
+            --c-surface: var(--es-surface, #fff);
+            --c-field: var(--es-field, #fff);
+            --c-head: var(--es-head, #faf7f7);
+            --c-ink: var(--es-ink, #231a1c);
+            --c-muted: var(--es-muted, #76686b);
+            --c-line: var(--es-line, #e6dfe0);
+            --c-line-strong: var(--es-line-strong, #cfc4c6);
+            --c-row: #f0eaeb;
+            --c-hover: #fcf9f9;
+            --ok: #2f7a55;
+            --ok-bg: #e7f3ec;
+            --warn: #9a6410;
+            --warn-bg: #fbf1de;
+            --bad: #b42d2d;
+            --bad-bg: #fbe9e8;
+            --info: #2f5d86;
+            --info-bg: #e9f0f7;
+            font-family: var(--es-font, "Poppins", "Segoe UI", system-ui, sans-serif);
+            color: var(--c-ink);
+        }
 
-<div class="window" id="avisosMovilizacionApp">
-    <div class="titlebar">
-        <div class="avisos-title">
-            <div class="avisos-title-icon">
-                <i class="fa-solid fa-truck-medical"></i>
-            </div>
+        body[data-theme="dark"] .amx, body[data-theme="dark"] .am-modal {
+            --c-row: #30343b;
+            --c-hover: #2a2e34;
+            --ok: #6cc596;
+            --ok-bg: #1d3328;
+            --warn: #e0b061;
+            --warn-bg: #3a2f1b;
+            --bad: #f08a83;
+            --bad-bg: #3d2223;
+            --info: #8bb8e0;
+            --info-bg: #1e2b38;
+        }
+
+        .amx *, .amx *::before, .amx *::after, .am-modal *, .am-modal *::before, .am-modal *::after {
+            box-sizing: border-box;
+        }
+
+        .amx .bi, .am-modal .bi, .am-toast .bi {
+            font-family: "bootstrap-icons" !important;
+        }
+
+        .amx h1, .amx p {
+            margin: 0;
+        }
+
+        .amx [hidden], .am-modal [hidden] {
+            display: none !important;
+        }
+
+        .amx .text-center, .am-modal .text-center {
+            text-align: center;
+        }
+
+        .amx .text-end, .am-modal .text-end {
+            text-align: right;
+        }
+
+        /* Pantalla completa: el contenedor del layout deja de limitar el ancho (solo aquí) */
+        .container:has(> .amx), .container-fluid:has(> .amx), main:has(> .amx) {
+            max-width: none !important;
+            width: 100% !important;
+        }
+
+        .amx {
+            box-sizing: border-box;
+            width: 100%;
+            margin: 0;
+            padding: 12px 18px 14px;
+            font-size: 13px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* ---------- Encabezado ---------- */
+        .am-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .am-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .am-title__icon {
+            width: 44px;
+            height: 44px;
+            flex: none;
+            border-radius: 11px;
+            display: grid;
+            place-items: center;
+            background: var(--c-tinto);
+            color: #fff;
+            font-size: 21px;
+        }
+
+        .am-title h1 {
+            font-size: 21px;
+            font-weight: 700;
+            line-height: 1.2;
+            color: var(--c-ink);
+        }
+
+            .am-title h1 span {
+                color: var(--c-tinto);
+            }
+
+        .am-title p {
+            margin-top: 2px;
+            font-size: 12.5px;
+            color: var(--c-muted);
+        }
+
+        .am-source {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--c-tinto-line);
+            background: var(--c-tinto-soft);
+            color: var(--c-tinto);
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        /* ---------- Botones ---------- */
+        .am-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 13px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 8px;
+            background: var(--c-field);
+            color: var(--c-ink);
+            font: 600 12.5px var(--es-font, "Poppins", sans-serif);
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background .12s, border-color .12s, color .12s;
+        }
+
+            .am-btn i {
+                color: var(--c-tinto);
+            }
+
+            .am-btn:hover {
+                background: var(--c-tinto-soft);
+                border-color: var(--c-tinto-line);
+                color: var(--c-ink);
+            }
+
+            .am-btn:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: 2px;
+            }
+
+            .am-btn:disabled {
+                opacity: .55;
+                cursor: not-allowed;
+            }
+
+            .am-btn.is-busy {
+                cursor: wait;
+            }
+
+        .am-btn--primary {
+            background: var(--c-tinto);
+            border-color: var(--c-tinto);
+            color: #fff;
+        }
+
+            .am-btn--primary i {
+                color: #fff;
+            }
+
+            .am-btn--primary:hover {
+                background: var(--c-tinto-deep);
+                border-color: var(--c-tinto-deep);
+                color: #fff;
+            }
+
+        .am-btn--ok i {
+            color: var(--ok);
+        }
+
+        .am-btn--ok:hover {
+            background: var(--ok-bg);
+            border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+            color: var(--ok);
+        }
+
+        .am-btn--sm {
+            height: 30px;
+            padding: 0 10px;
+            font-size: 12px;
+            border-radius: 7px;
+        }
+
+        .am-btn .cnt {
+            min-width: 20px;
+            height: 18px;
+            padding: 0 6px;
+            border-radius: 999px;
+            background: rgba(255,255,255,.22);
+            font-size: 11px;
+            line-height: 18px;
+            text-align: center;
+        }
+
+        .am-btn:not(.am-btn--primary) .cnt {
+            background: var(--c-tinto-soft);
+            color: var(--c-tinto);
+        }
+
+        /* ---------- Filtros ---------- */
+        .am-filters {
+            padding: 12px 14px;
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+            background: var(--c-surface);
+        }
+
+        .am-filters__row {
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .am-field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 130px;
+            flex: 1 1 130px;
+        }
+
+            .am-field.w-origen {
+                flex: 0 1 170px;
+            }
+
+            .am-field.w-fecha {
+                flex: 0 1 150px;
+                min-width: 140px;
+            }
+
+            .am-field.w-txt {
+                flex: 1 1 170px;
+            }
+
+            .am-field > label {
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--c-muted);
+                margin: 0;
+            }
+
+        .am-input {
+            width: 100%;
+            height: 36px;
+            padding: 0 11px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 8px;
+            background-color: var(--c-field);
+            color: var(--c-ink);
+            font: 500 13px var(--es-font, "Poppins", sans-serif);
+            outline: none;
+        }
+
+            .am-input:focus {
+                border-color: var(--c-tinto);
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+            }
+
+            .am-input.is-invalid {
+                border-color: var(--bad);
+                box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 16%, transparent);
+            }
+
+        select.am-input {
+            padding-right: 30px;
+            font-weight: 600;
+        }
+
+        textarea.am-input {
+            height: auto;
+            min-height: 96px;
+            padding: 9px 11px;
+            resize: vertical;
+            line-height: 1.45;
+        }
+
+        body[data-theme="dark"] .am-input {
+            color-scheme: dark;
+        }
+
+        .am-filters__sub {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed var(--c-line);
+        }
+
+        .am-rangos {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            font-size: 12px;
+            color: var(--c-muted);
+        }
+
+            .am-rangos button {
+                height: 28px;
+                padding: 0 10px;
+                border: 1px solid var(--c-line);
+                border-radius: 999px;
+                background: var(--c-head);
+                color: var(--c-ink);
+                font: 600 11.5px var(--es-font, "Poppins", sans-serif);
+                cursor: pointer;
+            }
+
+                .am-rangos button:hover {
+                    border-color: var(--c-tinto-line);
+                    background: var(--c-tinto-soft);
+                    color: var(--c-tinto);
+                }
+
+        .pm-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        /* ---------- Indicadores ---------- */
+        .am-kpis {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .summary-card {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 14px;
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+            background: var(--c-surface);
+            min-width: 0;
+        }
+
+            .summary-card .ic {
+                width: 36px;
+                height: 36px;
+                flex: none;
+                border-radius: 9px;
+                display: grid;
+                place-items: center;
+                background: color-mix(in srgb, var(--c) 14%, transparent);
+                color: var(--c);
+                font-size: 17px;
+            }
+
+            .summary-card .label {
+                font-size: 11.5px;
+                font-weight: 600;
+                color: var(--c-muted);
+            }
+
+            .summary-card .value {
+                font-size: 22px;
+                font-weight: 700;
+                line-height: 1.1;
+                font-variant-numeric: tabular-nums;
+                color: var(--c-ink);
+            }
+
+            .summary-card .hint {
+                font-size: 11px;
+                color: var(--c-muted);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .summary-card.has-selection {
+                border-color: var(--c);
+                box-shadow: 0 0 0 1px var(--c);
+                background: color-mix(in srgb, var(--c) 5%, var(--c-surface));
+            }
+
+                .summary-card.has-selection .hint {
+                    color: var(--c);
+                    font-weight: 600;
+                }
+
+        /* ---------- Estado de carga y bitácora ---------- */
+        .tif-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 9px;
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+
+            .tif-status.is-hidden {
+                display: none;
+            }
+
+            .tif-status.status-loading {
+                background: var(--info-bg);
+                color: var(--info);
+            }
+
+            .tif-status.status-success {
+                background: var(--ok-bg);
+                color: var(--ok);
+            }
+
+            .tif-status.status-warning {
+                background: var(--warn-bg);
+                color: var(--warn);
+            }
+
+            .tif-status.status-danger {
+                background: var(--bad-bg);
+                color: var(--bad);
+            }
+
+        .tif-spinner, .detalle-mini-spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid currentColor;
+            border-right-color: transparent;
+            border-radius: 50%;
+            animation: am-girar .75s linear infinite;
+            vertical-align: -2px;
+        }
+
+        .detalle-mini-spinner {
+            width: 10px;
+            height: 10px;
+            border-width: 2px;
+            margin-right: 4px;
+        }
+
+        #logBox {
+            display: none;
+            position: relative;
+            border-radius: 10px;
+        }
+
+        .log-inner {
+            padding: 10px 40px 10px 14px;
+            border-radius: 10px;
+            border: 1px solid;
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.45;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            max-height: 160px;
+            overflow: auto;
+        }
+
+            .log-inner.log-info {
+                background: var(--info-bg);
+                color: var(--info);
+                border-color: color-mix(in srgb, var(--info) 25%, transparent);
+            }
+
+            .log-inner.log-success {
+                background: var(--ok-bg);
+                color: var(--ok);
+                border-color: color-mix(in srgb, var(--ok) 25%, transparent);
+            }
+
+            .log-inner.log-warning {
+                background: var(--warn-bg);
+                color: var(--warn);
+                border-color: color-mix(in srgb, var(--warn) 25%, transparent);
+            }
+
+            .log-inner.log-danger {
+                background: var(--bad-bg);
+                color: var(--bad);
+                border-color: color-mix(in srgb, var(--bad) 25%, transparent);
+            }
+
+        #logBox .am-log-close {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            width: 28px;
+            height: 28px;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--c-muted);
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+            #logBox .am-log-close:hover {
+                background: rgba(0,0,0,.06);
+            }
+
+        /* ---------- Tabla ---------- */
+        .am-card {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+            background: var(--c-surface);
+            overflow: hidden;
+        }
+
+        .table-wrap {
+            overflow: auto;
+            min-height: 220px;
+        }
+
+        .tbl-aviso {
+            width: 100%;
+            min-width: 1040px;
+            margin: 0;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 12.5px;
+            color: var(--c-ink);
+        }
+
+            .tbl-aviso thead th {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                padding: 9px 12px;
+                background: var(--c-head);
+                border-bottom: 1px solid var(--c-line);
+                color: var(--c-muted);
+                font-size: 11.5px;
+                font-weight: 600;
+                text-align: left;
+                white-space: nowrap;
+            }
+
+                .tbl-aviso thead th.text-end {
+                    text-align: right;
+                }
+
+                .tbl-aviso thead th.text-center {
+                    text-align: center;
+                }
+
+            .tbl-aviso tbody td {
+                padding: 9px 12px;
+                border-bottom: 1px solid var(--c-row);
+                background: var(--c-surface);
+                vertical-align: middle;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                max-width: 0;
+            }
+
+                .tbl-aviso tbody td.td-sel, .tbl-aviso tbody td.td-acc {
+                    max-width: none;
+                    overflow: visible;
+                }
+
+                .tbl-aviso tbody td.text-end {
+                    font-variant-numeric: tabular-nums;
+                }
+
+            .tbl-aviso tbody tr[data-id] {
+                cursor: pointer;
+            }
+
+            .tbl-aviso tbody tr:hover td {
+                background: var(--c-hover);
+            }
+
+            .tbl-aviso tbody tr.is-sel td {
+                background: color-mix(in srgb, var(--c-tinto) 7%, var(--c-surface));
+            }
+
+                .tbl-aviso tbody tr.is-sel td:first-child {
+                    box-shadow: inset 3px 0 0 var(--c-tinto);
+                }
+
+            .tbl-aviso tbody tr:last-child td {
+                border-bottom: 0;
+            }
+
+            .tbl-aviso input[type="checkbox"] {
+                width: 17px;
+                height: 17px;
+                margin: 0;
+                accent-color: var(--c-tinto);
+                cursor: pointer;
+                vertical-align: middle;
+            }
+
+            .tbl-aviso .am-folio {
+                font-weight: 700;
+                font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+                font-size: 12px;
+            }
+
+            .tbl-aviso .td-acc .pm-actions {
+                flex-wrap: nowrap;
+            }
+
+        .am-origen {
+            display: inline-block;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+            .am-origen.o-TIF {
+                background: var(--c-tinto-soft);
+                color: var(--c-tinto);
+            }
+
+            .am-origen.o-P1 {
+                background: var(--info-bg);
+                color: var(--info);
+            }
+
+            .am-origen.o-TRANSFER {
+                background: var(--warn-bg);
+                color: var(--warn);
+            }
+
+        .am-empty td {
+            padding: 44px 16px !important;
+            text-align: center;
+            color: var(--c-muted);
+            white-space: normal !important;
+            max-width: none !important;
+            cursor: default;
+        }
+
+        .am-empty i {
+            display: block;
+            font-size: 30px;
+            color: var(--c-line-strong);
+            margin-bottom: 6px;
+        }
+
+        .am-empty b {
+            display: block;
+            font-size: 14px;
+            color: var(--c-ink);
+        }
+
+        .am-empty .tif-spinner {
+            width: 26px;
+            height: 26px;
+            border-width: 3px;
+            color: var(--c-tinto);
+            margin-bottom: 8px;
+        }
+
+        .am-empty.is-error i, .am-empty.is-error b {
+            color: var(--bad);
+        }
+
+        .am-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 9px 14px;
+            border-top: 1px solid var(--c-line);
+            background: var(--c-head);
+            font-size: 12px;
+            color: var(--c-muted);
+        }
+
+            .am-foot b {
+                color: var(--c-ink);
+                font-variant-numeric: tabular-nums;
+            }
+
+            .am-foot .sel b {
+                color: var(--c-tinto);
+            }
+
+        /* ---------- Modales ---------- */
+        .am-modal .modal-content {
+            overflow: hidden;
+            border: 0;
+            border-radius: 14px;
+            background: var(--c-surface);
+            color: var(--c-ink);
+            box-shadow: 0 24px 60px -20px rgba(0,0,0,.45);
+            font-size: 13px;
+        }
+
+        .am-modal .modal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 18px;
+            background: var(--c-tinto-deep);
+            color: #fff;
+        }
+
+            .am-modal .modal-head b {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 15px;
+                font-weight: 600;
+            }
+
+            .am-modal .modal-head small {
+                display: block;
+                font-size: 12px;
+                color: rgba(255,255,255,.75);
+            }
+
+        .am-modal .modal-close {
+            width: 32px;
+            height: 32px;
+            border: 0;
+            border-radius: 8px;
+            background: rgba(255,255,255,.12);
+            color: #fff;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+            .am-modal .modal-close:hover {
+                background: rgba(255,255,255,.22);
+            }
+
+        .am-modal .modal-body-aviso {
+            padding: 16px 18px;
+        }
+
+        .am-modal .modal-footer-aviso {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 12px 18px;
+            border-top: 1px solid var(--c-line);
+            background: var(--c-head);
+        }
+
+        .am-modal .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+            .am-modal .filter-group > label {
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--c-muted);
+                margin: 0;
+            }
+
+        .am-dstats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+            .am-dstats div {
+                padding: 9px 12px;
+                border: 1px solid var(--c-line);
+                border-radius: 10px;
+                background: var(--c-head);
+            }
+
+            .am-dstats small {
+                display: block;
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--c-muted);
+            }
+
+            .am-dstats strong {
+                display: block;
+                font-size: 17px;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+                overflow-wrap: anywhere;
+            }
+
+        .detalle-progress {
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-radius: 9px;
+            background: var(--c-head);
+            color: var(--c-muted);
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+
+            .detalle-progress.is-loading {
+                background: var(--info-bg);
+                color: var(--info);
+            }
+
+                .detalle-progress.is-loading::before {
+                    content: "";
+                    display: inline-block;
+                    width: 11px;
+                    height: 11px;
+                    margin-right: 7px;
+                    border: 2px solid currentColor;
+                    border-right-color: transparent;
+                    border-radius: 50%;
+                    animation: am-girar .75s linear infinite;
+                    vertical-align: -1px;
+                }
+
+            .detalle-progress.is-success {
+                background: var(--ok-bg);
+                color: var(--ok);
+            }
+
+            .detalle-progress.is-warning {
+                background: var(--warn-bg);
+                color: var(--warn);
+            }
+
+        .detalle-wrap {
+            max-height: min(60vh, 560px);
+            overflow: auto;
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+        }
+
+        .detalle-table {
+            width: 100%;
+            min-width: 900px;
+            margin: 0;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 12.5px;
+        }
+
+            .detalle-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 1;
+                padding: 8px 10px;
+                background: var(--c-head);
+                border-bottom: 1px solid var(--c-line);
+                color: var(--c-muted);
+                font-size: 11.5px;
+                font-weight: 600;
+                text-align: left;
+                white-space: nowrap;
+            }
+
+                .detalle-table thead th.text-end {
+                    text-align: right;
+                }
+
+            .detalle-table tbody td {
+                padding: 8px 10px;
+                border-bottom: 1px solid var(--c-row);
+                vertical-align: middle;
+            }
+
+            .detalle-table tbody tr:last-child td {
+                border-bottom: 0;
+            }
+
+            .detalle-table tbody tr:hover td {
+                background: var(--c-hover);
+            }
+
+            .detalle-table td.text-end {
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+
+            .detalle-table tfoot td {
+                position: sticky;
+                bottom: 0;
+                padding: 8px 10px;
+                background: var(--c-head);
+                border-top: 1px solid var(--c-line);
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+
+        .detalle-fecha {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .detalle-fecha-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .detalle-fecha-local {
+            color: var(--c-ink);
+        }
+
+        .detalle-fecha-tif {
+            color: var(--info);
+            font-weight: 600;
+        }
+
+        .detalle-row-status {
+            display: inline-flex;
+            align-items: center;
+            font-size: 10.5px;
+            font-weight: 700;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+            .detalle-row-status:empty {
+                display: none;
+            }
+
+            .detalle-row-status.is-pending {
+                padding: 1px 8px;
+                background: var(--info-bg);
+                color: var(--info);
+            }
+
+            .detalle-row-status.is-error {
+                padding: 1px 8px;
+                background: var(--bad-bg);
+                color: var(--bad);
+            }
+
+            .detalle-row-status.is-complete {
+                padding: 1px 8px;
+                background: var(--ok-bg);
+                color: var(--ok);
+            }
+
+        .am-envio-sel {
+            margin-top: 12px;
+            padding: 10px 12px;
+            border: 1px solid var(--c-tinto-line);
+            border-radius: 10px;
+            background: var(--c-tinto-soft);
+        }
+
+            .am-envio-sel > div:first-child {
+                font-weight: 600;
+            }
+
+            .am-envio-sel strong {
+                color: var(--c-tinto);
+            }
+
+        #listaSeleccionadasEnvio {
+            margin-top: 6px;
+            max-height: 96px;
+            overflow: auto;
+            font-size: 12px;
+            color: var(--c-muted);
+            font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+            overflow-wrap: anywhere;
+        }
+
+        .am-help {
+            font-size: 11.5px;
+            color: var(--c-muted);
+        }
+
+            .am-help.bad {
+                color: var(--bad);
+                font-weight: 600;
+            }
+
+        /* ---------- Menú de clic derecho (copiar tabla) ---------- */
+        .am-ctx {
+            position: fixed;
+            z-index: 1080;
+            min-width: 230px;
+            padding: 5px;
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+            background: var(--c-surface);
+            color: var(--c-ink);
+            box-shadow: 0 16px 40px -12px rgba(0,0,0,.35);
+            font: 500 12.5px var(--es-font, "Poppins", sans-serif);
+            animation: am-entra .12s ease-out;
+        }
+
+            .am-ctx button {
+                display: flex;
+                align-items: center;
+                gap: 9px;
+                width: 100%;
+                padding: 8px 10px;
+                border: 0;
+                border-radius: 7px;
+                background: transparent;
+                color: inherit;
+                font: inherit;
+                text-align: left;
+                cursor: pointer;
+            }
+
+                .am-ctx button:hover, .am-ctx button:focus-visible {
+                    background: var(--c-tinto-soft);
+                    color: var(--c-tinto);
+                    outline: none;
+                }
+
+                .am-ctx button i {
+                    width: 16px;
+                    color: var(--c-tinto);
+                }
+
+                .am-ctx button small {
+                    margin-left: auto;
+                    padding-left: 12px;
+                    color: var(--c-muted);
+                    font-size: 11px;
+                }
+
+            .am-ctx hr {
+                margin: 4px 6px;
+                border: 0;
+                border-top: 1px solid var(--c-line);
+                opacity: 1;
+            }
+
+        .detalle-table tbody tr.am-ctx-row td {
+            background: color-mix(in srgb, var(--c-tinto) 8%, var(--c-surface)) !important;
+        }
+
+        .detalle-wrap {
+            cursor: context-menu;
+        }
+
+        .am-modal .modal-footer-aviso .am-copiar-hint {
+            margin-right: auto;
+            align-self: center;
+            font-size: 11.5px;
+            color: var(--c-muted);
+        }
+
+        /* ---------- Aviso flotante ---------- */
+        .am-toast {
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            z-index: 2000;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            max-width: min(92vw, 440px);
+            padding: 12px 16px;
+            border-radius: 12px;
+            color: #fff;
+            font: 600 13px var(--es-font, "Poppins", sans-serif);
+            box-shadow: 0 18px 40px -12px rgba(0,0,0,.4);
+            animation: am-entra .2s ease-out;
+        }
+
+            .am-toast.ok {
+                background: #237049;
+            }
+
+            .am-toast.bad {
+                background: #a32323;
+            }
+
+            .am-toast.warn {
+                background: #9a6410;
+            }
+
+            .am-toast i {
+                font-size: 17px;
+                line-height: 1.1;
+            }
+
+        @@keyframes am-girar {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @@keyframes am-entra {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+        }
+
+        /* ---------- Computadora: la página llena la ventana y solo hace scroll la tabla ---------- */
+        @@media (min-width: 761px) {
+            .amx {
+                height: calc(100dvh - var(--am-top, 70px));
+                min-height: 560px;
+            }
+
+                .amx > * {
+                    flex: none;
+                }
+
+                .amx > .am-card {
+                    flex: 1;
+                    min-height: 0;
+                }
+
+            .am-card .table-wrap {
+                flex: 1;
+                min-height: 160px;
+            }
+        }
+
+        @@media (max-width: 1100px) {
+            .am-kpis {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        /* ---------- Celular: cada aviso es una tarjeta ---------- */
+        @@media (max-width: 760px) {
+            .amx {
+                padding: 10px 8px 22px;
+            }
+
+            .am-source {
+                display: none;
+            }
+
+            .am-field, .am-field.w-origen, .am-field.w-txt {
+                flex: 1 1 100%;
+            }
+
+                .am-field.w-fecha {
+                    flex: 1 1 calc(50% - 5px);
+                    min-width: 0;
+                }
+
+            .pm-actions {
+                width: 100%;
+            }
+
+            .am-filters .pm-actions .am-btn {
+                flex: 1 1 calc(50% - 3px);
+            }
+
+            .am-filters .pm-actions #btnBuscarAvisos {
+                flex-basis: 100%;
+            }
+
+            .summary-card {
+                padding: 10px 12px;
+            }
+
+                .summary-card .value {
+                    font-size: 19px;
+                }
+
+                .summary-card .ic {
+                    display: none;
+                }
+
+            .tbl-aviso {
+                min-width: 0;
+            }
+
+                .tbl-aviso thead {
+                    display: none;
+                }
+
+                .tbl-aviso, .tbl-aviso tbody, .tbl-aviso tr, .tbl-aviso td {
+                    display: block;
+                    width: 100%;
+                }
+
+                    .tbl-aviso tbody tr[data-id] {
+                        position: relative;
+                        display: grid;
+                        grid-template-columns: repeat(3, minmax(0, 1fr));
+                        margin: 8px;
+                        width: auto;
+                        border: 1px solid var(--c-line);
+                        border-radius: 12px;
+                        overflow: hidden;
+                        background: var(--c-surface);
+                    }
+
+                    .tbl-aviso tbody td {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 1px;
+                        padding: 7px 12px;
+                        max-width: none;
+                        white-space: normal;
+                        border: 0;
+                        text-align: left !important;
+                        background: transparent !important;
+                    }
+
+                        .tbl-aviso tbody td::before {
+                            content: attr(data-label);
+                            font-size: 10.5px;
+                            font-weight: 600;
+                            color: var(--c-muted);
+                        }
+
+                        .tbl-aviso tbody td.td-sol, .tbl-aviso tbody td.td-cli {
+                            grid-column: 1 / -1;
+                        }
+
+                        .tbl-aviso tbody td.td-sol {
+                            order: -2;
+                            padding-top: 10px;
+                            padding-right: 44px;
+                            background: var(--c-head) !important;
+                            border-bottom: 1px solid var(--c-row);
+                        }
+
+                            .tbl-aviso tbody td.td-sol .am-folio {
+                                font-size: 14px;
+                            }
+
+                        .tbl-aviso tbody td.td-cli {
+                            order: -1;
+                            font-weight: 600;
+                        }
+
+                        .tbl-aviso tbody td .am-origen {
+                            align-self: flex-start;
+                        }
+
+                        .tbl-aviso tbody td.td-sel {
+                            position: absolute;
+                            top: 12px;
+                            right: 12px;
+                            width: auto;
+                            display: block;
+                            padding: 0;
+                            z-index: 1;
+                        }
+
+                            .tbl-aviso tbody td.td-sel input {
+                                width: 22px;
+                                height: 22px;
+                            }
+
+                            .tbl-aviso tbody td.td-sel::before, .tbl-aviso tbody td.td-acc::before {
+                                content: none;
+                            }
+
+                        .tbl-aviso tbody td.td-acc {
+                            grid-column: 1 / -1;
+                            padding: 8px 12px 10px;
+                            border-top: 1px solid var(--c-row);
+                        }
+
+                            .tbl-aviso tbody td.td-acc .pm-actions .am-btn {
+                                flex: 1;
+                                height: 34px;
+                            }
+
+                    .tbl-aviso tbody tr.is-sel {
+                        border-color: var(--c-tinto-line);
+                        box-shadow: inset 3px 0 0 var(--c-tinto);
+                    }
+
+                        .tbl-aviso tbody tr.is-sel td.td-sol {
+                            background: color-mix(in srgb, var(--c-tinto) 8%, var(--c-surface)) !important;
+                        }
+
+                    .tbl-aviso tbody tr.am-empty td {
+                        display: block;
+                    }
+
+            .am-dstats strong {
+                font-size: 15px;
+            }
+
+            .am-toast {
+                left: 12px;
+                right: 12px;
+                bottom: 12px;
+                max-width: none;
+            }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            .am-toast {
+                animation: none;
+            }
+        }
+    </style>
+}
+
+<div class="amx" id="avisosMovilizacionApp">
+    @* Token de seguridad para el envío al médico (POST) *@
+    <form id="amTokenForm" hidden>@Html.AntiForgeryToken()</form>
+
+    <!-- ===================== ENCABEZADO ===================== -->
+    <header class="am-head">
+        <div class="am-title">
+            <span class="am-title__icon"><i class="bi bi-truck"></i></span>
             <div>
-                <div class="avisos-title-main">Avisos de Movilización</div>
-                <small>Consulta, selección, PDF y envío de avisos sanitarios por planta</small>
+                <h1>Avisos de movilización · <span id="tituloPlanta">@origenNombre</span></h1>
+                <p>Consulta, selección, PDF y envío de avisos sanitarios por planta.</p>
             </div>
         </div>
+        <span class="am-source"><i class="bi bi-shield-check"></i> Operación sanitaria · SENASICA</span>
+    </header>
 
-        <div class="avisos-title-source">
-            <i class="fa-solid fa-shield-halved"></i>
-            Operación sanitaria · SENASICA
+    <!-- ===================== FILTROS ===================== -->
+    <section class="am-filters">
+        <form id="filtrosAvisosForm" autocomplete="off" novalidate>
+            <input type="hidden" id="plantaHidden" name="planta" value="@origenSel" />
+            <input type="hidden" id="origenHidden" name="origen" value="@origenNombre" />
+
+            <div class="am-filters__row">
+                <div class="am-field w-origen">
+                    <label for="origenPlanta">Origen</label>
+                    <select id="origenPlanta" name="source" class="am-input">
+                        @if (origenSel == "P1")
+                        {
+                            <option value="P1" selected>Planta 1</option>
+                        }
+                        else
+                        {
+                            <option value="P1">Planta 1</option>
+                        }
+                        @if (origenSel == "TIF")
+                        {
+                            <option value="TIF" selected>Planta TIF</option>
+                        }
+                        else
+                        {
+                            <option value="TIF">Planta TIF</option>
+                        }
+                        @if (origenSel == "TRANSFER")
+                        {
+                            <option value="TRANSFER" selected>Transferencias</option>
+                        }
+                        else
+                        {
+                            <option value="TRANSFER">Transferencias</option>
+                        }
+                    </select>
+                </div>
+                <div class="am-field w-fecha">
+                    <label for="amDesde">Desde</label>
+                    <input type="date" id="amDesde" name="desde" class="am-input" value="@desdeTxt" />
+                </div>
+                <div class="am-field w-fecha">
+                    <label for="amHasta">Hasta</label>
+                    <input type="date" id="amHasta" name="hasta" class="am-input" value="@hastaTxt" />
+                </div>
+                <div class="am-field w-txt">
+                    <label id="lblClienteFiltro" for="clienteFiltro">Cliente</label>
+                    <input type="text" id="clienteFiltro" name="cliente" class="am-input" value="@clienteTxt" placeholder="Buscar cliente..." />
+                </div>
+                <div class="am-field w-txt">
+                    <label id="lblVentaFiltro" for="ventaFiltro">Venta</label>
+                    <input type="text" id="ventaFiltro" name="venta" class="am-input" value="@ventaTxt" placeholder="Venta / pedido..." />
+                </div>
+                <div class="am-field w-txt">
+                    <label for="amLote">Lote</label>
+                    <input type="text" id="amLote" name="lote" class="am-input" value="@loteTxt" placeholder="Lote..." />
+                </div>
+                <div class="pm-actions">
+                    <button id="btnBuscarAvisos" class="am-btn am-btn--primary" type="submit"><i class="bi bi-search"></i> Buscar</button>
+                </div>
+            </div>
+
+            <div class="am-filters__sub">
+                <div class="am-rangos" role="group" aria-label="Rangos rápidos">
+                    <span>Rango rápido:</span>
+                    <button type="button" data-rango="0">Hoy</button>
+                    <button type="button" data-rango="1">Ayer</button>
+                    <button type="button" data-rango="7">7 días</button>
+                    <button type="button" data-rango="15">15 días</button>
+                    <button type="button" data-rango="30">30 días</button>
+                </div>
+                <div class="pm-actions">
+                    <button class="am-btn am-btn--sm" type="button" onclick="selectAllAvisos(true)"><i class="bi bi-check2-square"></i> Todos</button>
+                    <button class="am-btn am-btn--sm" type="button" onclick="selectAllAvisos(false)"><i class="bi bi-square"></i> Ninguno</button>
+                    <button id="btnEnviarMedicoAvisos" class="am-btn am-btn--sm am-btn--ok" type="button" onclick="abrirEnvioMedico()"><i class="bi bi-envelope-paper"></i> Enviar médico</button>
+                    <button id="btnPdfAvisos" class="am-btn am-btn--sm am-btn--primary" type="button" onclick="abrirPdfSeleccionados()"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+                    @*  <button class="am-btn am-btn--sm" type="button" onclick="descargarExcelAvisoMovilizacion()"><i class="bi bi-file-earmark-excel"></i> Aviso de Movilización</button> *@
+                </div>
+            </div>
+        </form>
+    </section>
+
+    <!-- ===================== INDICADORES ===================== -->
+    <div class="am-kpis summary">
+        <div class="summary-card kpi-solicitudes" style="--c:var(--c-tinto)">
+            <span class="ic"><i class="bi bi-file-earmark-text"></i></span>
+            <div><div class="label">Solicitudes</div><div class="value" id="kpiSolicitudes">0</div><div class="hint">Avisos encontrados</div></div>
         </div>
-    </div>
-
-    <div class="content">
-        <div class="workspace">
-
-            <div class="section">
-                <div class="section-title">Avisos de movilización - <span id="tituloPlanta">@origenNombre</span></div>
-
-                <form id="filtrosAvisosForm" autocomplete="off">
-                    <input type="hidden" id="plantaHidden" name="planta" value="@origenSel" />
-                    <input type="hidden" id="origenHidden" name="origen" value="@origenNombre" />
-                    <div class="filters">
-
-                        <div class="filter-group">
-                            <label>Origen</label>
-                            <select id="origenPlanta" name="source">
-                                @if (origenSel == "P1")
-                                {
-                                    <option value="P1" selected>Planta 1</option>
-                                }
-                                else
-                                {
-                                    <option value="P1">Planta 1</option>
-                                }
-
-                                @if (origenSel == "TIF")
-                                {
-                                    <option value="TIF" selected>Planta TIF</option>
-                                }
-                                else
-                                {
-                                    <option value="TIF">Planta TIF</option>
-                                }
-
-                                @if (origenSel == "TRANSFER")
-                                {
-                                    <option value="TRANSFER" selected>Transferencias</option>
-                                }
-                                else
-                                {
-                                    <option value="TRANSFER">Transferencias</option>
-                                }
-                            </select>
-                        </div>
-
-                        <div class="filter-group">
-                            <label>Desde</label>
-                            <input type="date"
-                                   name="desde"
-                                   value="@desdeTxt" />
-                        </div>
-
-                        <div class="filter-group">
-                            <label>Hasta</label>
-                            <input type="date"
-                                   name="hasta"
-                                   value="@hastaTxt" />
-                        </div>
-
-                        <div class="filter-group">
-                            <label id="lblClienteFiltro">Cliente</label>
-                            <input type="text"
-                                   id="clienteFiltro"
-                                   name="cliente"
-                                   value="@clienteTxt"
-                                   placeholder="Buscar cliente..." />
-                        </div>
-
-                        <div class="filter-group">
-                            <label id="lblVentaFiltro">Venta</label>
-                            <input type="text"
-                                   id="ventaFiltro"
-                                   name="venta"
-                                   value="@ventaTxt"
-                                   placeholder="Venta / pedido..." />
-                        </div>
-
-                        <div class="filter-group">
-                            <label>Lote</label>
-                            <input type="text"
-                                   name="lote"
-                                   value="@loteTxt"
-                                   placeholder="Lote..." />
-                        </div>
-
-                        <div class="filter-group">
-                            <label>&nbsp;</label>
-                            <div class="pm-actions">
-                                <button id="btnBuscarAvisos" class="pm-btn pm-btn-primary" type="submit">🔎 Buscar</button>
-                                <button class="pm-btn pm-btn-warning" type="button" onclick="selectAllAvisos(true)">☑ Todos</button>
-                                <button class="pm-btn pm-btn-secondary" type="button" onclick="selectAllAvisos(false)">☐ Ninguno</button>
-                                <button id="btnEnviarMedicoAvisos" class="pm-btn pm-btn-success" type="button" onclick="abrirEnvioMedico()">📧 Enviar médico</button>
-                                <button id="btnPdfAvisos" class="pm-btn pm-btn-primary" type="button" onclick="abrirPdfSeleccionados()">📄 PDF</button>
-                                @*  <button class="pm-btn pm-btn-success" type="button" onclick="descargarExcelAvisoMovilizacion()">📊 Aviso de Movilización</button> *@
-                            </div>
-                        </div>
-
-                    </div>
-                </form>
-
-                <div class="summary">
-                    <div class="summary-card kpi-solicitudes">
-                        <div class="label">Solicitudes</div>
-                        <div class="value" id="kpiSolicitudes">0</div>
-                        <div class="hint">Avisos encontrados</div>
-                    </div>
-
-                    <div class="summary-card kpi-cajas">
-                        <div class="label">Cajas</div>
-                        <div class="value" id="kpiCajas">0</div>
-                        <div class="hint">Total del rango</div>
-                    </div>
-
-                    <div class="summary-card kpi-kg">
-                        <div class="label">Kg</div>
-                        <div class="value" id="kpiKg">0.000</div>
-                        <div class="hint">Peso acumulado</div>
-                    </div>
-
-                    <div class="summary-card kpi-seleccionadas" id="kpiSeleccionadasCard">
-                        <div class="label">Seleccionadas</div>
-                        <div class="value" id="kpiSeleccionadas">0</div>
-                        <div class="hint" id="kpiSeleccionadasHint">Para PDF / envío médico</div>
-                    </div>
-                </div>
-
-                <div id="estadoCargaTif"
-                     class="tif-status is-hidden"
-                     role="status"
-                     aria-live="polite">
-                    <span id="estadoCargaTifIcono"></span>
-                    <span id="estadoCargaTifTexto"></span>
-                </div>
-            </div>
-
-            <div class="section">
-                <div class="table-wrap">
-                    <table class="tbl-aviso">
-                        <thead>
-                            <tr>
-                                <th style="width:42px;" class="text-center">Sel.</th>
-                                <th style="width:92px;">Origen</th>
-                                <th style="width:95px;">Fecha venta</th>
-                                <th style="width:110px;">Solicitud</th>
-                                <th style="width:150px;">Venta</th>
-                                <th style="width:260px;">Cliente</th>
-                                <th style="width:80px;" class="text-end">Partidas</th>
-                                <th style="width:80px;" class="text-end">Cajas</th>
-                                <th style="width:95px;" class="text-end">Kg</th>
-                                <th style="width:170px;" class="text-end">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody id="avisosBody">
-                            <tr>
-                                <td colspan="10" class="text-center">Cargando avisos...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <div id="logBox">
-                <div id="log" class="log-inner log-info"></div>
-            </div>
-
+        <div class="summary-card kpi-cajas" style="--c:var(--info)">
+            <span class="ic"><i class="bi bi-box-seam"></i></span>
+            <div><div class="label">Cajas</div><div class="value" id="kpiCajas">0</div><div class="hint">Total del rango</div></div>
+        </div>
+        <div class="summary-card kpi-kg" style="--c:var(--warn)">
+            <span class="ic"><i class="bi bi-speedometer2"></i></span>
+            <div><div class="label">Kg</div><div class="value" id="kpiKg">0.000</div><div class="hint">Peso acumulado</div></div>
+        </div>
+        <div class="summary-card kpi-seleccionadas" id="kpiSeleccionadasCard" style="--c:var(--ok)">
+            <span class="ic"><i class="bi bi-check2-circle"></i></span>
+            <div style="min-width:0"><div class="label">Seleccionadas</div><div class="value" id="kpiSeleccionadas">0</div><div class="hint" id="kpiSeleccionadasHint">Para PDF / envío médico</div></div>
         </div>
     </div>
+
+    <div id="estadoCargaTif" class="tif-status is-hidden" role="status" aria-live="polite">
+        <span id="estadoCargaTifIcono"></span>
+        <span id="estadoCargaTifTexto"></span>
+    </div>
+
+    <div id="logBox">
+        <div id="log" class="log-inner log-info"></div>
+        <button type="button" class="am-log-close" aria-label="Cerrar mensaje" onclick="hideLog()">×</button>
+    </div>
+
+    <!-- ===================== TABLA ===================== -->
+    <section class="am-card">
+        <div class="table-wrap">
+            <table class="tbl-aviso">
+                <colgroup>
+                    <col style="width:44px">
+                    <col style="width:110px">
+                    <col style="width:105px">
+                    <col style="width:115px">
+                    <col style="width:150px">
+                    <col>
+                    <col style="width:85px">
+                    <col style="width:85px">
+                    <col style="width:110px">
+                    <col style="width:190px">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th class="text-center"><input type="checkbox" id="ckTodosAvisos" aria-label="Seleccionar todos" disabled></th>
+                        <th>Origen</th>
+                        <th>Fecha venta</th>
+                        <th>Solicitud</th>
+                        <th id="thVenta">Venta</th>
+                        <th id="thCliente">Cliente</th>
+                        <th class="text-end">Partidas</th>
+                        <th class="text-end">Cajas</th>
+                        <th class="text-end">Kg</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="avisosBody">
+                    <tr class="am-empty"><td colspan="10"><span class="tif-spinner"></span><b>Cargando avisos...</b></td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="am-foot">
+            <span id="amPie">Sin resultados</span>
+            <span class="sel" id="amPieSel"></span>
+        </div>
+    </section>
 </div>
 
-<div class="modal fade" id="detalleAvisoModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width:1180px;">
+<!-- ===================== MODAL · DETALLE ===================== -->
+<div class="modal fade am-modal" id="detalleAvisoModal" tabindex="-1" aria-labelledby="amTituloDetalle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:min(1180px, 96vw);">
         <div class="modal-content modal-card">
             <div class="modal-head">
-                <div>🔎 Detalle del aviso de movilización</div>
-                <button type="button" class="modal-close" data-bs-dismiss="modal">×</button>
+                <div>
+                    <b id="amTituloDetalle"><i class="bi bi-search"></i> Detalle del aviso de movilización</b>
+                    <small id="amDetalleSub"></small>
+                </div>
+                <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Cerrar">×</button>
             </div>
             <div class="modal-body-aviso">
-                <div style="margin-bottom:10px;">
-                    Solicitud: <strong id="detalleSolicitud">-</strong>
-                    &nbsp; | &nbsp; Cajas: <strong id="detalleCajas">0</strong>
-                    &nbsp; | &nbsp; Kg: <strong id="detalleKg">0</strong>
+                <div class="am-dstats">
+                    <div><small>Solicitud</small><strong id="detalleSolicitud">-</strong></div>
+                    <div><small>Cajas</small><strong id="detalleCajas">0</strong></div>
+                    <div><small>Kg</small><strong id="detalleKg">0</strong></div>
                 </div>
 
-                <div id="detalleTifProgress"
-                     class="detalle-progress"
-                     style="display:none;"
-                     role="status"
-                     aria-live="polite"></div>
+                <div id="detalleTifProgress" class="detalle-progress" style="display:none;" role="status" aria-live="polite"></div>
 
                 <div class="detalle-wrap">
                     <table class="detalle-table">
@@ -261,1730 +1585,1514 @@
                             </tr>
                         </thead>
                         <tbody id="detalleBody">
-                            <tr>
-                                <td colspan="8" class="text-center">Sin detalle.</td>
-                            </tr>
+                            <tr><td colspan="8" class="text-center">Sin detalle.</td></tr>
                         </tbody>
                     </table>
                 </div>
+                <div class="am-help" style="margin-top:8px"><span class="detalle-fecha-tif">Fechas en azul</span> = confirmadas desde TIF.</div>
             </div>
             <div class="modal-footer-aviso">
-                <button type="button" class="pm-btn pm-btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <span class="am-copiar-hint"><i class="bi bi-mouse2"></i> Clic derecho sobre la tabla para copiarla</span>
+                <button type="button" class="am-btn" id="amCopiarDetalle"><i class="bi bi-clipboard"></i> Copiar tabla</button>
+                <button type="button" class="am-btn" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="am-btn am-btn--primary" id="amDetallePdf"><i class="bi bi-file-earmark-pdf"></i> PDF de este aviso</button>
             </div>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="envioMedicoModal" tabindex="-1" aria-hidden="true">
+<!-- ===================== MODAL · ENVÍO AL MÉDICO ===================== -->
+<div class="modal fade am-modal" id="envioMedicoModal" tabindex="-1" aria-labelledby="amTituloEnvio" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width:620px;">
         <div class="modal-content modal-card">
             <div class="modal-head">
-                <div>📧 Enviar avisos al médico SENASICA</div>
-                <button type="button" class="modal-close" data-bs-dismiss="modal">×</button>
+                <div>
+                    <b id="amTituloEnvio"><i class="bi bi-envelope-paper"></i> Enviar avisos al médico SENASICA</b>
+                    <small>Se adjuntan los avisos seleccionados en PDF.</small>
+                </div>
+                <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Cerrar">×</button>
             </div>
             <div class="modal-body-aviso">
                 <div class="filter-group">
-                    <label>Correo del médico</label>
-                    <input id="correoMedico" type="email" placeholder="medico@correo.com" />
+                    <label for="correoMedico">Correo del médico</label>
+                    <input id="correoMedico" class="am-input" type="email" placeholder="medico@correo.com" autocomplete="email" />
+                    <span class="am-help" id="amCorreoAyuda">Se recuerda el último correo usado en este equipo.</span>
                 </div>
 
-                <div class="filter-group" style="margin-top:10px;">
-                    <label>Comentarios</label>
-                    <textarea id="comentariosEnvio"
-                              maxlength="1000"
-                              rows="4"
-                              style="width:100%; min-height:95px; border:1px solid #b48787; padding:8px;"
-                              placeholder="Observaciones para el médico..."></textarea>
+                <div class="filter-group" style="margin-top:12px;">
+                    <label for="comentariosEnvio">Comentarios</label>
+                    <textarea id="comentariosEnvio" class="am-input" maxlength="1000" rows="4" placeholder="Observaciones para el médico..."></textarea>
+                    <span class="am-help"><span id="amComentLen">0</span> / 1000</span>
                 </div>
 
-                <div style="margin-top:10px; padding:10px; background:#fffafa; border:1px solid #d8bcbc;">
-                    Solicitudes seleccionadas:
-                    <strong id="totalSeleccionadasEnvio">0</strong>
-                    <div id="listaSeleccionadasEnvio" style="margin-top:6px; font-size:12px; color:#5c1a1a;"></div>
+                <div class="am-envio-sel">
+                    <div>Solicitudes seleccionadas: <strong id="totalSeleccionadasEnvio">0</strong> <span id="amEnvioTotales" class="am-help"></span></div>
+                    <div id="listaSeleccionadasEnvio"></div>
                 </div>
             </div>
             <div class="modal-footer-aviso">
-                <button type="button" class="pm-btn pm-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="pm-btn pm-btn-primary" onclick="abrirPdfDesdeModal()">📄 PDF</button>
-                <button type="button" class="pm-btn pm-btn-success" onclick="enviarAvisosMedico()">📧 Enviar</button>
+                <button type="button" class="am-btn" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="am-btn" id="btnPdfEnvio" onclick="abrirPdfDesdeModal()"><i class="bi bi-file-earmark-pdf"></i> Ver PDF</button>
+                <button type="button" class="am-btn am-btn--primary" id="btnEnviarEnvio" onclick="enviarAvisosMedico()"><i class="bi bi-send"></i> Enviar</button>
             </div>
         </div>
     </div>
 </div>
 
-<script>
-    const URL_DATA = '@Url.Action("AvisosMovilizacionData", "ProcesosCg")';
-    const URL_DETALLE = '@Url.Action("AvisosMovilizacionDetalle", "ProcesosCg")';
-    const URL_PDF = '@Url.Action("AvisosMovilizacionPdf", "ProcesosCg")';
-    const URL_ENVIAR = '@Url.Action("EnviarAvisosMovilizacionSenasica", "ProcesosCg")';
-    const URL_EXCEL_AVISO = '@Url.Action("AvisosMovilizacionExcel", "ProcesosCg")';
+@section Scripts {
+    <script>
+        const URL_DATA = '@Url.Action("AvisosMovilizacionData", "ProcesosCg")';
+        const URL_DETALLE = '@Url.Action("AvisosMovilizacionDetalle", "ProcesosCg")';
+        const URL_PDF = '@Url.Action("AvisosMovilizacionPdf", "ProcesosCg")';
+        const URL_ENVIAR = '@Url.Action("EnviarAvisosMovilizacionSenasica", "ProcesosCg")';
+        const URL_EXCEL_AVISO = '@Url.Action("AvisosMovilizacionExcel", "ProcesosCg")';
 
-    const URL_DATA_TRANSFER = '/Transferencias/AvisosMovilizacionData';
-    const URL_DETALLE_TRANSFER = '/Transferencias/AvisosMovilizacionDetalle';
-    const URL_DETALLE_TRANSFER_SANITARIO = '/Transferencias/AvisosMovilizacionDetalleSanitario';
-    const URL_DETALLE_TRANSFER_SACRIFICIO = '/Transferencias/AvisosMovilizacionDetalleSacrificio';
-    const URL_EXCEL_TRANSFER = '/Transferencias/ExportCaducidadTransferencias';
+        const URL_DATA_TRANSFER = '/Transferencias/AvisosMovilizacionData';
+        const URL_DETALLE_TRANSFER = '/Transferencias/AvisosMovilizacionDetalle';
+        const URL_DETALLE_TRANSFER_SANITARIO = '/Transferencias/AvisosMovilizacionDetalleSanitario';
+        const URL_DETALLE_TRANSFER_SACRIFICIO = '/Transferencias/AvisosMovilizacionDetalleSacrificio';
+        const URL_EXCEL_TRANSFER = '/Transferencias/ExportCaducidadTransferencias';
 
-    let avisosAbortController = null;
-    let avisosRequestVersion = 0;
+        let avisosAbortController = null;
+        let avisosRequestVersion = 0;
 
-    let detalleAbortController = null;
-    let detalleRequestVersion = 0;
+        let detalleAbortController = null;
+        let detalleRequestVersion = 0;
+        let detalleIdActual = '';
 
-    function normalizePlanta(value) {
-        const v = String(value || '').trim().toUpperCase();
-
-        if (v === 'TRANSFER' || v === 'TRANSFERENCIA' || v === 'TRANSFERENCIAS') {
-            return 'TRANSFER';
+        // =====================================================================
+        // Utilidades
+        // =====================================================================
+        function normalizePlanta(value) {
+            const v = String(value || '').trim().toUpperCase();
+            if (v === 'TRANSFER' || v === 'TRANSFERENCIA' || v === 'TRANSFERENCIAS') return 'TRANSFER';
+            if (v === 'P1' || v === 'PLANTA 1' || v === 'PLANTA1') return 'P1';
+            return 'TIF';
         }
 
-        if (v === 'P1' || v === 'PLANTA 1' || v === 'PLANTA1') {
-            return 'P1';
+        function getPlantaActual() {
+            return normalizePlanta(document.getElementById('origenPlanta')?.value || 'TIF');
         }
 
-        return 'TIF';
-    }
-
-    function getPlantaActual() {
-        return normalizePlanta(document.getElementById('origenPlanta')?.value || 'TIF');
-    }
-
-    function getNombrePlanta(value) {
-        const source = normalizePlanta(value);
-
-        if (source === 'P1') return 'Planta 1';
-        if (source === 'TRANSFER') return 'Transferencias';
-
-        return 'Planta TIF';
-    }
-
-    function syncAccionesOrigen() {
-        const source = getPlantaActual();
-        const esTransfer = source === 'TRANSFER';
-
-        const btnEnviar = document.getElementById('btnEnviarMedicoAvisos');
-        const btnPdf = document.getElementById('btnPdfAvisos');
-        const hint = document.getElementById('kpiSeleccionadasHint');
-        const lblCliente = document.getElementById('lblClienteFiltro');
-        const lblVenta = document.getElementById('lblVentaFiltro');
-        const clienteFiltro = document.getElementById('clienteFiltro');
-        const ventaFiltro = document.getElementById('ventaFiltro');
-
-        if (btnEnviar) {
-            btnEnviar.style.display = esTransfer ? 'none' : '';
+        function getNombrePlanta(value) {
+            const source = normalizePlanta(value);
+            if (source === 'P1') return 'Planta 1';
+            if (source === 'TRANSFER') return 'Transferencias';
+            return 'Planta TIF';
         }
 
-        if (btnPdf) {
-            btnPdf.textContent = esTransfer ? '📊 Aviso Excel' : '📄 PDF';
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
         }
 
-        if (hint) {
-            hint.textContent = esTransfer
-                ? 'Para generar Aviso Excel'
-                : 'Para PDF / envío médico';
-        }
-
-        if (lblCliente) {
-            lblCliente.textContent = esTransfer ? 'Destino' : 'Cliente';
-        }
-
-        if (lblVenta) {
-            lblVenta.textContent = esTransfer ? 'Transferencia' : 'Venta';
-        }
-
-        if (clienteFiltro) {
-            clienteFiltro.placeholder = esTransfer
-                ? 'Buscar destino...'
-                : 'Buscar cliente...';
-        }
-
-        if (ventaFiltro) {
-            ventaFiltro.placeholder = esTransfer
-                ? 'Folio transferencia...'
-                : 'Venta / pedido...';
-        }
-    }
-
-    function syncOrigenFields() {
-        const planta = getPlantaActual();
-        const nombre = getNombrePlanta(planta);
-
-        const plantaHidden = document.getElementById('plantaHidden');
-        const origenHidden = document.getElementById('origenHidden');
-        const tituloPlanta = document.getElementById('tituloPlanta');
-
-        if (plantaHidden) plantaHidden.value = planta;
-        if (origenHidden) origenHidden.value = nombre;
-        if (tituloPlanta) tituloPlanta.textContent = nombre;
-
-        syncAccionesOrigen();
-
-        return { planta, nombre };
-    }
-
-    function appendOrigenParams(params) {
-        const origen = syncOrigenFields();
-        params.set('source', origen.planta);
-        params.set('planta', origen.planta);
-        params.set('origen', origen.nombre);
-        return params;
-    }
-
-    function getFiltroAvisosParams() {
-        const form = document.getElementById('filtrosAvisosForm');
-        const params = form
-            ? new URLSearchParams(new FormData(form))
-            : new URLSearchParams();
-
-        appendOrigenParams(params);
-        return params;
-    }
-
-    function buildUrlWithParams(baseUrl, params) {
-        appendOrigenParams(params);
-        return baseUrl + '?' + params.toString();
-    }
-
-    function showLog(type, text) {
-        const box = document.getElementById('logBox');
-        const log = document.getElementById('log');
-        box.style.display = 'block';
-        log.className = 'log-inner log-' + (type || 'info');
-        log.textContent = text || '';
-    }
-
-    function hideLog() {
-        const box = document.getElementById('logBox');
-        if (box) box.style.display = 'none';
-    }
-
-    function escapeHtml(value) {
-        return String(value ?? '')
-            .replaceAll('&', '&amp;')
-            .replaceAll('<', '&lt;')
-            .replaceAll('>', '&gt;')
-            .replaceAll('"', '&quot;')
-            .replaceAll("'", '&#039;');
-    }
-
-    function pick(obj, ...keys) {
-        for (const key of keys) {
-            if (obj && obj[key] !== undefined && obj[key] !== null) {
-                return obj[key];
+        function pick(obj, ...keys) {
+            for (const key of keys) {
+                if (obj && obj[key] !== undefined && obj[key] !== null) return obj[key];
             }
-        }
-        return '';
-    }
-
-    function toNumber(value) {
-        const n = Number(value);
-        return isNaN(n) ? 0 : n;
-    }
-
-    function formatInt(value) {
-        return toNumber(value).toLocaleString('es-MX', {
-            maximumFractionDigits: 0
-        });
-    }
-
-    function formatKg(value) {
-        return toNumber(value).toLocaleString('es-MX', {
-            minimumFractionDigits: 3,
-            maximumFractionDigits: 3
-        });
-    }
-
-    function setTableMessage(text) {
-        const body = document.getElementById('avisosBody');
-        if (!body) return;
-
-        body.innerHTML = `
-            <tr>
-                <td colspan="10" class="text-center">${escapeHtml(text)}</td>
-            </tr>
-        `;
-    }
-
-    function setBuscando(on, text = '') {
-        const btn = document.getElementById('btnBuscarAvisos');
-        if (!btn) return;
-
-        btn.disabled = !!on;
-        btn.textContent = on
-            ? (text || '⏳ Cargando...')
-            : '🔎 Buscar';
-    }
-
-    function setEstadoTif(tipo, texto, mostrarSpinner = false) {
-        const box = document.getElementById('estadoCargaTif');
-        const icono = document.getElementById('estadoCargaTifIcono');
-        const label = document.getElementById('estadoCargaTifTexto');
-
-        if (!box || !icono || !label) return;
-
-        if (!texto) {
-            box.className = 'tif-status is-hidden';
-            icono.innerHTML = '';
-            label.textContent = '';
-            return;
+            return '';
         }
 
-        const tipoSeguro = ['loading', 'success', 'warning', 'danger'].includes(tipo)
-            ? tipo
-            : 'loading';
-
-        box.className = 'tif-status status-' + tipoSeguro;
-        icono.innerHTML = mostrarSpinner
-            ? '<span class="tif-spinner" aria-hidden="true"></span>'
-            : (tipoSeguro === 'success'
-                ? '✓'
-                : (tipoSeguro === 'warning' ? '⚠' : (tipoSeguro === 'danger' ? '✕' : 'ℹ')));
-
-        label.textContent = texto;
-    }
-
-    function renderResumen(data, rows) {
-        const totalSolicitudes = pick(data, 'totalSolicitudes', 'TotalSolicitudes') || (rows ? rows.length : 0);
-        const totalCajas = pick(data, 'totalCajas', 'TotalCajas');
-        const totalKg = pick(data, 'totalKg', 'TotalKg');
-
-        const kpiSolicitudes = document.getElementById('kpiSolicitudes');
-        const kpiCajas = document.getElementById('kpiCajas');
-        const kpiKg = document.getElementById('kpiKg');
-
-        if (kpiSolicitudes) kpiSolicitudes.textContent = formatInt(totalSolicitudes);
-        if (kpiCajas) kpiCajas.textContent = formatInt(totalCajas);
-        if (kpiKg) kpiKg.textContent = formatKg(totalKg);
-    }
-
-    function renderAvisos(rows, seleccionadasPrevias = []) {
-        const body = document.getElementById('avisosBody');
-        if (!body) return;
-
-        const seleccionSet = new Set(
-            (seleccionadasPrevias || []).map(x => String(x || '').trim())
-        );
-
-        if (!rows || !rows.length) {
-            setTableMessage('Sin avisos para el rango seleccionado.');
-            actualizarKpiSeleccionadas();
-            return;
+        function toNumber(value) {
+            const n = Number(value);
+            return isNaN(n) ? 0 : n;
         }
 
-        body.innerHTML = rows.map(x => {
-            const id = pick(x, 'solicitudSurtidoId', 'SolicitudSurtidoId');
-            const fechaVenta = pick(x, 'fechaVentaTxt', 'FechaVentaTxt');
-            const venta = pick(x, 'venta', 'Venta');
-            const cliente = pick(x, 'cliente', 'Cliente');
-            const totalPartidas = pick(x, 'totalPartidas', 'TotalPartidas');
-            const totalCajas = pick(x, 'totalCajas', 'TotalCajas');
-            const totalKg = pick(x, 'totalKg', 'TotalKg');
-            const planta = pick(x, 'planta', 'Planta', 'origen', 'Origen') || getPlantaActual();
-            const plantaNombre = getNombrePlanta(planta);
-            const checked = seleccionSet.has(String(id || '').trim()) ? ' checked' : '';
-
-            return `
-                <tr data-id="${escapeHtml(id)}" data-venta="${escapeHtml(venta)}" data-planta="${escapeHtml(normalizePlanta(planta))}">
-                    <td class="text-center">
-                        <input type="checkbox" class="ck-aviso" value="${escapeHtml(id)}"${checked} />
-                    </td>
-                    <td title="${escapeHtml(plantaNombre)}">${escapeHtml(plantaNombre)}</td>
-                    <td title="${escapeHtml(fechaVenta)}">${escapeHtml(fechaVenta)}</td>
-                    <td title="${escapeHtml(id)}"><strong>${escapeHtml(id)}</strong></td>
-                    <td title="${escapeHtml(venta)}">${escapeHtml(venta)}</td>
-                    <td title="${escapeHtml(cliente)}">${escapeHtml(cliente)}</td>
-                    <td class="text-end">${formatInt(totalPartidas)}</td>
-                    <td class="text-end">${formatInt(totalCajas)}</td>
-                    <td class="text-end">${formatKg(totalKg)}</td>
-                    <td class="text-end">
-                        <div class="pm-actions">
-                            <button type="button" class="pm-btn pm-btn-warning js-detalle-aviso" data-id="${escapeHtml(id)}">🔎 Detalle</button>
-                            <button type="button" class="pm-btn pm-btn-primary js-pdf-aviso" data-id="${escapeHtml(id)}">${normalizePlanta(planta) === 'TRANSFER' ? '📊 Aviso' : '📄 PDF'}</button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-
-        document.querySelectorAll('.ck-aviso').forEach(x => {
-            x.addEventListener('change', actualizarKpiSeleccionadas);
-        });
-
-        document.querySelectorAll('.js-detalle-aviso').forEach(btn => {
-            btn.addEventListener('click', () => verDetalleAviso(btn.dataset.id));
-        });
-
-        document.querySelectorAll('.js-pdf-aviso').forEach(btn => {
-            btn.addEventListener('click', () => abrirPdfAviso(btn.dataset.id));
-        });
-
-        actualizarKpiSeleccionadas();
-    }
-
-    async function readResponse(res) {
-        const ct = (res.headers.get('content-type') || '').toLowerCase();
-        const t = await res.text();
-
-        if (ct.includes('application/json')) {
-            try { return JSON.parse(t); }
-            catch { return { ok: false, msg: 'Respuesta JSON inválida.', detalle: t }; }
+        function formatInt(value) {
+            return toNumber(value).toLocaleString('es-MX', { maximumFractionDigits: 0 });
         }
 
-        try { return JSON.parse(t); }
-        catch { return { ok: false, msg: t || 'Respuesta no JSON.' }; }
-    }
-
-    async function cargarAvisos() {
-        const form = document.getElementById('filtrosAvisosForm');
-        if (!form) return;
-
-        avisosAbortController?.abort();
-        avisosAbortController = new AbortController();
-
-        const requestVersion = ++avisosRequestVersion;
-        const signal = avisosAbortController.signal;
-        const params = appendOrigenParams(new URLSearchParams(new FormData(form)));
-        const sourceActual = getPlantaActual();
-        const esTransfer = sourceActual === 'TRANSFER';
-
-        if (!esTransfer) {
-            /*
-             * P1 conserva su carga local rápida y el enriquecimiento TIF
-             * se realiza únicamente al abrir el detalle.
-             */
-            params.set('cargarTif', 'false');
-            params.set('tamanoLote', '50');
-        } else {
-            params.delete('cargarTif');
-            params.delete('tamanoLote');
+        function formatKg(value) {
+            return toNumber(value).toLocaleString('es-MX', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
         }
 
-        hideLog();
-        setEstadoTif('', '');
-
-        setBuscando(
-            true,
-            sourceActual === 'P1'
-                ? '⏳ Cargando local...'
-                : (esTransfer ? '⏳ Cargando transferencias...' : '⏳ Cargando...')
-        );
-
-        setTableMessage(
-            sourceActual === 'P1'
-                ? 'Cargando información local de Planta 1...'
-                : (esTransfer
-                    ? 'Cargando avisos de Transferencias...'
-                    : 'Cargando avisos de Planta TIF...')
-        );
-
-        renderResumen({ totalSolicitudes: 0, totalCajas: 0, totalKg: 0 }, []);
-
-        try {
-            const urlData = esTransfer ? URL_DATA_TRANSFER : URL_DATA;
-
-            const res = await fetch(urlData + '?' + params.toString(), {
-                method: 'GET',
-                headers: { 'Accept': 'application/json' },
-                cache: 'no-store',
-                signal
-            });
-
-            const data = await readResponse(res);
-
-            if (requestVersion !== avisosRequestVersion) return;
-
-            if (!res.ok || data.ok === false) {
-                throw new Error(
-                    data.msg ||
-                    data.error ||
-                    data.detalle ||
-                    'No se pudieron cargar los avisos.'
-                );
-            }
-
-            const rows = Array.isArray(data)
-                ? data
-                : (data.rows || data.Rows || []);
-
-            renderResumen(data, rows);
-            renderAvisos(rows);
-            setEstadoTif('success', '');
-        }
-        catch (e) {
-            if (e?.name === 'AbortError') return;
-            if (requestVersion !== avisosRequestVersion) return;
-
-            setTableMessage('No se pudieron cargar los avisos.');
-            setEstadoTif('danger', 'No fue posible cargar la información.');
-            showLog('danger', 'Error al cargar avisos: ' + (e?.message || e));
-        }
-        finally {
-            if (requestVersion === avisosRequestVersion) {
-                setBuscando(false);
-            }
-        }
-    }
-
-    function getSeleccionadas() {
-        return Array.from(document.querySelectorAll('.ck-aviso:checked'))
-            .map(x => x.value)
-            .filter(x => x);
-    }
-
-    function actualizarKpiSeleccionadas() {
-        const total = getSeleccionadas().length;
-        const value = document.getElementById('kpiSeleccionadas');
-        const card = document.getElementById('kpiSeleccionadasCard');
-
-        if (value) {
-            value.textContent = total.toLocaleString('es-MX');
+        // MEJORA: aviso flotante en lugar de alert()
+        let amToastTimer = 0;
+        function avisoAm(mensaje, tipo = 'warn') {
+            document.querySelector('.am-toast')?.remove();
+            const el = document.createElement('div');
+            el.className = 'am-toast ' + tipo;
+            el.setAttribute('role', tipo === 'bad' ? 'alert' : 'status');
+            const icono = { ok: 'bi-check-circle-fill', bad: 'bi-x-octagon-fill', warn: 'bi-exclamation-triangle-fill' }[tipo] || 'bi-info-circle-fill';
+            el.innerHTML = `<i class="bi ${icono}"></i><span></span>`;
+            el.querySelector('span').textContent = mensaje;
+            document.body.appendChild(el);
+            clearTimeout(amToastTimer);
+            amToastTimer = setTimeout(() => el.remove(), tipo === 'bad' ? 7000 : 3800);
         }
 
-        if (card) {
-            card.classList.toggle('has-selection', total > 0);
-        }
-    }
-
-    function selectAllAvisos(on) {
-        document.querySelectorAll('.ck-aviso').forEach(x => x.checked = !!on);
-        actualizarKpiSeleccionadas();
-    }
-
-    function setDetalleProgress(tipo, texto) {
-        const box = document.getElementById('detalleTifProgress');
-        if (!box) return;
-
-        if (!texto) {
-            box.style.display = 'none';
-            box.className = 'detalle-progress';
-            box.textContent = '';
-            return;
-        }
-
-        box.style.display = 'block';
-        box.className = 'detalle-progress ' + (
-            tipo === 'loading'
-                ? 'is-loading'
-                : (tipo === 'success'
-                    ? 'is-success'
-                    : (tipo === 'warning' ? 'is-warning' : ''))
-        );
-        box.textContent = texto;
-    }
-
-    function detalleBool(value) {
-        return value === true ||
-               value === 1 ||
-               String(value || '').trim().toLowerCase() === 'true' ||
-               String(value || '').trim() === '1';
-    }
-
-    function getDetalleKey(x, index = 0) {
-        const serverKey = pick(x, 'detalleKey', 'DetalleKey');
-        if (serverKey) return String(serverKey);
-
-        return [
-            pick(x, 'solicitudSurtidoId', 'SolicitudSurtidoId'),
-            pick(x, 'sku', 'Sku'),
-            pick(x, 'lote', 'Lote'),
-            pick(x, 'fechaProduccionTxt', 'FechaProduccionTxt'),
-            index
-        ].join('|');
-    }
-
-    function getDetalleLote(x) {
-        return String(pick(x, 'lote', 'Lote') || '').trim();
-    }
-
-    function getDetalleSku(x) {
-        return String(pick(x, 'sku', 'Sku') || '').trim();
-    }
-
-    function renderDetalleRows(rows) {
-        const body = document.getElementById('detalleBody');
-
-        if (!rows || !rows.length) {
-            body.innerHTML =
-                '<tr><td colspan="8" class="text-center">Sin detalle.</td></tr>';
-            return;
-        }
-
-        body.innerHTML = rows.map((x, index) => {
-            const key = getDetalleKey(x, index);
-            const lote = getDetalleLote(x);
-            const requiereTif = detalleBool(pick(x, 'requiereTif', 'RequiereTif'));
-            const estadoTif = String(pick(x, 'estadoTif', 'EstadoTif') || '');
-            const statusHtml = requiereTif
-                ? `<span class="detalle-row-status is-pending"
-                         data-role="estado-tif">
-                       <span class="detalle-mini-spinner"></span>
-                       TIF pendiente
-                   </span>`
-                : `<span class="detalle-row-status is-complete"
-                         data-role="estado-tif"></span>`;
-
-            return `
-                <tr data-detalle-key="${escapeHtml(key)}"
-                    data-lote="${escapeHtml(lote)}"
-                    data-sku="${escapeHtml(getDetalleSku(x))}"
-                    data-requiere-tif="${requiereTif ? '1' : '0'}">
-                    <td>${escapeHtml(pick(x, 'sku', 'Sku'))}</td>
-                    <td>${escapeHtml(pick(x, 'producto', 'Producto'))}</td>
-                    <td>${escapeHtml(lote)}</td>
-
-                    <td class="detalle-fecha" data-role="fecha-sacrificio">
-                        <div class="detalle-fecha-wrap">
-                            <span class="detalle-fecha-local"
-                                  data-role="valor">${escapeHtml(pick(x, 'fechaSacrificioTxt', 'FechaSacrificioTxt')) || '-'}</span>
-                            ${statusHtml}
-                        </div>
-                    </td>
-
-                    <td class="detalle-fecha" data-role="fecha-produccion">
-                        <span class="detalle-fecha-local"
-                              data-role="valor">${escapeHtml(pick(x, 'fechaProduccionTxt', 'FechaProduccionTxt')) || '-'}</span>
-                    </td>
-
-                    <td class="detalle-fecha" data-role="fecha-caducidad">
-                        <span class="detalle-fecha-local"
-                              data-role="valor">${escapeHtml(pick(x, 'fechaCaducidadTxt', 'FechaCaducidadTxt')) || '-'}</span>
-                    </td>
-
-                    <td class="text-end">${formatInt(pick(x, 'cuentaDeEtiqueta', 'CuentaDeEtiqueta'))}</td>
-                    <td class="text-end">${formatKg(pick(x, 'sumaDeKg', 'SumaDeKg'))}</td>
-                </tr>
-            `;
-        }).join('');
-    }
-
-    function setDetalleLoteEstado(lote, tipo, texto) {
-        const rows = Array.from(document.querySelectorAll('#detalleBody tr[data-lote]'))
-            .filter(tr => (tr.dataset.lote || '') === lote);
-
-        rows.forEach(tr => {
-            const badge = tr.querySelector('[data-role="estado-tif"]');
-            if (!badge) return;
-
-            badge.className = 'detalle-row-status ' + (
-                tipo === 'complete'
-                    ? 'is-complete'
-                    : (tipo === 'error' ? 'is-error' : 'is-pending')
-            );
-
-            badge.innerHTML = tipo === 'pending'
-                ? '<span class="detalle-mini-spinner"></span>' + escapeHtml(texto || 'Consultando TIF')
-                : escapeHtml(texto || '');
-        });
-    }
-
-    function actualizarFilaDetalleDesdeTif(x, index = 0) {
-        const key = getDetalleKey(x, index);
-        const selector = `#detalleBody tr[data-detalle-key="${CSS.escape(key)}"]`;
-        let tr = document.querySelector(selector);
-
-        /*
-         * El registro_key es la coincidencia principal. Como respaldo,
-         * intenta SKU + lote cuando una base antigua todavía no lo devuelve.
-         */
-        if (!tr) {
-            const lote = getDetalleLote(x);
-            const sku = getDetalleSku(x);
-
-            tr = Array.from(document.querySelectorAll('#detalleBody tr[data-lote][data-sku]'))
-                .find(row =>
-                    (row.dataset.lote || '') === lote &&
-                    (row.dataset.sku || '') === sku &&
-                    row.dataset.tifActualizado !== '1'
-                );
-        }
-
-        if (!tr) return false;
-
-        const values = [
-            ['fecha-sacrificio', pick(x, 'fechaSacrificioTxt', 'FechaSacrificioTxt')],
-            ['fecha-produccion', pick(x, 'fechaProduccionTxt', 'FechaProduccionTxt')],
-            ['fecha-caducidad', pick(x, 'fechaCaducidadTxt', 'FechaCaducidadTxt')]
-        ];
-
-        values.forEach(([role, value]) => {
-            const target = tr.querySelector(`[data-role="${role}"] [data-role="valor"]`);
-            if (!target) return;
-
-            target.textContent = value || '-';
-            target.className = 'detalle-fecha-tif';
-        });
-
-        const estado = String(pick(x, 'estadoTif', 'EstadoTif') || '').toUpperCase();
-        const mensaje = String(pick(x, 'mensajeTif', 'MensajeTif') || '');
-
-        const badge = tr.querySelector('[data-role="estado-tif"]');
-        if (badge) {
-            if (estado === 'ERROR TIF') {
-                badge.className = 'detalle-row-status is-error';
-                badge.textContent = 'Error TIF';
-                badge.title = mensaje;
-            } else if (estado === 'SIN COINCIDENCIA') {
-                badge.className = 'detalle-row-status is-error';
-                badge.textContent = 'Sin coincidencia';
-                badge.title = mensaje;
+        function botonOcupado(btn, ocupado, texto) {
+            if (!btn) return;
+            if (ocupado) {
+                btn.dataset.html = btn.innerHTML;
+                btn.disabled = true;
+                btn.classList.add('is-busy');
+                btn.innerHTML = `<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> ${escapeHtml(texto)}`;
             } else {
-                badge.className = 'detalle-row-status is-complete';
-                // badge.textContent = 'TIF actualizado';
-                badge.textContent = '';
-                badge.title = mensaje;
+                btn.disabled = false;
+                btn.classList.remove('is-busy');
+                if (btn.dataset.html) btn.innerHTML = btn.dataset.html;
             }
         }
 
-        tr.dataset.tifActualizado = '1';
-        return true;
-    }
-
-    function actualizarSacrificioTransferencia(rowsSacrificio) {
-        const rows = Array.isArray(rowsSacrificio)
-            ? rowsSacrificio
-            : [];
-
-        rows.forEach(x => {
-            const lote = String(
-                pick(x, 'lote', 'Lote') || ''
-            ).trim();
-
-            const fecha = String(
-                pick(
-                    x,
-                    'fechaSacrificioTxt',
-                    'FechaSacrificioTxt'
-                ) || ''
-            ).trim();
-
-            const encontrado = detalleBool(
-                pick(x, 'encontrado', 'Encontrado')
-            );
-
-            const mensaje = String(
-                pick(x, 'mensaje', 'Mensaje') || ''
-            );
-
-            const filas = Array.from(
-                document.querySelectorAll(
-                    '#detalleBody tr[data-lote]'
-                )
-            ).filter(tr =>
-                String(tr.dataset.lote || '').trim()
-                    .localeCompare(
-                        lote,
-                        undefined,
-                        { sensitivity: 'accent' }
-                    ) === 0
-            );
-
-            filas.forEach(tr => {
-                const valor =
-                    tr.querySelector(
-                        '[data-role="fecha-sacrificio"] [data-role="valor"]'
-                    );
-
-                const badge =
-                    tr.querySelector(
-                        '[data-role="estado-tif"]'
-                    );
-
-                if (valor) {
-                    valor.textContent =
-                        encontrado && fecha
-                            ? fecha
-                            : '-';
-
-                    valor.className =
-                        encontrado && fecha
-                            ? 'detalle-fecha-tif'
-                            : 'detalle-fecha-local';
-                }
-
-                if (badge) {
-                    if (encontrado && fecha) {
-                        badge.className =
-                            'detalle-row-status is-complete';
-
-                        badge.textContent = '';
-                        badge.title = '';
-                    } else {
-                        badge.className =
-                            'detalle-row-status is-error';
-
-                        badge.textContent =
-                            'Sin sacrificio';
-
-                        badge.title =
-                            mensaje ||
-                            'No se encontró fecha de sacrificio.';
-                    }
-                }
-            });
-        });
-    }
-
-
-    async function enriquecerDetalleTifPorLotes(
-        id,
-        rowsLocales,
-        paramsBase,
-        requestVersion,
-        signal
-    ) {
-        const pendientes = rowsLocales.filter(x =>
-            detalleBool(pick(x, 'requiereTif', 'RequiereTif'))
-        );
-
-        const lotes = Array.from(new Set(
-            pendientes
-                .map(getDetalleLote)
-                .filter(x => x && x.toUpperCase() !== 'SIN LOTE')
-        ));
-
-        if (!lotes.length) {
-            setDetalleProgress(
-                'success',
-                'El detalle local está completo; no hay lotes pendientes de consultar en TIF.'
-            );
-            return;
+        function tokenAvisos() {
+            return document.querySelector('#amTokenForm input[name="__RequestVerificationToken"]')?.value || '';
         }
 
-        let completados = 0;
-        let errores = 0;
+        // =====================================================================
+        // Origen (P1 / TIF / Transferencias)
+        // =====================================================================
+        function syncAccionesOrigen() {
+            const source = getPlantaActual();
+            const esTransfer = source === 'TRANSFER';
 
-        for (const loteActual of lotes) {
-            if (requestVersion !== detalleRequestVersion || signal.aborted) return;
+            const btnEnviar = document.getElementById('btnEnviarMedicoAvisos');
+            const btnPdf = document.getElementById('btnPdfAvisos');
+            const hint = document.getElementById('kpiSeleccionadasHint');
+            const lblCliente = document.getElementById('lblClienteFiltro');
+            const lblVenta = document.getElementById('lblVentaFiltro');
+            const clienteFiltro = document.getElementById('clienteFiltro');
+            const ventaFiltro = document.getElementById('ventaFiltro');
 
-            setDetalleLoteEstado(loteActual, 'pending', 'Consultando TIF');
-            // setDetalleProgress(
-            //     'loading',
-            //     `Mostrando datos locales. Consultando TIF lote ${completados + 1} de ${lotes.length}: ${loteActual}`
-            // );
+            if (btnEnviar) btnEnviar.style.display = esTransfer ? 'none' : '';
+            if (btnPdf) btnPdf.dataset.base = esTransfer
+                ? '<i class="bi bi-file-earmark-excel"></i> Aviso Excel'
+                : '<i class="bi bi-file-earmark-pdf"></i> PDF';
+            if (hint && !document.getElementById('kpiSeleccionadasCard')?.classList.contains('has-selection')) {
+                hint.textContent = esTransfer ? 'Para generar Aviso Excel' : 'Para PDF / envío médico';
+            }
+            if (lblCliente) lblCliente.textContent = esTransfer ? 'Destino' : 'Cliente';
+            if (lblVenta) lblVenta.textContent = esTransfer ? 'Transferencia' : 'Venta';
+            if (clienteFiltro) clienteFiltro.placeholder = esTransfer ? 'Buscar destino...' : 'Buscar cliente...';
+            if (ventaFiltro) ventaFiltro.placeholder = esTransfer ? 'Folio transferencia...' : 'Venta / pedido...';
 
-            const paramsTif = new URLSearchParams(paramsBase);
-            paramsTif.set('id', id);
-            paramsTif.set('lote', loteActual);
-            paramsTif.set('cargarTif', 'true');
-            paramsTif.set('tamanoLote', '50');
+            // MEJORA: los encabezados de la tabla también cambian con el origen
+            const thCliente = document.getElementById('thCliente');
+            const thVenta = document.getElementById('thVenta');
+            if (thCliente) thCliente.textContent = esTransfer ? 'Destino' : 'Cliente';
+            if (thVenta) thVenta.textContent = esTransfer ? 'Transferencia' : 'Venta';
+
+            const pdfDetalle = document.getElementById('amDetallePdf');
+            if (pdfDetalle) pdfDetalle.innerHTML = esTransfer
+                ? '<i class="bi bi-file-earmark-excel"></i> Aviso Excel'
+                : '<i class="bi bi-file-earmark-pdf"></i> PDF de este aviso';
+
+            actualizarKpiSeleccionadas();
+        }
+
+        function syncOrigenFields() {
+            const planta = getPlantaActual();
+            const nombre = getNombrePlanta(planta);
+
+            const plantaHidden = document.getElementById('plantaHidden');
+            const origenHidden = document.getElementById('origenHidden');
+            const tituloPlanta = document.getElementById('tituloPlanta');
+
+            if (plantaHidden) plantaHidden.value = planta;
+            if (origenHidden) origenHidden.value = nombre;
+            if (tituloPlanta) tituloPlanta.textContent = nombre;
+
+            syncAccionesOrigen();
+            return { planta, nombre };
+        }
+
+        function appendOrigenParams(params) {
+            const origen = syncOrigenFields();
+            params.set('source', origen.planta);
+            params.set('planta', origen.planta);
+            params.set('origen', origen.nombre);
+            return params;
+        }
+
+        function getFiltroAvisosParams() {
+            const form = document.getElementById('filtrosAvisosForm');
+            const params = form ? new URLSearchParams(new FormData(form)) : new URLSearchParams();
+            appendOrigenParams(params);
+            return params;
+        }
+
+        function buildUrlWithParams(baseUrl, params) {
+            appendOrigenParams(params);
+            return baseUrl + '?' + params.toString();
+        }
+
+        // =====================================================================
+        // Mensajes
+        // =====================================================================
+        function showLog(type, text) {
+            const box = document.getElementById('logBox');
+            const log = document.getElementById('log');
+            box.style.display = 'block';
+            log.className = 'log-inner log-' + (type || 'info');
+            log.textContent = text || '';
+        }
+
+        function hideLog() {
+            const box = document.getElementById('logBox');
+            if (box) box.style.display = 'none';
+        }
+
+        function setTableMessage(text, icono = 'bi-inbox', clase = '') {
+            const body = document.getElementById('avisosBody');
+            if (!body) return;
+            const visual = icono === 'spinner' ? '<span class="tif-spinner"></span>' : `<i class="bi ${icono}"></i>`;
+            body.innerHTML = `<tr class="am-empty ${clase}"><td colspan="10">${visual}<b>${escapeHtml(text)}</b></td></tr>`;
+            actualizarKpiSeleccionadas();
+        }
+
+        function setBuscando(on, text = '') {
+            const btn = document.getElementById('btnBuscarAvisos');
+            if (!btn) return;
+            btn.disabled = !!on;
+            btn.innerHTML = on
+                ? `<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> ${escapeHtml((text || 'Cargando...').replace(/^⏳\s*/, ''))}`
+                : '<i class="bi bi-search"></i> Buscar';
+        }
+
+        function setEstadoTif(tipo, texto, mostrarSpinner = false) {
+            const box = document.getElementById('estadoCargaTif');
+            const icono = document.getElementById('estadoCargaTifIcono');
+            const label = document.getElementById('estadoCargaTifTexto');
+            if (!box || !icono || !label) return;
+
+            if (!texto) {
+                box.className = 'tif-status is-hidden';
+                icono.innerHTML = '';
+                label.textContent = '';
+                return;
+            }
+
+            const tipoSeguro = ['loading', 'success', 'warning', 'danger'].includes(tipo) ? tipo : 'loading';
+            box.className = 'tif-status status-' + tipoSeguro;
+            icono.innerHTML = mostrarSpinner
+                ? '<span class="tif-spinner" aria-hidden="true"></span>'
+                : `<i class="bi ${{ success: 'bi-check-circle-fill', warning: 'bi-exclamation-triangle-fill', danger: 'bi-x-octagon-fill' }[tipoSeguro] || 'bi-info-circle-fill'}"></i>`;
+            label.textContent = texto;
+        }
+
+        // =====================================================================
+        // Lista de avisos
+        // =====================================================================
+        function renderResumen(data, rows) {
+            const totalSolicitudes = pick(data, 'totalSolicitudes', 'TotalSolicitudes') || (rows ? rows.length : 0);
+            const totalCajas = pick(data, 'totalCajas', 'TotalCajas');
+            const totalKg = pick(data, 'totalKg', 'TotalKg');
+
+            const kpiSolicitudes = document.getElementById('kpiSolicitudes');
+            const kpiCajas = document.getElementById('kpiCajas');
+            const kpiKg = document.getElementById('kpiKg');
+
+            if (kpiSolicitudes) kpiSolicitudes.textContent = formatInt(totalSolicitudes);
+            if (kpiCajas) kpiCajas.textContent = formatInt(totalCajas);
+            if (kpiKg) kpiKg.textContent = formatKg(totalKg);
+        }
+
+        function renderAvisos(rows, seleccionadasPrevias = []) {
+            const body = document.getElementById('avisosBody');
+            if (!body) return;
+
+            const seleccionSet = new Set((seleccionadasPrevias || []).map(x => String(x || '').trim()));
+            const esTransferVista = getPlantaActual() === 'TRANSFER';
+            const lblCliente = esTransferVista ? 'Destino' : 'Cliente';
+            const lblVenta = esTransferVista ? 'Transferencia' : 'Venta';
+
+            if (!rows || !rows.length) {
+                setTableMessage('Sin avisos para el rango seleccionado.', 'bi-inbox');
+                return;
+            }
+
+            body.innerHTML = rows.map(x => {
+                const id = pick(x, 'solicitudSurtidoId', 'SolicitudSurtidoId');
+                const fechaVenta = pick(x, 'fechaVentaTxt', 'FechaVentaTxt');
+                const venta = pick(x, 'venta', 'Venta');
+                const cliente = pick(x, 'cliente', 'Cliente');
+                const totalPartidas = pick(x, 'totalPartidas', 'TotalPartidas');
+                const totalCajas = pick(x, 'totalCajas', 'TotalCajas');
+                const totalKg = pick(x, 'totalKg', 'TotalKg');
+                const planta = pick(x, 'planta', 'Planta', 'origen', 'Origen') || getPlantaActual();
+                const plantaNorm = normalizePlanta(planta);
+                const plantaNombre = getNombrePlanta(planta);
+                const sel = seleccionSet.has(String(id || '').trim());
+
+                return `
+                        <tr data-id="${escapeHtml(id)}" data-venta="${escapeHtml(venta)}" data-planta="${escapeHtml(plantaNorm)}"
+                            data-cajas="${toNumber(totalCajas)}" data-kg="${toNumber(totalKg)}" class="${sel ? 'is-sel' : ''}">
+                            <td class="td-sel text-center"><input type="checkbox" class="ck-aviso" value="${escapeHtml(id)}" aria-label="Seleccionar ${escapeHtml(id)}"${sel ? ' checked' : ''} /></td>
+                            <td data-label="Origen"><span class="am-origen o-${plantaNorm}">${escapeHtml(plantaNombre)}</span></td>
+                            <td data-label="Fecha venta" title="${escapeHtml(fechaVenta)}">${escapeHtml(fechaVenta)}</td>
+                            <td data-label="Solicitud" class="td-sol" title="${escapeHtml(id)}"><span class="am-folio">${escapeHtml(id)}</span></td>
+                            <td data-label="${lblVenta}" title="${escapeHtml(venta)}">${escapeHtml(venta)}</td>
+                            <td data-label="${lblCliente}" class="td-cli" title="${escapeHtml(cliente)}">${escapeHtml(cliente)}</td>
+                            <td data-label="Partidas" class="text-end">${formatInt(totalPartidas)}</td>
+                            <td data-label="Cajas" class="text-end">${formatInt(totalCajas)}</td>
+                            <td data-label="Kg" class="text-end">${formatKg(totalKg)}</td>
+                            <td class="td-acc text-end">
+                                <div class="pm-actions">
+                                    <button type="button" class="am-btn am-btn--sm js-detalle-aviso" data-id="${escapeHtml(id)}"><i class="bi bi-search"></i> Detalle</button>
+                                    <button type="button" class="am-btn am-btn--sm js-pdf-aviso" data-id="${escapeHtml(id)}">${plantaNorm === 'TRANSFER' ? '<i class="bi bi-file-earmark-excel"></i> Aviso' : '<i class="bi bi-file-earmark-pdf"></i> PDF'}</button>
+                                </div>
+                            </td>
+                        </tr>`;
+            }).join('');
+
+            actualizarKpiSeleccionadas();
+        }
+
+        async function readResponse(res) {
+            const ct = (res.headers.get('content-type') || '').toLowerCase();
+            const t = await res.text();
+
+            if (ct.includes('application/json')) {
+                try { return JSON.parse(t); }
+                catch { return { ok: false, msg: 'Respuesta JSON inválida.', detalle: t }; }
+            }
+
+            try { return JSON.parse(t); }
+            catch {
+                // CORRECCIÓN: si la sesión expiró el servidor regresa la página de login (HTML)
+                if (/<html/i.test(t)) return { ok: false, msg: res.status === 401 || res.status === 403 || res.redirected ? 'Tu sesión terminó. Vuelve a iniciar sesión.' : 'El servidor regresó una página en lugar de datos.' };
+                return { ok: false, msg: t || 'Respuesta no JSON.' };
+            }
+        }
+
+        function validarFechas() {
+            const desde = document.getElementById('amDesde');
+            const hasta = document.getElementById('amHasta');
+            const malo = desde.value && hasta.value && desde.value > hasta.value;
+            desde.classList.toggle('is-invalid', !!malo);
+            hasta.classList.toggle('is-invalid', !!malo);
+            if (malo) avisoAm('La fecha "Desde" no puede ser mayor que "Hasta".', 'warn');
+            return !malo;
+        }
+
+        async function cargarAvisos() {
+            const form = document.getElementById('filtrosAvisosForm');
+            if (!form) return;
+            if (!validarFechas()) return;
+
+            avisosAbortController?.abort();
+            avisosAbortController = new AbortController();
+
+            const requestVersion = ++avisosRequestVersion;
+            const signal = avisosAbortController.signal;
+            const params = appendOrigenParams(new URLSearchParams(new FormData(form)));
+            const sourceActual = getPlantaActual();
+            const esTransfer = sourceActual === 'TRANSFER';
+
+            // MEJORA: conserva la selección al volver a buscar (si los avisos siguen en la lista)
+            const seleccionPrevia = getSeleccionadas();
+
+            if (!esTransfer) {
+                /*
+                 * P1 conserva su carga local rápida y el enriquecimiento TIF
+                 * se realiza únicamente al abrir el detalle.
+                 */
+                params.set('cargarTif', 'false');
+                params.set('tamanoLote', '50');
+            } else {
+                params.delete('cargarTif');
+                params.delete('tamanoLote');
+            }
+
+            hideLog();
+            setEstadoTif('', '');
+            setBuscando(true, sourceActual === 'P1' ? 'Cargando local...' : (esTransfer ? 'Cargando transferencias...' : 'Cargando...'));
+            setTableMessage(
+                sourceActual === 'P1'
+                    ? 'Cargando información local de Planta 1...'
+                    : (esTransfer ? 'Cargando avisos de Transferencias...' : 'Cargando avisos de Planta TIF...'),
+                'spinner'
+            );
+            renderResumen({ totalSolicitudes: 0, totalCajas: 0, totalKg: 0 }, []);
 
             try {
-                const res = await fetch(URL_DETALLE + '?' + paramsTif.toString(), {
+                const urlData = esTransfer ? URL_DATA_TRANSFER : URL_DATA;
+                const res = await fetch(urlData + '?' + params.toString(), {
+                    method: 'GET',
                     headers: { 'Accept': 'application/json' },
                     cache: 'no-store',
+                    credentials: 'same-origin',
                     signal
                 });
 
                 const data = await readResponse(res);
+                if (requestVersion !== avisosRequestVersion) return;
 
-                if (requestVersion !== detalleRequestVersion || signal.aborted) return;
-
-                if (!res.ok || !data.ok) {
-                    throw new Error(
-                        data.msg ||
-                        data.error ||
-                        `No se pudo consultar TIF para el lote ${loteActual}.`
-                    );
+                if (!res.ok || data.ok === false) {
+                    throw new Error(data.msg || data.error || data.detalle || 'No se pudieron cargar los avisos.');
                 }
 
-                const rowsTif = data.rows || data.Rows || [];
-
-                if (!rowsTif.length) {
-                    errores++;
-                    setDetalleLoteEstado(loteActual, 'error', 'Sin coincidencia TIF');
-                    continue;
-                }
-
-                rowsTif.forEach((x, index) => {
-                    actualizarFilaDetalleDesdeTif(x, index);
-                });
-
-                // setDetalleLoteEstado(loteActual, 'complete', 'TIF actualizado');
-                 setDetalleLoteEstado(loteActual, 'complete', '');
-                completados++;
+                const rows = Array.isArray(data) ? data : (data.rows || data.Rows || []);
+                renderResumen(data, rows);
+                renderAvisos(rows, seleccionPrevia);
+                setEstadoTif('success', '');
             }
             catch (e) {
                 if (e?.name === 'AbortError') return;
+                if (requestVersion !== avisosRequestVersion) return;
 
-                errores++;
-                setDetalleLoteEstado(loteActual, 'error', 'Error TIF');
-
-                console.error(
-                    `Error al enriquecer lote ${loteActual}:`,
-                    e
-                );
+                setTableMessage('No se pudieron cargar los avisos.', 'bi-wifi-off', 'is-error');
+                setEstadoTif('danger', 'No fue posible cargar la información.');
+                showLog('danger', 'Error al cargar avisos: ' + (e?.message || e));
+            }
+            finally {
+                if (requestVersion === avisosRequestVersion) setBuscando(false);
             }
         }
 
-        if (requestVersion !== detalleRequestVersion || signal.aborted) return;
-
-        if (errores > 0) {
-            setDetalleProgress(
-                'warning',
-                `Detalle local visible. TIF completó ${completados} lote(s) y no pudo completar ${errores}.`
-            );
-        } else {
-            // setDetalleProgress(
-            //     'success',
-            //     `Fechas TIF actualizadas progresivamente para ${completados} lote(s).`
-            // );
+        // =====================================================================
+        // Selección
+        // =====================================================================
+        function getSeleccionadas() {
+            return Array.from(document.querySelectorAll('.ck-aviso:checked'))
+                .map(x => x.value)
+                .filter(x => x);
         }
-    }
 
-    async function verDetalleAviso(id) {
-        if (!id) return;
+        function actualizarKpiSeleccionadas() {
+            const checks = Array.from(document.querySelectorAll('.ck-aviso'));
+            const marcados = checks.filter(x => x.checked);
+            const total = marcados.length;
+            const esTransfer = getPlantaActual() === 'TRANSFER';
 
-        detalleAbortController?.abort();
-        detalleAbortController = new AbortController();
+            let cajas = 0, kg = 0;
+            checks.forEach(ck => {
+                const tr = ck.closest('tr');
+                tr?.classList.toggle('is-sel', ck.checked);
+                if (ck.checked && tr) { cajas += toNumber(tr.dataset.cajas); kg += toNumber(tr.dataset.kg); }
+            });
 
-        const requestVersion = ++detalleRequestVersion;
-        const signal = detalleAbortController.signal;
-        const sourceActual = getPlantaActual();
-        const esTransfer = sourceActual === 'TRANSFER';
+            const value = document.getElementById('kpiSeleccionadas');
+            const card = document.getElementById('kpiSeleccionadasCard');
+            const hint = document.getElementById('kpiSeleccionadasHint');
+            if (value) value.textContent = total.toLocaleString('es-MX');
+            if (card) card.classList.toggle('has-selection', total > 0);
+            if (hint) hint.textContent = total > 0
+                ? `${formatInt(cajas)} cajas · ${formatKg(kg)} kg`
+                : (esTransfer ? 'Para generar Aviso Excel' : 'Para PDF / envío médico');
 
-        document.getElementById('detalleSolicitud').textContent = id;
-        document.getElementById('detalleCajas').textContent = '0';
-        document.getElementById('detalleKg').textContent = '0';
-        document.getElementById('detalleBody').innerHTML =
-            '<tr><td colspan="8" class="text-center">Cargando partidas...</td></tr>';
+            // Casilla del encabezado: todos / algunos / ninguno
+            const master = document.getElementById('ckTodosAvisos');
+            if (master) {
+                master.disabled = checks.length === 0;
+                master.checked = checks.length > 0 && total === checks.length;
+                master.indeterminate = total > 0 && total < checks.length;
+            }
 
-        setDetalleProgress('', '');
+            // Botones con el número de seleccionadas
+            const btnPdf = document.getElementById('btnPdfAvisos');
+            if (btnPdf) {
+                const base = btnPdf.dataset.base || '<i class="bi bi-file-earmark-pdf"></i> PDF';
+                if (!btnPdf.classList.contains('is-busy')) btnPdf.innerHTML = base + (total ? ` <span class="cnt">${total}</span>` : '');
+            }
+            const btnEnv = document.getElementById('btnEnviarMedicoAvisos');
+            if (btnEnv) btnEnv.innerHTML = '<i class="bi bi-envelope-paper"></i> Enviar médico' + (total ? ` <span class="cnt">${total}</span>` : '');
 
-        bootstrap.Modal
-            .getOrCreateInstance(
-                document.getElementById('detalleAvisoModal')
-            )
-            .show();
+            // Pie de la tabla
+            const pie = document.getElementById('amPie');
+            const pieSel = document.getElementById('amPieSel');
+            if (pie) pie.innerHTML = checks.length ? `<b>${formatInt(checks.length)}</b> aviso(s) en la lista` : 'Sin resultados';
+            if (pieSel) pieSel.innerHTML = total ? `Seleccionadas: <b>${total}</b> · <b>${formatInt(cajas)}</b> cajas · <b>${formatKg(kg)}</b> kg` : '';
 
-        /*
-         * ============================================================
-         * TRANSFERENCIAS - CARGA EN 3 ETAPAS
-         *
-         * 1) SKU / producto / cajas / kg
-         * 2) lote / producción / caducidad
-         * 3) fecha de sacrificio
-         * ============================================================
-         */
-        if (esTransfer) {
-            try {
-                // =====================================================
-                // ETAPA 1 - DATOS BÁSICOS
-                // =====================================================
-                const paramsBasico =
-                    new URLSearchParams();
+            return { total, cajas, kg };
+        }
 
-                paramsBasico.set('id', id);
+        function selectAllAvisos(on) {
+            document.querySelectorAll('.ck-aviso').forEach(x => x.checked = !!on);
+            actualizarKpiSeleccionadas();
+        }
 
-                const resBasico = await fetch(
-                    URL_DETALLE_TRANSFER
-                    + '?'
-                    + paramsBasico.toString(),
-                    {
-                        headers: {
-                            'Accept': 'application/json'
-                        },
-                        cache: 'no-store',
-                        signal
+        // =====================================================================
+        // Detalle
+        // =====================================================================
+        function setDetalleProgress(tipo, texto) {
+            const box = document.getElementById('detalleTifProgress');
+            if (!box) return;
+
+            if (!texto) {
+                box.style.display = 'none';
+                box.className = 'detalle-progress';
+                box.textContent = '';
+                return;
+            }
+
+            box.style.display = 'block';
+            box.className = 'detalle-progress ' + (
+                tipo === 'loading' ? 'is-loading' : (tipo === 'success' ? 'is-success' : (tipo === 'warning' ? 'is-warning' : ''))
+            );
+            box.textContent = texto;
+        }
+
+        function detalleBool(value) {
+            return value === true || value === 1 ||
+                String(value || '').trim().toLowerCase() === 'true' ||
+                String(value || '').trim() === '1';
+        }
+
+        function getDetalleKey(x, index = 0) {
+            const serverKey = pick(x, 'detalleKey', 'DetalleKey');
+            if (serverKey) return String(serverKey);
+            return [
+                pick(x, 'solicitudSurtidoId', 'SolicitudSurtidoId'),
+                pick(x, 'sku', 'Sku'),
+                pick(x, 'lote', 'Lote'),
+                pick(x, 'fechaProduccionTxt', 'FechaProduccionTxt'),
+                index
+            ].join('|');
+        }
+
+        function getDetalleLote(x) { return String(pick(x, 'lote', 'Lote') || '').trim(); }
+        function getDetalleSku(x) { return String(pick(x, 'sku', 'Sku') || '').trim(); }
+
+        function filaDetalleMensaje(texto) {
+            return `<tr><td colspan="8" class="text-center" style="padding:28px;color:var(--c-muted)">${escapeHtml(texto)}</td></tr>`;
+        }
+
+        function renderDetalleRows(rows) {
+            const body = document.getElementById('detalleBody');
+
+            if (!rows || !rows.length) {
+                body.innerHTML = filaDetalleMensaje('Sin detalle.');
+                return;
+            }
+
+            body.innerHTML = rows.map((x, index) => {
+                const key = getDetalleKey(x, index);
+                const lote = getDetalleLote(x);
+                const requiereTif = detalleBool(pick(x, 'requiereTif', 'RequiereTif'));
+                const statusHtml = requiereTif
+                    ? `<span class="detalle-row-status is-pending" data-role="estado-tif"><span class="detalle-mini-spinner"></span>TIF pendiente</span>`
+                    : `<span class="detalle-row-status is-complete" data-role="estado-tif"></span>`;
+
+                return `
+                        <tr data-detalle-key="${escapeHtml(key)}" data-lote="${escapeHtml(lote)}" data-sku="${escapeHtml(getDetalleSku(x))}" data-requiere-tif="${requiereTif ? '1' : '0'}">
+                            <td>${escapeHtml(pick(x, 'sku', 'Sku'))}</td>
+                            <td>${escapeHtml(pick(x, 'producto', 'Producto'))}</td>
+                            <td>${escapeHtml(lote)}</td>
+                            <td class="detalle-fecha" data-role="fecha-sacrificio">
+                                <div class="detalle-fecha-wrap">
+                                    <span class="detalle-fecha-local" data-role="valor">${escapeHtml(pick(x, 'fechaSacrificioTxt', 'FechaSacrificioTxt')) || '-'}</span>
+                                    ${statusHtml}
+                                </div>
+                            </td>
+                            <td class="detalle-fecha" data-role="fecha-produccion"><span class="detalle-fecha-local" data-role="valor">${escapeHtml(pick(x, 'fechaProduccionTxt', 'FechaProduccionTxt')) || '-'}</span></td>
+                            <td class="detalle-fecha" data-role="fecha-caducidad"><span class="detalle-fecha-local" data-role="valor">${escapeHtml(pick(x, 'fechaCaducidadTxt', 'FechaCaducidadTxt')) || '-'}</span></td>
+                            <td class="text-end">${formatInt(pick(x, 'cuentaDeEtiqueta', 'CuentaDeEtiqueta'))}</td>
+                            <td class="text-end">${formatKg(pick(x, 'sumaDeKg', 'SumaDeKg'))}</td>
+                        </tr>`;
+            }).join('');
+        }
+
+        function setDetalleLoteEstado(lote, tipo, texto) {
+            const rows = Array.from(document.querySelectorAll('#detalleBody tr[data-lote]'))
+                .filter(tr => (tr.dataset.lote || '') === lote);
+
+            rows.forEach(tr => {
+                const badge = tr.querySelector('[data-role="estado-tif"]');
+                if (!badge) return;
+                badge.className = 'detalle-row-status ' + (tipo === 'complete' ? 'is-complete' : (tipo === 'error' ? 'is-error' : 'is-pending'));
+                badge.innerHTML = tipo === 'pending'
+                    ? '<span class="detalle-mini-spinner"></span>' + escapeHtml(texto || 'Consultando TIF')
+                    : escapeHtml(texto || '');
+            });
+        }
+
+        function actualizarFilaDetalleDesdeTif(x, index = 0) {
+            const key = getDetalleKey(x, index);
+            const selector = `#detalleBody tr[data-detalle-key="${CSS.escape(key)}"]`;
+            let tr = document.querySelector(selector);
+
+            /*
+             * El registro_key es la coincidencia principal. Como respaldo,
+             * intenta SKU + lote cuando una base antigua todavía no lo devuelve.
+             */
+            if (!tr) {
+                const lote = getDetalleLote(x);
+                const sku = getDetalleSku(x);
+                tr = Array.from(document.querySelectorAll('#detalleBody tr[data-lote][data-sku]'))
+                    .find(row => (row.dataset.lote || '') === lote && (row.dataset.sku || '') === sku && row.dataset.tifActualizado !== '1');
+            }
+
+            if (!tr) return false;
+
+            [
+                ['fecha-sacrificio', pick(x, 'fechaSacrificioTxt', 'FechaSacrificioTxt')],
+                ['fecha-produccion', pick(x, 'fechaProduccionTxt', 'FechaProduccionTxt')],
+                ['fecha-caducidad', pick(x, 'fechaCaducidadTxt', 'FechaCaducidadTxt')]
+            ].forEach(([role, value]) => {
+                const target = tr.querySelector(`[data-role="${role}"] [data-role="valor"]`);
+                if (!target) return;
+                target.textContent = value || '-';
+                target.className = 'detalle-fecha-tif';
+            });
+
+            const estado = String(pick(x, 'estadoTif', 'EstadoTif') || '').toUpperCase();
+            const mensaje = String(pick(x, 'mensajeTif', 'MensajeTif') || '');
+
+            const badge = tr.querySelector('[data-role="estado-tif"]');
+            if (badge) {
+                if (estado === 'ERROR TIF') {
+                    badge.className = 'detalle-row-status is-error';
+                    badge.textContent = 'Error TIF';
+                } else if (estado === 'SIN COINCIDENCIA') {
+                    badge.className = 'detalle-row-status is-error';
+                    badge.textContent = 'Sin coincidencia';
+                } else {
+                    badge.className = 'detalle-row-status is-complete';
+                    badge.textContent = '';
+                }
+                badge.title = mensaje;
+            }
+
+            tr.dataset.tifActualizado = '1';
+            return true;
+        }
+
+        function actualizarSacrificioTransferencia(rowsSacrificio) {
+            const rows = Array.isArray(rowsSacrificio) ? rowsSacrificio : [];
+
+            rows.forEach(x => {
+                const lote = String(pick(x, 'lote', 'Lote') || '').trim();
+                const fecha = String(pick(x, 'fechaSacrificioTxt', 'FechaSacrificioTxt') || '').trim();
+                const encontrado = detalleBool(pick(x, 'encontrado', 'Encontrado'));
+                const mensaje = String(pick(x, 'mensaje', 'Mensaje') || '');
+
+                const filas = Array.from(document.querySelectorAll('#detalleBody tr[data-lote]'))
+                    .filter(tr => String(tr.dataset.lote || '').trim().localeCompare(lote, undefined, { sensitivity: 'accent' }) === 0);
+
+                filas.forEach(tr => {
+                    const valor = tr.querySelector('[data-role="fecha-sacrificio"] [data-role="valor"]');
+                    const badge = tr.querySelector('[data-role="estado-tif"]');
+                    const ok = encontrado && fecha;
+
+                    if (valor) {
+                        valor.textContent = ok ? fecha : '-';
+                        valor.className = ok ? 'detalle-fecha-tif' : 'detalle-fecha-local';
                     }
-                );
+                    if (badge) {
+                        badge.className = 'detalle-row-status ' + (ok ? 'is-complete' : 'is-error');
+                        badge.textContent = ok ? '' : 'Sin sacrificio';
+                        badge.title = ok ? '' : (mensaje || 'No se encontró fecha de sacrificio.');
+                    }
+                });
+            });
+        }
 
-                const dataBasico =
-                    await readResponse(resBasico);
+        async function enriquecerDetalleTifPorLotes(id, rowsLocales, paramsBase, requestVersion, signal) {
+            const pendientes = rowsLocales.filter(x => detalleBool(pick(x, 'requiereTif', 'RequiereTif')));
+            const lotes = Array.from(new Set(
+                pendientes.map(getDetalleLote).filter(x => x && x.toUpperCase() !== 'SIN LOTE')
+            ));
 
-                if (
-                    requestVersion !== detalleRequestVersion ||
-                    signal.aborted
-                ) {
-                    return;
-                }
+            if (!lotes.length) {
+                setDetalleProgress('success', 'El detalle local está completo; no hay lotes pendientes de consultar en TIF.');
+                return;
+            }
 
-                if (
-                    !resBasico.ok ||
-                    !dataBasico.ok
-                ) {
-                    throw new Error(
-                        [
-                            dataBasico.msg,
-                            dataBasico.error,
-                            dataBasico.inner
-                        ]
-                        .filter(x => x)
-                        .join(' | ')
-                        || 'No se pudieron cargar las partidas.'
-                    );
-                }
+            let completados = 0;
+            let errores = 0;
 
-                const rowsBasicos =
-                    dataBasico.rows ||
-                    dataBasico.Rows ||
-                    [];
+            for (const loteActual of lotes) {
+                if (requestVersion !== detalleRequestVersion || signal.aborted) return;
 
-                document.getElementById(
-                    'detalleCajas'
-                ).textContent =
-                    formatInt(
-                        dataBasico.totalCajas ??
-                        dataBasico.TotalCajas
-                    );
+                setDetalleLoteEstado(loteActual, 'pending', 'Consultando TIF');
+                // MEJORA: avance visible mientras se consultan los lotes
+                setDetalleProgress('loading', `Mostrando datos locales. Confirmando fechas en TIF: lote ${completados + errores + 1} de ${lotes.length}…`);
 
-                document.getElementById(
-                    'detalleKg'
-                ).textContent =
-                    formatKg(
-                        dataBasico.totalKg ??
-                        dataBasico.TotalKg
-                    );
-
-                renderDetalleRows(rowsBasicos);
-
-                if (!rowsBasicos.length) {
-                    setDetalleProgress(
-                        'warning',
-                        'No se encontraron partidas para esta transferencia.'
-                    );
-                    return;
-                }
-
-                // =====================================================
-                // ETAPA 2 - LOTE / PRODUCCIÓN / CADUCIDAD
-                // =====================================================
-                setDetalleProgress(
-                    'loading',
-                    'Partidas cargadas. Consultando lote, producción y caducidad...'
-                );
-
-                let dataProduccion = null;
-                let rowsProduccion = [];
+                const paramsTif = new URLSearchParams(paramsBase);
+                paramsTif.set('id', id);
+                paramsTif.set('lote', loteActual);
+                paramsTif.set('cargarTif', 'true');
+                paramsTif.set('tamanoLote', '50');
 
                 try {
-                    const paramsProduccion =
-                        new URLSearchParams();
+                    const res = await fetch(URL_DETALLE + '?' + paramsTif.toString(), {
+                        headers: { 'Accept': 'application/json' }, cache: 'no-store', credentials: 'same-origin', signal
+                    });
+                    const data = await readResponse(res);
+                    if (requestVersion !== detalleRequestVersion || signal.aborted) return;
 
-                    paramsProduccion.set(
-                        'id',
-                        id
-                    );
+                    if (!res.ok || !data.ok) {
+                        throw new Error(data.msg || data.error || `No se pudo consultar TIF para el lote ${loteActual}.`);
+                    }
 
-                    const resProduccion =
-                        await fetch(
-                            URL_DETALLE_TRANSFER_SANITARIO
-                            + '?'
-                            + paramsProduccion.toString(),
-                            {
-                                headers: {
-                                    'Accept': 'application/json'
-                                },
-                                cache: 'no-store',
-                                signal
-                            }
-                        );
+                    const rowsTif = data.rows || data.Rows || [];
+                    if (!rowsTif.length) {
+                        errores++;
+                        setDetalleLoteEstado(loteActual, 'error', 'Sin coincidencia TIF');
+                        continue;
+                    }
 
-                    dataProduccion =
-                        await readResponse(
-                            resProduccion
-                        );
+                    rowsTif.forEach((x, index) => { actualizarFilaDetalleDesdeTif(x, index); });
+                    setDetalleLoteEstado(loteActual, 'complete', '');
+                    completados++;
+                }
+                catch (e) {
+                    if (e?.name === 'AbortError') return;
+                    errores++;
+                    setDetalleLoteEstado(loteActual, 'error', 'Error TIF');
+                    console.error(`Error al enriquecer lote ${loteActual}:`, e);
+                }
+            }
 
-                    if (
-                        requestVersion !== detalleRequestVersion ||
-                        signal.aborted
-                    ) {
+            if (requestVersion !== detalleRequestVersion || signal.aborted) return;
+
+            if (errores > 0) {
+                setDetalleProgress('warning', `Detalle local visible. TIF completó ${completados} lote(s) y no pudo completar ${errores}.`);
+            } else {
+                setDetalleProgress('', '');
+            }
+        }
+
+        async function fetchJsonDetalle(url, params, signal) {
+            const res = await fetch(url + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json' }, cache: 'no-store', credentials: 'same-origin', signal
+            });
+            const data = await readResponse(res);
+            return { res, data };
+        }
+
+        function errorDetalle(data, porDefecto) {
+            return [data?.msg, data?.error, data?.inner].filter(x => x).join(' | ') || porDefecto;
+        }
+
+        async function verDetalleAviso(id) {
+            if (!id) return;
+
+            detalleAbortController?.abort();
+            detalleAbortController = new AbortController();
+
+            const requestVersion = ++detalleRequestVersion;
+            const signal = detalleAbortController.signal;
+            const sourceActual = getPlantaActual();
+            const esTransfer = sourceActual === 'TRANSFER';
+            detalleIdActual = id;
+
+            const fila = document.querySelector(`#avisosBody tr[data-id="${CSS.escape(String(id))}"]`);
+            const sub = document.getElementById('amDetalleSub');
+            if (sub) {
+                const venta = fila?.dataset.venta || '';
+                const cliente = fila?.querySelector('td:nth-child(6)')?.textContent || '';
+                sub.textContent = [getNombrePlanta(sourceActual), venta, cliente].filter(Boolean).join(' · ');
+            }
+
+            document.getElementById('detalleSolicitud').textContent = id;
+            document.getElementById('detalleCajas').textContent = '0';
+            document.getElementById('detalleKg').textContent = '0';
+            document.getElementById('detalleBody').innerHTML = filaDetalleMensaje('Cargando partidas...');
+            setDetalleProgress('', '');
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('detalleAvisoModal')).show();
+
+            const ponerTotales = (...fuentes) => {
+                const cajas = fuentes.map(d => d?.totalCajas ?? d?.TotalCajas).find(v => v !== undefined && v !== null);
+                const kg = fuentes.map(d => d?.totalKg ?? d?.TotalKg).find(v => v !== undefined && v !== null);
+                document.getElementById('detalleCajas').textContent = formatInt(cajas);
+                document.getElementById('detalleKg').textContent = formatKg(kg);
+            };
+            const vigente = () => requestVersion === detalleRequestVersion && !signal.aborted;
+
+            /*
+             * ============================================================
+             * TRANSFERENCIAS - CARGA EN 3 ETAPAS
+             * 1) SKU / producto / cajas / kg
+             * 2) lote / producción / caducidad
+             * 3) fecha de sacrificio
+             * ============================================================
+             */
+            if (esTransfer) {
+                let dataBasico = null;
+                try {
+                    // ETAPA 1 - DATOS BÁSICOS
+                    const r1 = await fetchJsonDetalle(URL_DETALLE_TRANSFER, new URLSearchParams({ id }), signal);
+                    dataBasico = r1.data;
+                    if (!vigente()) return;
+                    if (!r1.res.ok || !dataBasico.ok) throw new Error(errorDetalle(dataBasico, 'No se pudieron cargar las partidas.'));
+
+                    const rowsBasicos = dataBasico.rows || dataBasico.Rows || [];
+                    ponerTotales(dataBasico);
+                    renderDetalleRows(rowsBasicos);
+
+                    if (!rowsBasicos.length) {
+                        setDetalleProgress('warning', 'No se encontraron partidas para esta transferencia.');
                         return;
                     }
+                }
+                catch (eBasico) {
+                    if (eBasico?.name === 'AbortError' || requestVersion !== detalleRequestVersion) return;
+                    document.getElementById('detalleBody').innerHTML = filaDetalleMensaje('No se pudieron cargar las partidas.');
+                    setDetalleProgress('warning', 'No fue posible cargar las partidas: ' + (eBasico?.message || eBasico));
+                    return;
+                }
 
-                    if (
-                        !resProduccion.ok ||
-                        !dataProduccion.ok
-                    ) {
-                        throw new Error(
-                            [
-                                dataProduccion.msg,
-                                dataProduccion.error,
-                                dataProduccion.inner
-                            ]
-                            .filter(x => x)
-                            .join(' | ')
-                            || 'No se pudo completar lote, producción y caducidad.'
-                        );
-                    }
+                // ETAPA 2 - LOTE / PRODUCCIÓN / CADUCIDAD
+                setDetalleProgress('loading', 'Partidas cargadas. Consultando lote, producción y caducidad...');
+                let rowsProduccion = [];
+                try {
+                    const r2 = await fetchJsonDetalle(URL_DETALLE_TRANSFER_SANITARIO, new URLSearchParams({ id }), signal);
+                    const dataProduccion = r2.data;
+                    if (!vigente()) return;
+                    if (!r2.res.ok || !dataProduccion.ok) throw new Error(errorDetalle(dataProduccion, 'No se pudo completar lote, producción y caducidad.'));
 
-                    rowsProduccion =
-                        dataProduccion.rows ||
-                        dataProduccion.Rows ||
-                        [];
-
+                    rowsProduccion = dataProduccion.rows || dataProduccion.Rows || [];
                     if (!rowsProduccion.length) {
-                        setDetalleProgress(
-                            'warning',
-                            'Las partidas están visibles, pero no se encontraron lote, producción y caducidad.'
-                        );
+                        setDetalleProgress('warning', 'Las partidas están visibles, pero no se encontraron lote, producción y caducidad.');
                         return;
                     }
 
-                    /*
-                     * Un mismo SKU puede dividirse en varios lotes,
-                     * por eso sustituimos las filas básicas.
-                     */
-                    renderDetalleRows(
-                        rowsProduccion
-                    );
-
-                    document.getElementById(
-                        'detalleCajas'
-                    ).textContent =
-                        formatInt(
-                            dataProduccion.totalCajas ??
-                            dataProduccion.TotalCajas ??
-                            dataBasico.totalCajas ??
-                            dataBasico.TotalCajas
-                        );
-
-                    document.getElementById(
-                        'detalleKg'
-                    ).textContent =
-                        formatKg(
-                            dataProduccion.totalKg ??
-                            dataProduccion.TotalKg ??
-                            dataBasico.totalKg ??
-                            dataBasico.TotalKg
-                        );
+                    // Un mismo SKU puede dividirse en varios lotes, por eso sustituimos las filas básicas.
+                    renderDetalleRows(rowsProduccion);
+                    ponerTotales(dataProduccion, dataBasico);
                 }
                 catch (eProduccion) {
-                    if (
-                        eProduccion?.name === 'AbortError'
-                    ) {
-                        return;
-                    }
-
-                    if (
-                        requestVersion !== detalleRequestVersion ||
-                        signal.aborted
-                    ) {
-                        return;
-                    }
-
-                    /*
-                     * No borramos la etapa 1.
-                     */
-                    setDetalleProgress(
-                        'warning',
-                        'Partidas cargadas. No fue posible completar lote, producción y caducidad: '
-                        + (
-                            eProduccion?.message ||
-                            eProduccion
-                        )
-                    );
-
-                    console.error(
-                        'Detalle de producción de Transferencias:',
-                        eProduccion
-                    );
-
+                    if (eProduccion?.name === 'AbortError' || !vigente()) return;
+                    // No borramos la etapa 1.
+                    setDetalleProgress('warning', 'Partidas cargadas. No fue posible completar lote, producción y caducidad: ' + (eProduccion?.message || eProduccion));
+                    console.error('Detalle de producción de Transferencias:', eProduccion);
                     return;
                 }
 
-                // =====================================================
                 // ETAPA 3 - SÓLO FECHA DE SACRIFICIO
-                // =====================================================
-                const lotes = Array.from(
-                    new Set(
-                        rowsProduccion
-                            .map(x =>
-                                String(
-                                    pick(
-                                        x,
-                                        'lote',
-                                        'Lote'
-                                    ) || ''
-                                ).trim()
-                            )
-                            .filter(x =>
-                                x &&
-                                x.toUpperCase() !== 'SIN LOTE'
-                            )
-                    )
-                );
+                const lotes = Array.from(new Set(
+                    rowsProduccion.map(x => String(pick(x, 'lote', 'Lote') || '').trim()).filter(x => x && x.toUpperCase() !== 'SIN LOTE')
+                ));
 
                 if (!lotes.length) {
-                    setDetalleProgress(
-                        'warning',
-                        'Lote, producción y caducidad cargados. No hay lotes válidos para consultar sacrificio.'
-                    );
+                    setDetalleProgress('warning', 'Lote, producción y caducidad cargados. No hay lotes válidos para consultar sacrificio.');
                     return;
                 }
 
-                setDetalleProgress(
-                    'loading',
-                    'Lote, producción y caducidad cargados. Consultando fecha de sacrificio...'
-                );
+                setDetalleProgress('loading', 'Lote, producción y caducidad cargados. Consultando fecha de sacrificio...');
 
                 try {
-                    const paramsSacrificio =
-                        new URLSearchParams();
+                    const paramsSacrificio = new URLSearchParams({ id });
+                    lotes.forEach(lote => paramsSacrificio.append('lotes', lote));
 
-                    paramsSacrificio.set(
-                        'id',
-                        id
-                    );
+                    const r3 = await fetchJsonDetalle(URL_DETALLE_TRANSFER_SACRIFICIO, paramsSacrificio, signal);
+                    const dataSacrificio = r3.data;
+                    if (!vigente()) return;
+                    if (!r3.res.ok || !dataSacrificio.ok) throw new Error(errorDetalle(dataSacrificio, 'No se pudo completar fecha de sacrificio.'));
 
-                    lotes.forEach(lote =>
-                        paramsSacrificio.append(
-                            'lotes',
-                            lote
-                        )
-                    );
+                    actualizarSacrificioTransferencia(dataSacrificio.rows || dataSacrificio.Rows || []);
 
-                    const resSacrificio =
-                        await fetch(
-                            URL_DETALLE_TRANSFER_SACRIFICIO
-                            + '?'
-                            + paramsSacrificio.toString(),
-                            {
-                                headers: {
-                                    'Accept': 'application/json'
-                                },
-                                cache: 'no-store',
-                                signal
-                            }
-                        );
+                    const encontrados = Number(dataSacrificio.encontrados ?? dataSacrificio.Encontrados ?? 0);
+                    const totalLotes = Number(dataSacrificio.totalLotes ?? dataSacrificio.TotalLotes ?? lotes.length);
 
-                    const dataSacrificio =
-                        await readResponse(
-                            resSacrificio
-                        );
-
-                    if (
-                        requestVersion !== detalleRequestVersion ||
-                        signal.aborted
-                    ) {
-                        return;
-                    }
-
-                    if (
-                        !resSacrificio.ok ||
-                        !dataSacrificio.ok
-                    ) {
-                        throw new Error(
-                            [
-                                dataSacrificio.msg,
-                                dataSacrificio.error,
-                                dataSacrificio.inner
-                            ]
-                            .filter(x => x)
-                            .join(' | ')
-                            || 'No se pudo completar fecha de sacrificio.'
-                        );
-                    }
-
-                    const rowsSacrificio =
-                        dataSacrificio.rows ||
-                        dataSacrificio.Rows ||
-                        [];
-
-                    actualizarSacrificioTransferencia(
-                        rowsSacrificio
-                    );
-
-                    const encontrados =
-                        Number(
-                            dataSacrificio.encontrados ??
-                            dataSacrificio.Encontrados ??
-                            0
-                        );
-
-                    const totalLotes =
-                        Number(
-                            dataSacrificio.totalLotes ??
-                            dataSacrificio.TotalLotes ??
-                            lotes.length
-                        );
-
-                    if (
-                        encontrados < totalLotes
-                    ) {
-                        setDetalleProgress(
-                            'warning',
-                            `Detalle cargado. Fecha de sacrificio encontrada para ${encontrados} de ${totalLotes} lote(s).`
-                        );
+                    if (encontrados < totalLotes) {
+                        setDetalleProgress('warning', `Detalle cargado. Fecha de sacrificio encontrada para ${encontrados} de ${totalLotes} lote(s).`);
                     } else {
-                        setDetalleProgress(
-                            'success',
-                            ''
-                        );
+                        setDetalleProgress('success', '');
                     }
                 }
                 catch (eSacrificio) {
-                    if (
-                        eSacrificio?.name === 'AbortError'
-                    ) {
-                        return;
-                    }
-
-                    if (
-                        requestVersion !== detalleRequestVersion ||
-                        signal.aborted
-                    ) {
-                        return;
-                    }
-
-                    /*
-                     * Lote, producción y caducidad permanecen visibles.
-                     * Sólo sacrificio queda pendiente.
-                     */
-                    setDetalleProgress(
-                        'warning',
-                        'Lote, producción y caducidad ya están cargados. No fue posible completar fecha de sacrificio: '
-                        + (
-                            eSacrificio?.message ||
-                            eSacrificio
-                        )
-                    );
-
-                    console.error(
-                        'Fecha de sacrificio de Transferencias:',
-                        eSacrificio
-                    );
+                    if (eSacrificio?.name === 'AbortError' || !vigente()) return;
+                    // Lote, producción y caducidad permanecen visibles. Sólo sacrificio queda pendiente.
+                    setDetalleProgress('warning', 'Lote, producción y caducidad ya están cargados. No fue posible completar fecha de sacrificio: ' + (eSacrificio?.message || eSacrificio));
+                    console.error('Fecha de sacrificio de Transferencias:', eSacrificio);
                 }
-
                 return;
             }
-            catch (eBasico) {
-                if (
-                    eBasico?.name === 'AbortError'
-                ) {
+
+            /*
+             * ============================================================
+             * P1 / TIF
+             * ============================================================
+             */
+            try {
+                const paramsLocal = getFiltroAvisosParams();
+                paramsLocal.set('id', id);
+
+                if (sourceActual === 'P1') {
+                    paramsLocal.set('cargarTif', 'false');
+                    paramsLocal.set('tamanoLote', '50');
+                }
+
+                const { res, data } = await fetchJsonDetalle(URL_DETALLE, paramsLocal, signal);
+                if (requestVersion !== detalleRequestVersion) return;
+                if (!res.ok || !data.ok) throw new Error(errorDetalle(data, 'No se pudo cargar el detalle.'));
+
+                ponerTotales(data);
+
+                const rowsLocal = data.rows || data.Rows || [];
+                renderDetalleRows(rowsLocal);
+
+                if (!rowsLocal.length) {
+                    setDetalleProgress('warning', 'No se encontraron partidas.');
                     return;
                 }
 
-                if (
-                    requestVersion !== detalleRequestVersion
-                ) {
+                if (sourceActual !== 'P1') {
+                    setDetalleProgress('success', '');
                     return;
                 }
 
-                document.getElementById(
-                    'detalleBody'
-                ).innerHTML =
-                    '<tr><td colspan="8" class="text-center">No se pudieron cargar las partidas.</td></tr>';
+                await enriquecerDetalleTifPorLotes(id, rowsLocal, paramsLocal, requestVersion, signal);
+            }
+            catch (e) {
+                if (e?.name === 'AbortError') return;
+                if (requestVersion !== detalleRequestVersion) return;
 
-                setDetalleProgress(
-                    'warning',
-                    'No fue posible cargar las partidas: '
-                    + (
-                        eBasico?.message ||
-                        eBasico
-                    )
-                );
-
-                return;
+                document.getElementById('detalleBody').innerHTML = filaDetalleMensaje('No se pudo cargar el detalle.');
+                setDetalleProgress('warning', 'No fue posible cargar las partidas: ' + (e?.message || e));
             }
         }
 
-        /*
-         * ============================================================
-         * P1 / TIF
-         * Sin cambios.
-         * ============================================================
-         */
-        try {
-            const paramsLocal =
-                getFiltroAvisosParams();
+        // =====================================================================
+        // Detalle: copiar tabla (clic derecho o botón)
+        // Se copia en dos formatos: texto con tabuladores (Excel, correo, WhatsApp)
+        // y tabla HTML (Excel y Outlook la pegan con columnas).
+        // =====================================================================
+        function textoCeldaDetalle(td, esNumero) {
+            // En la fecha de sacrificio solo va la fecha, no la etiqueta "TIF pendiente"
+            const valor = td.querySelector('[data-role="valor"]');
+            let t = (valor ? valor.textContent : td.textContent).replace(/\s+/g, ' ').trim();
+            if (t === '-') t = '';
+            // Números sin separador de miles para que Excel los tome como número
+            if (esNumero) t = t.replace(/,/g, '');
+            return t;
+        }
 
-            paramsLocal.set(
-                'id',
-                id
-            );
+        function datosTablaDetalle(soloFila) {
+            const tabla = document.querySelector('#detalleAvisoModal .detalle-table');
+            if (!tabla) return null;
+            const encabezados = Array.from(tabla.querySelectorAll('thead th')).map(th => th.textContent.trim());
+            const numericas = Array.from(tabla.querySelectorAll('thead th')).map(th => th.classList.contains('text-end'));
+            const filas = (soloFila ? [soloFila] : Array.from(tabla.querySelectorAll('#detalleBody tr')))
+                .filter(tr => tr.dataset.detalleKey !== undefined)
+                .map(tr => Array.from(tr.children).map((td, i) => textoCeldaDetalle(td, numericas[i])));
+            return { encabezados, filas, numericas };
+        }
 
-            if (sourceActual === 'P1') {
-                paramsLocal.set(
-                    'cargarTif',
-                    'false'
-                );
-
-                paramsLocal.set(
-                    'tamanoLote',
-                    '50'
-                );
-            }
-
-            const res = await fetch(
-                URL_DETALLE
-                + '?'
-                + paramsLocal.toString(),
-                {
-                    headers: {
-                        'Accept': 'application/json'
-                    },
-                    cache: 'no-store',
-                    signal
+        async function copiarAlPortapapeles(texto, html) {
+            try {
+                if (window.isSecureContext && navigator.clipboard) {
+                    if (html && window.ClipboardItem) {
+                        await navigator.clipboard.write([new ClipboardItem({
+                            'text/plain': new Blob([texto], { type: 'text/plain' }),
+                            'text/html': new Blob([html], { type: 'text/html' })
+                        })]);
+                    } else {
+                        await navigator.clipboard.writeText(texto);
+                    }
+                    return true;
                 }
-            );
+            } catch { /* se intenta el método alterno */ }
 
-            const data =
-                await readResponse(res);
+            // Respaldo para sitios sin https. Va dentro del modal: Bootstrap
+            // no deja que el foco salga del modal abierto.
+            const host = document.querySelector('#detalleAvisoModal.show .modal-content') || document.body;
+            const ta = document.createElement('textarea');
+            ta.value = texto;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;';
+            host.appendChild(ta);
+            ta.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch { }
+            ta.remove();
+            return ok;
+        }
 
-            if (
-                requestVersion !== detalleRequestVersion
-            ) {
+        async function copiarTablaDetalle(opcion = {}) {
+            const datos = datosTablaDetalle(opcion.fila);
+            if (!datos || !datos.filas.length) {
+                avisoAm('No hay partidas para copiar.', 'warn');
                 return;
             }
 
-            if (
-                !res.ok ||
-                !data.ok
-            ) {
-                throw new Error(
-                    [
-                        data.msg,
-                        data.error,
-                        data.inner
-                    ]
-                    .filter(x => x)
-                    .join(' | ')
-                    || 'No se pudo cargar el detalle.'
-                );
+            const lineas = [];
+            if (opcion.conAviso) {
+                lineas.push(['Solicitud', document.getElementById('detalleSolicitud').textContent.trim()]);
+                const sub = document.getElementById('amDetalleSub')?.textContent.trim();
+                if (sub) lineas.push(['Aviso', sub]);
+                lineas.push([]);
             }
+            if (opcion.encabezados !== false) lineas.push(datos.encabezados);
+            datos.filas.forEach(f => lineas.push(f));
 
-            document.getElementById(
-                'detalleCajas'
-            ).textContent =
-                formatInt(
-                    data.totalCajas ??
-                    data.TotalCajas
-                );
+            const texto = lineas.map(l => l.join('\t')).join('\r\n');
+            const esc = escapeHtml;
+            const html = '<table border="1" style="border-collapse:collapse;font-family:Calibri,Arial;font-size:11pt">'
+                + lineas.map((l, i) => {
+                    const esEnc = opcion.encabezados !== false && l === datos.encabezados;
+                    return '<tr>' + l.map((c, j) => esEnc
+                        ? `<th style="background:#f7eced;text-align:left">${esc(c)}</th>`
+                        : `<td${datos.numericas[j] && i > 0 ? ' style="text-align:right"' : ''}>${esc(c)}</td>`).join('') + '</tr>';
+                }).join('') + '</table>';
 
-            document.getElementById(
-                'detalleKg'
-            ).textContent =
-                formatKg(
-                    data.totalKg ??
-                    data.TotalKg
-                );
-
-            const rowsLocal =
-                data.rows ||
-                data.Rows ||
-                [];
-
-            renderDetalleRows(
-                rowsLocal
-            );
-
-            if (!rowsLocal.length) {
-                setDetalleProgress(
-                    'warning',
-                    'No se encontraron partidas.'
-                );
-                return;
-            }
-
-            if (sourceActual !== 'P1') {
-                setDetalleProgress(
-                    'success',
-                    ''
-                );
-                return;
-            }
-
-            await enriquecerDetalleTifPorLotes(
-                id,
-                rowsLocal,
-                paramsLocal,
-                requestVersion,
-                signal
-            );
-        }
-        catch (e) {
-            if (
-                e?.name === 'AbortError'
-            ) {
-                return;
-            }
-
-            if (
-                requestVersion !== detalleRequestVersion
-            ) {
-                return;
-            }
-
-            document.getElementById(
-                'detalleBody'
-            ).innerHTML =
-                '<tr><td colspan="8" class="text-center">No se pudo cargar el detalle.</td></tr>';
-
-            setDetalleProgress(
-                'warning',
-                'No fue posible cargar las partidas: '
-                + (
-                    e?.message ||
-                    e
-                )
-            );
-        }
-    }
-
-    function buildTransferExcelParams(ids) {
-        const params = getFiltroAvisosParams();
-
-        params.delete('source');
-        params.delete('planta');
-        params.delete('origen');
-        params.delete('cliente');
-        params.delete('venta');
-        params.delete('lote');
-        params.delete('pedidosSel');
-
-        (ids || []).forEach(id => {
-            const value = String(id || '').trim();
-            if (value) params.append('pedidosSel', value);
-        });
-
-        return params;
-    }
-
-    function descargarAvisoTransferencias(ids) {
-        const pedidos = (ids || [])
-            .map(x => String(x || '').trim())
-            .filter(x => x);
-
-        if (!pedidos.length) {
-            alert('Selecciona al menos una transferencia para generar el Aviso de Movilización.');
-            return;
-        }
-
-        const params = buildTransferExcelParams(pedidos);
-        const url = URL_EXCEL_TRANSFER + '?' + params.toString();
-
-        descargarBlobAvisoMovilizacion(url);
-    }
-
-    function abrirPdfAviso(id) {
-        if (!id) return;
-
-        if (getPlantaActual() === 'TRANSFER') {
-            descargarAvisoTransferencias([id]);
-            return;
-        }
-
-        const params = getFiltroAvisosParams();
-        params.set('ids', id);
-        window.open(URL_PDF + '?' + params.toString(), '_blank');
-    }
-
-    function abrirPdfSeleccionados() {
-        const ids = getSeleccionadas();
-
-        if (!ids.length) {
-            alert(
-                getPlantaActual() === 'TRANSFER'
-                    ? 'Selecciona al menos una transferencia para generar el Aviso de Movilización.'
-                    : 'Selecciona al menos una solicitud para generar PDF.'
-            );
-            return;
-        }
-
-        if (getPlantaActual() === 'TRANSFER') {
-            descargarAvisoTransferencias(ids);
-            return;
-        }
-
-        const params = getFiltroAvisosParams();
-        params.set('ids', ids.join(','));
-        window.open(URL_PDF + '?' + params.toString(), '_blank');
-    }
-
-    function abrirEnvioMedico() {
-        if (getPlantaActual() === 'TRANSFER') {
-            alert('Para Transferencias, genera el Aviso de Movilización desde el botón Aviso Excel.');
-            return;
-        }
-
-        const ids = getSeleccionadas();
-
-        if (!ids.length) {
-            alert('Selecciona al menos una solicitud para enviar al médico.');
-            return;
-        }
-
-        document.getElementById('totalSeleccionadasEnvio').textContent = ids.length;
-        document.getElementById('listaSeleccionadasEnvio').textContent = getNombrePlanta(getPlantaActual()) + ': ' + ids.join(', ');
-
-        bootstrap.Modal.getOrCreateInstance(document.getElementById('envioMedicoModal')).show();
-    }
-
-    function abrirPdfDesdeModal() {
-        if (getPlantaActual() === 'TRANSFER') {
-            descargarAvisoTransferencias(getSeleccionadas());
-            return;
-        }
-
-        const ids = getSeleccionadas();
-
-        if (!ids.length) {
-            alert('Selecciona al menos una solicitud.');
-            return;
-        }
-
-        const comentarios = document.getElementById('comentariosEnvio')?.value || '';
-
-        const params = getFiltroAvisosParams();
-        params.set('ids', ids.join(','));
-        params.set('comentarios', comentarios);
-
-        window.open(URL_PDF + '?' + params.toString(), '_blank');
-    }
-
-    async function enviarAvisosMedico() {
-        if (getPlantaActual() === 'TRANSFER') {
-            alert('El envío al médico continúa disponible para P1 y TIF. En Transferencias se genera el Aviso Excel.');
-            return;
-        }
-
-        const ids = getSeleccionadas();
-
-        if (!ids.length) {
-            alert('Selecciona al menos una solicitud.');
-            return;
-        }
-
-        const correoMedico = document.getElementById('correoMedico')?.value || '';
-        const comentarios = document.getElementById('comentariosEnvio')?.value || '';
-        const origenActual = syncOrigenFields();
-
-        if (!correoMedico) {
-            alert('Captura el correo del médico SENASICA.');
-            return;
-        }
-
-        if (!confirm(`¿Enviar ${ids.length} aviso(s) de movilización al médico SENASICA?`)) {
-            return;
-        }
-
-        showLog('info', 'Enviando avisos de movilización...');
-
-        try {
-            const paramsEnvio = getFiltroAvisosParams();
-
-            const res = await fetch(URL_ENVIAR + '?' + paramsEnvio.toString(), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    solicitudes: ids,
-                    correoMedico,
-                    comentarios,
-                    source: origenActual.planta,
-                    planta: origenActual.planta,
-                    origen: origenActual.nombre
-                })
-            });
-
-            const data = await readResponse(res);
-
-            if (res.ok && data.ok) {
-                showLog('success', data.msg || 'Avisos enviados correctamente.');
-                bootstrap.Modal.getInstance(document.getElementById('envioMedicoModal'))?.hide();
+            const ok = await copiarAlPortapapeles(texto, html);
+            if (ok) {
+                const n = datos.filas.length;
+                avisoAm(opcion.fila ? 'Fila copiada. Pégala en Excel o en un correo.' : `Tabla copiada (${n} partida${n === 1 ? '' : 's'}). Pégala en Excel o en un correo.`, 'ok');
             } else {
-                showLog(
-                    'danger',
-                    (data.msg || 'No se pudieron enviar los avisos.')
-                    + '\n\nError: ' + (data.error || '')
-                    + '\n\nInner: ' + (data.inner || '')
-                    + '\n\nDetalle: ' + (data.detalle || '')                );
+                avisoAm('El navegador no permitió copiar. Selecciona la tabla y usa Ctrl+C.', 'bad');
+            }
+        }
+
+        async function copiarTextoSimple(texto, mensaje) {
+            const ok = await copiarAlPortapapeles(texto, null);
+            avisoAm(ok ? mensaje : 'El navegador no permitió copiar. Usa Ctrl+C.', ok ? 'ok' : 'bad');
+        }
+
+        let amCtxMenu = null;
+        function cerrarMenuCopiar() {
+            if (!amCtxMenu) return;
+            amCtxMenu.remove();
+            amCtxMenu = null;
+            document.querySelectorAll('#detalleBody tr.am-ctx-row').forEach(tr => tr.classList.remove('am-ctx-row'));
+        }
+
+        function abrirMenuCopiar(e) {
+            const tabla = e.target.closest('.detalle-table');
+            if (!tabla) return;
+            e.preventDefault();
+            cerrarMenuCopiar();
+
+            const fila = e.target.closest('#detalleBody tr[data-detalle-key]');
+            const td = fila ? e.target.closest('td') : null;
+            const seleccion = String(window.getSelection ? window.getSelection() : '').trim();
+            const hayPartidas = !!document.querySelector('#detalleBody tr[data-detalle-key]');
+
+            const items = [];
+            if (seleccion) items.push(['sel', 'bi-cursor-text', 'Copiar texto seleccionado', '']);
+            items.push(['tabla', 'bi-table', 'Copiar tabla', 'con encabezados']);
+            items.push(['aviso', 'bi-file-earmark-text', 'Copiar tabla con datos del aviso', '']);
+            items.push(['sinenc', 'bi-list-ul', 'Copiar solo las partidas', 'sin encabezados']);
+            if (fila) {
+                items.push(['-']);
+                items.push(['fila', 'bi-distribute-vertical', 'Copiar esta fila', '']);
+                if (td) items.push(['celda', 'bi-input-cursor', 'Copiar esta celda', '']);
             }
 
-        } catch (e) {
-            showLog('danger', 'Error de red al enviar avisos: ' + e.message);
+            const menu = document.createElement('div');
+            menu.className = 'am-ctx';
+            menu.setAttribute('role', 'menu');
+            menu.innerHTML = items.map(([k, ic, txt, nota]) => k === '-'
+                ? '<hr>'
+                : `<button type="button" role="menuitem" data-accion="${k}"${!hayPartidas && k !== 'sel' ? ' disabled' : ''}><i class="bi ${ic}"></i>${escapeHtml(txt)}${nota ? `<small>${escapeHtml(nota)}</small>` : ''}</button>`).join('');
+
+            // Va dentro del modal (no del <body>) para que quede encima y reciba el foco
+            (document.getElementById('detalleAvisoModal') || document.body).appendChild(menu);
+            amCtxMenu = menu;
+            fila?.classList.add('am-ctx-row');
+
+            const r = menu.getBoundingClientRect();
+            menu.style.left = Math.max(6, Math.min(e.clientX, window.innerWidth - r.width - 6)) + 'px';
+            menu.style.top = Math.max(6, Math.min(e.clientY, window.innerHeight - r.height - 6)) + 'px';
+            menu.querySelector('button:not([disabled])')?.focus({ preventScroll: true });
+
+            menu.addEventListener('click', ev => {
+                const b = ev.target.closest('button[data-accion]');
+                if (!b) return;
+                const accion = b.dataset.accion;
+                cerrarMenuCopiar();
+                if (accion === 'sel') copiarTextoSimple(seleccion, 'Texto copiado.');
+                else if (accion === 'tabla') copiarTablaDetalle();
+                else if (accion === 'aviso') copiarTablaDetalle({ conAviso: true });
+                else if (accion === 'sinenc') copiarTablaDetalle({ encabezados: false });
+                else if (accion === 'fila') copiarTablaDetalle({ fila, encabezados: false });
+                else if (accion === 'celda') {
+                    const i = Array.from(fila.children).indexOf(td);
+                    const enc = tabla.querySelectorAll('thead th')[i];
+                    copiarTextoSimple(textoCeldaDetalle(td, enc?.classList.contains('text-end')), 'Celda copiada.');
+                }
+            });
+            menu.addEventListener('keydown', ev => {
+                const botones = Array.from(menu.querySelectorAll('button:not([disabled])'));
+                const i = botones.indexOf(document.activeElement);
+                if (ev.key === 'ArrowDown') { ev.preventDefault(); botones[(i + 1) % botones.length]?.focus(); }
+                if (ev.key === 'ArrowUp') { ev.preventDefault(); botones[(i - 1 + botones.length) % botones.length]?.focus(); }
+            });
         }
-    }
 
+        // =====================================================================
+        // PDF / Excel
+        // =====================================================================
+        function buildTransferExcelParams(ids) {
+            const params = getFiltroAvisosParams();
+            ['source', 'planta', 'origen', 'cliente', 'venta', 'lote', 'pedidosSel'].forEach(k => params.delete(k));
+            (ids || []).forEach(id => {
+                const value = String(id || '').trim();
+                if (value) params.append('pedidosSel', value);
+            });
+            return params;
+        }
 
-    function getSolicitudesSeleccionadasAviso() {
-        return Array.from(document.querySelectorAll('.ck-aviso:checked'))
-            .map(x => (x.value || '').trim())
-            .filter(x => x)
-            .filter((x, i, arr) => arr.indexOf(x) === i);
-    }
+        function descargarAvisoTransferencias(ids) {
+            const pedidos = (ids || []).map(x => String(x || '').trim()).filter(x => x);
+            if (!pedidos.length) {
+                avisoAm('Selecciona al menos una transferencia para generar el Aviso de Movilización.');
+                return;
+            }
+            const params = buildTransferExcelParams(pedidos);
+            descargarBlobAvisoMovilizacion(URL_EXCEL_TRANSFER + '?' + params.toString());
+        }
 
-    function getFileNameFromDispositionAviso(disposition) {
-        if (!disposition) return null;
+        // CORRECCIÓN: si el navegador bloquea la ventana emergente, ahora se avisa
+        function abrirVentanaPdf(url) {
+            const w = window.open(url, '_blank');
+            if (!w) avisoAm('El navegador bloqueó la ventana del PDF. Permite ventanas emergentes para este sitio.', 'warn');
+        }
 
-        const match = /filename\*?=(?:UTF-8''|")?([^\";]+)"?/i.exec(disposition);
-        if (!match || !match[1]) return null;
+        function abrirPdfAviso(id) {
+            if (!id) return;
+            if (getPlantaActual() === 'TRANSFER') {
+                descargarAvisoTransferencias([id]);
+                return;
+            }
+            const params = getFiltroAvisosParams();
+            params.set('ids', id);
+            abrirVentanaPdf(URL_PDF + '?' + params.toString());
+        }
 
-        try { return decodeURIComponent(match[1]); }
-        catch { return match[1]; }
-    }
+        function abrirPdfSeleccionados() {
+            const ids = getSeleccionadas();
+            if (!ids.length) {
+                avisoAm(getPlantaActual() === 'TRANSFER'
+                    ? 'Selecciona al menos una transferencia para generar el Aviso de Movilización.'
+                    : 'Selecciona al menos una solicitud para generar PDF.');
+                return;
+            }
+            if (getPlantaActual() === 'TRANSFER') {
+                descargarAvisoTransferencias(ids);
+                return;
+            }
+            const params = getFiltroAvisosParams();
+            params.set('ids', ids.join(','));
+            abrirVentanaPdf(URL_PDF + '?' + params.toString());
+        }
 
-    async function descargarBlobAvisoMovilizacion(url) {
-        showLog('info', 'Generando Aviso de Movilización ' + getNombrePlanta(getPlantaActual()) + '...');
+        // =====================================================================
+        // Envío al médico
+        // =====================================================================
+        const CLAVE_CORREO = 'sigo.avisos.correoMedico';
+        const correoValido = c => /^[^\s@@]+@@[^\s@@]+\.[^\s@@]{2,}$/.test(c);
 
-        try {
-            const resp = await fetch(url, {
-                method: 'GET',
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                cache: 'no-store'
+        function abrirEnvioMedico() {
+            if (getPlantaActual() === 'TRANSFER') {
+                avisoAm('Para Transferencias, genera el Aviso de Movilización desde el botón Aviso Excel.');
+                return;
+            }
+
+            const ids = getSeleccionadas();
+            if (!ids.length) {
+                avisoAm('Selecciona al menos una solicitud para enviar al médico.');
+                return;
+            }
+
+            const { cajas, kg } = actualizarKpiSeleccionadas();
+            document.getElementById('totalSeleccionadasEnvio').textContent = ids.length;
+            document.getElementById('amEnvioTotales').textContent = `· ${formatInt(cajas)} cajas · ${formatKg(kg)} kg`;
+            document.getElementById('listaSeleccionadasEnvio').textContent = getNombrePlanta(getPlantaActual()) + ': ' + ids.join(', ');
+
+            // MEJORA: recuerda el último correo usado
+            const correo = document.getElementById('correoMedico');
+            if (correo && !correo.value) {
+                try { correo.value = localStorage.getItem(CLAVE_CORREO) || ''; } catch { }
+            }
+            correo?.classList.remove('is-invalid');
+            const ayuda = document.getElementById('amCorreoAyuda');
+            if (ayuda) { ayuda.className = 'am-help'; ayuda.textContent = 'Se recuerda el último correo usado en este equipo.'; }
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('envioMedicoModal')).show();
+        }
+
+        function abrirPdfDesdeModal() {
+            if (getPlantaActual() === 'TRANSFER') {
+                descargarAvisoTransferencias(getSeleccionadas());
+                return;
+            }
+
+            const ids = getSeleccionadas();
+            if (!ids.length) {
+                avisoAm('Selecciona al menos una solicitud.');
+                return;
+            }
+
+            const comentarios = document.getElementById('comentariosEnvio')?.value || '';
+            const params = getFiltroAvisosParams();
+            params.set('ids', ids.join(','));
+            params.set('comentarios', comentarios);
+            abrirVentanaPdf(URL_PDF + '?' + params.toString());
+        }
+
+        let enviandoAvisos = false;
+        async function enviarAvisosMedico() {
+            if (enviandoAvisos) return;
+
+            if (getPlantaActual() === 'TRANSFER') {
+                avisoAm('El envío al médico continúa disponible para P1 y TIF. En Transferencias se genera el Aviso Excel.');
+                return;
+            }
+
+            const ids = getSeleccionadas();
+            if (!ids.length) {
+                avisoAm('Selecciona al menos una solicitud.');
+                return;
+            }
+
+            const inputCorreo = document.getElementById('correoMedico');
+            const correoMedico = (inputCorreo?.value || '').trim();
+            const comentarios = document.getElementById('comentariosEnvio')?.value || '';
+            const origenActual = syncOrigenFields();
+
+            // CORRECCIÓN: antes se aceptaba cualquier texto como correo
+            if (!correoValido(correoMedico)) {
+                inputCorreo?.classList.add('is-invalid');
+                const ayuda = document.getElementById('amCorreoAyuda');
+                if (ayuda) { ayuda.className = 'am-help bad'; ayuda.textContent = correoMedico ? 'El correo no tiene un formato válido.' : 'Captura el correo del médico SENASICA.'; }
+                inputCorreo?.focus();
+                return;
+            }
+
+            if (!confirm(`¿Enviar ${ids.length} aviso(s) de movilización a ${correoMedico}?`)) return;
+
+            // CORRECCIÓN: un doble clic mandaba el correo dos veces
+            enviandoAvisos = true;
+            const btn = document.getElementById('btnEnviarEnvio');
+            botonOcupado(btn, true, 'Enviando…');
+            showLog('info', 'Enviando avisos de movilización...');
+
+            try {
+                const paramsEnvio = getFiltroAvisosParams();
+                const res = await fetch(URL_ENVIAR + '?' + paramsEnvio.toString(), {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        // CORRECCIÓN: el envío no llevaba el token de seguridad
+                        'RequestVerificationToken': tokenAvisos()
+                    },
+                    body: JSON.stringify({
+                        solicitudes: ids,
+                        correoMedico,
+                        comentarios,
+                        source: origenActual.planta,
+                        planta: origenActual.planta,
+                        origen: origenActual.nombre
+                    })
+                });
+
+                const data = await readResponse(res);
+
+                if (res.ok && data.ok) {
+                    try { localStorage.setItem(CLAVE_CORREO, correoMedico); } catch { }
+                    showLog('success', data.msg || 'Avisos enviados correctamente.');
+                    avisoAm(data.msg || `Se enviaron ${ids.length} aviso(s) a ${correoMedico}.`, 'ok');
+                    document.getElementById('comentariosEnvio').value = '';
+                    document.getElementById('amComentLen').textContent = '0';
+                    bootstrap.Modal.getInstance(document.getElementById('envioMedicoModal'))?.hide();
+                } else {
+                    // MEJORA: solo se muestran los datos de error que sí vienen
+                    const partes = [
+                        data.msg || 'No se pudieron enviar los avisos.',
+                        data.error && 'Error: ' + data.error,
+                        data.inner && 'Inner: ' + data.inner,
+                        data.detalle && 'Detalle: ' + data.detalle
+                    ].filter(Boolean);
+                    showLog('danger', partes.join('\n\n'));
+                    avisoAm(data.msg || 'No se pudieron enviar los avisos.', 'bad');
+                }
+            } catch (e) {
+                showLog('danger', 'Error de red al enviar avisos: ' + e.message);
+                avisoAm('Error de red al enviar los avisos.', 'bad');
+            } finally {
+                enviandoAvisos = false;
+                botonOcupado(btn, false);
+            }
+        }
+
+        function getSolicitudesSeleccionadasAviso() {
+            return Array.from(document.querySelectorAll('.ck-aviso:checked'))
+                .map(x => (x.value || '').trim())
+                .filter(x => x)
+                .filter((x, i, arr) => arr.indexOf(x) === i);
+        }
+
+        function getFileNameFromDispositionAviso(disposition) {
+            if (!disposition) return null;
+            const match = /filename\*?=(?:UTF-8''|")?([^\";]+)"?/i.exec(disposition);
+            if (!match || !match[1]) return null;
+            try { return decodeURIComponent(match[1]); }
+            catch { return match[1]; }
+        }
+
+        let descargandoAviso = false;
+        async function descargarBlobAvisoMovilizacion(url) {
+            if (descargandoAviso) return;
+            descargandoAviso = true;
+            const btnPdf = document.getElementById('btnPdfAvisos');
+            botonOcupado(btnPdf, true, 'Generando…');
+            showLog('info', 'Generando Aviso de Movilización ' + getNombrePlanta(getPlantaActual()) + '...');
+
+            try {
+                const resp = await fetch(url, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    cache: 'no-store'
+                });
+
+                if (!resp.ok) {
+                    const txt = await resp.text().catch(() => '');
+                    throw new Error(txt || resp.statusText || 'No se pudo generar el archivo.');
+                }
+
+                const blob = await resp.blob();
+                const disposition = resp.headers.get('content-disposition');
+                const serverName = getFileNameFromDispositionAviso(disposition);
+                const filename = serverName || ('AvisoMovilizacion_' + getPlantaActual() + '.xlsx');
+
+                const blobUrl = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                // CORRECCIÓN: liberar el archivo un momento después; en algunos navegadores la descarga se cancelaba
+                setTimeout(() => window.URL.revokeObjectURL(blobUrl), 4000);
+
+                showLog('success', 'Aviso de Movilización ' + getNombrePlanta(getPlantaActual()) + ' generado correctamente.');
+            } catch (err) {
+                showLog('danger', 'No se pudo generar el Aviso de Movilización ' + getNombrePlanta(getPlantaActual()) + '.\n\n' + err.message);
+            } finally {
+                descargandoAviso = false;
+                botonOcupado(btnPdf, false);
+                actualizarKpiSeleccionadas();
+            }
+        }
+
+        function descargarExcelAvisoMovilizacion() {
+            const solicitudes = getSolicitudesSeleccionadasAviso();
+            if (!solicitudes.length) {
+                avisoAm('Selecciona al menos una solicitud para generar el Aviso de Movilización.');
+                return;
+            }
+            const params = getFiltroAvisosParams();
+            params.set('ids', solicitudes.join(','));
+            descargarBlobAvisoMovilizacion(URL_EXCEL_AVISO + '?' + params.toString());
+        }
+
+        // =====================================================================
+        // Arranque
+        // =====================================================================
+        function ajustarAltoAvisos() {
+            const raiz = document.getElementById('avisosMovilizacionApp');
+            if (!raiz) return;
+            raiz.style.setProperty('--am-top', Math.max(0, Math.round(raiz.getBoundingClientRect().top + window.scrollY)) + 'px');
+        }
+
+        function fechaIso(d) {
+            const z = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+        }
+
+        function iniciarAvisos() {
+            document.getElementById('detalleAvisoModal')?.addEventListener('hidden.bs.modal', () => {
+                detalleAbortController?.abort();
+                detalleAbortController = null;
+                detalleRequestVersion++;
+                setDetalleProgress('', '');
             });
 
-            if (!resp.ok) {
-                const txt = await resp.text().catch(() => '');
-                throw new Error(txt || resp.statusText || 'No se pudo generar el archivo.');
-            }
+            document.getElementById('filtrosAvisosForm')?.addEventListener('submit', e => {
+                e.preventDefault();
+                cargarAvisos();
+            });
 
-            const blob = await resp.blob();
-            const disposition = resp.headers.get('content-disposition');
-            const serverName = getFileNameFromDispositionAviso(disposition);
-            const filename = serverName || ('AvisoMovilizacion_' + getPlantaActual() + '.xlsx');
+            document.getElementById('origenPlanta')?.addEventListener('change', () => {
+                syncOrigenFields();
+                selectAllAvisos(false);
+                // MEJORA: el origen queda en la dirección; al recargar se conserva
+                try {
+                    const u = new URL(location.href);
+                    u.searchParams.set('source', getPlantaActual());
+                    history.replaceState(null, '', u);
+                } catch { }
+                cargarAvisos();
+            });
 
-            const blobUrl = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = blobUrl;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            window.URL.revokeObjectURL(blobUrl);
+            // Rangos rápidos de fecha
+            document.querySelectorAll('.am-rangos [data-rango]').forEach(b => b.addEventListener('click', () => {
+                const dias = Number(b.dataset.rango);
+                const hoy = new Date();
+                const desde = new Date(hoy);
+                let hasta = new Date(hoy);
+                if (dias === 1) { desde.setDate(hoy.getDate() - 1); hasta = new Date(desde); }
+                else desde.setDate(hoy.getDate() - dias);
+                document.getElementById('amDesde').value = fechaIso(desde);
+                document.getElementById('amHasta').value = fechaIso(hasta);
+                cargarAvisos();
+            }));
+            ['amDesde', 'amHasta'].forEach(id => document.getElementById(id)?.addEventListener('change', e => e.target.classList.remove('is-invalid')));
 
-            showLog('success', 'Aviso de Movilización ' + getNombrePlanta(getPlantaActual()) + ' generado correctamente.');
-        } catch (err) {
-            showLog('danger', 'No se pudo generar el Aviso de Movilización ' + getNombrePlanta(getPlantaActual()) + '.\n\n' + err.message);
-        }
-    }
+            // Tabla: casillas, clic en la fila, Detalle y PDF (un solo manejador)
+            const body = document.getElementById('avisosBody');
+            body?.addEventListener('change', e => {
+                if (e.target.matches('.ck-aviso')) actualizarKpiSeleccionadas();
+            });
+            body?.addEventListener('click', e => {
+                const det = e.target.closest('.js-detalle-aviso');
+                if (det) { verDetalleAviso(det.dataset.id); return; }
+                const pdf = e.target.closest('.js-pdf-aviso');
+                if (pdf) { abrirPdfAviso(pdf.dataset.id); return; }
+                // MEJORA: clic en cualquier parte de la fila la selecciona
+                const tr = e.target.closest('tr[data-id]');
+                if (!tr || e.target.closest('input, button, a')) return;
+                if (window.getSelection && String(window.getSelection()).length) return;
+                const ck = tr.querySelector('.ck-aviso');
+                if (ck) { ck.checked = !ck.checked; actualizarKpiSeleccionadas(); }
+            });
+            body?.addEventListener('dblclick', e => {
+                const tr = e.target.closest('tr[data-id]');
+                if (tr && !e.target.closest('input, button')) { e.preventDefault(); verDetalleAviso(tr.dataset.id); }
+            });
 
-    function descargarExcelAvisoMovilizacion() {
-        const solicitudes = getSolicitudesSeleccionadasAviso();
+            document.getElementById('ckTodosAvisos')?.addEventListener('change', e => selectAllAvisos(e.target.checked));
 
-        if (!solicitudes.length) {
-            alert('Selecciona al menos una solicitud para generar el Aviso de Movilización.');
-            return;
-        }
+            document.getElementById('amDetallePdf')?.addEventListener('click', () => abrirPdfAviso(detalleIdActual));
 
-        const params = getFiltroAvisosParams();
-        params.set('ids', solicitudes.join(','));
+            // Copiar tabla del detalle: clic derecho, botón y Ctrl+Shift+C
+            const modalDetalle = document.getElementById('detalleAvisoModal');
+            modalDetalle?.addEventListener('contextmenu', abrirMenuCopiar);
+            document.getElementById('amCopiarDetalle')?.addEventListener('click', () => copiarTablaDetalle());
+            document.addEventListener('mousedown', e => { if (amCtxMenu && !amCtxMenu.contains(e.target)) cerrarMenuCopiar(); }, true);
+            document.addEventListener('keydown', e => {
+                // Esc cierra primero el menú, no el modal
+                if (e.key === 'Escape' && amCtxMenu) { e.stopPropagation(); e.preventDefault(); cerrarMenuCopiar(); return; }
+                if (e.ctrlKey && e.shiftKey && (e.key === 'C' || e.key === 'c') && modalDetalle?.classList.contains('show')) {
+                    e.preventDefault();
+                    copiarTablaDetalle();
+                }
+            }, true);
+            window.addEventListener('resize', cerrarMenuCopiar);
+            modalDetalle?.querySelector('.detalle-wrap')?.addEventListener('scroll', cerrarMenuCopiar, { passive: true });
+            modalDetalle?.addEventListener('hide.bs.modal', cerrarMenuCopiar);
 
-        const url = URL_EXCEL_AVISO + '?' + params.toString();
-        descargarBlobAvisoMovilizacion(url);
-    }
+            const coment = document.getElementById('comentariosEnvio');
+            coment?.addEventListener('input', () => { document.getElementById('amComentLen').textContent = coment.value.length; });
+            document.getElementById('correoMedico')?.addEventListener('input', e => {
+                e.target.classList.remove('is-invalid');
+                const ayuda = document.getElementById('amCorreoAyuda');
+                if (ayuda) ayuda.className = 'am-help';
+            });
 
-    document.addEventListener('DOMContentLoaded', () => {
-        document.getElementById('detalleAvisoModal')?.addEventListener('hidden.bs.modal', () => {
-            detalleAbortController?.abort();
-            detalleAbortController = null;
-            detalleRequestVersion++;
-            setDetalleProgress('', '');
-        });
+            ajustarAltoAvisos();
+            window.addEventListener('resize', () => requestAnimationFrame(ajustarAltoAvisos));
+            window.addEventListener('load', ajustarAltoAvisos);
 
-        document.getElementById('filtrosAvisosForm')?.addEventListener('submit', e => {
-            e.preventDefault();
-            cargarAvisos();
-        });
-
-        document.getElementById('origenPlanta')?.addEventListener('change', () => {
             syncOrigenFields();
-            selectAllAvisos(false);
+            actualizarKpiSeleccionadas();
             cargarAvisos();
-        });
+        }
 
-        syncOrigenFields();
-        actualizarKpiSeleccionadas();
-        cargarAvisos();
-    });
-</script>
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciarAvisos);
+        else iniciarAvisos();
+    </script>
+}

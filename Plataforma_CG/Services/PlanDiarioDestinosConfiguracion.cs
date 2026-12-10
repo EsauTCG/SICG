@@ -6,10 +6,21 @@ namespace Plataforma_CG.Services;
 /// <summary>Datos iniciales y validaciones compartidas por el catálogo y el Excel.</summary>
 public static class PlanDiarioDestinosConfiguracion
 {
+    internal sealed record FormatoDestino(string Lugar, string LugarPublicado, string Color, string ColorDatosExcel, string ColorTotalExcel);
+
     public static readonly IReadOnlyList<string> EnviosP1 = Array.AsReadOnly(new[] { "Todo", "Solo lo de rutas mixtas", "No", "SI" });
     public const string Restante = "Ráfaga TIF";
+    public const string PedidosEspeciales = "Pedidos Especiales";
     public const string SkuConfiguracion = "@MAPA-ALMACENES";
-    public static readonly IReadOnlyList<string> Destinos = Array.AsReadOnly(new[] { "Ráfaga P1", "Fresco", "Abatimiento TIF", Restante });
+    internal static readonly IReadOnlyList<FormatoDestino> Formatos = Array.AsReadOnly(new FormatoDestino[]
+    {
+        new("Ráfaga P1", "Rafaga P1", "Azul", "#ABCBEA", "#81AED6"),
+        new("Fresco", "Fresco", "Amarillo", "#FFE39D", "#F7CE68"),
+        new("Abatimiento TIF", "Abatimiento TIF", "Rojo", "#F3ADAA", "#E98A85"),
+        new(Restante, "Rafaga TIF", "Verde", "#B4D7A4", "#8DBD78"),
+        new(PedidosEspeciales, PedidosEspeciales, "Gris", "#D2D2D2", "#ABABAB")
+    });
+    public static readonly IReadOnlyList<string> Destinos = Array.AsReadOnly(Formatos.Select(d => d.Lugar).ToArray());
 
     public static PlanDiarioMapaAlmacenes MapaInicial(IEnumerable<string> ids)
     {
@@ -19,7 +30,8 @@ public static class PlanDiarioDestinosConfiguracion
             ("Ráfaga P1", ["3", "CNT", "7", "FM", "FMM", "FMX", "FTJ", "FCDMX", "FSLW", "FCUN", "FMT", "PSUB", "VR", "CTT", "INV", "TM"]),
             ("Fresco", ["6", "TIFFRE", "DMO", "DEV"]),
             ("Abatimiento TIF", ["TRES", "TIFCAN", "TIFSUB", "TIFINV"]),
-            (Restante, ["VL", "TIFCED", "TIFPIE"])
+            (Restante, ["VL", "TIFCED", "TIFPIE"]),
+            (PedidosEspeciales, ["DMO"])
         };
         return new("", grupos.Select(g => new PlanDiarioCongelamiento
         {
@@ -27,6 +39,13 @@ public static class PlanDiarioDestinosConfiguracion
             AlmacenIds = g.Ids.Where(disponibles.Contains).ToArray()
         }).ToArray());
     }
+
+    internal static PlanDiarioMapaAlmacenes CompletarMapa(PlanDiarioMapaAlmacenes mapa, IEnumerable<string> ids)
+        => mapa with
+        {
+            Lugares = MapaInicial(ids).Lugares
+                .Select(inicial => mapa.Lugares.SingleOrDefault(l => l.Lugar == inicial.Lugar) ?? inicial).ToArray()
+        };
 
     public static IReadOnlyList<PlanDiarioCongelamiento> LugaresDe(PlanDiarioDestino r)
         => r.Congelamientos ?? [new() { Lugar = r.SeCongelaEn, Valor = r.Valor }];
@@ -41,7 +60,7 @@ public static class PlanDiarioDestinosConfiguracion
     public static PlanDiarioMapaAlmacenes ValidarMapa(PlanDiarioMapaAlmacenes mapa, IReadOnlySet<string> almacenes)
     {
         if (mapa.Lugares is null || mapa.Lugares.Count != Destinos.Count)
-            throw new ArgumentException("Configura los cuatro lugares de congelamiento.");
+            throw new ArgumentException($"Configura los {Destinos.Count} lugares de congelamiento.");
         var lugares = NormalizarLugares(mapa.Lugares, almacenes);
         return mapa with { Lugares = lugares.Select(r => r with { Valor = null, UsarAlmacenesDelLugar = null }).ToArray() };
     }
@@ -92,7 +111,7 @@ public static class PlanDiarioDestinosConfiguracion
         if (lugares.Count < 1 || lugares.Count > Destinos.Count ||
             lugares.Any(r => r is null || !Destinos.Contains(r.Lugar)) ||
             lugares.Select(r => r.Lugar).Distinct().Count() != lugares.Count)
-            throw new ArgumentException("Selecciona de uno a cuatro lugares de congelamiento distintos.");
+            throw new ArgumentException($"Selecciona entre 1 y {Destinos.Count} lugares de congelamiento distintos.");
         foreach (var r in lugares)
         {
             if (r.AlmacenIds is null || r.AlmacenIds.Count > almacenes.Count ||

@@ -33,8 +33,8 @@
 
 <style>
     /* =====================================================================
-                   ENTREGAS SAP · SIGO — hoja de estilos única y autocontenida
-                   ===================================================================== */
+                       ENTREGAS SAP · SIGO — hoja de estilos única y autocontenida
+                       ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -598,9 +598,9 @@
         }
 
     /* ---------- Tabla principal: una sola vista, SIN scroll horizontal ----------
-                   Antes medía mínimo 1,120 px y cada celda iba en una sola línea, por eso
-                   aparecía la barra horizontal. Ahora el ancho se reparte con el <colgroup>
-                   (porcentajes) y los textos largos usan dos líneas. */
+                       Antes medía mínimo 1,120 px y cada celda iba en una sola línea, por eso
+                       aparecía la barra horizontal. Ahora el ancho se reparte con el <colgroup>
+                       (porcentajes) y los textos largos usan dos líneas. */
     .es-table-wrap--main {
         max-height: calc(100vh - 380px);
         min-height: 220px;
@@ -649,8 +649,8 @@
         }
 
         /* Remisión: siempre en una sola línea, igual que el pedido.
-               Si la pantalla es tan angosta que no cabe, termina en "…" y el valor
-               completo se ve al pasar el cursor (title). */
+                   Si la pantalla es tan angosta que no cabe, termina en "…" y el valor
+                   completo se ve al pasar el cursor (title). */
         .es-table--main .es-td-codigo {
             white-space: nowrap;
         }
@@ -2471,13 +2471,13 @@
             const res = await fetch(`${URLS.entregaLines}?referencia=${encodeURIComponent(ref)}&source=${encodeURIComponent(SOURCE)}`, { credentials: 'same-origin' });
             const data = await res.json();
             body.innerHTML = data.map(x => `
-                                <tr>
-                                    <td>${escapeHtml(x.itemCode)}</td>
-                                    <td class="text-end">
-                                        <input type="number" class="es-input reserve-qty" style="width:110px;display:inline-block;text-align:right;"
-                                               data-baseline="${escapeHtml(x.baseLine)}" max="${escapeHtml(x.openQuantity)}" min="0" step="0.01" placeholder="0.00">
-                                    </td>
-                                </tr>`).join('');
+                                    <tr>
+                                        <td>${escapeHtml(x.itemCode)}</td>
+                                        <td class="text-end">
+                                            <input type="number" class="es-input reserve-qty" style="width:110px;display:inline-block;text-align:right;"
+                                                   data-baseline="${escapeHtml(x.baseLine)}" max="${escapeHtml(x.openQuantity)}" min="0" step="0.01" placeholder="0.00">
+                                        </td>
+                                    </tr>`).join('');
         } catch (e) {
             body.innerHTML = messageRow(2, 'No se pudieron cargar los artículos.');
         }
@@ -2549,11 +2549,11 @@
         const detalle = getArrayProp(data, 'detalle', 'Detalle');
         const kgSol = detalle.reduce((s, x) => s + toNumber(getPropValue(x, 'kgSolicitadosJson', 'KgSolicitadosJson', 0)), 0);
         const kgFalt = detalle.reduce((s, x) => s + toNumber(getPropValue(x, 'kgFaltantes', 'KgFaltantes', 0)), 0);
-        const hayError = detalle.some(x => {
-            const e = String(getPropValue(x, 'estatus', 'Estatus', '')).toUpperCase();
-            return e.includes('NO EXISTE') || e.includes('SIN DISPONIBLE') || e.includes('FALTAN KG') ||
-                e.includes('JSON SIN LOTES') || e.includes('JSON VACÍO');
-        });
+        const hayError = getPropValue(data, 'ok', 'Ok', null) === false ||
+            !detalle.length || detalle.some(x => {
+                const e = String(getPropValue(x, 'estatus', 'Estatus', '')).trim().toUpperCase();
+                return e !== 'OK EXACTO' && e !== 'OK CON SOBRANTE';
+            });
 
         $('trzRef').textContent = ref || '-';
         $('trzTotalPartidas').textContent = fmtInt(detalle.length);
@@ -2565,16 +2565,16 @@
             : detalle.map(x => {
                 const estatus = getPropValue(x, 'estatus', 'Estatus', '');
                 return `
-                                    <tr class="${esProduccionHoy(x) ? 'trz-row-produccion-hoy' : ''}">
-                                        <td>${escapeHtml(getPropValue(x, 'articulo', 'Articulo', ''))}</td>
-                                        <td>${escapeHtml(getPropValue(x, 'almacen', 'Almacen', ''))}</td>
-                                        <td>${escapeHtml(getPropValue(x, 'lote', 'Lote', ''))}</td>
-                                        <td>${htmlFechaProduccion(x)}</td>
-                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'kgSolicitadosJson', 'KgSolicitadosJson', 0))}</td>
-                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'disponibleSap', 'DisponibleSap', 0))}</td>
-                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'kgFaltantes', 'KgFaltantes', 0))}</td>
-                                        <td>${pill(badgeInfo(estatus), estatus)}</td>
-                                    </tr>`;
+                                        <tr class="${esProduccionHoy(x) ? 'trz-row-produccion-hoy' : ''}">
+                                            <td>${escapeHtml(getPropValue(x, 'articulo', 'Articulo', ''))}</td>
+                                            <td>${escapeHtml(getPropValue(x, 'almacen', 'Almacen', ''))}</td>
+                                            <td>${escapeHtml(getPropValue(x, 'lote', 'Lote', ''))}</td>
+                                            <td>${htmlFechaProduccion(x)}</td>
+                                            <td class="text-end es-num">${formatKg(getPropValue(x, 'kgSolicitadosJson', 'KgSolicitadosJson', 0))}</td>
+                                            <td class="text-end es-num">${formatKg(getPropValue(x, 'disponibleSap', 'DisponibleSap', 0))}</td>
+                                            <td class="text-end es-num">${formatKg(getPropValue(x, 'kgFaltantes', 'KgFaltantes', 0))}</td>
+                                            <td>${pill(badgeInfo(estatus), estatus)}</td>
+                                        </tr>`;
             }).join('');
 
         if (hayError) setTrzAlert('warn', 'Se encontraron diferencias de trazabilidad.', 'Los lotes ya están visibles. Las devoluciones se siguen consultando.');
@@ -2590,24 +2590,27 @@
         trazabilidadActualDetalle = [];
         trazabilidadActualDevolucionesOk = false;
         actualizarBotonAutocompletarSap();
-        $('trzTotalPartidas').textContent = '0';
-        $('trzKgSolicitados').textContent = '0.00';
-        $('trzKgFaltantes').textContent = '0.00';
+        $('trzTotalPartidas').textContent = '—';
+        $('trzKgSolicitados').textContent = '—';
+        $('trzKgFaltantes').textContent = '—';
         $('trzDetalleBody').innerHTML = messageRow(8, `<b>No se pudo cargar la trazabilidad.</b><br>${escapeHtml(error?.message || error || 'Error desconocido')}`);
         setTrzAlert('bad', 'Error al consultar trazabilidad.', 'Las devoluciones pueden seguir cargándose, pero la entrega requiere revisión.');
-        return { ok: false, hayError: true, detalle: [] };
+        return { ok: false, hayError: true, detalle: [], errorConsulta: String(error?.message || error || 'Error desconocido') };
     }
 
     function renderizarDevolucionesTrazabilidad(data, estadoTraza) {
         const devoluciones = getArrayProp(data, 'devoluciones', 'Devoluciones');
-        const devolucionError = getPropValue(data, 'devolucionError', 'DevolucionError', '');
+        const devolucionError = getPropValue(data, 'devolucionError', 'DevolucionError', '') ||
+            (getPropValue(data, 'ok', 'Ok', null) !== true && !devoluciones.length
+                ? getPropValue(data, 'msg', 'Msg', 'No se confirmó la validación de devoluciones.') : '');
         const sum = (k, K) => devoluciones.reduce((s, x) => s + toNumber(getPropValue(x, k, K, 0)), 0);
         const estatusDe = x => String(getPropValue(x, 'estatus', 'Estatus', '')).toUpperCase();
         const esProblema = e => e.includes('PENDIENTE') || e.includes('DIFERENCIA') || e.includes('FALTA') || e.includes('SOBRANTE');
 
         const aplicadas = devoluciones.filter(x => estatusDe(x).includes('APLICADA')).length;
         const pendientes = devoluciones.filter(x => esProblema(estatusDe(x))).length;
-        const hayErrorDev = Boolean(devolucionError) || pendientes > 0;
+        const hayErrorDev = Boolean(devolucionError) || pendientes > 0 ||
+            getPropValue(data, 'ok', 'Ok', null) !== true;
 
         $('devTotalPartidas').textContent = fmtInt(devoluciones.length);
         $('devKgMeat').textContent = formatKg(sum('kgDevueltosMeat', 'KgDevueltosMeat'));
@@ -2626,22 +2629,25 @@
                 const estatus = getPropValue(x, 'estatus', 'Estatus', '');
                 const docNum = getPropValue(x, 'docNumDevolucion', 'DocNumDevolucion', '');
                 return `
-                                    <tr>
-                                        <td>${escapeHtml(getPropValue(x, 'pedidoSap', 'PedidoSap', ''))}</td>
-                                        <td>${escapeHtml(getPropValue(x, 'articulo', 'Articulo', ''))}</td>
-                                        <td>${escapeHtml(getPropValue(x, 'lote', 'Lote', ''))}</td>
-                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'kgDevueltosMeat', 'KgDevueltosMeat', 0))}</td>
-                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'kgDevueltosSap', 'KgDevueltosSap', 0))}</td>
-                                        <td class="text-end es-num">${formatKg(getPropValue(x, 'diferenciaKg', 'DiferenciaKg', 0))}</td>
-                                        <td>${escapeHtml(docNum ? String(docNum) : '-')}</td>
-                                        <td>${escapeHtml(getPropValue(x, 'tipoAplicacion', 'TipoAplicacion', '-'))}</td>
-                                        <td>${pill(badgeInfo(estatus), estatus)}</td>
-                                    </tr>`;
+                                        <tr>
+                                            <td>${escapeHtml(getPropValue(x, 'pedidoSap', 'PedidoSap', ''))}</td>
+                                            <td>${escapeHtml(getPropValue(x, 'articulo', 'Articulo', ''))}</td>
+                                            <td>${escapeHtml(getPropValue(x, 'lote', 'Lote', ''))}</td>
+                                            <td class="text-end es-num">${formatKg(getPropValue(x, 'kgDevueltosMeat', 'KgDevueltosMeat', 0))}</td>
+                                            <td class="text-end es-num">${formatKg(getPropValue(x, 'kgDevueltosSap', 'KgDevueltosSap', 0))}</td>
+                                            <td class="text-end es-num">${formatKg(getPropValue(x, 'diferenciaKg', 'DiferenciaKg', 0))}</td>
+                                            <td>${escapeHtml(docNum ? String(docNum) : '-')}</td>
+                                            <td>${escapeHtml(getPropValue(x, 'tipoAplicacion', 'TipoAplicacion', '-'))}</td>
+                                            <td>${pill(badgeInfo(estatus), estatus)}</td>
+                                        </tr>`;
             }).join('');
         }
 
         const okGeneral = Boolean(estadoTraza?.ok) && !hayErrorDev;
-        if (devolucionError) {
+        if (estadoTraza?.errorConsulta) {
+            setTrzAlert('bad', 'Error al consultar trazabilidad.',
+                'No se pudo validar el inventario SAP. Revisa el error de lotes antes de autocompletar o enviar.');
+        } else if (devolucionError) {
             setTrzAlert('warn',
                 estadoTraza?.ok ? 'Trazabilidad correcta; devoluciones no disponibles.' : 'Trazabilidad con diferencias y devoluciones no disponibles.',
                 'Se conservaron los lotes cargados. Revisa la conexión o la consulta de devoluciones.');
@@ -2655,21 +2661,47 @@
             setTrzAlert('warn', 'La entrega tiene diferencias de trazabilidad.', 'Las devoluciones están correctas; revisa lotes, kilos y disponibilidad SAP.');
         }
 
-        trazabilidadActualDevolucionesOk = !hayErrorDev;
+        trazabilidadActualDevolucionesOk = !hayErrorDev && !estadoTraza?.errorConsulta;
         actualizarBotonAutocompletarSap();
         return { ok: okGeneral, hayError: hayErrorDev, devoluciones, devolucionError };
     }
 
-    async function obtenerJson(url, msgError) {
-        const res = await fetch(url, { credentials: 'same-origin' });
+    // HTTP correcto no significa inventario suficiente. El resultado de negocio
+    // (ok:false) se conserva cuando el servidor devuelve un detalle válido.
+    async function obtenerJson(url, msgError, tipoDetalle) {
+        const res = await fetch(url, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'Accept': 'application/json' }
+        });
         const data = await readResponse(res);
-        if (!res.ok) throw new Error(data?.msg || data?.error || msgError);
+        const errorReal = getPropValue(data, 'error', 'Error', '') ||
+            getPropValue(data, 'devolucionError', 'DevolucionError', '') ||
+            getPropValue(data, 'msg', 'Msg', msgError);
+        const mensaje = typeof errorReal === 'string' ? errorReal : JSON.stringify(errorReal);
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${mensaje}`);
+
+        const campoPascal = tipoDetalle[0].toUpperCase() + tipoDetalle.slice(1);
+        const detalle = data?.[tipoDetalle] ?? data?.[campoPascal];
+        const okNegocio = getPropValue(data, 'ok', 'Ok', null);
+        if (!Array.isArray(detalle) || typeof okNegocio !== 'boolean') {
+            throw new Error(`Respuesta de SAP/SIGO inválida: ${mensaje}`);
+        }
+        if (tipoDetalle === 'detalle' && (!detalle.length || detalle.some(x =>
+            !String(getPropValue(x, 'articulo', 'Articulo', '')).trim() ||
+            !String(getPropValue(x, 'almacen', 'Almacen', '')).trim() ||
+            !String(getPropValue(x, 'lote', 'Lote', '')).trim()))) {
+            throw new Error(`No se obtuvo detalle válido de trazabilidad: ${mensaje}`);
+        }
+        if (tipoDetalle === 'devoluciones' && !okNegocio && !detalle.length) {
+            throw new Error(mensaje);
+        }
         return { httpOk: res.ok, data };
     }
     const qsRef = ref => '?referencia=' + encodeURIComponent(ref) + '&source=' + encodeURIComponent(SOURCE);
 
     async function validarTrazabilidad(ref, mostrarModal = true) {
-        const requestId = ++trazabilidadRequestSeq;
+        const requestId = mostrarModal ? ++trazabilidadRequestSeq : trazabilidadRequestSeq;
         const vigente = () => mostrarModal && requestId === trazabilidadRequestSeq;
         if (mostrarModal) prepararModalTrazabilidad(ref);
 
@@ -2678,24 +2710,27 @@
         // ETAPA 1: trazabilidad (se pinta antes de consultar devoluciones para no competir por SQL / Service Layer)
         let estadoTraza = { ok: false, hayError: true, detalle: [] };
         try {
-            const r = await obtenerJson(URLS.trazabilidadRapida + qsRef(ref), 'No se pudo consultar la trazabilidad.');
-            const ok = Boolean(r.httpOk && r.data?.ok);
+            const r = await obtenerJson(URLS.trazabilidadRapida + qsRef(ref), 'No se pudo consultar la trazabilidad.', 'detalle');
+            const ok = r.httpOk && getPropValue(r.data, 'ok', 'Ok', false) === true;
             estadoTraza = { ok, hayError: !ok, detalle: getArrayProp(r.data, 'detalle', 'Detalle') };
             if (vigente()) estadoTraza = renderizarTrazabilidadRapida(ref, r.data);
         } catch (error) {
-            estadoTraza = { ok: false, hayError: true, detalle: [] };
+            estadoTraza = { ok: false, hayError: true, detalle: [], errorConsulta: String(error?.message || error) };
             if (vigente()) estadoTraza = renderizarErrorTrazabilidad(error);
+            showLog('danger', 'Trazabilidad ' + ref + ': ' + estadoTraza.errorConsulta);
         }
 
         await sleep(180);
         if (vigente()) {
-            $('devDetalleBody').innerHTML = loadingRow(9, 'Lotes listos. Consultando devoluciones Meat vs SAP…');
+            $('devDetalleBody').innerHTML = loadingRow(9, estadoTraza.errorConsulta
+                ? 'No se pudieron cargar los lotes. Consultando devoluciones Meat vs SAP…'
+                : 'Lotes listos. Consultando devoluciones Meat vs SAP…');
         }
         showLog('info', 'Etapa 2 de 2: consultando devoluciones de ' + ref + '…');
 
         // ETAPA 2: devoluciones
         let devResponse;
-        try { devResponse = await obtenerJson(URLS.validarDevoluciones + qsRef(ref), 'No se pudieron consultar las devoluciones.'); }
+        try { devResponse = await obtenerJson(URLS.validarDevoluciones + qsRef(ref), 'No se pudieron consultar las devoluciones.', 'devoluciones'); }
         catch (error) {
             devResponse = { httpOk: false, data: { ok: false, devoluciones: [], devolucionError: error?.message || String(error) } };
         }
@@ -3125,19 +3160,19 @@
             if (!rows.length) { body.innerHTML = messageRow(11, 'Sin información para estos filtros.'); return; }
 
             body.innerHTML = rows.map(x => `
-                                <tr class="${esProduccionHoy(x) ? 'trz-row-produccion-hoy' : ''}">
-                                    <td>${escapeHtml(x.sucursal)}</td>
-                                    <td>${escapeHtml(x.productoCodigo)}</td>
-                                    <td title="${escapeHtml(x.descripcionSap)}" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(x.descripcionSap || '-')}</td>
-                                    <td>${escapeHtml(x.lote)}</td>
-                                    <td>${htmlFechaProduccion(x)}</td>
-                                    <td class="text-end es-num">${formatKg(x.kgLocal)}</td>
-                                    <td class="text-end es-num">${formatKg(x.cantidadSap)}</td>
-                                    <td class="text-end es-num">${formatKg(x.comprometidoSap)}</td>
-                                    <td class="text-end es-num">${formatKg(x.disponibleSap)}</td>
-                                    <td class="text-end es-num">${formatKg(x.diferenciaKg)}</td>
-                                    <td>${badgeInventario(x.estatus)}</td>
-                                </tr>`).join('');
+                                    <tr class="${esProduccionHoy(x) ? 'trz-row-produccion-hoy' : ''}">
+                                        <td>${escapeHtml(x.sucursal)}</td>
+                                        <td>${escapeHtml(x.productoCodigo)}</td>
+                                        <td title="${escapeHtml(x.descripcionSap)}" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(x.descripcionSap || '-')}</td>
+                                        <td>${escapeHtml(x.lote)}</td>
+                                        <td>${htmlFechaProduccion(x)}</td>
+                                        <td class="text-end es-num">${formatKg(x.kgLocal)}</td>
+                                        <td class="text-end es-num">${formatKg(x.cantidadSap)}</td>
+                                        <td class="text-end es-num">${formatKg(x.comprometidoSap)}</td>
+                                        <td class="text-end es-num">${formatKg(x.disponibleSap)}</td>
+                                        <td class="text-end es-num">${formatKg(x.diferenciaKg)}</td>
+                                        <td>${badgeInventario(x.estatus)}</td>
+                                    </tr>`).join('');
 
             showLog(dif === 0 ? 'success' : 'warning', dif === 0 ? 'Inventario conciliado: sin diferencias.' : `Inventario con diferencias: ${dif} registro(s).`);
         } catch (e) {
