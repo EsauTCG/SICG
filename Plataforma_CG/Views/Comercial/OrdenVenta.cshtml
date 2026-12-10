@@ -11,10 +11,10 @@
     @@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 
     /* =====================================================================
-                   NUEVA ORDEN DE VENTA · SIGO — hoja de estilos única
-                   Mismo sistema visual que Entregas SAP, Costeo e Integraciones SAP.
-                   Sustituye las ~15 capas anteriores. Incluye modo oscuro del layout.
-                   ===================================================================== */
+                       NUEVA ORDEN DE VENTA · SIGO — hoja de estilos única
+                       Mismo sistema visual que Entregas SAP, Costeo e Integraciones SAP.
+                       Sustituye las ~15 capas anteriores. Incluye modo oscuro del layout.
+                       ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -1730,7 +1730,7 @@
             el.setAttribute('aria-atomic', 'true');
             el.dataset.bsDelay = delayMs;
             el.innerHTML = `<div class="d-flex"><div class="toast-body"></div>
-                                        <button type="button" class="btn-close ${variant === 'warning' ? '' : 'btn-close-white'} me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button></div>`;
+                                                <button type="button" class="btn-close ${variant === 'warning' ? '' : 'btn-close-white'} me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button></div>`;
             el.querySelector('.toast-body').textContent = message || '';
             container.appendChild(el);
             el.addEventListener('hidden.bs.toast', () => el.remove());
@@ -1894,7 +1894,7 @@
         function toggleColumnasPresupuesto() {
             const mostrar = aplicaPresupuesto();
             const selectorCols = `.ov-table thead th:nth-child(3), .ov-table thead th:nth-child(4),
-                                        #productosBody tr td:nth-child(3), #productosBody tr td:nth-child(4)`;
+                                                #productosBody tr td:nth-child(3), #productosBody tr td:nth-child(4)`;
             if (mostrar) $(selectorCols).show();
             else {
                 $(selectorCols).hide();
@@ -2082,7 +2082,7 @@
             $row.find(".precio").val("0.00");
             $row.find(".cajas").val("0");
             $row.find(".subtotal").val("0.00");
-            $row.data("kilosCaja", 1);
+            $row.data("kilosCaja", 0);
             $row.find(".btn-inventario").attr("data-codigo", "").attr("data-nombre", "");
             actualizarTotales();
         }
@@ -2330,7 +2330,7 @@
                 const precio = parseFloat(data?.precio || 0);
                 const kilosCaja = parseFloat(data?.kilosCaja || 0);
                 $row.find(".precio").val(precio.toFixed(2));
-                $row.data("kilosCaja", kilosCaja > 0 ? kilosCaja : 1);
+                $row.data("kilosCaja", kilosCaja > 0 ? kilosCaja : 0);
                 // Captura manual: el vendedor indica kilos o cajas.
                 $row.find(".peso").val("0.00");
                 $row.find(".cajas").val("0");
@@ -2339,7 +2339,7 @@
                 if (despues) despues();
             }).fail(function () {
                 $row.find(".precio").val("0.00");
-                $row.data("kilosCaja", 1);
+                $row.data("kilosCaja", 0);
                 $row.find(".peso").val("0.00");
                 $row.find(".cajas").val("0");
                 $row.find(".subtotal").val("0.00");
@@ -2509,7 +2509,16 @@
 
         $(document).on('input', '#productosBody .peso', function () {
             const $row = $(this).closest('tr');
-            const kx = parseFloat($row.data('kilosCaja')) || 1;
+            const kx = parseFloat($row.data('kilosCaja')) || 0;
+            if (kx <= 0) {
+                showToast('El SKU no tiene promedio válido de kg/caja en SIGO.', 'warning', 6000);
+                $(this).val('0');
+                $row.find('.peso, .cajas').val('0');
+                recalcSubtotalFila($row);
+                scheduleActualizarTotales();
+                recalcularDisponibleFila($row);
+                return;
+            }
             const peso = parseFloat($(this).val()) || 0;
             $row.find('.cajas').val((kx ? (peso / kx) : 0).toFixed(0));
             recalcSubtotalFila($row);
@@ -2518,7 +2527,16 @@
         });
         $(document).on('input', '#productosBody .cajas', function () {
             const $row = $(this).closest('tr');
-            const kx = parseFloat($row.data('kilosCaja')) || 1;
+            const kx = parseFloat($row.data('kilosCaja')) || 0;
+            if (kx <= 0) {
+                showToast('El SKU no tiene promedio válido de kg/caja en SIGO.', 'warning', 6000);
+                $(this).val('0');
+                $row.find('.peso, .cajas').val('0');
+                recalcSubtotalFila($row);
+                scheduleActualizarTotales();
+                recalcularDisponibleFila($row);
+                return;
+            }
             const cajas = parseFloat($(this).val()) || 0;
             $row.find('.peso').val((cajas * kx).toFixed(2));
             recalcSubtotalFila($row);
@@ -2533,37 +2551,37 @@
         /* ---------- Construcción de filas (una sola plantilla) ---------- */
         function htmlFilaManual(idx) {
             return `
-                                        <td>${idx + 1}</td>
-                                        <td>
-                                            <input name="Productos[${idx}].ProductoNombre" class="form-control productoInput" placeholder="Buscar producto por SKU o nombre…" />
-                                            <input type="hidden" name="Productos[${idx}].ProductoCodigo" class="productoCodigo" />
-                                        </td>
-                                        <td><input name="Productos[${idx}].Presupuesto" class="form-control presupuesto" type="text" value="0" readonly /></td>
-                                        <td><input name="Productos[${idx}].VariacionPresupuesto" class="form-control variacionPresupuesto" type="text" value="0" readonly /></td>
-                                        <td><input name="Productos[${idx}].Peso" class="form-control peso" type="number" step="0.01" value="0" /></td>
-                                        <td><input name="Productos[${idx}].Precio" class="form-control precio" type="number" step="0.01" value="0" /></td>
-                                        <td><input name="Productos[${idx}].Cajas" class="form-control cajas" type="number" min="0" step="1" value="0" /></td>
-                                        <td><input class="form-control subtotal" type="text" value="0.00" readonly /></td>
-                                        <td class="text-center"><button type="button" class="btn btn-sm btn-inventario" data-codigo="" data-nombre=""><i class="bi bi-boxes"></i> Ver</button></td>
-                                        <td class="text-center"><a href="#" class="ov-delete-link" onclick="eliminarProducto(this); return false;" aria-label="Quitar producto"><i class="bi bi-trash"></i></a></td>`;
+                                                <td>${idx + 1}</td>
+                                                <td>
+                                                    <input name="Productos[${idx}].ProductoNombre" class="form-control productoInput" placeholder="Buscar producto por SKU o nombre…" />
+                                                    <input type="hidden" name="Productos[${idx}].ProductoCodigo" class="productoCodigo" />
+                                                </td>
+                                                <td><input name="Productos[${idx}].Presupuesto" class="form-control presupuesto" type="text" value="0" readonly /></td>
+                                                <td><input name="Productos[${idx}].VariacionPresupuesto" class="form-control variacionPresupuesto" type="text" value="0" readonly /></td>
+                                                <td><input name="Productos[${idx}].Peso" class="form-control peso" type="number" step="0.01" value="0" /></td>
+                                                <td><input name="Productos[${idx}].Precio" class="form-control precio" type="number" step="0.01" value="0" /></td>
+                                                <td><input name="Productos[${idx}].Cajas" class="form-control cajas" type="number" min="0" step="1" value="0" /></td>
+                                                <td><input class="form-control subtotal" type="text" value="0.00" readonly /></td>
+                                                <td class="text-center"><button type="button" class="btn btn-sm btn-inventario" data-codigo="" data-nombre=""><i class="bi bi-boxes"></i> Ver</button></td>
+                                                <td class="text-center"><a href="#" class="ov-delete-link" onclick="eliminarProducto(this); return false;" aria-label="Quitar producto"><i class="bi bi-trash"></i></a></td>`;
         }
 
         function htmlFilaServidor(idx, sku, nombreLimpio, precio, presupuesto) {
             return `
-                                        <td>${idx + 1}</td>
-                                        <td title="${escH(sku + ' - ' + nombreLimpio)}">
-                                            <input type="hidden" name="Productos[${idx}].ProductoCodigo" class="productoCodigo" value="${escH(sku)}" />
-                                            <input type="hidden" name="Productos[${idx}].ProductoNombre" value="${escH(nombreLimpio)}" />
-                                            <span class="ov-sku">${escH(sku)}</span>${escH(nombreLimpio)}
-                                        </td>
-                                        <td><input name="Productos[${idx}].Presupuesto" class="form-control presupuesto" type="text" value="${Number(presupuesto || 0).toFixed(2)}" readonly /></td>
-                                        <td><input name="Productos[${idx}].VariacionPresupuesto" class="form-control variacionPresupuesto" type="text" value="0.00" readonly /></td>
-                                        <td><input name="Productos[${idx}].Peso" class="form-control peso" type="number" step="0.01" value="0.00" /></td>
-                                        <td><input name="Productos[${idx}].Precio" class="form-control precio" type="number" step="0.01" value="${Number(precio || 0).toFixed(2)}" /></td>
-                                        <td><input name="Productos[${idx}].Cajas" class="form-control cajas" type="number" min="0" step="1" value="0" /></td>
-                                        <td><input class="form-control subtotal" type="text" value="0.00" readonly /></td>
-                                        <td class="text-center"><button type="button" class="btn btn-sm btn-inventario" data-codigo="${escH(sku)}" data-nombre="${escH(nombreLimpio)}"><i class="bi bi-boxes"></i> Ver</button></td>
-                                        <td class="text-center"><a href="#" class="ov-delete-link" onclick="eliminarProducto(this); return false;" aria-label="Quitar producto"><i class="bi bi-trash"></i></a></td>`;
+                                                <td>${idx + 1}</td>
+                                                <td title="${escH(sku + ' - ' + nombreLimpio)}">
+                                                    <input type="hidden" name="Productos[${idx}].ProductoCodigo" class="productoCodigo" value="${escH(sku)}" />
+                                                    <input type="hidden" name="Productos[${idx}].ProductoNombre" value="${escH(nombreLimpio)}" />
+                                                    <span class="ov-sku">${escH(sku)}</span>${escH(nombreLimpio)}
+                                                </td>
+                                                <td><input name="Productos[${idx}].Presupuesto" class="form-control presupuesto" type="text" value="${Number(presupuesto || 0).toFixed(2)}" readonly /></td>
+                                                <td><input name="Productos[${idx}].VariacionPresupuesto" class="form-control variacionPresupuesto" type="text" value="0.00" readonly /></td>
+                                                <td><input name="Productos[${idx}].Peso" class="form-control peso" type="number" step="0.01" value="0.00" /></td>
+                                                <td><input name="Productos[${idx}].Precio" class="form-control precio" type="number" step="0.01" value="${Number(precio || 0).toFixed(2)}" /></td>
+                                                <td><input name="Productos[${idx}].Cajas" class="form-control cajas" type="number" min="0" step="1" value="0" /></td>
+                                                <td><input class="form-control subtotal" type="text" value="0.00" readonly /></td>
+                                                <td class="text-center"><button type="button" class="btn btn-sm btn-inventario" data-codigo="${escH(sku)}" data-nombre="${escH(nombreLimpio)}"><i class="bi bi-boxes"></i> Ver</button></td>
+                                                <td class="text-center"><a href="#" class="ov-delete-link" onclick="eliminarProducto(this); return false;" aria-label="Quitar producto"><i class="bi bi-trash"></i></a></td>`;
         }
 
         function nombreSinSku(nombreRaw, sku) {
@@ -2742,7 +2760,7 @@
             const nombreLimpio = nombreSinSku(producto.itemName, codigoUpper);
             const $row = $('<tr data-origen="servidor"></tr>');
             $row.html(htmlFilaServidor(articuloIndex, codigoUpper, nombreLimpio, producto.precio || 0, presVal));
-            $row.data('kilosCaja', producto.kilosCaja || 1);
+            $row.data('kilosCaja', Number(producto.kilosCaja) > 0 ? Number(producto.kilosCaja) : 0);
             $('#productosBody').append($row);
 
             if (!aplicaPresupuesto()) limpiarPresupuestoFila($row);
@@ -2819,36 +2837,61 @@
                         .catch(() => ({ ok: false, sku: r.sku, fila: r, sap: null }))
                 ));
 
-                const omitidos = [], noEncontrados = [], sinPresupuesto = [];
+                const omitidos = [], noEncontrados = [], sinPresupuesto = [], sinPromedio = [], invalidos = [], actualizados = [];
+                let agregados = 0;
                 for (const res of resultados) {
                     if (myToken !== loadToken) return;
                     const { sku, fila, sap } = res;
-                    if (existeSKU(sku)) { omitidos.push(sku); continue; }
-                    if (!res.ok || !sap || !sap.itemCode) { noEncontrados.push(sku); continue; }
+                    if (!res.ok || !sap || !sap.itemCode || sap.existeArticulo === false) { noEncontrados.push(sku); continue; }
+                    const kilosCaja = Number(sap.kilosCaja);
+                    if (!Number.isFinite(kilosCaja) || kilosCaja <= 0) { sinPromedio.push(sku); continue; }
+                    let kg = Number(fila.kg);
+                    let cajas = Number(fila.cajas);
+                    if (!Number.isFinite(kg) || !Number.isFinite(cajas) || kg < 0 || cajas < 0 || !Number.isInteger(cajas)) {
+                        invalidos.push(sku); continue;
+                    }
+                    if (cajas > 0) kg = cajas * kilosCaja;
+                    else if (kg > 0) cajas = Math.max(1, Math.round(kg / kilosCaja));
+                    if (!Number.isFinite(kg) || (kg > 0 && Number(kg.toFixed(2)) <= 0)) { invalidos.push(sku); continue; }
 
-                    const $row = await agregarFilaArticuloConPresupuesto(sap, cardCode);
-                    if (!$row) { (clienteRequierePresupuesto() ? sinPresupuesto : omitidos).push(sku); continue; }
-
+                    let $row = $('#productosBody tr').filter(function () {
+                        return normCode($(this).find('.productoCodigo').val()) === normCode(sku);
+                    }).first();
+                    const existente = $row.length > 0;
+                    if (existente) {
+                        // No sustituir una captura manual ya realizada.
+                        if (Number($row.find('.peso').val()) > 0 || Number($row.find('.cajas').val()) > 0) { omitidos.push(sku); continue; }
+                        if (clienteRequierePresupuesto()) {
+                            const fecha = $('#FechaEntrega').val();
+                            if (!fecha) { sinPresupuesto.push(sku); continue; }
+                            const [anio, mes] = fecha.split('-');
+                            let presObj = null;
+                            try { presObj = await obtenerPresupuestoProducto(getOwnerForPresupuesto(), cardCode, sku, parseInt(mes, 10), parseInt(anio, 10)); } catch (_) { }
+                            if (myToken !== loadToken) return;
+                            if (presupuestoAsignadoDe(presObj) <= 0) { sinPresupuesto.push(sku); continue; }
+                        }
+                    } else {
+                        $row = await agregarFilaArticuloConPresupuesto(sap, cardCode);
+                        if (myToken !== loadToken) return;
+                        if (!$row) { (clienteRequierePresupuesto() ? sinPresupuesto : omitidos).push(sku); continue; }
+                    }
+                    $row.data('kilosCaja', kilosCaja);
                     if (isFinite(fila.precio) && fila.precio > 0) $row.find('.precio').val(fila.precio.toFixed(2));
-                    const kilosCaja = parseFloat($row.data('kilosCaja')) || parseFloat(sap.kilosCaja || 0) || 1;
-                    let kg = isFinite(fila.kg) ? fila.kg : 0;
-                    let cajas = isFinite(fila.cajas) ? fila.cajas : 0;
-                    if (kg > 0 && cajas <= 0) cajas = Math.round(kg / kilosCaja);
-                    else if (cajas > 0 && kg <= 0) kg = cajas * kilosCaja;
-
-                    // Se respetan kilos y cajas del archivo (antes las cajas se recalculaban y se perdían).
                     $row.find('.peso').val(kg.toFixed(2));
                     $row.find('.cajas').val(cajas.toString());
                     recalcSubtotalFila($row);
                     recalcularDisponibleFila($row);
+                    if (existente) actualizados.push(sku); else agregados++;
                 }
 
                 limpiarFilasVacias();
                 actualizarTotales();
 
-                let msg = 'Carga desde Excel terminada.\n\n';
-                if (omitidos.length) msg += `Ya estaban en la tabla: ${omitidos.join(', ')}\n`;
-                if (noEncontrados.length) msg += `No encontrados en SAP: ${noEncontrados.join(', ')}\n`;
+                let msg = `Carga desde Excel terminada.\n\nAgregados: ${agregados}. Actualizados sin cantidad previa: ${actualizados.length}.\n`;
+                if (omitidos.length) msg += `Omitidos (captura existente u otra restricción): ${omitidos.join(', ')}\n`;
+                if (noEncontrados.length) msg += `No encontrados en catálogo local o consulta fallida: ${noEncontrados.join(', ')}\n`;
+                if (sinPromedio.length) msg += `Sin promedio válido de kg/caja: ${sinPromedio.join(', ')}\n`;
+                if (invalidos.length) msg += `Cantidades inválidas en Excel: ${invalidos.join(', ')}\n`;
                 if (sinPresupuesto.length) msg += `Sin presupuesto (omitidos): ${sinPresupuesto.join(', ')}\n`;
                 alert(msg);
             } finally {
@@ -2892,8 +2935,8 @@
                     if (!top.length) return [];
                     const arr = await Promise.all(top.map(code =>
                         $.getJSON("/Comercial/ObtenerPrecioArticuloCliente", { cardCode, itemCode: code })
-                            .then(p => ({ productoCodigo: normCode(p?.itemCode || code), productoNombre: (p?.itemName || "").toString(), kilosCaja: parseFloat(p?.kilosCaja || 1) || 1, precio: parseFloat(p?.precio || 0) || 0 }))
-                            .catch(() => ({ productoCodigo: normCode(code), productoNombre: "", kilosCaja: 1, precio: 0 }))
+                            .then(p => ({ productoCodigo: normCode(p?.itemCode || code), productoNombre: (p?.itemName || "").toString(), kilosCaja: parseFloat(p?.kilosCaja || 0) || 0, precio: parseFloat(p?.precio || 0) || 0 }))
+                            .catch(() => ({ productoCodigo: normCode(code), productoNombre: "", kilosCaja: 0, precio: 0 }))
                     ));
                     if (codigos.length > MAX_AUTO) showToast(`Se encontraron ${codigos.length} SKU. Se cargaron automáticamente los primeros ${MAX_AUTO}.`, "warning", 7000);
                     return arr;
@@ -2934,7 +2977,7 @@
                     const idx = $tbody.find("tr").length;
                     const $fila = $('<tr data-origen="servidor"></tr>').html(htmlFilaServidor(idx, sku, nombreLimpio, parseFloat(prod.precio || 0) || 0, 0));
                     $tbody.append($fila);
-                    $fila.data("kilosCaja", parseFloat(prod.kilosCaja || 1) || 1);
+                    $fila.data("kilosCaja", parseFloat(prod.kilosCaja || 0) || 0);
                 });
 
                 if ($tbody.find("tr").length === 0) {
@@ -3035,17 +3078,17 @@
                 .then(data => {
                     if (!data || data.length === 0) { contenedor.innerHTML = '<p class="text-center es-muted">No hay inventario disponible.</p>'; return; }
                     contenedor.innerHTML = `
-                                                <table class="table table-sm">
-                                                    <thead><tr><th class="text-end">Cajas</th><th class="text-end">Kg</th><th>Almacén</th><th>Sucursal</th></tr></thead>
-                                                    <tbody>${data.map(item => `
-                                                        <tr>
-                                                            <td class="text-end es-num">${Number(item.cajas ?? 0).toLocaleString("es-MX")}</td>
-                                                            <td class="text-end es-num">${Number(item.kg ?? 0).toLocaleString("es-MX")}</td>
-                                                            <td>${escH(item.almacen ?? "")}</td>
-                                                            <td>${escH(item.sucursal ?? "")}</td>
-                                                        </tr>`).join('')}
-                                                    </tbody>
-                                                </table>`;
+                                                        <table class="table table-sm">
+                                                            <thead><tr><th class="text-end">Cajas</th><th class="text-end">Kg</th><th>Almacén</th><th>Sucursal</th></tr></thead>
+                                                            <tbody>${data.map(item => `
+                                                                <tr>
+                                                                    <td class="text-end es-num">${Number(item.cajas ?? 0).toLocaleString("es-MX")}</td>
+                                                                    <td class="text-end es-num">${Number(item.kg ?? 0).toLocaleString("es-MX")}</td>
+                                                                    <td>${escH(item.almacen ?? "")}</td>
+                                                                    <td>${escH(item.sucursal ?? "")}</td>
+                                                                </tr>`).join('')}
+                                                            </tbody>
+                                                        </table>`;
                 })
                 .catch(err => contenedor.innerHTML = `<p class="text-danger">${escH(err.message)}</p>`);
         }
@@ -3089,11 +3132,11 @@
             total = Number(total || 0); page = Number(page || 1); pageSize = Number(pageSize || 15);
             const totalPages = Math.max(1, Math.ceil(total / pageSize));
             $("#clPaginacion").html(`
-                                        <div class="d-flex align-items-center gap-2">
-                                            <button type="button" class="btn btn-sm" id="clPrev" ${page <= 1 ? "disabled" : ""} aria-label="Página anterior"><i class="bi bi-chevron-left"></i></button>
-                                            <span>Página <b>${page}</b> de <b>${totalPages}</b> · <span class="es-muted">${total.toLocaleString('es-MX')} resultado(s)</span></span>
-                                            <button type="button" class="btn btn-sm" id="clNext" ${page >= totalPages ? "disabled" : ""} aria-label="Página siguiente"><i class="bi bi-chevron-right"></i></button>
-                                        </div>`);
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <button type="button" class="btn btn-sm" id="clPrev" ${page <= 1 ? "disabled" : ""} aria-label="Página anterior"><i class="bi bi-chevron-left"></i></button>
+                                                    <span>Página <b>${page}</b> de <b>${totalPages}</b> · <span class="es-muted">${total.toLocaleString('es-MX')} resultado(s)</span></span>
+                                                    <button type="button" class="btn btn-sm" id="clNext" ${page >= totalPages ? "disabled" : ""} aria-label="Página siguiente"><i class="bi bi-chevron-right"></i></button>
+                                                </div>`);
             $("#clPrev").on("click", () => { if (clState.page > 1) { clState.page--; cargarClientesModal(); } });
             $("#clNext").on("click", () => {
                 const tp = Math.max(1, Math.ceil(clState.total / clState.pageSize));
@@ -3126,12 +3169,12 @@
                     const cardName = it.cardName || it.nombre || it.label || it.Nombre || "";
                     const vendedorNombre = it.vendedorNombre || it.VendedorNombre || it.Vendedor || "—";
                     return `
-                                                <tr>
-                                                    <td class="fw-semibold">${escH(cardCode)}</td>
-                                                    <td title="${escH(cardName)}">${escH((cardName || "").toUpperCase())}</td>
-                                                    <td title="${escH(vendedorNombre)}">${escH(vendedorNombre)}</td>
-                                                    <td class="text-center"><button type="button" class="btn btn-sm btn-primary clSel" data-i="${i}">Seleccionar</button></td>
-                                                </tr>`;
+                                                        <tr>
+                                                            <td class="fw-semibold">${escH(cardCode)}</td>
+                                                            <td title="${escH(cardName)}">${escH((cardName || "").toUpperCase())}</td>
+                                                            <td title="${escH(vendedorNombre)}">${escH(vendedorNombre)}</td>
+                                                            <td class="text-center"><button type="button" class="btn btn-sm btn-primary clSel" data-i="${i}">Seleccionar</button></td>
+                                                        </tr>`;
                 }).join(''));
 
                 $(".clSel").on("click", async function () {
@@ -3385,64 +3428,64 @@
                     if (f.tieneCompromiso) {
                         const fechaCompromiso = cobFecha(f.fechaCompromiso);
                         return `
-                                                    <tr class="cob-compromiso-row cob-row-existente" data-index="${i}" data-requiere-captura="0" data-factura="${factura}" data-pendiente="${pendiente}">
-                                                        <td><b>${factura}</b><br><small class="es-muted">Compromiso existente</small></td>
-                                                        <td>${cobFecha(f.fechaFactura)}</td>
-                                                        <td>${cobFecha(f.fechaVencimiento)}</td>
-                                                        <td class="num">${cobMoney(f.importe)}</td>
-                                                        <td class="num">${cobMoney(f.pagado)}</td>
-                                                        <td class="num"><b>${cobMoney(pendiente)}</b></td>
-                                                        <td class="num">${Number(f.diasVencidos || 0)}</td>
-                                                        <td class="cob-col-fecha"><span class="cob-badge-existente">Ya capturado</span><br><b>${fechaCompromiso}</b></td>
-                                                        <td class="cob-col-motivo">
-                                                            <div class="cob-compromiso-existente">
-                                                                <div class="cob-existente-titulo"><span class="cob-badge-existente">${cobEsc(f.estatusCompromiso || 'PENDIENTE')}</span><span>${cobEsc(f.tipoCompromiso || 'COMPROMISO')}</span></div>
-                                                                <div><b>OV origen:</b> ${cobEsc(f.ovCompromiso || '-')}</div>
-                                                                <div><b>Fecha compromiso:</b> ${fechaCompromiso}</div>
-                                                                <div><b>Pendiente actual SAP:</b> ${cobMoney(pendiente)}</div>
-                                                                <div><b>Compromiso:</b> ${cobEsc(f.motivoCompromiso || '-')}</div>
-                                                                <div class="cob-existente-revision">Esta factura ya tiene compromiso. No se captura otro y la nueva OV pasa a revisión.</div>
-                                                            </div>
-                                                        </td>
-                                                        <td class="cob-col-evidencia"><span class="cob-no-nueva-evidencia"><i class="bi bi-lock-fill"></i> No requiere nueva evidencia: se conserva la del compromiso original.</span></td>
-                                                    </tr>`;
+                                                            <tr class="cob-compromiso-row cob-row-existente" data-index="${i}" data-requiere-captura="0" data-factura="${factura}" data-pendiente="${pendiente}">
+                                                                <td><b>${factura}</b><br><small class="es-muted">Compromiso existente</small></td>
+                                                                <td>${cobFecha(f.fechaFactura)}</td>
+                                                                <td>${cobFecha(f.fechaVencimiento)}</td>
+                                                                <td class="num">${cobMoney(f.importe)}</td>
+                                                                <td class="num">${cobMoney(f.pagado)}</td>
+                                                                <td class="num"><b>${cobMoney(pendiente)}</b></td>
+                                                                <td class="num">${Number(f.diasVencidos || 0)}</td>
+                                                                <td class="cob-col-fecha"><span class="cob-badge-existente">Ya capturado</span><br><b>${fechaCompromiso}</b></td>
+                                                                <td class="cob-col-motivo">
+                                                                    <div class="cob-compromiso-existente">
+                                                                        <div class="cob-existente-titulo"><span class="cob-badge-existente">${cobEsc(f.estatusCompromiso || 'PENDIENTE')}</span><span>${cobEsc(f.tipoCompromiso || 'COMPROMISO')}</span></div>
+                                                                        <div><b>OV origen:</b> ${cobEsc(f.ovCompromiso || '-')}</div>
+                                                                        <div><b>Fecha compromiso:</b> ${fechaCompromiso}</div>
+                                                                        <div><b>Pendiente actual SAP:</b> ${cobMoney(pendiente)}</div>
+                                                                        <div><b>Compromiso:</b> ${cobEsc(f.motivoCompromiso || '-')}</div>
+                                                                        <div class="cob-existente-revision">Esta factura ya tiene compromiso. No se captura otro y la nueva OV pasa a revisión.</div>
+                                                                    </div>
+                                                                </td>
+                                                                <td class="cob-col-evidencia"><span class="cob-no-nueva-evidencia"><i class="bi bi-lock-fill"></i> No requiere nueva evidencia: se conserva la del compromiso original.</span></td>
+                                                            </tr>`;
                     }
 
                     return `
-                                                <tr class="cob-compromiso-row" data-index="${i}" data-requiere-captura="1" data-factura="${factura}" data-pendiente="${pendiente}">
-                                                    <td>
-                                                        <b>${factura}</b>
-                                                        <input type="hidden" name="CompromisosPago[${i}].Factura" value="${factura}" form="formOV" />
-                                                        <input type="hidden" name="CompromisosPago[${i}].SapDocEntry" value="${Number(f.docEntry || 0)}" form="formOV" />
-                                                    </td>
-                                                    <td>${cobFecha(f.fechaFactura)}</td>
-                                                    <td>${cobFecha(f.fechaVencimiento)}</td>
-                                                    <td class="num">${cobMoney(f.importe)}</td>
-                                                    <td class="num">${cobMoney(f.pagado)}</td>
-                                                    <td class="num"><b>${cobMoney(pendiente)}</b></td>
-                                                    <td class="num">${Number(f.diasVencidos || 0)}</td>
-                                                    <td class="cob-col-fecha">
-                                                        <input type="date" class="form-control cob-fecha-compromiso" name="CompromisosPago[${i}].FechaCompromisoPago" form="formOV" min="${hoyIso}" aria-label="Fecha compromiso de la factura ${factura}" />
-                                                    </td>
-                                                    <td class="cob-col-motivo">
-                                                        <div class="cob-pago-tools">
-                                                            <select class="form-select cob-tipo-pago" aria-label="Tipo de pago de la factura ${factura}">
-                                                                <option value="TOTAL" selected>Pago total</option>
-                                                                <option value="PARCIAL">Pago parcial</option>
-                                                            </select>
-                                                            <div class="cob-monto-wrap">
-                                                                <span>$</span>
-                                                                <input type="number" class="form-control cob-monto-pago" min="0.01" max="${pendiente.toFixed(2)}" step="0.01" value="${pendiente.toFixed(2)}" readonly aria-label="Monto comprometido" />
-                                                            </div>
-                                                        </div>
-                                                        <textarea class="form-control cob-motivo-compromiso" name="CompromisosPago[${i}].Motivo" form="formOV" maxlength="1000" rows="3" placeholder="Compromiso de esta factura…">${cobEsc(cobTextoMotivoPago(f.docNum, 'TOTAL', pendiente, pendiente))}</textarea>
-                                                        <small class="cob-ayuda-pago">Elige "Pago parcial" si no liquidará el total y captura cuánto pagará. El comentario se actualiza solo y puedes editarlo.</small>
-                                                    </td>
-                                                    <td class="cob-col-evidencia">
-                                                        <input type="file" class="form-control cob-evidencia-compromiso" name="CompromisosPago[${i}].Evidencia" form="formOV"
-                                                               accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" aria-label="Evidencia de la factura ${factura}" />
-                                                    </td>
-                                                </tr>`;
+                                                        <tr class="cob-compromiso-row" data-index="${i}" data-requiere-captura="1" data-factura="${factura}" data-pendiente="${pendiente}">
+                                                            <td>
+                                                                <b>${factura}</b>
+                                                                <input type="hidden" name="CompromisosPago[${i}].Factura" value="${factura}" form="formOV" />
+                                                                <input type="hidden" name="CompromisosPago[${i}].SapDocEntry" value="${Number(f.docEntry || 0)}" form="formOV" />
+                                                            </td>
+                                                            <td>${cobFecha(f.fechaFactura)}</td>
+                                                            <td>${cobFecha(f.fechaVencimiento)}</td>
+                                                            <td class="num">${cobMoney(f.importe)}</td>
+                                                            <td class="num">${cobMoney(f.pagado)}</td>
+                                                            <td class="num"><b>${cobMoney(pendiente)}</b></td>
+                                                            <td class="num">${Number(f.diasVencidos || 0)}</td>
+                                                            <td class="cob-col-fecha">
+                                                                <input type="date" class="form-control cob-fecha-compromiso" name="CompromisosPago[${i}].FechaCompromisoPago" form="formOV" min="${hoyIso}" aria-label="Fecha compromiso de la factura ${factura}" />
+                                                            </td>
+                                                            <td class="cob-col-motivo">
+                                                                <div class="cob-pago-tools">
+                                                                    <select class="form-select cob-tipo-pago" aria-label="Tipo de pago de la factura ${factura}">
+                                                                        <option value="TOTAL" selected>Pago total</option>
+                                                                        <option value="PARCIAL">Pago parcial</option>
+                                                                    </select>
+                                                                    <div class="cob-monto-wrap">
+                                                                        <span>$</span>
+                                                                        <input type="number" class="form-control cob-monto-pago" min="0.01" max="${pendiente.toFixed(2)}" step="0.01" value="${pendiente.toFixed(2)}" readonly aria-label="Monto comprometido" />
+                                                                    </div>
+                                                                </div>
+                                                                <textarea class="form-control cob-motivo-compromiso" name="CompromisosPago[${i}].Motivo" form="formOV" maxlength="1000" rows="3" placeholder="Compromiso de esta factura…">${cobEsc(cobTextoMotivoPago(f.docNum, 'TOTAL', pendiente, pendiente))}</textarea>
+                                                                <small class="cob-ayuda-pago">Elige "Pago parcial" si no liquidará el total y captura cuánto pagará. El comentario se actualiza solo y puedes editarlo.</small>
+                                                            </td>
+                                                            <td class="cob-col-evidencia">
+                                                                <input type="file" class="form-control cob-evidencia-compromiso" name="CompromisosPago[${i}].Evidencia" form="formOV"
+                                                                       accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" aria-label="Evidencia de la factura ${factura}" />
+                                                            </td>
+                                                        </tr>`;
                 }).join(''));
             } catch (err) {
                 console.error('Error obteniendo facturas vencidas/compromisos:', err);
@@ -3458,15 +3501,15 @@
                 ? window.obtenerAvisoCargaLogistica() : "";
             $("#confirmarGuardarResumen").html(
                 `<p class="mb-2">¿Guardar esta orden?</p>
-                                         ${avisoCarga ? `<div class="alert alert-warning" role="alert"><strong>Advertencia de capacidad de transporte</strong><br>${escH(avisoCarga)}</div>` : ''}
-                                         <table class="table table-sm mb-0"><tbody>
-                                            <tr><td class="es-muted">Cliente</td><td><b>${escH(cliente || '-')}</b></td></tr>
-                                            <tr><td class="es-muted">Fecha para embarcar</td><td><b>${escH($("#FechaEntrega").val() || '-')}</b></td></tr>
-                                            <tr><td class="es-muted">Líneas con cantidad</td><td><b>${lineas}</b></td></tr>
-                                            <tr><td class="es-muted">Total peso</td><td><b>${escH($("#totalPeso").text())} kg</b></td></tr>
-                                            <tr><td class="es-muted">Total importe</td><td><b>${escH($("#totalImporte").text())}</b></td></tr>
-                                            ${esOrdenMuestra() ? '<tr><td class="es-muted">Tipo</td><td><b>Orden de muestra</b></td></tr>' : ''}
-                                         </tbody></table>`);
+                                                 ${avisoCarga ? `<div class="alert alert-warning" role="alert"><strong>Advertencia de capacidad de transporte</strong><br>${escH(avisoCarga)}</div>` : ''}
+                                                 <table class="table table-sm mb-0"><tbody>
+                                                    <tr><td class="es-muted">Cliente</td><td><b>${escH(cliente || '-')}</b></td></tr>
+                                                    <tr><td class="es-muted">Fecha para embarcar</td><td><b>${escH($("#FechaEntrega").val() || '-')}</b></td></tr>
+                                                    <tr><td class="es-muted">Líneas con cantidad</td><td><b>${lineas}</b></td></tr>
+                                                    <tr><td class="es-muted">Total peso</td><td><b>${escH($("#totalPeso").text())} kg</b></td></tr>
+                                                    <tr><td class="es-muted">Total importe</td><td><b>${escH($("#totalImporte").text())}</b></td></tr>
+                                                    ${esOrdenMuestra() ? '<tr><td class="es-muted">Tipo</td><td><b>Orden de muestra</b></td></tr>' : ''}
+                                                 </tbody></table>`);
             bootstrap.Modal.getOrCreateInstance(document.getElementById('confirmarGuardarModal')).show();
         }
 

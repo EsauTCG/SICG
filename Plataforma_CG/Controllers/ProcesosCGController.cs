@@ -9323,6 +9323,82 @@ ORDER BY
         }
 
 
+        [HttpGet("LayoutRackTif")]
+        [Microsoft.AspNetCore.Authorization.Authorize]
+        public async Task<IActionResult> LayoutRackTif(string camara = "", string planta = "TIF", CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(camara))
+                return BadRequest(new { ok = false, mensaje = "Selecciona una cámara." });
+            planta = NormalizeSource(planta);
+            var dbCommercia = planta == "TIF" ? "TIF_CommerciaNet" : "CommerciaNet";
+            var cs = GetMeatConnectionString(planta);
+            var csSigo = _configuration.GetConnectionString("DefaultConnection");
+            if (string.IsNullOrWhiteSpace(cs) || string.IsNullOrWhiteSpace(csSigo))
+                return StatusCode(500, new { ok = false, mensaje = "Falta conexión MEAT o SIGO." });
+            try
+            {
+                using var cn = new SqlConnection(cs);
+                var almacenes = (await cn.QueryAsync<string>(new CommandDefinition($@"
+SELECT AlmacenId FROM {dbCommercia}.dbo.Almacen WHERE Nombre = @Camara;",
+                    new { Camara = camara.Trim() }, cancellationToken: ct))).ToList();
+                if (almacenes.Count != 1)
+                    return BadRequest(new { ok = false, mensaje = "La cámara no identifica un almacén único en CommerciaNET." });
+                var almacen = almacenes[0].Trim();
+                // P1 puede no disponer de UbicacionDetalle. El catálogo base sigue siendo la fuente oficial.
+                var existeCatalogo = await cn.ExecuteScalarAsync<int>(new CommandDefinition($@"
+SELECT CASE WHEN OBJECT_ID(N'{dbCommercia}.dbo.Ubicacion', 'U') IS NOT NULL THEN 1 ELSE 0 END;", cancellationToken: ct));
+                var existeDetalle = await cn.ExecuteScalarAsync<int>(new CommandDefinition($@"
+SELECT CASE WHEN OBJECT_ID(N'{dbCommercia}.dbo.UbicacionDetalle', 'U') IS NOT NULL THEN 1 ELSE 0 END;", cancellationToken: ct));
+                var rows = new List<dynamic>();
+                if (existeCatalogo == 1)
+                {
+                    var sqlCatalogo = existeDetalle == 1 && planta == "TIF" ? $@"
+SELECT DISTINCT u.UbicacionId, u.Nombre, u.AlmacenId,
+       d.TipoUbicacion, d.ColorCodigo, d.ColorNombre, d.Rack,
+       d.Pasillo, d.Posicion, d.Altura, d.Placa, d.LadoFisico
+FROM {dbCommercia}.dbo.Ubicacion u
+LEFT JOIN {dbCommercia}.dbo.UbicacionDetalle d ON d.UbicacionId = u.UbicacionId
+WHERE u.AlmacenId = @Almacen ORDER BY u.UbicacionId;" : $@"
+SELECT DISTINCT u.UbicacionId, u.Nombre, u.AlmacenId
+FROM {dbCommercia}.dbo.Ubicacion u
+WHERE u.AlmacenId = @Almacen ORDER BY u.UbicacionId;";
+                    rows = (await cn.QueryAsync(new CommandDefinition(sqlCatalogo,
+                        new { Almacen = almacen }, commandTimeout: 30, cancellationToken: ct))).ToList();
+                }
+                // Alias exclusivamente gráfico: el inventario y catálogo conservan su almacén real.
+                // TPT utiliza EXP-TIF de TIFCED. Retirar el alias si son cámaras físicas distintas.
+                var almacenLayout = planta == "TIF" && almacen.Equals("TPT", StringComparison.OrdinalIgnoreCase) ? "TIFCED" : almacen;
+                using var cnSigo = new SqlConnection(csSigo);
+                var layouts = (await cnSigo.QueryAsync<int>(new CommandDefinition(@"
+SELECT Id FROM dbo.SurtidoLayoutAlmacen
+WHERE CodigoAlmacen = @Almacen AND Activo = 1 AND EsOperativo = 1;",
+                    new { Almacen = almacenLayout }, cancellationToken: ct))).ToList();
+                if (layouts.Count > 1)
+                    return Conflict(new { ok = false, mensaje = "Hay más de un layout operativo para este almacén." });
+                if (layouts.Count == 0)
+                    return Json(new { ok = true, rows, almacen, almacenLayout, personalizado = false, racks = Array.Empty<object>(), mapa = Array.Empty<object>() });
+                using var multi = await cnSigo.QueryMultipleAsync(new CommandDefinition(@"
+SELECT Id, CodigoRack, PosX, PosZ, Ancho, Alto, Profundidad, RotacionY, Niveles, PosicionesPorNivel, Orden
+FROM dbo.SurtidoRackAlmacen
+WHERE LayoutId = @LayoutId AND CodigoAlmacen = @Almacen AND Activo = 1 ORDER BY Orden, Id;
+SELECT u.CodigoUbicacion, u.CodigoMapa3D, u.RackId, c.HexColor
+FROM dbo.SurtidoUbicacionCatalogo u
+INNER JOIN dbo.SurtidoRackAlmacen r ON r.Id = u.RackId AND r.LayoutId = u.LayoutId AND r.CodigoAlmacen = u.CodigoAlmacen AND r.Activo = 1
+LEFT JOIN dbo.SurtidoColorAlmacen c ON c.Id = u.ColorAlmacenId AND c.LayoutId = u.LayoutId AND c.CodigoAlmacen = u.CodigoAlmacen AND c.Activo = 1
+WHERE u.LayoutId = @LayoutId AND u.CodigoAlmacen = @Almacen AND u.Activo = 1;",
+                    new { LayoutId = layouts[0], Almacen = almacenLayout }, commandTimeout: 30, cancellationToken: ct));
+                var racks = (await multi.ReadAsync()).ToList();
+                var mapa = (await multi.ReadAsync()).ToList();
+                return Json(new { ok = true, rows, almacen, almacenLayout, personalizado = true, racks, mapa });
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error layout de almacén {Camara}", camara);
+                return StatusCode(500, new { ok = false, mensaje = "No se pudo consultar el catálogo CommerciaNET o la geometría de SIGO." });
+            }
+        }
+
         [HttpGet("DetalleCamaraCompleta")]
         public async Task<IActionResult> DetalleCamaraCompleta(
             string planta = "P1",
