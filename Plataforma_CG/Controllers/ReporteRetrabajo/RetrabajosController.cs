@@ -248,5 +248,46 @@ namespace Plataforma_CG.Controllers.ReporteRetrabajo
                 data = datos
             });
         }
+
+        [HttpGet]
+        public async Task<IActionResult> ConsultarDetalleDecomisosTIF(
+            DateTime fechaInicio,
+            DateTime fechaFin,
+            string sku)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(sku))
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = "No se recibió un SKU válido."
+                    });
+                }
+
+
+                var data = await _decomisosService.ConsultarDetalleDecomisosAsync(
+                    fechaInicio,
+                    fechaFin,
+                    sku
+                );
+
+                return Json(new
+                {
+                    success = true,
+                    data
+                });
+            }
+            catch (Exception ex)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = ex.Message
+                });
+            }
+        }
+
     }
 }
