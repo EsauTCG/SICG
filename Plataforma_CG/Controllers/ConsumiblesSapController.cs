@@ -26,7 +26,7 @@ namespace Plataforma_CG.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Cargar(int page = 1, int pageSize = 50, string? q = null)
+        public async Task<IActionResult> Cargar(int page = 1, int pageSize = 50, string? q = null, int? grupo = null)
         {
             page = page < 1 ? 1 : page;
             pageSize = pageSize <= 0 ? 50 : (pageSize > 200 ? 200 : pageSize);
@@ -41,6 +41,8 @@ namespace Plataforma_CG.Controllers
                     x.ProductoCodigo.Contains(term) ||
                     x.ProductoNombre.Contains(term));
             }
+            if (grupo.HasValue)
+                filtro = filtro.Where(x => x.ItemsGroupCode == grupo.Value);
 
             var totalFiltrados = await filtro.CountAsync();
             var totalPaginas = totalFiltrados == 0
@@ -86,6 +88,20 @@ namespace Plataforma_CG.Controllers
                 totalPaginas,
                 items
             });
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Grupos()
+        {
+            var grupos = await _context.ArticuloConsumiblesSap
+                .AsNoTracking()
+                .Where(x => x.ItemsGroupCode.HasValue)
+                .Select(x => x.ItemsGroupCode!.Value)
+                .Distinct()
+                .OrderBy(x => x)
+                .ToListAsync();
+
+            return Json(new { ok = true, grupos });
         }
 
         [HttpGet]

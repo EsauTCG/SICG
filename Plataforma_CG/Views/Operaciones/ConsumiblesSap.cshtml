@@ -278,7 +278,7 @@
 </style>
 
 <div class="cons-loading" id="consLoading">
-    <img src="~/images/vaquita-comiendo.gif" alt="Cargando..." asp-append-version="true" />
+    <img src="~/images/vacanavidad.gif" alt="Cargando..." asp-append-version="true" />
     <div class="txt" id="consLoadingTxt">Cargando...</div>
 </div>
 
@@ -321,9 +321,14 @@
 
     <div class="cons-card">
         <div class="cons-toolbar">
-            <div class="input-group input-group-sm" style="max-width: 360px;">
-                <span class="input-group-text"><i class="bi bi-search"></i></span>
-                <input type="search" id="consBuscar" class="form-control" placeholder="Buscar SKU o descripción..." oninput="buscarConsumibles()" />
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <div class="input-group input-group-sm" style="max-width: 360px;">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="search" id="consBuscar" class="form-control" placeholder="Buscar SKU o descripción..." oninput="buscarConsumibles()" />
+                </div>
+                <select id="consGrupo" class="form-select form-select-sm" style="width:auto; min-width:180px;" aria-label="Filtrar consumibles por grupo" onchange="buscarConsumibles()">
+                    <option value="">Todos los grupos</option>
+                </select>
             </div>
             <div class="d-flex align-items-center gap-2">
                 <span class="text-muted small">Mostrando <b id="consMostrados">0</b></span>
@@ -441,6 +446,7 @@
         let consBuscarTimer = null;
 
         const urlCargar = '@Url.Action("Cargar", "ConsumiblesSap")';
+        const urlGrupos = '@Url.Action("Grupos", "ConsumiblesSap")';
         const urlSync = '@Url.Action("Sincronizar", "ConsumiblesSap")';
         const urlSyncCuentas = '@Url.Action("SincronizarCuentas", "ConsumiblesSap")';
         const urlSyncAlmacenes = '@Url.Action("SincronizarAlmacenes", "ConsumiblesSap")';
@@ -453,7 +459,10 @@
 
         const num = (v, d) => (v == null || v === '') ? '—' : Number(v).toFixed(d == null ? 2 : d);
 
-        document.addEventListener('DOMContentLoaded', () => cargarConsumibles(1));
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarGruposConsumibles();
+            cargarConsumibles(1);
+        });
 
         function mostrarLoadingCons(txt) {
             const el = document.getElementById('consLoading');
@@ -477,6 +486,22 @@
             cargarConsumibles(1);
         }
 
+        async function cargarGruposConsumibles() {
+            const select = document.getElementById('consGrupo');
+            if (!select) return;
+            try {
+                const res = await fetch(urlGrupos, { headers: { 'Accept': 'application/json' } });
+                const data = await res.json();
+                if (!res.ok || !data?.ok) return;
+                const seleccion = select.value;
+                select.replaceChildren(new Option('Todos los grupos', ''));
+                (data.grupos || []).forEach(grupo => select.add(new Option(`Grupo ${grupo}`, String(grupo))));
+                select.value = seleccion;
+            } catch (e) {
+                console.error('No se pudieron cargar los grupos de consumibles.', e);
+            }
+        }
+
         async function cargarConsumibles(page) {
             const q = (document.getElementById('consBuscar')?.value || '').trim();
             const params = new URLSearchParams({
@@ -484,6 +509,8 @@
                 pageSize: String(consPageSize)
             });
             if (q) params.set('q', q);
+            const grupo = document.getElementById('consGrupo')?.value || '';
+            if (grupo) params.set('grupo', grupo);
 
             try {
                 const res = await fetch(`${urlCargar}?${params.toString()}`, { headers: { 'Accept': 'application/json' } });
