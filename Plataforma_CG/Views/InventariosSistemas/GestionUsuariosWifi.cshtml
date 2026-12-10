@@ -206,7 +206,14 @@
         <div class="wifi-heading-actions">
             @if (ViewBag.WifiSecuritySchemaReady == true)
             {
-                <a class="wifi-button" asp-controller="InventariosSistemas" asp-action="ExportarReporteUsuariosWifi"><i class="bi bi-file-earmark-pdf"></i> Generar PDF</a>
+                @if (ViewBag.WifiReporteControlReady == true)
+                {
+                    <a class="wifi-button" asp-controller="InventariosSistemas" asp-action="ExportarReporteUsuariosWifi"><i class="bi bi-file-earmark-pdf"></i> Generar PDF</a>
+                }
+                else
+                {
+                    <button type="button" class="wifi-button" disabled title="Ejecuta el script UsuariosWifi_Seguridad.sql"><i class="bi bi-file-earmark-pdf"></i> Generar PDF</button>
+                }
                 <button type="button" class="wifi-button" id="wifiAudit"><i class="bi bi-clock-history"></i> Bitácora</button>
                 <button type="button" class="wifi-button wifi-button-primary" id="wifiNew"><i class="bi bi-person-plus"></i> Nuevo usuario</button>
             }
@@ -218,6 +225,13 @@
             }
         </div>
     </header>
+
+    @if (ViewBag.WifiSecuritySchemaReady == true && ViewBag.WifiReporteControlReady != true)
+    {
+        <div class="alert alert-warning" role="alert">
+            Para habilitar el control automático de versión del reporte general, ejecuta <strong>Plataforma_CG/SQL/UsuariosWifi_Seguridad.sql</strong> en la base de datos del módulo.
+        </div>
+    }
 
     <section class="wifi-summary" aria-label="Resumen de usuarios">
         <article class="wifi-stat"><div class="wifi-stat-icon"><i class="bi bi-people"></i></div><div><div class="wifi-stat-label">Usuarios registrados</div><div class="wifi-stat-value" id="wifiTotal">@ViewBag.TotalUsuariosWifi</div></div></article>
@@ -240,10 +254,14 @@
                     {
                         foreach (var area in areasInventario)
                         {
-                            <option value="@area.Nombre">@area.Nombre</option>
+                            <option value="@area.Id">@area.Nombre</option>
                         }
                     }
                 </select>
+                @if (ViewBag.WifiSecuritySchemaReady == true)
+                {
+                    <button type="button" class="wifi-button" id="wifiCredentialReport" disabled title="Selecciona un área para continuar"><i class="bi bi-file-earmark-lock"></i> Credenciales PDF</button>
+                }
             </div>
         </div>
         <div class="wifi-table-wrap">
@@ -292,6 +310,11 @@
         <div class="wifi-foot"><span id="wifiShowing">Mostrando @ViewBag.TotalUsuariosWifi usuarios</span><span>Las contraseñas se muestran protegidas.</span></div>
     </section>
 </main>
+
+<form id="wifiCredentialReportForm" method="post" asp-controller="InventariosSistemas" asp-action="ExportarCredencialesUsuariosWifi" style="display:none">
+    @Html.AntiForgeryToken()
+    <input type="hidden" id="wifiCredentialAreaId" name="areaId">
+</form>
 
 <div class="wifi-modal-backdrop" id="wifiModal" role="dialog" aria-modal="true" aria-labelledby="wifiModalTitle">
     <form class="wifi-modal" id="wifiForm">
@@ -360,6 +383,8 @@
         const empty = document.getElementById('wifiEmpty');
         const modal = document.getElementById('wifiModal');
         const auditModal = document.getElementById('wifiAuditModal');
+        const credentialReportButton = document.getElementById('wifiCredentialReport');
+        const credentialReportForm = document.getElementById('wifiCredentialReportForm');
         const form = document.getElementById('wifiForm');
         const password = document.getElementById('wifiPassword');
         const toast = document.getElementById('wifiToast');
@@ -415,7 +440,7 @@
                 const text = `${row.dataset.name} ${row.dataset.employee} ${row.dataset.user}`.toLocaleLowerCase('es');
                 const show = text.includes(query)
                     && (!statusFilter.value || row.dataset.status === statusFilter.value)
-                    && (!areaFilter.value || row.dataset.area === areaFilter.value);
+                    && (!areaFilter.value || row.dataset.areaId === areaFilter.value);
                 row.hidden = !show;
                 if (show) visible++;
             });
@@ -439,7 +464,30 @@
         });
         search.addEventListener('input', filtrar);
         statusFilter.addEventListener('change', filtrar);
-        areaFilter.addEventListener('change', filtrar);
+        const actualizarBotonReporteCredenciales = () => {
+            if (!credentialReportButton) return;
+            credentialReportButton.disabled = !areaFilter.value;
+            credentialReportButton.title = areaFilter.value
+                ? `Generar reporte confidencial de ${areaFilter.selectedOptions[0].text}`
+                : 'Selecciona un área para continuar';
+        };
+        areaFilter.addEventListener('change', () => {
+            filtrar();
+            actualizarBotonReporteCredenciales();
+        });
+        actualizarBotonReporteCredenciales();
+
+        credentialReportButton?.addEventListener('click', () => {
+            const areaId = areaFilter.value;
+            if (!areaId) {
+                mostrarToast('Selecciona un área en el filtro del directorio.', false);
+                return;
+            }
+            const areaNombre = areaFilter.selectedOptions[0].text;
+            if (!window.confirm(`Se generará un PDF confidencial con usuario y contraseña de las cuentas del área ${areaNombre}. Asegúrate de entregarlo directamente a su jefatura. ¿Continuar?`)) return;
+            document.getElementById('wifiCredentialAreaId').value = areaId;
+            credentialReportForm.submit();
+        });
 
         document.getElementById('wifiAudit').addEventListener('click', async () => {
             auditModal.classList.add('is-open');

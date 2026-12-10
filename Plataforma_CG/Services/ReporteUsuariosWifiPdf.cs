@@ -72,9 +72,9 @@ namespace Plataforma_CG.Services
                     {
                         table.ColumnsDefinition(cols => { cols.RelativeColumn(); cols.RelativeColumn(); });
                         MetadataCell(table, "Código", "REP-IT-004");
-                        MetadataCell(table, "Versión", "V1");
+                        MetadataCell(table, "Versión", $"V{_model.Version}");
                         MetadataCell(table, "Fecha de elaboración", _model.Generado.ToString("dd/MM/yyyy", Cultura));
-                        MetadataCell(table, "Fecha de modificación", "N/A");
+                        MetadataCell(table, "Fecha de modificación", _model.FechaModificacion?.ToString("dd/MM/yyyy", Cultura) ?? "N/A");
                         MetadataCell(table, "Área responsable", "TI");
                     });
                 });
@@ -243,6 +243,8 @@ namespace Plataforma_CG.Services
         public byte[]? Logo { get; init; }
         public DateTime Generado { get; init; }
         public DateTime Desde { get; init; }
+        public int Version { get; init; } = 1;
+        public DateTime? FechaModificacion { get; init; }
         public string Elaboro { get; init; } = "Soporte TI";
         public List<UsuarioWifiPdfItem> Usuarios { get; init; } = new();
         public List<AreaWifiPdfItem> PorArea { get; init; } = new();
@@ -250,6 +252,7 @@ namespace Plataforma_CG.Services
 
     public sealed class UsuarioWifiPdfItem
     {
+        public int Id { get; init; }
         public string NombreCompleto { get; init; } = "";
         public string NumeroEmpleado { get; init; } = "";
         public string Usuario { get; init; } = "";
