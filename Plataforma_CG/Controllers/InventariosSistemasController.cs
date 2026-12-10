@@ -93,6 +93,73 @@ namespace Plataforma_CG.Controllers
             };
         }
 
+        private (int Version, DateTime? FechaModificacion) ActualizarVersionReporteWifi(DateTime generado)
+        {
+            var contenidoProtegido = _context.UsuariosWifi
+                .AsNoTracking()
+                .Include(u => u.AreaInventario)
+                .Select(u => new
+                {
+                    u.Id,
+                    u.NombreCompleto,
+                    u.NumeroEmpleado,
+                    u.Usuario,
+                    FechaCreacion = u.FechaCreacion.Date,
+                    Area = u.AreaInventario != null ? u.AreaInventario.Nombre : "Sin área",
+                    u.Estado,
+                    u.ModificadoPor,
+                })
+                .ToList();
+
+            var datosOrdenados = contenidoProtegido
+                .OrderBy(u => u.NumeroEmpleado, StringComparer.Ordinal)
+                .ThenBy(u => u.NombreCompleto, StringComparer.Ordinal)
+                .Select(u => new
+                {
+                    u.Id,
+                    u.NombreCompleto,
+                    u.NumeroEmpleado,
+                    u.Usuario,
+                    u.FechaCreacion,
+                    u.Area,
+                    u.Estado,
+                    u.ModificadoPor
+                })
+                .ToList();
+            var huellaContenido = Convert.ToHexString(
+                SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(datosOrdenados)));
+            var control = _context.UsuariosWifiReporteControl
+                .FromSqlRaw("SELECT * FROM dbo.UsuariosWifiReporteControl WITH (UPDLOCK, HOLDLOCK) WHERE Id = 1")
+                .SingleOrDefault();
+            if (control == null)
+                throw new InvalidOperationException("No se encontró el registro inicial del control de versiones del reporte Wi-Fi.");
+
+            if (string.IsNullOrWhiteSpace(control.HuellaContenido))
+                control.HuellaContenido = huellaContenido;
+            else if (!string.Equals(control.HuellaContenido, huellaContenido, StringComparison.Ordinal))
+            {
+                control.Version++;
+                control.FechaModificacion = generado.Date;
+                control.HuellaContenido = huellaContenido;
+            }
+
+            _context.SaveChanges();
+            return (control.Version, control.FechaModificacion);
+        }
+
+        private bool ControlReporteWifiDisponible()
+        {
+            var tablaExiste = _context.Database.SqlQueryRaw<int>(@"
+                SELECT CAST(CASE WHEN OBJECT_ID(N'dbo.UsuariosWifiReporteControl', N'U') IS NULL
+                    THEN 0 ELSE 1 END AS int) AS [Value]")
+                .Single() == 1;
+
+            return tablaExiste && _context.Database.SqlQueryRaw<int>(@"
+                SELECT CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.UsuariosWifiReporteControl WHERE Id = 1)
+                    THEN 1 ELSE 0 END AS int) AS [Value]")
+                .Single() == 1;
+        }
+
         [HttpGet]
         public IActionResult Index()
         {
@@ -114,6 +181,7 @@ namespace Plataforma_CG.Controllers
             ViewBag.BaseDatosUsuariosWifi = baseDatosUsuariosWifi;
             ViewBag.TablaUsuariosWifiNoExiste = false;
             ViewBag.WifiSecuritySchemaReady = false;
+            ViewBag.WifiReporteControlReady = false;
 
             var schemaState = _context.Database.SqlQueryRaw<int>(@"
                 SELECT CAST(CASE
@@ -140,6 +208,7 @@ namespace Plataforma_CG.Controllers
             }
 
             ViewBag.WifiSecuritySchemaReady = true;
+            ViewBag.WifiReporteControlReady = ControlReporteWifiDisponible();
 
             try
             {
@@ -370,12 +439,19 @@ namespace Plataforma_CG.Controllers
         public IActionResult ExportarReporteUsuariosWifi()
         {
             var generado = DateTime.Now;
+            if (!ControlReporteWifiDisponible())
+                return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    "Ejecuta Plataforma_CG/SQL/UsuariosWifi_Seguridad.sql para habilitar el control automático de versión del PDF.");
+
+            using var tx = _context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            MigrarContrasenasWifiSinCifrar();
             var registros = _context.UsuariosWifi
                 .AsNoTracking()
                 .Include(u => u.AreaInventario)
                 .OrderBy(u => u.NombreCompleto)
                 .Select(u => new UsuarioWifiPdfItem
                 {
+                    Id = u.Id,
                     NombreCompleto = u.NombreCompleto,
                     NumeroEmpleado = u.NumeroEmpleado,
                     Usuario = u.Usuario,
@@ -385,6 +461,8 @@ namespace Plataforma_CG.Controllers
                     ModificadoPor = u.ModificadoPor
                 })
                 .ToList();
+
+            var versionReporte = ActualizarVersionReporteWifi(generado);
 
             var areas = registros
                 .GroupBy(u => string.IsNullOrWhiteSpace(u.Area) ? "Sin área" : u.Area.Trim())
@@ -397,6 +475,8 @@ namespace Plataforma_CG.Controllers
             {
                 Generado = generado,
                 Desde = registros.Count > 0 ? registros.Min(u => u.FechaCreacion) : generado.Date,
+                Version = versionReporte.Version,
+                FechaModificacion = versionReporte.FechaModificacion,
                 Elaboro = string.IsNullOrWhiteSpace(User?.Identity?.Name) ? "Soporte TI" : User.Identity.Name!,
                 Usuarios = registros,
                 PorArea = areas,
@@ -404,10 +484,76 @@ namespace Plataforma_CG.Controllers
             };
 
             var pdf = new ReporteUsuariosWifiPdf(model).GeneratePdf();
+            tx.Commit();
             Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
             Response.Headers.Pragma = "no-cache";
             var nombreArchivo = $"Reporte_Usuarios_WiFi_{generado:yyyyMMdd_HHmm}.pdf";
             return File(pdf, "application/pdf", nombreArchivo);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RevisarPermiso("INVENTARIOSISTEMAS", "ESCRIBIR")]
+        public IActionResult ExportarCredencialesUsuariosWifi(int areaId)
+        {
+            using var tx = _context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            try
+            {
+                MigrarContrasenasWifiSinCifrar();
+
+                var area = _context.AreasInventario
+                    .AsNoTracking()
+                    .FirstOrDefault(a => a.Id == areaId && a.Activa);
+                if (area == null)
+                    return BadRequest("Selecciona un área activa para generar el reporte.");
+
+                var usuarios = _context.UsuariosWifi
+                    .AsNoTracking()
+                    .Where(u => u.AreaInventarioId == areaId)
+                    .OrderBy(u => u.NombreCompleto)
+                    .ToList();
+                if (usuarios.Count == 0)
+                    return BadRequest($"El área {area.Nombre} no tiene usuarios Wi-Fi registrados.");
+
+                var generado = DateTime.Now;
+                var credenciales = usuarios.Select(u => new CredencialWifiPdfItem
+                {
+                    NombreCompleto = u.NombreCompleto,
+                    NumeroEmpleado = u.NumeroEmpleado,
+                    Usuario = u.Usuario,
+                    Contrasena = ContrasenaWifiEstaCifrada(u.Contrasena ?? "")
+                        ? _protectorContrasenasWifi.Unprotect(u.Contrasena[PrefijoContrasenaWifiCifrada.Length..])
+                        : u.Contrasena ?? "",
+                    Estado = u.Estado
+                }).ToList();
+
+                var elaboradoPor = string.IsNullOrWhiteSpace(User?.Identity?.Name) ? "Soporte TI" : User.Identity.Name!;
+                var logoPath = Path.Combine(_env.WebRootPath ?? "wwwroot", "images", "logoPDF.png");
+                var pdf = new ReporteCredencialesWifiPdf(new ReporteCredencialesWifiPdfModel
+                {
+                    Area = area.Nombre,
+                    Elaboro = elaboradoPor,
+                    Generado = generado,
+                    Usuarios = credenciales,
+                    Logo = System.IO.File.Exists(logoPath) ? System.IO.File.ReadAllBytes(logoPath) : null
+                }).GeneratePdf();
+
+                foreach (var usuario in usuarios)
+                    _context.UsuariosWifiAuditoria.Add(CrearEventoWifi(usuario, $"REPORTE CONFIDENCIAL DE CREDENCIALES - {area.Nombre}"));
+                _context.SaveChanges();
+                tx.Commit();
+
+                Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+                Response.Headers.Pragma = "no-cache";
+                var nombreArea = string.Concat(area.Nombre.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+                return File(pdf, "application/pdf", $"Credenciales_WiFi_{nombreArea}_{generado:yyyyMMdd_HHmm}.pdf");
+            }
+            catch (CryptographicException ex)
+            {
+                _logger.LogError(ex, "No se pudieron descifrar las credenciales Wi-Fi para el área {AreaId}.", areaId);
+                return StatusCode(StatusCodes.Status500InternalServerError,
+                    "No se pudieron leer las credenciales. Verifica que las claves de protección de datos estén disponibles.");
+            }
         }
 
         public IActionResult InventariosSis(string modo = "ambos")

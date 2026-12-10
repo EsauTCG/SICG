@@ -127,6 +127,16 @@ namespace Plataforma_CG.Models
         public DateTime Fecha { get; set; }
     }
 
+    [Table("UsuariosWifiReporteControl", Schema = "dbo")]
+    public class UsuarioWifiReporteControl
+    {
+        public int Id { get; set; }
+        public int Version { get; set; } = 1;
+        [MaxLength(64)]
+        public string? HuellaContenido { get; set; }
+        public DateTime? FechaModificacion { get; set; }
+    }
+
     public class ProveedorInventario
     {
         public int Id { get; set; }
