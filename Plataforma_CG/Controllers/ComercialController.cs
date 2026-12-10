@@ -467,7 +467,8 @@ namespace Plataforma_CG.Controllers
                 itemCode = sku,
                 itemName = art?.ItemName ?? "",
                 precio = precio,
-                kilosCaja = art?.KilosCaja ?? 1m
+                kilosCaja = (art?.KilosCaja ?? 0m) > 0m ? art.KilosCaja.Value : 0m,
+                existeArticulo = art != null
             });
         }
 
@@ -5549,7 +5550,7 @@ WHERE
                                     ? $"{infoLocal!.Name} ({code})"
                                     : code;
 
-                // Intentar mejorar con SAP (precio + kilos + nombre)
+                // Intentar mejorar con SAP (precio + nombre); conservar promedio local.
                 try
                 {
                     var sap = await _sap.ObtenerPrecioArticuloPorClienteAsync(cardCode, code);
@@ -5557,8 +5558,7 @@ WHERE
                     {
                         precio = sap.Precio;
 
-                        if (sap.KilosCaja > 0)            // prioriza kilos SAP válidos
-                            kilosCaja = sap.KilosCaja;
+                        // U_KilosCaja local es la fuente del promedio; SAP no lo sobrescribe.
 
                         if (!string.IsNullOrWhiteSpace(sap.ItemName))
                             nombre = $"{sap.ItemName} ({sap.ItemCode})";
@@ -14788,6 +14788,17 @@ OPTION (RECOMPILE);";
             if (!ModelState.IsValid || req == null || req.OrdenId <= 0 || req.Grupos == null ||
                 req.Grupos.Count == 0 || req.Grupos.Count > 99)
                 return BadRequest("Solicitud inválida: se requiere entre 1 y 99 subpedidos.");
+
+            // Ignorar partidas en cero y subpedidos sin cajas. No ocultar negativos ni datos nulos.
+            if (req.Grupos.Any(g => g == null || g.Items == null ||
+                g.Items.Any(i => i == null || i.Cajas < 0)))
+                return BadRequest("La distribución contiene renglones inválidos o cajas negativas.");
+            foreach (var g in req.Grupos)
+                g.Items = g.Items.Where(i => i.Cajas > 0).ToList();
+            req.Grupos = req.Grupos.Where(g => g.Items.Count > 0).ToList();
+            if (req.Grupos.Count == 0)
+                return BadRequest("Debe existir al menos un subpedido con cajas.");
+
             await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             try
             {

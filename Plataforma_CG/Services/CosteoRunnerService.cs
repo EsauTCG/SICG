@@ -25,7 +25,7 @@ namespace Plataforma_CG.Services
     /// </summary>
     public class CosteoRunnerService : ICosteoRunnerService
     {
-        private const string SpCanales = "dbo.meat_CosteoCanales";
+        private const string SpCanales = "dbo.meat_CosteoCanales_SIGO";
         private const string SpCajas = "dbo.meat_CosteoCajas_SIGO";
         private const string SpRetrabajo = "dbo.meat_CosteoRetrabajo_SIGO";
 
