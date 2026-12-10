@@ -61,7 +61,11 @@ ORDER BY
         //DECOMISOS DE VÍSCERAS TIF
         //=========================================
 
-        private const string SqlDecomisos = @"
+        //=========================================
+        // BASE DEL RASTREO DE DECOMISOS
+        //=========================================
+
+        private const string SqlBaseDecomisos = @"
 ;WITH Catalogo AS
 (
     SELECT SKU
@@ -110,6 +114,7 @@ RamaDirecta AS
         S.PrimerRetrabajo,
         CAST(NULL AS INT) AS SegundoRetrabajo,
         S.ProduccionId,
+        S.CodigoEtiqueta,
         S.FechaProduccion,
         S.SKU,
         S.Kg,
@@ -144,6 +149,7 @@ RamaSecundaria AS
         SR.PrimerRetrabajo,
         SR.SegundoRetrabajo,
         P.ProduccionId,
+        P.CodigoEtiqueta,
         P.FechaProduccion,
         P.Articulo AS SKU,
         P.PesoNeto AS Kg,
@@ -175,7 +181,14 @@ Numerado AS
                 END
         ) AS RN
     FROM Consolidado
-),
+)";
+
+        //=========================================
+        // RESUMEN AGRUPADO POR FECHA Y SKU
+        //=========================================
+
+        private const string SqlDecomisos = SqlBaseDecomisos + @"
+,
 DecomisosDiarios AS
 (
     SELECT
@@ -223,13 +236,35 @@ ORDER BY
     D.Fecha,
     D.SKU;";
 
+        //=========================================
+        // DETALLE INDIVIDUAL DE ETIQUETAS
+        //=========================================
+
+        private const string SqlDetalleDecomisos = SqlBaseDecomisos + @"
+SELECT
+    CONVERT(DATE, FechaProduccion) AS Fecha,
+    SKU,
+    ProduccionId,
+    CodigoEtiqueta,
+    CAST(Kg AS DECIMAL(18,3)) AS Kg,
+    Rama
+FROM Numerado
+WHERE RN = 1
+  AND SKU = @SKU
+ORDER BY
+    FechaProduccion,
+    CodigoEtiqueta;";
+
+        //=========================================
+        // MÉTODOS DE CONSULTA
+        //=========================================
+
         public async Task<IEnumerable<ResumenDecomisosTIF>>
             ConsultarDecomisosAsync(
-            DateTime fechaInicio,
-            DateTime fechaFin)
+                DateTime fechaInicio,
+                DateTime fechaFin)
         {
-            using var conexion =
-                new SqlConnection(_connectionString);
+            using var conexion = new SqlConnection(_connectionString);
 
             return await conexion.QueryAsync<ResumenDecomisosTIF>(
                 SqlDecomisos,
@@ -240,5 +275,25 @@ ORDER BY
                 },
                 commandTimeout: 120);
         }
+
+        public async Task<IEnumerable<DetalleDecomisoTIF>>
+            ConsultarDetalleDecomisosAsync(
+                DateTime fechaInicio,
+                DateTime fechaFin,
+                string sku)
+        {
+            using var conexion = new SqlConnection(_connectionString);
+
+            return await conexion.QueryAsync<DetalleDecomisoTIF>(
+                SqlDetalleDecomisos,
+                new
+                {
+                    FechaInicio = fechaInicio.Date,
+                    FechaFin = fechaFin.Date,
+                    SKU = sku
+                },
+                commandTimeout: 120);
+        }
+
     }
 }

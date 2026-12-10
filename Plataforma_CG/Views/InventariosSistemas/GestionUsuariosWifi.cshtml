@@ -1,0 +1,570 @@
+@{
+    Layout = "~/Views/Shared/_Layout2.cshtml";
+    ViewData["Title"] = "Gestión de Usuarios Wi-Fi";
+    var areasInventario = ViewBag.AreasInventario;
+    var usuariosWifi = ViewBag.UsuariosWifi;
+}
+
+<style>
+    /* Paleta del módulo */
+    :root {
+        --wifi-red: #a90000;
+        --wifi-red-dark: #780000;
+        --wifi-bg: #f7f8fa;
+        --wifi-surface: #ffffff;
+        --wifi-surface-alt: #fff7f7;
+        --wifi-surface-hover: #ffeded;
+        --wifi-border: #eadbdb;
+        --wifi-divider: #efdfdf;
+        --wifi-text: #282c32;
+        --wifi-table-text: #31343a;
+        --wifi-heading: #3b1111;
+        --wifi-person: #5b1717;
+        --wifi-muted: #6b7280;
+        --wifi-control-bg: #ffffff;
+        --wifi-control-text: #333333;
+        --wifi-control-border: #d9dee5;
+        --wifi-option-bg: #ffffff;
+        --wifi-section-bg: #ffffff;
+        --wifi-section-title-bg: #fbe6e8;
+        --wifi-section-title-text: #821212;
+        --wifi-modal-footer: #fff8f8;
+        --wifi-disabled-bg: #f0f1f3;
+        --wifi-disabled-text: #59616b;
+        --wifi-active-bg: #dcf7e6;
+        --wifi-active-text: #08713a;
+        --wifi-paused-bg: #fff1c8;
+        --wifi-paused-text: #8a5a00;
+        --wifi-inactive-bg: #ffe0e0;
+        --wifi-inactive-text: #991b1b;
+        --wifi-shadow: 0 5px 18px #2d10100a;
+    }
+
+    /* Paleta oscura: el layout marca el tema en html o body */
+    :is(html, body):is([data-theme="dark"], [data-bs-theme="dark"], .dark) {
+        --wifi-bg: #101722;
+        --wifi-surface: #1b2430;
+        --wifi-surface-alt: #202a37;
+        --wifi-surface-hover: #2c3745;
+        --wifi-border: #354252;
+        --wifi-divider: #354252;
+        --wifi-text: #e6edf5;
+        --wifi-table-text: #e2e8f0;
+        --wifi-heading: #f3f6fb;
+        --wifi-person: #f2b9bf;
+        --wifi-muted: #aab6c5;
+        --wifi-control-bg: #111a25;
+        --wifi-control-text: #e6edf5;
+        --wifi-control-border: #465365;
+        --wifi-option-bg: #111a25;
+        --wifi-section-bg: #1b2633;
+        --wifi-section-title-bg: #3a222b;
+        --wifi-section-title-text: #ffc4ca;
+        --wifi-modal-footer: #141d28;
+        --wifi-disabled-bg: #283342;
+        --wifi-disabled-text: #b8c3d0;
+        --wifi-active-bg: #123f2a;
+        --wifi-active-text: #86efac;
+        --wifi-paused-bg: #4b3612;
+        --wifi-paused-text: #fcd34d;
+        --wifi-inactive-bg: #4c2023;
+        --wifi-inactive-text: #fda4af;
+        --wifi-shadow: 0 5px 18px #0003;
+    }
+
+    /* Base de página y encabezado */
+    body {
+        background: var(--wifi-bg);
+        color: var(--wifi-text);
+        font-family: 'Segoe UI', Tahoma, sans-serif;
+    }
+
+    .wifi-page { max-width: 1500px; margin: 0 auto; padding: 28px 24px 48px; }
+    .wifi-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+    .wifi-title-group { display: flex; align-items: center; gap: 15px; }
+    .wifi-title-icon { display: grid; place-items: center; width: 56px; height: 56px; color: #fff; background: var(--wifi-red); border-radius: 15px; font-size: 1.7rem; box-shadow: 0 7px 18px #a900002b; }
+    .wifi-title-group h1 { margin: 0; color: var(--wifi-heading); font-size: 1.7rem; font-weight: 800; }
+    .wifi-title-group p { margin: 4px 0 0; color: var(--wifi-muted); }
+    .wifi-heading-actions { display: flex; align-items: center; gap: 10px; }
+
+    /* Botones */
+    .wifi-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 15px; border: 1px solid var(--wifi-control-border); border-radius: 9px; background: var(--wifi-surface); color: var(--wifi-text); font-weight: 700; text-decoration: none; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, background .15s ease; }
+    .wifi-button:hover { transform: translateY(-1px); box-shadow: 0 5px 12px #2221; color: var(--wifi-text); }
+    .wifi-button-primary { color: #fff; border-color: var(--wifi-red); background: linear-gradient(135deg, #c90000, var(--wifi-red-dark)); }
+    .wifi-button-primary:hover { color: #fff; background: #890000; }
+    .wifi-edit { padding: 5px 10px; border: 1px solid var(--wifi-control-border); border-radius: 7px; background: var(--wifi-surface); color: var(--wifi-text); font-size: .8rem; font-weight: 700; cursor: pointer; }
+    .wifi-generate { min-height: 42px; padding: 8px 13px; border: 1px solid var(--wifi-red); border-radius: 8px; background: var(--wifi-surface); color: var(--wifi-red); font-weight: 800; cursor: pointer; }
+    .wifi-icon-button, .wifi-eye { display: inline-grid; place-items: center; width: 31px; height: 29px; border: 1px solid var(--wifi-control-border); border-radius: 7px; background: var(--wifi-surface); color: var(--wifi-text); cursor: pointer; }
+    .wifi-icon-button { color: var(--wifi-red); border-color: #dcaaaa; }
+    .wifi-button:not(.wifi-button-primary):hover, .wifi-edit:hover, .wifi-generate:hover { filter: brightness(.96); }
+
+    /* Indicadores */
+    .wifi-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .wifi-stat { display: flex; align-items: center; gap: 14px; padding: 17px 19px; border: 1px solid var(--wifi-border); border-radius: 13px; background: var(--wifi-surface); box-shadow: var(--wifi-shadow); }
+    .wifi-stat-icon { display: grid; place-items: center; width: 43px; height: 43px; border-radius: 12px; color: var(--wifi-red); background: #fff0f0; font-size: 1.25rem; }
+    .wifi-stat:nth-child(2) .wifi-stat-icon { color: #13803d; background: #e8f8ee; }
+    .wifi-stat:nth-child(3) .wifi-stat-icon { color: #bd7900; background: #fff6df; }
+    .wifi-stat:nth-child(4) .wifi-stat-icon { color: #64748b; background: #edf1f5; }
+    .wifi-stat-label { color: var(--wifi-muted); font-size: .8rem; font-weight: 700; }
+    .wifi-stat-value { margin-top: 2px; color: var(--wifi-text); font-size: 1.5rem; line-height: 1.2; font-weight: 800; }
+
+    /* Directorio, filtros y tabla */
+    .wifi-card { overflow: hidden; border: 1px solid var(--wifi-border); border-radius: 14px; background: var(--wifi-surface); box-shadow: var(--wifi-shadow); }
+    .wifi-card-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 20px; border-bottom: 1px solid var(--wifi-border); }
+    .wifi-card-top h2 { margin: 0; color: var(--wifi-heading); font-size: 1.05rem; font-weight: 800; }
+    .wifi-card-top p { margin: 4px 0 0; color: var(--wifi-muted); font-size: .85rem; }
+    .wifi-filters { display: flex; align-items: center; gap: 9px; }
+    .wifi-search { position: relative; min-width: 270px; }
+    .wifi-search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--wifi-muted); }
+    .wifi-search input { width: 100%; padding: 9px 12px 9px 35px; border: 1px solid var(--wifi-control-border); border-radius: 8px; outline: none; }
+    .wifi-select { min-width: 145px; padding: 9px 32px 9px 11px; border: 1px solid var(--wifi-control-border); border-radius: 8px; background: var(--wifi-control-bg); color: var(--wifi-control-text); }
+    .wifi-search input, .wifi-form-field input, .wifi-form-field select { color: var(--wifi-control-text); border-color: var(--wifi-control-border); background: var(--wifi-control-bg); }
+    .wifi-search input::placeholder, .wifi-form-field input::placeholder { color: var(--wifi-muted); }
+    .wifi-search input:focus, .wifi-select:focus, .wifi-form-field input:focus, .wifi-form-field select:focus { border-color: #c65a5a; box-shadow: 0 0 0 3px #a9000014; outline: none; }
+    .wifi-select option, .wifi-form-field select option { color: var(--wifi-control-text); background: var(--wifi-option-bg); }
+    .wifi-table-wrap { overflow-x: auto; }
+    .wifi-table { width: 100%; min-width: 1120px; border-collapse: collapse; }
+    .wifi-table th { padding: 12px 13px; color: #fff; background: #9e0000; border-right: 1px solid #ffffff24; text-align: left; font-size: .78rem; font-weight: 800; white-space: nowrap; }
+    .wifi-table td { padding: 11px 13px; border-bottom: 1px solid var(--wifi-divider); color: var(--wifi-table-text); font-size: .87rem; white-space: nowrap; }
+    .wifi-audit-action { min-width: 260px; white-space: normal !important; }
+    .wifi-table tbody tr:nth-child(even) { background: var(--wifi-surface-alt); }
+    .wifi-table tbody tr:hover { background: var(--wifi-surface-hover); }
+    .wifi-person { color: var(--wifi-person); font-weight: 800; }
+    .wifi-password-cell { display: flex; align-items: center; gap: 7px; }
+    .wifi-password-dots { color: var(--wifi-table-text); letter-spacing: 2px; }
+    .wifi-status { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 7px; font-size: .78rem; font-weight: 800; }
+    .wifi-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .wifi-status-active { color: var(--wifi-active-text); background: var(--wifi-active-bg); }
+    .wifi-status-paused { color: var(--wifi-paused-text); background: var(--wifi-paused-bg); }
+    .wifi-status-inactive { color: var(--wifi-inactive-text); background: var(--wifi-inactive-bg); }
+    .wifi-actions { display: flex; align-items: center; gap: 6px; }
+    .wifi-empty { display: none; padding: 30px; color: var(--wifi-muted); text-align: center; }
+    .wifi-foot { display: flex; justify-content: space-between; gap: 12px; padding: 12px 18px; color: var(--wifi-muted); font-size: .82rem; }
+
+    /* Modal de alta y edición */
+    .wifi-modal-backdrop { position: fixed; inset: 0; z-index: 1050; display: none; align-items: center; justify-content: center; padding: 20px; background: #1607078c; }
+    .wifi-modal-backdrop.is-open { display: flex; }
+    .wifi-modal { width: min(980px, 100%); max-height: 95vh; overflow: auto; border: 1px solid var(--wifi-border); border-radius: 16px; background: var(--wifi-surface); color: var(--wifi-text); box-shadow: 0 24px 70px #0005; }
+    .wifi-modal-audit { width: min(1100px, 100%); }
+    .wifi-modal-header { display: flex; align-items: center; gap: 16px; padding: 17px 22px; color: #fff; background: linear-gradient(110deg, #c50000, #790000); }
+    .wifi-modal-header > i { font-size: 2rem; }
+    .wifi-modal-header h2 { margin: 0; font-size: 1.42rem; font-weight: 800; }
+    .wifi-modal-header p { margin: 2px 0 0; opacity: .9; }
+    .wifi-modal-close { margin-left: auto; padding: 0 4px; border: 0; background: none; color: #fff; font-size: 1.8rem; line-height: 1; cursor: pointer; }
+    .wifi-modal-body { display: grid; gap: 14px; padding: 18px 20px; }
+    .wifi-form-section { overflow: hidden; border: 1px solid var(--wifi-border); border-radius: 12px; background: var(--wifi-section-bg); }
+    .wifi-form-section-title { display: flex; align-items: center; gap: 10px; padding: 8px 14px; color: var(--wifi-section-title-text); background: var(--wifi-section-title-bg); font-size: 1rem; font-weight: 800; }
+    .wifi-form-section-title i { font-size: 1.15rem; }
+    .wifi-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; padding: 13px 16px 16px; }
+    .wifi-form-field label { display: block; margin-bottom: 5px; color: var(--wifi-text); font-weight: 700; }
+    .wifi-required { color: #c40000; }
+    .wifi-form-field input, .wifi-form-field select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid var(--wifi-control-border); border-radius: 8px; background: var(--wifi-control-bg); color: var(--wifi-control-text); }
+    .wifi-form-field input:disabled { color: var(--wifi-disabled-text); background: var(--wifi-disabled-bg); }
+    .wifi-password-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 9px; }
+    .wifi-password-control { position: relative; }
+    .wifi-password-control input { padding-right: 42px; }
+    .wifi-password-toggle { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); border: 0; background: none; color: var(--wifi-control-text); cursor: pointer; font-size: 1rem; }
+    .wifi-help { margin: 5px 0 0; color: var(--wifi-muted); font-size: .82rem; }
+    .wifi-modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px 17px; border-top: 1px solid var(--wifi-border); background: var(--wifi-modal-footer); }
+    .wifi-toast { position: fixed; right: 22px; bottom: 22px; z-index: 1100; display: none; padding: 12px 17px; border-radius: 9px; color: #fff; background: #176b3a; box-shadow: 0 8px 22px #0003; }
+    .wifi-toast.is-visible { display: block; }
+
+    /* Ajustes responsivos */
+    @@media (max-width: 900px) {
+        .wifi-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .wifi-card-top { align-items: flex-start; flex-direction: column; }
+        .wifi-filters { width: 100%; flex-wrap: wrap; }
+        .wifi-search { flex: 1; min-width: 220px; }
+    }
+
+    @@media (max-width: 600px) {
+        .wifi-page { padding: 18px 12px 32px; }
+        .wifi-heading { align-items: flex-start; flex-direction: column; }
+        .wifi-heading-actions { width: 100%; }
+        .wifi-heading-actions .wifi-button { flex: 1; }
+        .wifi-title-group h1 { font-size: 1.35rem; }
+        .wifi-summary { gap: 9px; }
+        .wifi-stat { gap: 9px; padding: 12px 10px; }
+        .wifi-stat-icon { width: 36px; height: 36px; }
+        .wifi-stat-value { font-size: 1.25rem; }
+        .wifi-form-grid { grid-template-columns: 1fr; gap: 10px; }
+        .wifi-password-row { grid-template-columns: 1fr; }
+        .wifi-modal-backdrop { padding: 8px; }
+        .wifi-modal { max-height: 98vh; }
+    }
+</style>
+
+<main class="wifi-page">
+    <header class="wifi-heading">
+        <div class="wifi-title-group">
+            <div class="wifi-title-icon"><i class="bi bi-wifi"></i></div>
+            <div>
+                <h1>Gestión de Usuarios Wi‑Fi</h1>
+                <p>Administra las cuentas de acceso a la red inalámbrica.</p>
+            </div>
+        </div>
+        <div class="wifi-heading-actions">
+            @if (ViewBag.WifiSecuritySchemaReady == true)
+            {
+                <a class="wifi-button" asp-controller="InventariosSistemas" asp-action="ExportarReporteUsuariosWifi"><i class="bi bi-file-earmark-pdf"></i> Generar PDF</a>
+                <button type="button" class="wifi-button" id="wifiAudit"><i class="bi bi-clock-history"></i> Bitácora</button>
+                <button type="button" class="wifi-button wifi-button-primary" id="wifiNew"><i class="bi bi-person-plus"></i> Nuevo usuario</button>
+            }
+            else
+            {
+                <button type="button" class="wifi-button" disabled title="Se requiere aplicar el cambio de esquema"><i class="bi bi-file-earmark-pdf"></i> Generar PDF</button>
+                <button type="button" class="wifi-button" id="wifiAudit" disabled title="Se requiere aplicar el cambio de esquema">Bitácora</button>
+                <button type="button" class="wifi-button wifi-button-primary" id="wifiNew" disabled title="Se requiere aplicar el cambio de esquema"><i class="bi bi-person-plus"></i> Nuevo usuario</button>
+            }
+        </div>
+    </header>
+
+    <section class="wifi-summary" aria-label="Resumen de usuarios">
+        <article class="wifi-stat"><div class="wifi-stat-icon"><i class="bi bi-people"></i></div><div><div class="wifi-stat-label">Usuarios registrados</div><div class="wifi-stat-value" id="wifiTotal">@ViewBag.TotalUsuariosWifi</div></div></article>
+        <article class="wifi-stat"><div class="wifi-stat-icon"><i class="bi bi-check-circle"></i></div><div><div class="wifi-stat-label">Activos</div><div class="wifi-stat-value">@ViewBag.TotalUsuariosWifiActivos</div></div></article>
+        <article class="wifi-stat"><div class="wifi-stat-icon"><i class="bi bi-pause-circle"></i></div><div><div class="wifi-stat-label">Suspendidos</div><div class="wifi-stat-value">@ViewBag.TotalUsuariosWifiSuspendidos</div></div></article>
+        <article class="wifi-stat"><div class="wifi-stat-icon"><i class="bi bi-slash-circle"></i></div><div><div class="wifi-stat-label">Inactivos</div><div class="wifi-stat-value">@ViewBag.TotalUsuariosWifiInactivos</div></div></article>
+    </section>
+
+    <section class="wifi-card">
+        <div class="wifi-card-top">
+            <div><h2>Directorio de accesos</h2><p>Consulta y administra las cuentas registradas en el sistema.</p></div>
+            <div class="wifi-filters">
+                <div class="wifi-search"><i class="bi bi-search"></i><input id="wifiSearch" type="search" placeholder="Buscar nombre, usuario o empleado…" aria-label="Buscar usuario Wi-Fi"></div>
+                <select class="wifi-select" id="wifiStatusFilter" aria-label="Filtrar por estado">
+                    <option value="">Todos los estados</option><option>Activo</option><option>Suspendido</option><option>Inactivo</option>
+                </select>
+                <select class="wifi-select" id="wifiAreaFilter" aria-label="Filtrar por área">
+                    <option value="">Todas las áreas</option>
+                    @if (areasInventario != null)
+                    {
+                        foreach (var area in areasInventario)
+                        {
+                            <option value="@area.Nombre">@area.Nombre</option>
+                        }
+                    }
+                </select>
+            </div>
+        </div>
+        <div class="wifi-table-wrap">
+            <table class="wifi-table">
+                <thead><tr><th>Nombre completo</th><th>No. empleado</th><th>Usuario</th><th>Contraseña</th><th>Fecha creación</th><th>Área de trabajo</th><th>Estado</th><th>Modificado por</th><th>Acciones</th></tr></thead>
+                <tbody id="wifiRows">
+                    @if (usuariosWifi != null)
+                    {
+                        foreach (var usuario in usuariosWifi)
+                        {
+                            var estadoCss = usuario.Estado == "Activo" ? "wifi-status-active" : usuario.Estado == "Suspendido" ? "wifi-status-paused" : "wifi-status-inactive";
+                            <tr data-id="@usuario.Id" data-name="@usuario.NombreCompleto" data-employee="@usuario.NumeroEmpleado" data-user="@usuario.Usuario" data-area="@usuario.Area" data-area-id="@usuario.AreaInventarioId" data-status="@usuario.Estado" data-created="@usuario.FechaCreacion.ToString("yyyy-MM-dd")" data-modified="@usuario.ModificadoPor">
+                                <td class="wifi-person">@usuario.NombreCompleto</td>
+                                <td>@usuario.NumeroEmpleado</td>
+                                <td>@usuario.Usuario</td>
+                                <td><div class="wifi-password-cell"><span class="wifi-password-dots" data-visible="false">••••••••</span><button class="wifi-eye" type="button" data-action="password" aria-label="Mostrar contraseña" aria-pressed="false" title="Mostrar contraseña"><i class="bi bi-eye"></i></button></div></td>
+                                <td>@usuario.FechaCreacion.ToString("dd/MM/yyyy")</td>
+                                <td>@usuario.Area</td>
+                                <td><span class="wifi-status @estadoCss">@usuario.Estado</span></td>
+                                <td>@usuario.ModificadoPor</td>
+                                <td><div class="wifi-actions"><button class="wifi-edit" type="button" data-action="edit">Editar</button><button class="wifi-icon-button wifi-delete" type="button" data-action="delete" title="Eliminar usuario" aria-label="Eliminar usuario"><i class="bi bi-trash"></i></button></div></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+            <div class="wifi-empty" id="wifiEmpty" style="display:@(ViewBag.TotalUsuariosWifi == 0 ? "block" : "none")">
+                @if (ViewBag.TablaUsuariosWifiNoExiste == true)
+                {
+                    <span>No se encontró dbo.UsuariosWifi en la base «@ViewBag.BaseDatosUsuariosWifi». Verifica que el script se ejecutó en la misma base configurada para la aplicación.</span>
+                }
+                else if (ViewBag.WifiSecuritySchemaReady != true)
+                {
+                    <span>@ViewBag.WifiSecuritySchemaMessage</span>
+                }
+                else if (ViewBag.TotalUsuariosWifi == 0)
+                {
+                    <span>No hay usuarios Wi-Fi registrados. Selecciona “Nuevo usuario” para dar de alta el primero.</span>
+                }
+                else
+                {
+                    <span>No se encontraron usuarios con esos filtros.</span>
+                }
+            </div>
+        </div>
+        <div class="wifi-foot"><span id="wifiShowing">Mostrando @ViewBag.TotalUsuariosWifi usuarios</span><span>Las contraseñas se muestran protegidas.</span></div>
+    </section>
+</main>
+
+<div class="wifi-modal-backdrop" id="wifiModal" role="dialog" aria-modal="true" aria-labelledby="wifiModalTitle">
+    <form class="wifi-modal" id="wifiForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" id="wifiId" name="id" value="0">
+        <header class="wifi-modal-header"><i class="bi bi-wifi"></i><div><h2 id="wifiModalTitle">Gestión de Usuarios Wi‑Fi</h2><p id="wifiModalSubtitle">Alta de usuario</p></div><button class="wifi-modal-close" type="button" id="wifiClose" aria-label="Cerrar">×</button></header>
+        <div class="wifi-modal-body">
+            <section class="wifi-form-section">
+                <div class="wifi-form-section-title"><i class="bi bi-person-fill"></i> Datos del colaborador</div>
+                <div class="wifi-form-grid">
+                    <div class="wifi-form-field"><label for="wifiName">Nombre completo <span class="wifi-required">*</span></label><input id="wifiName" name="nombreCompleto" maxlength="150" required placeholder="Ingrese el nombre completo"></div>
+                    <div class="wifi-form-field"><label for="wifiEmployee">No. empleado <span class="wifi-required">*</span></label><input id="wifiEmployee" name="numeroEmpleado" maxlength="20" required placeholder="Ej. 000123"></div>
+                    <div class="wifi-form-field"><label for="wifiArea">Área de trabajo <span class="wifi-required">*</span></label><select id="wifiArea" name="areaInventarioId" required><option value="">Seleccione un área</option>
+                        @if (areasInventario != null)
+                        {
+                            foreach (var area in areasInventario)
+                            {
+                                <option value="@area.Id">@area.Nombre</option>
+                            }
+                        }
+                    </select></div>
+                    <div class="wifi-form-field"><label for="wifiState">Estado <span class="wifi-required">*</span></label><select id="wifiState" name="estado" required><option>Activo</option><option>Suspendido</option><option>Inactivo</option></select></div>
+                </div>
+            </section>
+            <section class="wifi-form-section">
+                <div class="wifi-form-section-title"><i class="bi bi-wifi"></i> Credenciales de acceso</div>
+                <div class="wifi-form-grid">
+                    <div class="wifi-form-field"><label for="wifiUsername">Usuario <span class="wifi-required">*</span></label><input id="wifiUsername" name="usuario" maxlength="60" required placeholder="Ej. jperez" autocomplete="off"></div>
+                    <div class="wifi-form-field"><label for="wifiPassword">Contraseña <span class="wifi-required" id="wifiPasswordRequired">*</span></label><div class="wifi-password-row"><div><div class="wifi-password-control"><input id="wifiPassword" name="contrasena" type="password" minlength="8" maxlength="255" placeholder="Mínimo 8 caracteres" autocomplete="new-password"><button class="wifi-password-toggle" type="button" id="wifiPasswordToggle" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button></div><p class="wifi-help" id="wifiPasswordHelp">La contraseña debe tener al menos 8 caracteres.</p></div><button type="button" class="wifi-generate" id="wifiGenerate"><i class="bi bi-shuffle"></i> Generar</button></div></div>
+                </div>
+            </section>
+            <section class="wifi-form-section">
+                <div class="wifi-form-section-title"><i class="bi bi-calendar3"></i> Información del registro</div>
+                <div class="wifi-form-grid">
+                    <div class="wifi-form-field"><label for="wifiCreated">Fecha de creación</label><input id="wifiCreated" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" disabled><p class="wifi-help">Se asigna automáticamente y se conserva al editar.</p></div>
+                    <div class="wifi-form-field"><label for="wifiModified">Modificado por</label><input id="wifiModified" readonly value="@User?.Identity?.Name"></div>
+                </div>
+            </section>
+        </div>
+        <footer class="wifi-modal-footer"><button type="button" class="wifi-button" id="wifiCancel"><i class="bi bi-x-lg"></i> Cancelar</button><button type="submit" class="wifi-button wifi-button-primary"><i class="bi bi-floppy"></i> Guardar</button></footer>
+    </form>
+</div>
+<div class="wifi-modal-backdrop" id="wifiAuditModal" role="dialog" aria-modal="true" aria-labelledby="wifiAuditTitle">
+    <section class="wifi-modal wifi-modal-audit">
+        <header class="wifi-modal-header"><i class="bi bi-clock-history"></i><div><h2 id="wifiAuditTitle">Bitácora de Usuarios Wi-Fi</h2><p>Últimos 200 eventos registrados</p></div><button class="wifi-modal-close" type="button" id="wifiAuditClose" aria-label="Cerrar">×</button></header>
+        <div class="wifi-modal-body">
+            <div class="wifi-table-wrap">
+                <table class="wifi-table">
+                    <thead><tr><th>Fecha</th><th>Acción</th><th>Nombre</th><th>No. empleado</th><th>Realizado por</th></tr></thead>
+                    <tbody id="wifiAuditRows"></tbody>
+                </table>
+                <div class="wifi-empty" id="wifiAuditEmpty">No hay eventos registrados.</div>
+            </div>
+        </div>
+        <footer class="wifi-modal-footer"><button type="button" class="wifi-button" id="wifiAuditDone">Cerrar</button></footer>
+    </section>
+</div>
+<div class="wifi-toast" id="wifiToast" role="status"></div>
+
+<script>
+    (() => {
+        const rows = document.getElementById('wifiRows');
+        const search = document.getElementById('wifiSearch');
+        const statusFilter = document.getElementById('wifiStatusFilter');
+        const areaFilter = document.getElementById('wifiAreaFilter');
+        const empty = document.getElementById('wifiEmpty');
+        const modal = document.getElementById('wifiModal');
+        const auditModal = document.getElementById('wifiAuditModal');
+        const form = document.getElementById('wifiForm');
+        const password = document.getElementById('wifiPassword');
+        const toast = document.getElementById('wifiToast');
+        const dataRows = () => Array.from(rows.querySelectorAll('tr[data-name]'));
+        const urlGuardar = '@Url.Action("GuardarUsuarioWifi", "InventariosSistemas")';
+        const urlEliminar = '@Url.Action("EliminarUsuarioWifi", "InventariosSistemas")';
+        const urlConsultar = '@Url.Action("ConsultarContrasenaWifi", "InventariosSistemas")';
+        const urlAuditoria = '@Url.Action("ObtenerAuditoriaUsuariosWifi", "InventariosSistemas")';
+        const jsonHeaders = { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' };
+        const token = () => form.querySelector('[name="__RequestVerificationToken"]').value;
+
+        const mostrarToast = (mensaje, ok) => {
+            toast.textContent = mensaje;
+            toast.style.background = ok ? '#176b3a' : '#a90000';
+            toast.classList.add('is-visible');
+            window.setTimeout(() => toast.classList.remove('is-visible'), 4000);
+        };
+        const cerrarModal = () => {
+            modal.classList.remove('is-open');
+            if (!auditModal.classList.contains('is-open')) document.body.style.overflow = '';
+        };
+        const cerrarBitacora = () => {
+            auditModal.classList.remove('is-open');
+            if (!modal.classList.contains('is-open')) document.body.style.overflow = '';
+        };
+        const abrirModal = row => {
+            form.reset();
+            const editando = Boolean(row);
+            document.getElementById('wifiId').value = row?.dataset.id || '0';
+            document.getElementById('wifiModalSubtitle').textContent = editando ? 'Edición de usuario' : 'Alta de usuario';
+            document.getElementById('wifiName').value = row?.dataset.name || '';
+            document.getElementById('wifiEmployee').value = row?.dataset.employee || '';
+            document.getElementById('wifiUsername').value = row?.dataset.user || '';
+            document.getElementById('wifiArea').value = row?.dataset.areaId || '';
+            document.getElementById('wifiState').value = row?.dataset.status || 'Activo';
+            document.getElementById('wifiCreated').value = row?.dataset.created || '@DateTime.Today.ToString("yyyy-MM-dd")';
+            document.getElementById('wifiModified').value = row?.dataset.modified || '@(User?.Identity?.Name ?? "")';
+            password.value = '';
+            password.required = !editando;
+            password.placeholder = editando ? 'Dejar en blanco para conservar' : 'Mínimo 8 caracteres';
+            document.getElementById('wifiPasswordRequired').style.display = editando ? 'none' : 'inline';
+            document.getElementById('wifiPasswordHelp').textContent = editando
+                ? 'Deja en blanco para conservar la contraseña actual.'
+                : 'La contraseña debe tener al menos 8 caracteres.';
+            modal.classList.add('is-open');
+            document.body.style.overflow = 'hidden';
+            document.getElementById('wifiName').focus();
+        };
+        const filtrar = () => {
+            const query = search.value.trim().toLocaleLowerCase('es');
+            let visible = 0;
+            dataRows().forEach(row => {
+                const text = `${row.dataset.name} ${row.dataset.employee} ${row.dataset.user}`.toLocaleLowerCase('es');
+                const show = text.includes(query)
+                    && (!statusFilter.value || row.dataset.status === statusFilter.value)
+                    && (!areaFilter.value || row.dataset.area === areaFilter.value);
+                row.hidden = !show;
+                if (show) visible++;
+            });
+            empty.style.display = visible ? 'none' : 'block';
+            if (dataRows().length > 0) empty.textContent = 'No se encontraron usuarios con esos filtros.';
+            document.getElementById('wifiShowing').textContent = `Mostrando ${visible} ${visible === 1 ? 'usuario' : 'usuarios'}`;
+        };
+
+        document.getElementById('wifiNew').addEventListener('click', () => abrirModal(null));
+        document.getElementById('wifiClose').addEventListener('click', cerrarModal);
+        document.getElementById('wifiCancel').addEventListener('click', cerrarModal);
+        modal.addEventListener('click', event => { if (event.target === modal) cerrarModal(); });
+        document.getElementById('wifiAuditClose').addEventListener('click', cerrarBitacora);
+        document.getElementById('wifiAuditDone').addEventListener('click', cerrarBitacora);
+        auditModal.addEventListener('click', event => { if (event.target === auditModal) cerrarBitacora(); });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                cerrarModal();
+                cerrarBitacora();
+            }
+        });
+        search.addEventListener('input', filtrar);
+        statusFilter.addEventListener('change', filtrar);
+        areaFilter.addEventListener('change', filtrar);
+
+        document.getElementById('wifiAudit').addEventListener('click', async () => {
+            auditModal.classList.add('is-open');
+            document.body.style.overflow = 'hidden';
+            const auditRows = document.getElementById('wifiAuditRows');
+            const auditEmpty = document.getElementById('wifiAuditEmpty');
+            auditRows.replaceChildren();
+            auditEmpty.textContent = 'Cargando actividad…';
+            auditEmpty.style.display = 'block';
+            try {
+                const response = await fetch(urlAuditoria, { headers: jsonHeaders });
+                const result = await response.json();
+                if (!response.ok || !result.ok) throw new Error(result.mensaje || 'No se pudo cargar la bitácora.');
+                auditEmpty.style.display = result.eventos.length ? 'none' : 'block';
+                if (!result.eventos.length) auditEmpty.textContent = 'No hay eventos registrados.';
+                result.eventos.forEach(evento => {
+                    const tr = document.createElement('tr');
+                    const fecha = new Date(evento.fecha).toLocaleString('es-MX');
+                    [fecha, evento.accion, evento.nombreCompleto, evento.numeroEmpleado, evento.realizadoPor]
+                        .forEach((valor, indice) => {
+                            const td = document.createElement('td');
+                            if (indice === 1) td.className = 'wifi-audit-action';
+                            td.textContent = valor ?? '';
+                            tr.appendChild(td);
+                        });
+                    auditRows.appendChild(tr);
+                });
+            } catch (error) {
+                auditEmpty.textContent = error.message || 'No se pudo cargar la bitácora.';
+            }
+        });
+
+        rows.addEventListener('click', async event => {
+            const row = event.target.closest('tr[data-id]');
+            if (!row) return;
+            const passwordButton = event.target.closest('[data-action="password"]');
+            if (passwordButton) {
+                const passwordText = row.querySelector('.wifi-password-dots');
+                if (passwordText.dataset.visible === 'true') {
+                    passwordText.textContent = '••••••••';
+                    passwordText.dataset.visible = 'false';
+                    passwordButton.setAttribute('aria-pressed', 'false');
+                    passwordButton.setAttribute('aria-label', 'Mostrar contraseña');
+                    passwordButton.title = 'Mostrar contraseña';
+                    passwordButton.innerHTML = '<i class="bi bi-eye"></i>';
+                    return;
+                }
+                const payload = new FormData();
+                payload.append('id', row.dataset.id);
+                payload.append('__RequestVerificationToken', token());
+                passwordButton.disabled = true;
+                try {
+                    const response = await fetch(urlConsultar, { method: 'POST', headers: jsonHeaders, body: payload });
+                    const result = await response.json();
+                    if (!response.ok || !result.ok) throw new Error(result.mensaje || 'No se pudo consultar la contraseña.');
+                    passwordText.textContent = result.contrasena;
+                    passwordText.dataset.visible = 'true';
+                    passwordButton.setAttribute('aria-pressed', 'true');
+                    passwordButton.setAttribute('aria-label', 'Ocultar contraseña');
+                    passwordButton.title = 'Ocultar contraseña';
+                    passwordButton.innerHTML = '<i class="bi bi-eye-slash"></i>';
+                    window.setTimeout(() => {
+                        if (passwordText.dataset.visible !== 'true') return;
+                        passwordText.textContent = '••••••••';
+                        passwordText.dataset.visible = 'false';
+                        passwordButton.setAttribute('aria-pressed', 'false');
+                        passwordButton.setAttribute('aria-label', 'Mostrar contraseña');
+                        passwordButton.title = 'Mostrar contraseña';
+                        passwordButton.innerHTML = '<i class="bi bi-eye"></i>';
+                    }, 15000);
+                } catch (error) {
+                    mostrarToast(error.message || 'Ocurrió un error al consultar la contraseña.', false);
+                } finally {
+                    passwordButton.disabled = false;
+                }
+                return;
+            }
+            if (event.target.closest('[data-action="edit"]')) {
+                abrirModal(row);
+                return;
+            }
+            if (event.target.closest('[data-action="delete"]')) {
+                if (!window.confirm(`¿Eliminar el acceso de ${row.dataset.name}?`)) return;
+                const payload = new FormData();
+                payload.append('id', row.dataset.id);
+                payload.append('__RequestVerificationToken', form.querySelector('[name="__RequestVerificationToken"]').value);
+                try {
+                    const response = await fetch(urlEliminar, { method: 'POST', headers: jsonHeaders, body: payload });
+                    const result = await response.json();
+                    if (!response.ok || !result.ok) throw new Error(result.mensaje || 'No se pudo eliminar el usuario.');
+                    window.location.reload();
+                } catch (error) {
+                    mostrarToast(error.message || 'Ocurrió un error al eliminar.', false);
+                }
+            }
+        });
+
+        document.getElementById('wifiPasswordToggle').addEventListener('click', () => {
+            password.type = password.type === 'password' ? 'text' : 'password';
+            document.getElementById('wifiPasswordToggle').innerHTML = password.type === 'password'
+                ? '<i class="bi bi-eye"></i>' : '<i class="bi bi-eye-slash"></i>';
+        });
+        document.getElementById('wifiGenerate').addEventListener('click', () => {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@@$%';
+            const values = new Uint32Array(12);
+            crypto.getRandomValues(values);
+            password.value = Array.from(values, value => chars[value % chars.length]).join('');
+            password.type = 'text';
+        });
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!form.reportValidity()) return;
+            const submit = form.querySelector('[type="submit"]');
+            submit.disabled = true;
+            try {
+                const response = await fetch(urlGuardar, { method: 'POST', headers: jsonHeaders, body: new FormData(form) });
+                const result = await response.json();
+                if (!response.ok || !result.ok) throw new Error(result.mensaje || 'No se pudo guardar el usuario.');
+                window.location.reload();
+            } catch (error) {
+                mostrarToast(error.message || 'Ocurrió un error al guardar.', false);
+            } finally {
+                submit.disabled = false;
+            }
+        });
+        filtrar();
+    })();
+</script>

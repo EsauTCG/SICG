@@ -120,6 +120,8 @@ namespace Plataforma_CG.Data
         public DbSet<TransferenciaInventario> TransferenciasInventario { get; set; }
         public DbSet<MarcaInventario> MarcasInventario { get; set; }
         public DbSet<AreaInventario> AreasInventario { get; set; }
+        public DbSet<UsuarioWifi> UsuariosWifi { get; set; }
+        public DbSet<UsuarioWifiAuditoria> UsuariosWifiAuditoria { get; set; }
         public DbSet<AuditoriaInventario> AuditoriasInventario { get; set; }
         public DbSet<ProveedorInventario> ProveedoresInventario { get; set; }
 
