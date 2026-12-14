@@ -27,7 +27,7 @@
         <div class="d-flex align-items-center gap-2">
             <div>
                 <h1 class="aut-ref-title"><i class="bi bi-cash-coin text-danger me-1"></i>Autorización de compras</h1>
-                <small class="text-muted">Solicitudes de refacciones aprobadas por jefatura, pendientes de decisión de contaduría.</small>
+                <small class="text-muted">Solicitudes de refacciones aprobadas por jefatura, pendientes de decisión de contraloría.</small>
             </div>
         </div>
         <button type="button" class="btn btn-outline-primary" onclick="cargarSolicitudes()"><i class="bi bi-arrow-clockwise me-1"></i>Actualizar</button>
@@ -46,7 +46,7 @@
                 <div class="col-12 col-lg-4"><label class="form-label small mb-1" for="buscarSolicitud">Buscar</label><input id="buscarSolicitud" type="search" class="form-control form-control-sm" placeholder="Folio, solicitante o artículo..." oninput="aplicarFiltros()" /></div>
                 <div class="col-6 col-lg-2"><label class="form-label small mb-1" for="fechaDesdeSolicitud">Desde</label><input id="fechaDesdeSolicitud" type="date" class="form-control form-control-sm" onchange="aplicarFiltros()" /></div>
                 <div class="col-6 col-lg-2"><label class="form-label small mb-1" for="fechaHastaSolicitud">Hasta</label><input id="fechaHastaSolicitud" type="date" class="form-control form-control-sm" onchange="aplicarFiltros()" /></div>
-                <div class="col-12 col-lg-3"><label class="form-label small mb-1" for="estadoSolicitud">Estatus</label><select id="estadoSolicitud" class="form-select form-select-sm" onchange="aplicarFiltros()"><option value="">Todos los estatus</option><option value="PENDIENTE_JEFE">Pendiente jefatura</option><option value="PENDIENTE_CONTADURIA">Pendiente contaduría</option><option value="AUTORIZADA_CONTADURIA">Autorizada</option><option value="ERROR_SAP">Error SAP</option><option value="ENVIADO">Enviado a SAP</option><option value="CANCELADA">Cancelada</option><option value="RECHAZADA_CONTADURIA">Rechazada</option></select></div>
+                <div class="col-12 col-lg-3"><label class="form-label small mb-1" for="estadoSolicitud">Estatus</label><select id="estadoSolicitud" class="form-select form-select-sm" onchange="aplicarFiltros()"><option value="">Todos los estatus</option><option value="PENDIENTE_JEFE">Pendiente jefatura</option><option value="PENDIENTE_CONTADURIA">Pendiente contraloría</option><option value="AUTORIZADA_CONTADURIA">Autorizada</option><option value="ERROR_SAP">Error SAP</option><option value="ENVIADO">Enviado a SAP</option><option value="CANCELADA">Cancelada</option><option value="RECHAZADA_CONTADURIA">Rechazada</option></select></div>
                 <div class="col-12 col-lg-1"><button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="limpiarFiltros()" title="Limpiar filtros"><i class="bi bi-eraser"></i></button></div>
             </div>
         </div>
@@ -74,7 +74,7 @@
     function estadoNombre(estado) {
         return ({
             PENDIENTE_JEFE: 'Pendiente jefatura',
-            PENDIENTE_CONTADURIA: 'Pendiente contaduría',
+            PENDIENTE_CONTADURIA: 'Pendiente contraloría',
             AUTORIZADA_CONTADURIA: 'Autorizada',
             ENVIANDO: 'Enviando a SAP',
             ENVIADO: 'Enviado a SAP',
@@ -93,12 +93,14 @@
 
     function renderArticulos(articulos) {
         if (!articulos || !articulos.length) return '<span class="text-muted">Sin detalle</span>';
+        const moneda = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
         const rows = articulos.map(function (a) {
+            const precio = a.precioUnitario != null ? moneda.format(Number(a.precioUnitario)) : '—';
             return '<tr><td><strong>' + escapeHtml(a.itemCode) + '</strong><br><small>' + escapeHtml(a.descripcion) + '</small></td>' +
-                '<td>' + Number(a.cantidad || 0) + '</td><td>' + escapeHtml(a.almacen || '—') + '</td><td>' + escapeHtml(a.cuentaContable || '—') + '</td></tr>';
+                '<td>' + Number(a.cantidad || 0) + '</td><td class="text-end">' + escapeHtml(precio) + '</td><td>' + escapeHtml(a.almacen || '—') + '</td><td>' + escapeHtml(a.cuentaContable || '—') + '</td></tr>';
         }).join('');
         return '<details><summary class="text-primary" style="cursor:pointer">Ver ' + articulos.length + ' artículo(s)</summary>' +
-            '<div class="table-responsive mt-2"><table class="aut-ref-lines"><thead><tr><th>Artículo</th><th>Cantidad</th><th>Almacén</th><th>Cuenta</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>';
+            '<div class="table-responsive mt-2"><table class="aut-ref-lines"><thead><tr><th>Artículo</th><th>Cantidad</th><th class="text-end">Precio unitario</th><th>Almacén</th><th>Cuenta</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>';
     }
 
     function renderSolicitudes() {
@@ -119,7 +121,7 @@
                     (s.jefeAreaComentario ? '<br><small>' + escapeHtml(s.jefeAreaComentario) + '</small>' : '') + '</div>'
                 : '<span class="text-muted">Sin revisión</span>';
             const decisionCuenta = s.contaduriaUsuario
-                ? '<div class="mt-1"><strong>Contaduría:</strong> ' + escapeHtml(s.contaduriaUsuario) +
+                ? '<div class="mt-1"><strong>Contraloría:</strong> ' + escapeHtml(s.contaduriaUsuario) +
                     (s.contaduriaFecha ? '<br><small>' + new Date(s.contaduriaFecha).toLocaleString() + '</small>' : '') +
                     (s.contaduriaComentario ? '<br><small>' + escapeHtml(s.contaduriaComentario) + '</small>' : '') + '</div>'
                 : '';
@@ -128,7 +130,7 @@
                     '<button type="button" class="btn btn-sm btn-outline-danger" onclick="decidir(' + s.id + ',false)"><i class="bi bi-x-lg me-1"></i>Rechazar</button>'
                 : '<span class="text-muted">—</span>';
             const textoFiltro = [s.folio, s.usuario, s.comentario, s.estado, s.error,
-                ...(s.articulos || []).flatMap(function (a) { return [a.itemCode, a.descripcion, a.almacen, a.cuentaContable]; })].join(' ');
+                ...(s.articulos || []).flatMap(function (a) { return [a.itemCode, a.descripcion, a.almacen, a.cuentaContable, a.precioUnitario]; })].join(' ');
             return '<tr data-fila-filtro="1" data-fecha="' + escapeHtml((s.fechaCreacion || '').slice(0, 10)) + '" data-estado="' + escapeHtml(s.estado) +
                 '" data-busqueda="' + escapeHtml(textoFiltro) + '"><td><strong>' + escapeHtml(s.folio) + '</strong><br><small>' + escapeHtml(s.usuario) + '</small>' +
                     (s.comentario ? '<br><small class="text-muted">' + escapeHtml(s.comentario) + '</small>' : '') + '</td>' +

@@ -56,6 +56,11 @@ public sealed class RefaccionSapSolicitudCompraService
             if (cantidad <= 0 || cantidad > 1_000_000)
                 return (false, $"La cantidad para {articulo.Sku} no es válida.", null);
 
+            var preciosLinea = grupo.Select(x => x.UnitPrice ?? articulo.Costo)
+                .Distinct().ToList();
+            if (preciosLinea.Count != 1 || preciosLinea[0] < 0 || preciosLinea[0] > 1_000_000_000m)
+                return (false, $"El precio unitario para {articulo.Sku} no es válido.", null);
+
             var almacenes = grupo.Select(x => (x.WarehouseCode ?? "").Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (almacenes.Count != 1 || !new[] { "MAN001", "MAN002", "MAN003" }
@@ -78,6 +83,7 @@ public sealed class RefaccionSapSolicitudCompraService
             {
                 ["ItemCode"] = articulo.Sku,
                 ["Quantity"] = cantidad,
+                ["UnitPrice"] = preciosLinea[0],
                 ["WarehouseCode"] = almacenes[0],
                 ["RequriedDate"] = fechaNecesaria.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             };
@@ -281,6 +287,7 @@ public sealed class RefaccionSapSolicitudCompraService
                 itemCode = a.ItemCode,
                 descripcion = descripciones.TryGetValue(a.ItemCode, out var descripcion) ? descripcion : "",
                 cantidad = a.Cantidad,
+                precioUnitario = a.PrecioUnitario,
                 almacen = a.Almacen,
                 cuentaContable = a.CuentaContable
             }).ToList()
@@ -304,6 +311,7 @@ public sealed class RefaccionSapSolicitudCompraService
                 {
                     ItemCode = linea.TryGetProperty("ItemCode", out var sku) ? sku.GetString() ?? "" : "",
                     Cantidad = linea.TryGetProperty("Quantity", out var cantidad) && cantidad.ValueKind == JsonValueKind.Number ? cantidad.GetDecimal() : 0,
+                    PrecioUnitario = linea.TryGetProperty("UnitPrice", out var precio) && precio.ValueKind == JsonValueKind.Number ? precio.GetDecimal() : null,
                     Almacen = linea.TryGetProperty("WarehouseCode", out var almacen) ? almacen.GetString() ?? "" : "",
                     CuentaContable = linea.TryGetProperty("AccountCode", out var cuenta) ? cuenta.GetString() ?? "" : ""
                 });
@@ -317,6 +325,7 @@ public sealed class RefaccionSapSolicitudCompraService
     {
         public string ItemCode { get; set; } = "";
         public decimal Cantidad { get; set; }
+        public decimal? PrecioUnitario { get; set; }
         public string Almacen { get; set; } = "";
         public string CuentaContable { get; set; } = "";
     }

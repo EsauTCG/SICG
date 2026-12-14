@@ -2463,7 +2463,7 @@
                 </button>
                 @if (ViewBag.PuedeEliminar == true)
                 {
-                    <button type="button" class="ref-more-btn" id="btnAutorizacionesJefe" onclick="abrirAutorizacionesJefe()" title="Revisar y enviar solicitudes aprobadas por contaduría">
+                    <button type="button" class="ref-more-btn" id="btnAutorizacionesJefe" onclick="abrirAutorizacionesJefe()" title="Revisar y enviar solicitudes aprobadas por contraloría">
                         <i class="bi bi-clipboard-check"></i> Autorizaciones
                     </button>
                 }
@@ -2667,7 +2667,7 @@
                     <div class="ref-pos-campos">
                         <div class="ref-pos-ticket-header"><h6><i class="bi bi-calendar-event me-1"></i>Datos de la solicitud</h6></div>
                         <div class="mb-3"><label class="form-label">Fecha necesaria</label><input type="date" class="form-control" id="refSolicitudFechaVista" /></div>
-                        <div class="mb-2"><label class="form-label">Comentarios</label><textarea class="form-control" id="refSolicitudComentarioVista" maxlength="140" rows="4" placeholder="Motivo o detalle de la compra"></textarea><small class="ref-request-meta">La solicitud pasará primero a revisión de jefatura y después a autorización de contaduría. No cambia el stock de SIGO.</small></div>
+                        <div class="mb-2"><label class="form-label">Comentarios</label><textarea class="form-control" id="refSolicitudComentarioVista" maxlength="140" rows="4" placeholder="Motivo o detalle de la compra"></textarea><small class="ref-request-meta">La solicitud pasará primero a revisión de jefatura y después a autorización de contraloría. No cambia el stock de SIGO.</small></div>
                     </div>
                 </div>
                 <div class="ref-pos-ticket-wrap">
@@ -2694,7 +2694,7 @@
                 <div class="col-12 col-lg-4"><input type="search" class="form-control form-control-sm" id="filtroTextoJefeSolicitud" placeholder="Buscar folio, solicitante o artículo..." oninput="aplicarFiltrosJefeSolicitud()" /></div>
                 <div class="col-6 col-lg-2"><label class="form-label small mb-1" for="filtroDesdeJefeSolicitud">Desde</label><input type="date" class="form-control form-control-sm" id="filtroDesdeJefeSolicitud" onchange="aplicarFiltrosJefeSolicitud()" /></div>
                 <div class="col-6 col-lg-2"><label class="form-label small mb-1" for="filtroHastaJefeSolicitud">Hasta</label><input type="date" class="form-control form-control-sm" id="filtroHastaJefeSolicitud" onchange="aplicarFiltrosJefeSolicitud()" /></div>
-                <div class="col-12 col-lg-3"><label class="form-label small mb-1" for="filtroEstadoJefeSolicitud">Estatus</label><select class="form-select form-select-sm" id="filtroEstadoJefeSolicitud" onchange="aplicarFiltrosJefeSolicitud()"><option value="">Todos los estatus</option><option value="PENDIENTE_JEFE">Pendiente jefatura</option><option value="PENDIENTE_CONTADURIA">Pendiente contaduría</option><option value="AUTORIZADA_CONTADURIA">Autorizada</option><option value="ERROR_SAP">Error SAP</option><option value="ENVIADO">Enviado a SAP</option><option value="CANCELADA">Cancelada</option><option value="RECHAZADA_CONTADURIA">Rechazada</option></select></div>
+                <div class="col-12 col-lg-3"><label class="form-label small mb-1" for="filtroEstadoJefeSolicitud">Estatus</label><select class="form-select form-select-sm" id="filtroEstadoJefeSolicitud" onchange="aplicarFiltrosJefeSolicitud()"><option value="">Todos los estatus</option><option value="PENDIENTE_JEFE">Pendiente jefatura</option><option value="PENDIENTE_CONTADURIA">Pendiente contraloría</option><option value="AUTORIZADA_CONTADURIA">Autorizada</option><option value="ERROR_SAP">Error SAP</option><option value="ENVIADO">Enviado a SAP</option><option value="CANCELADA">Cancelada</option><option value="RECHAZADA_CONTADURIA">Rechazada</option></select></div>
                 <div class="col-12 col-lg-1 d-flex align-items-end"><button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="limpiarFiltrosJefeSolicitud()" title="Limpiar filtros"><i class="bi bi-eraser"></i></button></div>
             </div>
             <div class="small text-muted mb-2" id="resumenFiltrosJefeSolicitud"></div>
@@ -3220,6 +3220,7 @@
             let globalScanAutoTimer = null;
 
             const URL_CARGAR = '@Url.Action("Cargar", "InventarioRefacciones")' || '/InventarioRefacciones/Cargar';
+            const CUENTA_PREDETERMINADA_SOLICITUD_COMPRA = '11120100';
             const URL_GUARDAR_REF = '@Url.Action("GuardarRefaccion", "InventarioRefacciones")' || '/InventarioRefacciones/GuardarRefaccion';
             const URL_MARCAR_SOLICITUD_STOCK = '@Url.Action("MarcarSolicitudStock", "InventarioRefacciones")' || '/InventarioRefacciones/MarcarSolicitudStock';
             const URL_EXPORTAR_PENDIENTES_EXCEL = '@Url.Action("ExportarPendientesExcel", "InventarioRefacciones")' || '/InventarioRefacciones/ExportarPendientesExcel';
@@ -3565,12 +3566,14 @@
             function renderDetalleArticulosSap(articulos) {
                 const lineas = Array.isArray(articulos) ? articulos : [];
                 if (!lineas.length) return '<div class="text-muted small py-2">No hay detalle de artículos guardado para este documento.</div>';
+                const moneda = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
                 return `<div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0 bg-white">
-                                <thead class="table-light"><tr><th>Artículo</th><th>Descripción</th><th class="text-end">Cantidad</th><th>Almacén</th><th>Cuenta</th></tr></thead>
+                                <thead class="table-light"><tr><th>Artículo</th><th>Descripción</th><th class="text-end">Cantidad</th><th class="text-end">Precio unitario</th><th>Almacén</th><th>Cuenta</th></tr></thead>
                                 <tbody>${lineas.map(a => `<tr>
                                     <td><strong>${escapeHtml(a.itemCode || '—')}</strong></td>
                                     <td>${escapeHtml(a.descripcion || '—')}</td>
                                     <td class="text-end">${a.quantity ?? a.cantidad ?? '—'}</td>
+                                    <td class="text-end">${a.unitPrice != null || a.precioUnitario != null ? moneda.format(Number(a.unitPrice ?? a.precioUnitario)) : '—'}</td>
                                     <td>${escapeHtml(a.warehouseCode || a.almacen || '—')}</td>
                                     <td>${escapeHtml(a.accountCode || a.cuentaContable || '—')}</td>
                                 </tr>`).join('')}</tbody></table></div>`;
@@ -4810,8 +4813,7 @@
                     alert('Marca primero uno o más artículos agotados o bajo mínimo.');
                     return;
                 }
-                const cuentaDefecto = sapSalidaConfig?.valores?.AccountCode || (sapSalidaConfig?.opciones?.AccountCode || [])[0] || '';
-                seleccion.forEach(a => agregarArticuloSolicitudSap(a.id, a.sugerido, undefined, cuentaDefecto));
+                seleccion.forEach(a => agregarArticuloSolicitudSap(a.id, a.sugerido));
                 alertasSeleccionadasSolicitud.clear();
                 renderCentroAlertasRef();
                 const modalAlertas = document.getElementById('modalAlertasRef');
@@ -4874,8 +4876,9 @@
                 solicitudCompraSapLineas.push({
                     id: item.id, sku: item.sku, desc: item.desc, stock: item.stock,
                     cantidad: Number(cantidadInicial || alerta?.sugerido || 1),
+                    unitPrice: Number(item.costo) || 0,
                     warehouseCode: almacenInicial || (almacenesItem.includes(almacenSugerido) ? almacenSugerido : almacenesItem[0]) || almacenSugerido,
-                    accountCode: cuentaInicial ?? sapSalidaConfig?.valores?.AccountCode ?? ''
+                    accountCode: cuentaInicial ?? CUENTA_PREDETERMINADA_SOLICITUD_COMPRA
                 });
                 renderCatalogoSolicitudCompraSap();
                 renderListaSolicitudCompraSap();
@@ -4891,7 +4894,7 @@
             function actualizarLineaSolicitudSap(id, campo, valor) {
                 const linea = solicitudCompraSapLineas.find(x => x.id === Number(id));
                 if (!linea) return;
-                linea[campo] = campo === 'cantidad' ? Number(valor) : valor;
+                linea[campo] = campo === 'cantidad' || campo === 'unitPrice' ? Number(valor) : valor;
                 const total = solicitudCompraSapLineas.reduce((s, x) => s + (Number(x.cantidad) || 0), 0);
                 document.getElementById('refSolicitudResumenVista').textContent = `${solicitudCompraSapLineas.length} artículo(s) · ${total} pza(s)`;
             }
@@ -4921,21 +4924,27 @@
                 }
                 const cuentas = sapSalidaConfig?.opciones?.AccountCode || [];
                 const etiquetas = sapSalidaConfig?.etiquetas?.AccountCode || {};
+                const moneda = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
                 const rows = solicitudCompraSapLineas.map(x => {
                     const item = inventario.find(a => Number(a.id) === Number(x.id));
                     const almacenes = almacenesPermitidosItem(item);
                     if (!almacenes.includes(x.warehouseCode)) x.warehouseCode = almacenes[0] || '';
-                    const cuentaOptions = '<option value="">Predeterminada SAP</option>' + cuentas.map(c => `<option value="${escapeHtml(c)}" ${String(x.accountCode) === String(c) ? 'selected' : ''}>${escapeHtml(etiquetas[c] || c)}</option>`).join('');
+                    const cuentaSeleccionadaDisponible = cuentas.some(c => String(c) === String(x.accountCode));
+                    const cuentaSeleccionadaOption = x.accountCode && !cuentaSeleccionadaDisponible
+                        ? `<option value="${escapeHtml(x.accountCode)}" selected>${escapeHtml(etiquetas[x.accountCode] || x.accountCode)}</option>`
+                        : '';
+                    const cuentaOptions = '<option value="">Predeterminada SAP</option>' + cuentaSeleccionadaOption + cuentas.map(c => `<option value="${escapeHtml(c)}" ${String(x.accountCode) === String(c) ? 'selected' : ''}>${escapeHtml(etiquetas[c] || c)}</option>`).join('');
                     const almacenOptions = almacenes.map(c => `<option value="${escapeHtml(c)}" ${x.warehouseCode === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
                     return `<tr>
                                     <td class="ref-request-item"><strong>${escapeHtml(x.sku)}</strong><br>${escapeHtml(x.desc)}<br><small class="ref-request-meta">Stock SIGO: ${x.stock}</small></td>
                                     <td><input class="form-control form-control-sm" type="number" min="0.01" step="0.01" value="${x.cantidad}" onchange="actualizarLineaSolicitudSap(${x.id},'cantidad',this.value)" /></td>
+                                    <td><input class="form-control form-control-sm text-end" type="number" min="0" step="0.01" value="${Number(x.unitPrice || 0).toFixed(2)}" aria-label="Precio unitario para ${escapeHtml(x.sku)}" onchange="actualizarLineaSolicitudSap(${x.id},'unitPrice',this.value)" /><small class="text-muted">Referencia: ${moneda.format(Number(item?.costo) || 0)}</small></td>
                                     <td><select class="form-select form-select-sm" onchange="actualizarLineaSolicitudSap(${x.id},'warehouseCode',this.value)">${almacenOptions}</select><small class="text-muted d-block">Planta ${escapeHtml(plantaDeItem(item))}</small></td>
                                     <td><select class="form-select form-select-sm select2-cuenta-sap" aria-label="Buscar cuenta contable para ${escapeHtml(x.sku)}" onchange="actualizarLineaSolicitudSap(${x.id},'accountCode',this.value)">${cuentaOptions}</select></td>
                                     <td class="text-center"><button class="btn btn-sm btn-outline-danger" title="Quitar artículo" onclick="quitarArticuloSolicitudSap(${x.id})"><i class="bi bi-x-lg"></i></button></td>
                                 </tr>`;
                 }).join('');
-                cont.innerHTML = `<table class="ref-request-table"><thead><tr><th>Artículo</th><th>Cantidad</th><th>Almacén destino</th><th>Cuenta contable</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+                cont.innerHTML = `<table class="ref-request-table"><thead><tr><th>Artículo</th><th>Cantidad</th><th>Precio unitario (MXN)</th><th>Almacén destino</th><th>Cuenta contable</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
 
                 if ($.fn.select2) {
                     $('#refSolicitudListaVista .select2-cuenta-sap').select2({
@@ -4949,12 +4958,13 @@
             async function crearSolicitudCompraSapDesdeVista() {
                 if (!solicitudCompraSapLineas.length) { alert('Agrega artículos a la solicitud.'); return; }
                 if (solicitudCompraSapLineas.some(x => !Number.isFinite(Number(x.cantidad)) || Number(x.cantidad) <= 0)) { alert('Verifica que todas las cantidades sean mayores a cero.'); return; }
+                if (solicitudCompraSapLineas.some(x => !Number.isFinite(Number(x.unitPrice)) || Number(x.unitPrice) < 0)) { alert('Verifica que todos los precios unitarios sean válidos.'); return; }
                 if (!document.getElementById('refSolicitudFechaVista').value) { alert('Selecciona la fecha necesaria.'); return; }
                 if (!confirm(`¿Enviar a revisión una solicitud de compra con ${solicitudCompraSapLineas.length} artículo(s)? Todavía no se enviará a SAP.`)) return;
                 const payload = {
                     fechaNecesaria: document.getElementById('refSolicitudFechaVista').value,
                     comentario: document.getElementById('refSolicitudComentarioVista').value.trim(),
-                    lineas: solicitudCompraSapLineas.map(x => ({ id: x.id, cantidad: x.cantidad, warehouseCode: x.warehouseCode, accountCode: x.accountCode }))
+                    lineas: solicitudCompraSapLineas.map(x => ({ id: x.id, cantidad: x.cantidad, unitPrice: x.unitPrice, warehouseCode: x.warehouseCode, accountCode: x.accountCode }))
                 };
                 const btn = document.querySelector('#vistaSolicitudCompraSap .ref-pos-footer .ref-btn-brand');
                 const html = btn?.innerHTML;
@@ -5026,9 +5036,9 @@
 
             function etiquetaEstadoSolicitud(estado) {
                 return ({
-                    PENDIENTE_JEFE: 'Pendiente revisión de jefatura', PENDIENTE_CONTADURIA: 'Pendiente contaduría',
+                    PENDIENTE_JEFE: 'Pendiente revisión de jefatura', PENDIENTE_CONTADURIA: 'Pendiente contraloría',
                     AUTORIZADA_CONTADURIA: 'Autorizada', ENVIANDO: 'Enviando a SAP', ENVIADO: 'Enviado a SAP',
-                    ERROR_SAP: 'Autorizada · Error SAP', CANCELADA: 'Cancelada', RECHAZADA_CONTADURIA: 'Rechazada por contaduría'
+                    ERROR_SAP: 'Autorizada · Error SAP', CANCELADA: 'Cancelada', RECHAZADA_CONTADURIA: 'Rechazada por contraloría'
                 })[estado] || estado || '—';
             }
 
@@ -5058,9 +5068,9 @@
                 const tbody = document.getElementById('tbodyGestionSolicitudesCompra');
                 if (!tbody) return;
                 const esJefe = pestanaFlujoSolicitudActual === 'jefe';
-                document.getElementById('tituloPanelFlujoSolicitud').textContent = esJefe ? 'Revisión de jefatura' : 'Autorización de contaduría';
+                document.getElementById('tituloPanelFlujoSolicitud').textContent = esJefe ? 'Revisión de jefatura' : 'Autorización de contraloría';
                 document.getElementById('descripcionPanelFlujoSolicitud').textContent = esJefe
-                    ? 'Revisa el motivo y el detalle. Después de la autorización contable, desde esta pestaña puedes enviar la solicitud a SAP.'
+                    ? 'Revisa el motivo y el detalle. Después de la autorización de contraloría, desde esta pestaña puedes enviar la solicitud a SAP.'
                     : 'Autoriza o rechaza las solicitudes aprobadas por jefatura. La autorización habilita el envío a SAP.';
                 tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4">Cargando solicitudes...</td></tr>';
                 try {
@@ -5075,7 +5085,7 @@
                         const detalleId = 'flujo-solicitud-detalle-' + pestanaFlujoSolicitudActual + '-' + index;
                         let acciones = '<span class="text-muted">—</span>';
                         if (esJefe && s.estado === 'PENDIENTE_JEFE') {
-                            acciones = '<button type="button" class="btn btn-sm btn-success me-1" onclick="decidirSolicitudCompra(' + s.id + ',\'jefe\',true)"><i class="bi bi-check2 me-1"></i>Pasar a contaduría</button>' +
+                            acciones = '<button type="button" class="btn btn-sm btn-success me-1" onclick="decidirSolicitudCompra(' + s.id + ',\'jefe\',true)"><i class="bi bi-check2 me-1"></i>Pasar a contraloría</button>' +
                                 '<button type="button" class="btn btn-sm btn-outline-danger" onclick="decidirSolicitudCompra(' + s.id + ',\'jefe\',false)">Cancelar</button>';
                         } else if (esJefe && (s.estado === 'AUTORIZADA_CONTADURIA' || s.estado === 'ERROR_SAP')) {
                             acciones = '<button type="button" class="btn btn-sm btn-primary" onclick="enviarSolicitudCompraSapFlujo(' + s.id + ',\'' + escapeHtml(s.folio) + '\')"><i class="bi bi-cloud-upload me-1"></i>' +
@@ -5085,7 +5095,7 @@
                         if (s.jefeAreaUsuario) decisiones.push('<div><strong>Jefatura:</strong> ' + escapeHtml(s.jefeAreaUsuario) +
                             (s.jefeAreaFecha ? ' · ' + new Date(s.jefeAreaFecha).toLocaleString() : '') +
                             (s.jefeAreaComentario ? '<br><small>' + escapeHtml(s.jefeAreaComentario) + '</small>' : '') + '</div>');
-                        if (s.contaduriaUsuario) decisiones.push('<div class="mt-1"><strong>Contaduría:</strong> ' + escapeHtml(s.contaduriaUsuario) +
+                        if (s.contaduriaUsuario) decisiones.push('<div class="mt-1"><strong>Contraloría:</strong> ' + escapeHtml(s.contaduriaUsuario) +
                             (s.contaduriaFecha ? ' · ' + new Date(s.contaduriaFecha).toLocaleString() : '') +
                             (s.contaduriaComentario ? '<br><small>' + escapeHtml(s.contaduriaComentario) + '</small>' : '') + '</div>');
                         const articulos = s.articulos || [];
@@ -5151,7 +5161,7 @@
                     (etapa === 'jefe' ? 'Motivo de cancelación:' : 'Motivo del rechazo:'), '');
                 if (comentario === null) return;
                 if (!aprobar && !comentario.trim()) { alert('Escribe el motivo para continuar.'); return; }
-                const verbo = etapa === 'jefe' ? (aprobar ? 'pasar a contaduría' : 'cancelar') : (aprobar ? 'autorizar' : 'rechazar');
+                const verbo = etapa === 'jefe' ? (aprobar ? 'pasar a contraloría' : 'cancelar') : (aprobar ? 'autorizar' : 'rechazar');
                 if (!confirm('¿Confirmas ' + verbo + ' esta solicitud?')) return;
                 try {
                     const url = etapa === 'jefe' ? URL_REVISAR_SOLICITUD_COMPRA_SAP : URL_AUTORIZAR_SOLICITUD_COMPRA_SAP;
@@ -5165,7 +5175,7 @@
             }
 
             async function enviarSolicitudCompraSapFlujo(id, folio) {
-                if (!confirm('¿Enviar a SAP la solicitud ' + folio + '? Solo se enviará el documento ya autorizado por contaduría.')) return;
+                if (!confirm('¿Enviar a SAP la solicitud ' + folio + '? Solo se enviará el documento ya autorizado por contraloría.')) return;
                 mostrarLoadingRef('Comprobando autorización y enviando a SAP...');
                 try {
                     const res = await postJson(URL_ENVIAR_SOLICITUD_COMPRA_SAP, { id: id });
