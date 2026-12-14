@@ -196,6 +196,7 @@ namespace Plataforma_CG.Models
     {
         public int Id { get; set; }
         public decimal Cantidad { get; set; }
+        public decimal? UnitPrice { get; set; }
         public string? WarehouseCode { get; set; }
         public string? AccountCode { get; set; }
     }
