@@ -326,6 +326,9 @@ function esRecursoEstatico(request) {
 
 function esRutaNoCacheable(pathOrUrl) {
     const p = normalizarPath(pathOrUrl);
+    if (/\/CalidadTemperatura(?:\/|$)/i.test(p)) {
+        return true;
+    }
 
     if (NO_CACHE_EXACT.some(function (x) { return p.toLowerCase() === x.toLowerCase(); })) {
         return true;

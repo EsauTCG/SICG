@@ -685,10 +685,6 @@
         font-weight: 600;
     }
 
-    #tbl-surtidos > tbody > tr.is-open > td {
-        background: var(--es-tinto-soft) !important;
-    }
-
     .cv-idx {
         display: inline-flex;
         align-items: center;
@@ -702,7 +698,7 @@
             font-size: 11.5px;
         }
 
-    .toggle-btn {
+    .cv-detail-btn {
         width: 26px;
         height: 26px;
         padding: 0;
@@ -715,23 +711,9 @@
         place-items: center;
     }
 
-        .toggle-btn:hover {
+        .cv-detail-btn:hover, .cv-detail-btn:focus-visible {
             background: var(--es-tinto-soft);
         }
-
-        .toggle-btn i {
-            transition: transform .15s;
-        }
-
-        .toggle-btn[data-open="1"] {
-            background: var(--es-tinto);
-            border-color: var(--es-tinto);
-            color: #fff;
-        }
-
-            .toggle-btn[data-open="1"] i {
-                transform: rotate(90deg);
-            }
 
     .t-msg td {
         padding: 40px 12px !important;
@@ -791,7 +773,7 @@
             font-size: 11px;
         }
 
-    #tbl-surtidos .toggle-btn {
+    #tbl-surtidos .cv-detail-btn {
         width: 24px;
         height: 24px;
     }
@@ -831,36 +813,66 @@
     }
 
     /* Detalle */
-    #tbl-surtidos tr.detail-row > td {
-        padding: 0 !important;
-        background: var(--es-paper) !important;
-        white-space: normal;
-        overflow: visible;
+    .detail-dialog {
+        box-sizing: border-box;
+        width: min(1120px, calc(100% - 24px));
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+        margin: auto;
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid var(--es-line-strong);
+        border-radius: 12px;
+        background: var(--es-surface);
+        color: var(--es-ink);
+        font: 13px/1.4 var(--es-font);
+        box-shadow: 0 18px 48px rgba(0,0,0,.24);
     }
 
-    .detail-box {
-        margin: 8px 8px 12px 24px;
-        border-radius: 10px;
-        background: var(--es-surface);
-        border: 1px solid var(--es-line);
-        box-shadow: inset 3px 0 0 var(--es-tinto);
-        overflow: hidden;
+    .detail-dialog[open] {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .detail-dialog::backdrop {
+        background: rgba(18, 14, 16, .55);
     }
 
     .detail-head {
-        padding: 8px 12px;
+        flex: none;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
         border-bottom: 1px solid var(--es-line);
-        font-size: 13px;
-        font-weight: 600;
     }
+
+        .detail-head h2 {
+            margin: 0 0 3px;
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .detail-head p {
+            margin: 0;
+            color: var(--es-muted);
+            overflow-wrap: anywhere;
+        }
+
+        .detail-head .cv-detail-btn {
+            width: 34px;
+            height: 34px;
+        }
 
     .detail-table-wrap {
         overflow: auto;
+        overscroll-behavior: contain;
     }
 
     .detail-table {
         width: 100%;
-        min-width: 0;
+        min-width: 800px;
         table-layout: fixed;
         border-collapse: separate;
         border-spacing: 0;
@@ -868,6 +880,8 @@
     }
 
         .detail-table th {
+            position: sticky;
+            top: 0;
             padding: 7px 9px;
             background: var(--es-head);
             border-bottom: 1px solid var(--es-line);
@@ -896,9 +910,8 @@
             background: var(--es-hover);
         }
 
-        .detail-table td.td-wrap {
-            min-width: 0;
-            white-space: normal !important;
+        .detail-table td:first-child, .detail-table td.td-wrap {
+            white-space: normal;
             overflow-wrap: anywhere;
         }
 
@@ -1141,7 +1154,7 @@
     <section class="table-card">
         <div class="table-card-head">
             <span><i class="bi bi-table"></i> Pedidos y transferencias <small id="cv-conteo"></small></span>
-            <small>Clic en la flecha para ver los SKU · clic derecho para copiar a Excel</small>
+            <small><i class="bi bi-list-ul" aria-hidden="true"></i> Ver detalle de SKU · clic derecho para copiar a Excel</small>
         </div>
         <div class="table-responsive-sticky">
             <table class="table mb-0" id="tbl-surtidos">
@@ -1193,6 +1206,38 @@
     </footer>
 </div>
 
+<dialog id="cv-detalle" class="detail-dialog" aria-labelledby="cv-detalle-titulo" aria-describedby="cv-detalle-documento">
+    <header class="detail-head">
+        <div>
+            <h2 id="cv-detalle-titulo">Detalle de SKU</h2>
+            <p id="cv-detalle-documento"></p>
+        </div>
+        <form method="dialog">
+            <button type="submit" class="cv-detail-btn" aria-label="Cerrar detalle" title="Cerrar detalle" autofocus>
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </form>
+    </header>
+    <div id="cv-detalle-scroll" class="detail-table-wrap" tabindex="0" role="region" aria-label="Tabla de SKU">
+        <table id="cv-detalle-tabla" class="detail-table">
+            <colgroup><col style="width:9%"><col style="width:31%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"></colgroup>
+            <thead>
+                <tr>
+                    <th scope="col">SKU</th>
+                    <th scope="col">Producto</th>
+                    <th scope="col" class="text-end">Kg pedidos</th>
+                    <th scope="col" class="text-end">Cajas pedidas</th>
+                    <th scope="col" class="text-end">Kg surtidos</th>
+                    <th scope="col" class="text-end">Cajas surtidas</th>
+                    <th scope="col" class="text-end">GAP kg</th>
+                    <th scope="col" class="text-end">GAP caja</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</dialog>
+
 <div id="cvCtxMenu" class="cv-ctx" role="menu" aria-label="Copiar">
     <button type="button" role="menuitem" data-copiar="tabla"><i class="bi bi-table"></i> Copiar tabla completa <small id="cvCtxFilas"></small></button>
     <button type="button" role="menuitem" data-copiar="fila"><i class="bi bi-distribute-vertical"></i> Copiar este renglón</button>
@@ -1216,6 +1261,7 @@
             const $msSerie = $('ms-serie'), $btnSerie = $('btn-serie'), $lblSerie = $('lbl-serie'), $buscarSerie = $('txt-buscar-serie'), $lstSerie = $('lst-serie');
             const $fechaInicio = $('txt-fecha-inicio'), $fechaFin = $('txt-fecha-fin'), $tipo = $('sel-tipo'), $embarque = $('txt-embarque'), $ruta = $('txt-ruta');
             const $btnLimpiar = $('btn-limpiar'), $btnExcel = $('btn-excel'), $btnBuscar = $('btn-buscar'), $tbody = $('tbody-surtidos');
+            const $detailDialog = $('cv-detalle'), $detailTable = $('cv-detalle-tabla'), $detailScroll = $('cv-detalle-scroll');
             const $kpiKgPedidos = $('kpi-kg-pedidos'), $kpiCajasPedidas = $('kpi-cajas-pedidas'), $kpiKgSurtidos = $('kpi-kg-surtidos');
             const $kpiCajasSurtidas = $('kpi-cajas-surtidas'), $kpiGapKg = $('kpi-gap-kg'), $kpiGapCajas = $('kpi-gap-cajas');
 
@@ -1352,8 +1398,16 @@
                 tr.dataset.tipo = item.tipo || '';
                 tr.dataset.serie = getSerieValue(item);
                 const gapKg = getGapKgValue(item), gapCaja = getGapCajaValue(item);
+                const documento = escapeHtml([tr.dataset.tipo, tr.dataset.folio, tr.dataset.serie].filter(Boolean).join(' '));
                 tr.innerHTML = `
-                            <td class="text-center" data-copy="${idx + 1}"><div class="cv-idx"><span>${idx + 1}</span><button type="button" class="toggle-btn js-expand" data-open="0" aria-expanded="false" aria-label="Ver SKU de ${escapeHtml(item.folio || '')}"><i class="bi bi-chevron-right"></i></button></div></td>
+                            <td class="text-center" data-copy="${idx + 1}">
+                                <div class="cv-idx">
+                                    <span>${idx + 1}</span>
+                                    <button type="button" class="cv-detail-btn js-detail" aria-haspopup="dialog" aria-controls="cv-detalle" aria-label="Ver SKU de ${documento}" title="Ver detalle de SKU">
+                                        <i class="bi bi-list-ul" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </td>
                             <td>${escapeHtml(item.tipo || '')}</td>
                             <td>${escapeHtml(getSerieValue(item))}</td>
                             <td>${escapeHtml(item.folio || '')}</td>
@@ -1402,24 +1456,6 @@
             }
 
             // ---------- Detalle por SKU ----------
-            function buildDetailShell(folio, tipo, serie) {
-                const tr = document.createElement('tr');
-                tr.className = 'detail-row';
-                tr.innerHTML = `
-                            <td colspan="14">
-                                <div class="detail-box">
-                                    <div class="detail-head">SKU de ${escapeHtml(folio)}${serie ? ' · serie ' + escapeHtml(serie) : ''}</div>
-                                    <div class="detail-table-wrap">
-                                        <table class="detail-table">
-                                            <colgroup><col style="width:9%"><col style="width:31%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"></colgroup>
-                                            <thead><tr><th>SKU</th><th>Producto</th><th class="text-end">Kg pedidos</th><th class="text-end">Cajas pedidas</th><th class="text-end">Kg surtidos</th><th class="text-end">Cajas surtidas</th><th class="text-end">GAP kg</th><th class="text-end">GAP caja</th></tr></thead>
-                                            <tbody><tr class="t-msg"><td colspan="8">Cargando detalle…</td></tr></tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </td>`;
-                return tr;
-            }
             function renderDetailRows(items) {
                 return items.map(x => {
                     const gk = x?.gapKg ?? x?.gapKG ?? null, gc = x?.gapCaja ?? x?.gapCajas ?? null;
@@ -1435,28 +1471,26 @@
                             </tr>`;
                 }).join('');
             }
-            async function cargarDetalle(trMaster) {
-                const folio = trMaster.dataset.folio, tipo = trMaster.dataset.tipo, serie = trMaster.dataset.serie || '';
-                const btn = trMaster.querySelector('.js-expand');
+            async function abrirDetalle(btn) {
+                const { folio, tipo, serie = '' } = btn.closest('tr').dataset;
                 const key = getDetalleKey(folio, tipo, serie);
-                if (btn.dataset.open === '1') {
-                    const next = trMaster.nextElementSibling;
-                    if (next && next.classList.contains('detail-row')) next.remove();
-                    trMaster.classList.remove('is-open');
-                    btn.dataset.open = '0'; btn.setAttribute('aria-expanded', 'false');
-                    return;
-                }
-                const shell = buildDetailShell(folio, tipo, serie);
-                trMaster.insertAdjacentElement('afterend', shell);
-                trMaster.classList.add('is-open');
-                btn.dataset.open = '1'; btn.setAttribute('aria-expanded', 'true');
-                const tbody = shell.querySelector('tbody');
-                if (detalleCache[key]?.length) { tbody.innerHTML = renderDetailRows(detalleCache[key]); return; }
+                const cache = detalleCache;
+                $('cv-detalle-documento').textContent = [tipo, folio].filter(Boolean).join(' ') + (serie ? ` · Serie ${serie}` : '');
+                // Cada apertura tiene su propio tbody para aislar las respuestas pendientes.
+                const tbody = document.createElement('tbody');
+                tbody.innerHTML = '<tr class="t-msg"><td colspan="8">Cargando detalle…</td></tr>';
+                $detailTable.tBodies[0].replaceWith(tbody);
+                $detailDialog.append($('cvCtxMenu'), $('cvToast'));
+                btn.focus({ preventScroll: true });
+                $detailDialog.showModal();
+                $detailScroll.scrollTo(0, 0);
+
+                if (cache[key]?.length) { tbody.innerHTML = renderDetailRows(cache[key]); return; }
                 try {
                     const res = await fetch(`${URL_DETALLE}?${new URLSearchParams({ folio, tipo, serie })}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
                     const json = await leerJson(res, 'ObtenerSurtidosMeatDetalle');
-                    if (!Array.isArray(json) || !json.length) { detalleCache[key] = []; tbody.innerHTML = '<tr class="t-msg"><td colspan="8">Sin detalle.</td></tr>'; return; }
-                    detalleCache[key] = json;
+                    if (!Array.isArray(json) || !json.length) { cache[key] = []; tbody.innerHTML = '<tr class="t-msg"><td colspan="8">Sin detalle.</td></tr>'; return; }
+                    cache[key] = json;
                     tbody.innerHTML = renderDetailRows(json);
                 } catch {
                     tbody.innerHTML = '<tr class="t-msg is-error"><td colspan="8">Error al cargar el detalle. Cierra y vuelve a abrir para reintentar.</td></tr>';
@@ -1606,7 +1640,21 @@
                 cargarResumen();
             });
             $btnExcel.addEventListener('click', exportarExcel);
-            $tbody.addEventListener('click', e => { const btn = e.target.closest('.js-expand'); if (btn) cargarDetalle(btn.closest('tr')); });
+            $tbody.addEventListener('click', e => { const btn = e.target.closest('.js-detail'); if (btn) abrirDetalle(btn); });
+
+            function esFondoDetalle(e) {
+                if (e.target !== $detailDialog) return false;
+                const { left, right, top, bottom } = $detailDialog.getBoundingClientRect();
+                return e.clientX < left || e.clientX >= right || e.clientY < top || e.clientY >= bottom;
+            }
+            let inicioEnFondo = false;
+            $detailDialog.addEventListener('pointerdown', e => {
+                inicioEnFondo = e.button === 0 && esFondoDetalle(e);
+            });
+            $detailDialog.addEventListener('click', e => {
+                if (inicioEnFondo && esFondoDetalle(e)) $detailDialog.close();
+                inicioEnFondo = false;
+            });
 
             // ---------- Copiar con clic derecho ----------
             (function () {
@@ -1642,23 +1690,29 @@
                     } catch {
                         const ta = document.createElement('textarea');
                         ta.value = tsv; ta.style.cssText = 'position:fixed;left:-9999px;top:0';
-                        document.body.appendChild(ta); ta.select();
+                        ($detailDialog.open ? $detailDialog : document.body).appendChild(ta); ta.select();
                         const ok = document.execCommand('copy'); ta.remove();
+                        if ($detailDialog.open) $detailScroll.focus({ preventScroll: true });
                         avisar(ok ? msg : 'No se pudo copiar; usa Descargar en Excel.');
                     }
                 }
-                function cerrar() { menu.classList.remove('show'); document.querySelectorAll('.ctx-cell').forEach(x => x.classList.remove('ctx-cell')); ctx = null; }
+                function cerrar() {
+                    const enfocarDetalle = $detailDialog.open && menu.contains(document.activeElement);
+                    menu.classList.remove('show');
+                    document.querySelectorAll('.ctx-cell').forEach(x => x.classList.remove('ctx-cell'));
+                    ctx = null;
+                    if (enfocarDetalle) $detailScroll.focus({ preventScroll: true });
+                }
 
-                $('tbl-surtidos').addEventListener('contextmenu', e => {
-                    // El detalle de SKU está dentro de la tabla principal: se copia la tabla más cercana al clic
-                    const tabla = e.target.closest('.detail-table') || $('tbl-surtidos');
+                function mostrarMenu(e) {
+                    const tabla = e.currentTarget;
                     const n = filasDatos(tabla).length;
                     if (!n) return;
                     e.preventDefault();
                     cerrar();
                     const td = e.target.closest('td');
                     const tr = td?.closest('tr');
-                    const valida = tr && tr.closest('table') === tabla && !tr.classList.contains('t-msg') && !tr.classList.contains('detail-row');
+                    const valida = tr && tr.closest('table') === tabla && !tr.classList.contains('t-msg');
                     ctx = { tabla, fila: valida ? tr : null, celda: valida ? td : null };
                     if (ctx.celda) ctx.celda.classList.add('ctx-cell');
                     menu.querySelector('[data-copiar="fila"]').hidden = !ctx.fila;
@@ -1669,7 +1723,14 @@
                     const r = menu.getBoundingClientRect();
                     menu.style.left = Math.min(e.clientX, window.innerWidth - r.width - 8) + 'px';
                     menu.style.top = Math.min(e.clientY, window.innerHeight - r.height - 8) + 'px';
-                    menu.querySelector('button:not([hidden])')?.focus();
+                    menu.querySelector('button:not([hidden])')?.focus({ preventScroll: true });
+                }
+                $('tbl-surtidos').addEventListener('contextmenu', mostrarMenu);
+                $detailTable.addEventListener('contextmenu', mostrarMenu);
+                $detailDialog.addEventListener('close', () => {
+                    if ($detailDialog.open) return;
+                    cerrar();
+                    $detailDialog.after(menu, toast);
                 });
                 menu.addEventListener('click', async e => {
                     const b = e.target.closest('button[data-copiar]');
@@ -1693,7 +1754,8 @@
                         bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length]?.focus();
                     }
                 });
-                ['scroll', 'resize', 'blur'].forEach(ev => window.addEventListener(ev, () => { if (menu.classList.contains('show')) cerrar(); }, true));
+                ['scroll', 'resize'].forEach(ev => window.addEventListener(ev, () => { if (menu.classList.contains('show')) cerrar(); }, true));
+                window.addEventListener('blur', () => { if (menu.classList.contains('show')) cerrar(); });
             })();
 
             (async function init() {

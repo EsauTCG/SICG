@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
@@ -14,6 +14,279 @@ namespace Plataforma_CG.Controllers
     {
         private readonly AppDbContext _db;
         private readonly string _connString;
+
+        // ================= PUNTUALIDAD: módulo adicional, sólo lectura periódica =================
+        private async Task<UsuarioLogisticaActualVM?> ObtenerUsuarioPuntualidadAsync(CancellationToken ct)
+        {
+            var login = (User?.Identity?.Name ?? "").Trim();
+            if (User?.Identity?.IsAuthenticated != true || login.Length == 0) return null;
+            var username = login.Contains("\\") ? login.Split('\\').Last() : login;
+            var email = username.Contains("@") ? username : $"{username}@carnesg.net";
+            var usuarios = await _db.UsuarioSQL.AsNoTracking()
+                .Where(u => u.Activo && (u.Usuario == login || u.Usuario == username || u.Usuario == email || u.Nombre == login || u.Nombre == username))
+                .Select(u => new UsuarioLogisticaActualVM { Usuario = u.Usuario ?? "", Nombre = u.Nombre ?? "", VendedorId = (int?)u.VendedorId })
+                .Take(2).ToListAsync(ct);
+            return usuarios.Count == 1 ? usuarios[0] : null;
+        }
+
+        [Authorize]
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> ObtenerPuntualidad(DateTime fechaInicio, DateTime fechaFin, CancellationToken ct = default)
+        {
+            if (fechaInicio == default || fechaFin < fechaInicio || (fechaFin.Date-fechaInicio.Date).TotalDays > 31 || fechaFin.Year >= 9999)
+                return BadRequest(new { ok = false, mensaje = "Rango de fechas inválido." });
+            var usuario = await ObtenerUsuarioPuntualidadAsync(ct);
+            if (usuario == null) return Forbid();
+            var ids = await LogisticaIdentidadVendedor.ResolverIdsAsync(_db, usuario.VendedorId, ct);
+            if (ids == null) return Forbid();
+            const string sql = @"
+SELECT v.* FROM dbo.vw_LogisticaFolioPuntualidad v
+WHERE v.FechaEmbarque>=@Desde AND v.FechaEmbarque<DATEADD(DAY,1,@Hasta)
+AND (@Ids IS NULL OR v.VendedorId IN (SELECT TRY_CONVERT(int,value) FROM STRING_SPLIT(@Ids,','))
+ OR EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId=v.FolioId AND fc.Activo=1 AND fc.VendedorId IN (SELECT TRY_CONVERT(int,value) FROM STRING_SPLIT(@Ids,','))));";
+            await using var cn = new SqlConnection(_connString);
+            await cn.OpenAsync(ct);
+            await using var cmd = new SqlCommand(sql, cn);
+            cmd.Parameters.Add("@Desde",SqlDbType.Date).Value=fechaInicio.Date;
+            cmd.Parameters.Add("@Hasta",SqlDbType.Date).Value=fechaFin.Date;
+            cmd.Parameters.Add("@Ids",SqlDbType.NVarChar,200).Value=ids.Count==0 ? (object)DBNull.Value : string.Join(",",ids);
+            await using var rd=await cmd.ExecuteReaderAsync(ct);
+            var lista=new List<object>();
+            while(await rd.ReadAsync(ct))
+            {
+                var fila=new Dictionary<string,object?>();
+                for(int i=0;i<rd.FieldCount;i++)
+                {
+                    var nombre=rd.GetName(i);
+                    var valor=rd.GetValue(i);
+                    fila[char.ToLowerInvariant(nombre[0])+nombre.Substring(1)]=valor==DBNull.Value ? null : valor;
+                }
+                lista.Add(fila);
+            }
+            return Json(new { ok=true, items=lista });
+        }
+
+        public sealed class PuntualidadRequest
+        {
+            public int FolioId { get; set; }
+            public string? PlantaOrigen { get; set; }
+            public DateTime? FechaEntregaComprometida { get; set; }
+            public int MinutosTraslado { get; set; }
+            public int MinutosEsperaAnden { get; set; }
+            public int MinutosCarga { get; set; }
+            public int MinutosValidacion { get; set; }
+            public int MinutosLiberacion { get; set; }
+            public int MinutosAlerta { get; set; }
+        }
+
+        [Authorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> GuardarPuntualidad([FromBody] PuntualidadRequest model, CancellationToken ct = default)
+        {
+            var usuario = await ObtenerUsuarioPuntualidadAsync(ct);
+            // Misma regla de edición existente: usuario activo sin vendedor asignado.
+            if (usuario == null || usuario.VendedorId.GetValueOrDefault()!=0) return Forbid();
+            if (model==null || !ModelState.IsValid || model.FolioId<=0 || !model.FechaEntregaComprometida.HasValue ||
+                model.FechaEntregaComprometida.Value.Year<2000 || model.FechaEntregaComprometida.Value.Year>2099 ||
+                (model.PlantaOrigen!="PLANTA 1" && model.PlantaOrigen!="TIF 776") ||
+                model.MinutosTraslado<=0 || model.MinutosTraslado>43200 ||
+                new[]{model.MinutosEsperaAnden,model.MinutosCarga,model.MinutosValidacion,model.MinutosLiberacion,model.MinutosAlerta}.Any(x=>x<0 || x>10080))
+                return BadRequest(new {ok=false,mensaje="Revisa planta, compromiso y minutos de operación."});
+            const string sql=@"
+SET XACT_ABORT ON;
+BEGIN TRY
+ BEGIN TRAN;
+ IF NOT EXISTS (SELECT 1 FROM dbo.LogisticaFolio WITH (UPDLOCK,HOLDLOCK) WHERE Id=@Id AND ISNULL(Cancelado,0)=0 AND ISNULL(CanceladoFletera,0)=0)
+     THROW 51001,'Folio inexistente o cancelado.',1;
+ IF EXISTS (SELECT 1 FROM dbo.LogisticaFolioPuntualidad WITH (UPDLOCK,HOLDLOCK) WHERE LogisticaFolioId=@Id AND FechaEntregaReal IS NOT NULL)
+     THROW 51002,'No se puede modificar el compromiso de una entrega confirmada.',1;
+ IF EXISTS (SELECT 1 FROM dbo.LogisticaPaseAcceso WITH (UPDLOCK,HOLDLOCK) WHERE LogisticaFolioId=@Id AND Estatus<>'CANCELADO' AND PlantaIngreso<>@Planta)
+     THROW 51003,'Hay pases de otra planta. Este ajuste sólo admite una planta de carga.',1;
+ IF EXISTS (SELECT 1 FROM dbo.LogisticaFolioPuntualidad WHERE LogisticaFolioId=@Id) AND EXISTS (SELECT 1 FROM dbo.LogisticaPaseAcceso WHERE LogisticaFolioId=@Id AND Estatus<>'CANCELADO' AND FechaSalida IS NOT NULL)
+     THROW 51004,'El transporte ya salió. Se conserva el compromiso histórico.',1;
+ UPDATE dbo.LogisticaFolioPuntualidad SET PlantaOrigen=@Planta,FechaEntregaComprometida=@Entrega,MinutosTraslado=@Traslado,MinutosEsperaAnden=@Espera,MinutosCarga=@Carga,MinutosValidacion=@Validacion,MinutosLiberacion=@Liberacion,MinutosAlerta=@Alerta,FechaModificacion=SYSDATETIME(),UsuarioModificacion=@Usuario WHERE LogisticaFolioId=@Id;
+ IF @@ROWCOUNT=0
+ INSERT INTO dbo.LogisticaFolioPuntualidad (LogisticaFolioId,PlantaOrigen,FechaEntregaComprometida,MinutosTraslado,MinutosEsperaAnden,MinutosCarga,MinutosValidacion,MinutosLiberacion,MinutosAlerta,UsuarioRegistro) VALUES (@Id,@Planta,@Entrega,@Traslado,@Espera,@Carga,@Validacion,@Liberacion,@Alerta,@Usuario);
+ COMMIT;
+END TRY
+BEGIN CATCH
+ IF @@TRANCOUNT>0 ROLLBACK;
+ THROW;
+END CATCH;";
+            try
+            {
+                await using var cn=new SqlConnection(_connString);
+                await cn.OpenAsync(ct);
+                await using var cmd=new SqlCommand(sql,cn);
+                cmd.Parameters.Add("@Id",SqlDbType.Int).Value=model.FolioId;
+                cmd.Parameters.Add("@Planta",SqlDbType.NVarChar,20).Value=model.PlantaOrigen!;
+                cmd.Parameters.Add("@Entrega",SqlDbType.DateTime2).Value=model.FechaEntregaComprometida.Value;
+                cmd.Parameters.Add("@Traslado",SqlDbType.Int).Value=model.MinutosTraslado;
+                cmd.Parameters.Add("@Espera",SqlDbType.Int).Value=model.MinutosEsperaAnden;
+                cmd.Parameters.Add("@Carga",SqlDbType.Int).Value=model.MinutosCarga;
+                cmd.Parameters.Add("@Validacion",SqlDbType.Int).Value=model.MinutosValidacion;
+                cmd.Parameters.Add("@Liberacion",SqlDbType.Int).Value=model.MinutosLiberacion;
+                cmd.Parameters.Add("@Alerta",SqlDbType.Int).Value=model.MinutosAlerta;
+                cmd.Parameters.Add("@Usuario",SqlDbType.NVarChar,150).Value=usuario.Usuario;
+                await cmd.ExecuteNonQueryAsync(ct);
+                return Json(new {ok=true,mensaje="Compromiso de entrega guardado."});
+            }
+            catch(SqlException ex) when(ex.Number>=51001 && ex.Number<=51004)
+            { return BadRequest(new {ok=false,mensaje=ex.Message}); }
+        }
+
+        // ================= CATÁLOGO DE TIEMPOS POR RUTA Y PLANTA =================
+        private async Task<(bool Leer, bool Escribir)> PermisosTiemposRutaAsync(CancellationToken ct)
+        {
+            var usuario = await ObtenerUsuarioPuntualidadAsync(ct);
+            if (usuario == null) return (false, false);
+            var login = (User?.Identity?.Name ?? "").Trim();
+            var username = login.Split('\\').Last();
+            var email = username.Contains("@") ? username : username + "@carnesg.net";
+            var (leer, escribir, eliminar) = await PermisosHelper.ObtenerPermisoEfectivoAsync(
+                _db, new[] { login, username, email }, "LOGISTICA_RUTAS");
+            return (leer, leer && escribir);
+        }
+
+        public sealed class TiempoRutaRequest
+        {
+            public int RutaId { get; set; }
+            public string? PlantaOrigen { get; set; }
+            public int MinutosTraslado { get; set; }
+            public int MinutosEsperaAnden { get; set; }
+            public int MinutosCarga { get; set; }
+            public int MinutosValidacion { get; set; }
+            public int MinutosLiberacion { get; set; }
+            public int MinutosAlerta { get; set; }
+            public bool Activo { get; set; } = true;
+        }
+
+        private static bool PlantaTiempoValida(string? planta) => planta == "PLANTA 1" || planta == "TIF 776";
+
+        private static async Task<List<Dictionary<string, object?>>> LeerTiemposRutaAsync(SqlCommand cmd, CancellationToken ct)
+        {
+            var filas = new List<Dictionary<string, object?>>();
+            await using var rd = await cmd.ExecuteReaderAsync(ct);
+            while (await rd.ReadAsync(ct))
+            {
+                var fila = new Dictionary<string, object?>();
+                for (int i = 0; i < rd.FieldCount; i++)
+                    fila[rd.GetName(i)] = rd.IsDBNull(i) ? null : rd.GetValue(i);
+                filas.Add(fila);
+            }
+            return filas;
+        }
+
+        [Authorize]
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> CatalogoTiemposRuta(CancellationToken ct = default)
+        {
+            var permiso = await PermisosTiemposRutaAsync(ct);
+            if (!permiso.Leer) return Forbid();
+            const string sql = @"
+SELECT r.Id AS rutaId, r.Nombre AS nombre, pl.PlantaOrigen AS plantaOrigen,
+       t.MinutosTraslado AS minutosTraslado, t.MinutosEsperaAnden AS minutosEsperaAnden,
+       t.MinutosCarga AS minutosCarga, t.MinutosValidacion AS minutosValidacion,
+       t.MinutosLiberacion AS minutosLiberacion, t.MinutosAlerta AS minutosAlerta,
+       t.Activo AS activo, t.FechaActualizacion AS fechaActualizacion,
+       t.UsuarioActualizacion AS usuarioActualizacion
+FROM dbo.LogisticaRuta r
+CROSS JOIN (VALUES (N'PLANTA 1'),(N'TIF 776')) pl(PlantaOrigen)
+LEFT JOIN dbo.LogisticaRutaTiempo t ON t.RutaId=r.Id AND t.PlantaOrigen=pl.PlantaOrigen
+WHERE r.Activo=1 ORDER BY r.Nombre, pl.PlantaOrigen;";
+            await using var cn = new SqlConnection(_connString);
+            await cn.OpenAsync(ct);
+            await using var cmd = new SqlCommand(sql, cn);
+            var filas = await LeerTiemposRutaAsync(cmd, ct);
+            return Json(new { ok = true, puedeEscribir = permiso.Escribir, items = filas });
+        }
+
+        [Authorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> GuardarTiempoRuta([FromBody] TiempoRutaRequest model, CancellationToken ct = default)
+        {
+            var permiso = await PermisosTiemposRutaAsync(ct);
+            if (!permiso.Escribir) return Forbid();
+            var usuario = await ObtenerUsuarioPuntualidadAsync(ct);
+            if (usuario == null) return Forbid();
+            if (model == null || !ModelState.IsValid || model.RutaId <= 0 || !PlantaTiempoValida(model.PlantaOrigen) ||
+                model.MinutosTraslado <= 0 || model.MinutosTraslado > 43200 ||
+                new[] { model.MinutosEsperaAnden, model.MinutosCarga, model.MinutosValidacion, model.MinutosLiberacion, model.MinutosAlerta }.Any(x => x < 0 || x > 10080))
+                return BadRequest(new { ok = false, mensaje = "Revisa ruta, planta y tiempos." });
+            const string sql = @"
+SET XACT_ABORT ON;
+BEGIN TRY
+ BEGIN TRAN;
+ IF NOT EXISTS (SELECT 1 FROM dbo.LogisticaRuta WITH (UPDLOCK,HOLDLOCK) WHERE Id=@RutaId AND Activo=1)
+     THROW 51031,'La ruta no existe o está inactiva.',1;
+ UPDATE dbo.LogisticaRutaTiempo WITH (UPDLOCK,HOLDLOCK)
+ SET MinutosTraslado=@Traslado,MinutosEsperaAnden=@Espera,MinutosCarga=@Carga,
+     MinutosValidacion=@Validacion,MinutosLiberacion=@Liberacion,MinutosAlerta=@Alerta,
+     Activo=@Activo,FechaActualizacion=SYSDATETIME(),UsuarioActualizacion=@Usuario
+ WHERE RutaId=@RutaId AND PlantaOrigen=@Planta;
+ IF @@ROWCOUNT=0
+     INSERT dbo.LogisticaRutaTiempo (RutaId,PlantaOrigen,MinutosTraslado,MinutosEsperaAnden,MinutosCarga,MinutosValidacion,MinutosLiberacion,MinutosAlerta,Activo,UsuarioActualizacion)
+     VALUES (@RutaId,@Planta,@Traslado,@Espera,@Carga,@Validacion,@Liberacion,@Alerta,@Activo,@Usuario);
+ COMMIT;
+END TRY
+BEGIN CATCH
+ IF @@TRANCOUNT>0 ROLLBACK;
+ THROW;
+END CATCH;";
+            try
+            {
+                await using var cn = new SqlConnection(_connString);
+                await cn.OpenAsync(ct);
+                await using var cmd = new SqlCommand(sql, cn);
+                cmd.Parameters.Add("@RutaId", SqlDbType.Int).Value = model.RutaId;
+                cmd.Parameters.Add("@Planta", SqlDbType.NVarChar, 20).Value = model.PlantaOrigen!;
+                cmd.Parameters.Add("@Traslado", SqlDbType.Int).Value = model.MinutosTraslado;
+                cmd.Parameters.Add("@Espera", SqlDbType.Int).Value = model.MinutosEsperaAnden;
+                cmd.Parameters.Add("@Carga", SqlDbType.Int).Value = model.MinutosCarga;
+                cmd.Parameters.Add("@Validacion", SqlDbType.Int).Value = model.MinutosValidacion;
+                cmd.Parameters.Add("@Liberacion", SqlDbType.Int).Value = model.MinutosLiberacion;
+                cmd.Parameters.Add("@Alerta", SqlDbType.Int).Value = model.MinutosAlerta;
+                cmd.Parameters.Add("@Activo", SqlDbType.Bit).Value = model.Activo;
+                cmd.Parameters.Add("@Usuario", SqlDbType.NVarChar, 150).Value = usuario.Usuario;
+                await cmd.ExecuteNonQueryAsync(ct);
+                return Json(new { ok = true, mensaje = "Tiempos guardados. No se modificaron compromisos existentes." });
+            }
+            catch (SqlException ex) when (ex.Number == 51031)
+            { return BadRequest(new { ok = false, mensaje = ex.Message }); }
+        }
+
+        // El personal que edita el compromiso puede usar el estándar sin permiso de modificar el catálogo.
+        [Authorize]
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> ObtenerTiempoRutaFolio(int folioId, string plantaOrigen, CancellationToken ct = default)
+        {
+            var usuario = await ObtenerUsuarioPuntualidadAsync(ct);
+            if (usuario == null || usuario.VendedorId.GetValueOrDefault() != 0) return Forbid();
+            if (folioId <= 0 || !PlantaTiempoValida(plantaOrigen))
+                return BadRequest(new { ok = false, mensaje = "Selecciona folio y planta." });
+            const string sql = @"
+SELECT f.RutaId AS rutaId, r.Nombre AS nombre, t.MinutosTraslado AS minutosTraslado,
+       t.MinutosEsperaAnden AS minutosEsperaAnden, t.MinutosCarga AS minutosCarga,
+       t.MinutosValidacion AS minutosValidacion, t.MinutosLiberacion AS minutosLiberacion,
+       t.MinutosAlerta AS minutosAlerta
+FROM dbo.LogisticaFolio f
+LEFT JOIN dbo.LogisticaRuta r ON r.Id=f.RutaId AND r.Activo=1
+LEFT JOIN dbo.LogisticaRutaTiempo t ON t.RutaId=r.Id AND t.PlantaOrigen=@Planta AND t.Activo=1
+WHERE f.Id=@Id AND ISNULL(f.Cancelado,0)=0 AND ISNULL(f.CanceladoFletera,0)=0;";
+            await using var cn = new SqlConnection(_connString);
+            await cn.OpenAsync(ct);
+            await using var cmd = new SqlCommand(sql, cn);
+            cmd.Parameters.Add("@Id", SqlDbType.Int).Value = folioId;
+            cmd.Parameters.Add("@Planta", SqlDbType.NVarChar, 20).Value = plantaOrigen;
+            var filas = await LeerTiemposRutaAsync(cmd, ct);
+            if (filas.Count == 0) return NotFound(new { ok = false, mensaje = "Folio no disponible." });
+            return Json(new { ok = true, configurado = filas[0]["minutosTraslado"] != null, item = filas[0] });
+        }
 
         private sealed class LogisticaTransportesPermisoVM
         {
@@ -66,7 +339,7 @@ namespace Plataforma_CG.Controllers
         // - UsuarioSQL.VendedorId NULL / 0 => logística:
         //      * puede ver todos los vendedores
         //      * puede modificar los campos de logística
-        //      * no genera solicitudes como vendedor
+        //      * puede solicitar transporte seleccionando el vendedor responsable
         // ============================================================
         [Authorize]
         [HttpGet]
@@ -98,7 +371,7 @@ namespace Plataforma_CG.Controllers
                     ? username
                     : $"{username}@carnesg.net";
 
-            var usuarioSql =
+            var usuariosSql =
                 await _db.UsuarioSQL
                     .AsNoTracking()
                     .Where(u =>
@@ -117,7 +390,9 @@ namespace Plataforma_CG.Controllers
                         u.Nombre,
                         VendedorId = (int?)u.VendedorId
                     })
-                    .FirstOrDefaultAsync(ct);
+                    .Take(2).ToListAsync(ct);
+
+            var usuarioSql = usuariosSql.Count == 1 ? usuariosSql[0] : null;
 
             if (usuarioSql == null)
             {
@@ -131,6 +406,10 @@ namespace Plataforma_CG.Controllers
                     }
                 );
             }
+
+            var vendedorIds = await LogisticaIdentidadVendedor.ResolverIdsAsync(_db, usuarioSql.VendedorId, ct);
+            if (vendedorIds == null)
+                return BadRequest(new { ok = false, mensaje = "VendedorId inválido o ambiguo en UsuarioSQL." });
 
             bool tieneVendedorId =
                 usuarioSql.VendedorId.HasValue &&
@@ -160,9 +439,11 @@ namespace Plataforma_CG.Controllers
                         usuarioSql.Nombre,
 
                     vendedorId =
-                        tieneVendedorId
-                            ? usuarioSql.VendedorId
+                        vendedorIds.Count == 1
+                            ? (int?)vendedorIds[0]
                             : null,
+
+                    vendedorIds,
 
                     esVendedor =
                         tieneVendedorId,
@@ -171,7 +452,7 @@ namespace Plataforma_CG.Controllers
                         !tieneVendedorId,
 
                     puedeSolicitarTransporte =
-                        tieneVendedorId,
+                        true, // usuario activo; la selección se valida al crear el folio.
 
                     puedeEditarLogistica =
                         !tieneVendedorId,
@@ -995,7 +1276,7 @@ SELECT @@ROWCOUNT;";
                 // 2) FILTRO DE VENDEDOR DESDE UsuarioSQL
                 // ============================================================
 
-                var usuarioSql =
+                var usuariosSql =
                     await _db.UsuarioSQL
                         .AsNoTracking()
                         .Where(u =>
@@ -1013,16 +1294,16 @@ SELECT @@ROWCOUNT;";
                             VendedorId =
                                 (int?)u.VendedorId
                         })
-                        .FirstOrDefaultAsync(ct);
+                        .Take(2).ToListAsync(ct);
+
+                var usuarioSql = usuariosSql.Count == 1 ? usuariosSql[0] : null;
 
 
                 if (usuarioSql == null) return Forbid();
 
-                int? vendedorFiltro =
-                    usuarioSql?.VendedorId.HasValue == true &&
-                    usuarioSql.VendedorId.Value > 0
-                        ? usuarioSql.VendedorId.Value
-                        : null;
+                var vendedorIds = await LogisticaIdentidadVendedor.ResolverIdsAsync(_db, usuarioSql.VendedorId, ct);
+                if (vendedorIds == null) return BadRequest(new { ok = false, mensaje = "VendedorId inválido o ambiguo en UsuarioSQL." });
+                string? vendedorFiltro = vendedorIds.Count == 0 ? null : string.Join(",", vendedorIds);
 
 
                 // ============================================================
@@ -1490,7 +1771,7 @@ SELECT
                 d.LogisticaFolioId = f.Id
                 AND d.Activo = 1
                 AND (@VendedorId IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId=f.Id)
-                     OR (d.TipoDocumento='OV' AND EXISTS (SELECT 1 FROM dbo.OrdenVenta ovPropia WHERE ovPropia.Id=d.DocumentoId AND ovPropia.VendedorId=@VendedorId)))
+                     OR (d.TipoDocumento='OV' AND EXISTS (SELECT 1 FROM dbo.OrdenVenta ovPropia WHERE ovPropia.Id=d.DocumentoId AND ovPropia.VendedorId IN (SELECT TRY_CONVERT(int, value) FROM STRING_SPLIT(@VendedorId, ',')))))
 
             ORDER BY
                 d.Id
@@ -1727,8 +2008,8 @@ WHERE
     (
         @VendedorId IS NULL
         OR
-        f.VendedorId = @VendedorId
-        OR EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId = f.Id AND fc.VendedorId = @VendedorId AND fc.Activo = 1)
+        f.VendedorId IN (SELECT TRY_CONVERT(int, value) FROM STRING_SPLIT(@VendedorId, ','))
+        OR EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId = f.Id AND fc.VendedorId IN (SELECT TRY_CONVERT(int, value) FROM STRING_SPLIT(@VendedorId, ',')) AND fc.Activo = 1)
     )
 
 ORDER BY
@@ -1783,12 +2064,10 @@ ORDER BY
                 cmd.Parameters
                     .Add(
                         "@VendedorId",
-                        SqlDbType.Int
+                        SqlDbType.NVarChar, 200
                     )
                     .Value =
-                        vendedorFiltro.HasValue
-                            ? vendedorFiltro.Value
-                            : DBNull.Value;
+                        (object?)vendedorFiltro ?? DBNull.Value;
 
 
                 await using var rd =
@@ -2878,7 +3157,7 @@ SELECT @Afectados;
                     : $"{username}@carnesg.net";
 
 
-            var usuarioSql =
+            var usuariosSql =
                 await _db.UsuarioSQL
                     .AsNoTracking()
                     .Where(u =>
@@ -2897,22 +3176,22 @@ SELECT @Afectados;
                         VendedorId =
                             (int?)u.VendedorId
                     })
-                    .FirstOrDefaultAsync();
+                    .Take(2).ToListAsync(HttpContext.RequestAborted);
+
+            var usuarioSql = usuariosSql.Count == 1 ? usuariosSql[0] : null;
 
 
             if (usuarioSql == null) return Forbid();
 
-            int? vendedorFiltro =
-                usuarioSql?.VendedorId.HasValue == true &&
-                usuarioSql.VendedorId.Value > 0
-                    ? usuarioSql.VendedorId.Value
-                    : null;
+            var vendedorIds = await LogisticaIdentidadVendedor.ResolverIdsAsync(_db, usuarioSql.VendedorId, HttpContext.RequestAborted);
+            if (vendedorIds == null) return BadRequest(new { ok = false, mensaje = "VendedorId inválido o ambiguo en UsuarioSQL." });
+            string? vendedorFiltro = vendedorIds.Count == 0 ? null : string.Join(",", vendedorIds);
 
 
             // Si el usuario tiene VendedorId, NO permitimos que el querystring
             // cambie el vendedor de su exportación.
             string? vendedorNombreFiltro =
-                vendedorFiltro.HasValue
+                vendedorFiltro != null
                     ? null
                     : (
                         string.IsNullOrWhiteSpace(vendedor)
@@ -3075,8 +3354,8 @@ WHERE
     AND
     (
         @VendedorId IS NULL
-        OR f.VendedorId = @VendedorId
-        OR EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId = f.Id AND fc.VendedorId = @VendedorId AND fc.Activo = 1)
+        OR f.VendedorId IN (SELECT TRY_CONVERT(int, value) FROM STRING_SPLIT(@VendedorId, ','))
+        OR EXISTS (SELECT 1 FROM dbo.LogisticaFolioCompartido fc WHERE fc.LogisticaFolioId = f.Id AND fc.VendedorId IN (SELECT TRY_CONVERT(int, value) FROM STRING_SPLIT(@VendedorId, ',')) AND fc.Activo = 1)
     )
 
     AND
@@ -3152,12 +3431,10 @@ ORDER BY
                 cmd.Parameters
                     .Add(
                         "@VendedorId",
-                        SqlDbType.Int
+                        SqlDbType.NVarChar, 200
                     )
                     .Value =
-                        vendedorFiltro.HasValue
-                            ? vendedorFiltro.Value
-                            : DBNull.Value;
+                        (object?)vendedorFiltro ?? DBNull.Value;
 
 
                 cmd.Parameters
@@ -3404,8 +3681,8 @@ ORDER BY
                 .Merge();
 
             string alcanceVendedor =
-                vendedorFiltro.HasValue
-                    ? $"VendedorId {vendedorFiltro.Value}"
+                vendedorFiltro != null
+                    ? $"VendedorId {vendedorFiltro}"
                     : (
                         vendedorNombreFiltro != null
                             ? vendedorNombreFiltro

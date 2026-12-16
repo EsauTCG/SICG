@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Plataforma_CG.Data;
+using Plataforma_CG.Filters;
 using Plataforma_CG.Models;
 using Plataforma_CG.Services;
 using Plataforma_CG.ViewModels;
@@ -83,7 +84,7 @@ namespace Plataforma_CG.Controllers
 
                 query =
                     query.Where(x =>
-                        x.FechaRegistro >= inicio);
+                        x.FechaCompromiso >= inicio);
             }
 
             if (hasta.HasValue)
@@ -93,7 +94,7 @@ namespace Plataforma_CG.Controllers
 
                 query =
                     query.Where(x =>
-                        x.FechaRegistro < fin);
+                        x.FechaCompromiso < fin);
             }
 
             var registros =
@@ -260,6 +261,11 @@ namespace Plataforma_CG.Controllers
                                     out var monto)
                                 ? monto
                                 : 0m);
+
+            var permisoFecha = await DiagnosticarPermisoFechaAsync();
+            ViewBag.PuedeReprogramar = permisoFecha.Permitido;
+            ViewBag.MotivoPermisoFecha = permisoFecha.Motivo;
+            ViewBag.VersionFechas = VersionFechas;
 
             ViewBag.FechaEntregaPorCompromiso =
                 fechaEntregaPorCompromiso;
@@ -755,6 +761,195 @@ namespace Plataforma_CG.Controllers
         }
 
         // =========================================================
+        // REPROGRAMACION AUTORIZADA + HISTORICO
+        // =========================================================
+        private const string EventoReprogramacion = "CAMBIO_FECHA_COMPROMISO";
+
+        private const string PermisoAutorizarFecha = "COBRANZA_AUTORIZAR_FECHA";
+
+        private const string VersionFechas = "COBRANZA_FECHAS_V5";
+
+        private async Task<(bool Permitido, string Motivo)> DiagnosticarPermisoFechaAsync()
+        {
+            var login = (User?.Identity?.Name ?? "").Trim();
+            if (User?.Identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(login))
+                return (false, "No se pudo identificar al usuario en sesión.");
+
+            if (!await _context.ModulosSistema.AsNoTracking()
+                    .AnyAsync(m => m.Clave == PermisoAutorizarFecha && m.Activo))
+                return (false, "El módulo COBRANZA_AUTORIZAR_FECHA no existe o está inactivo.");
+
+            var (_, puedeEscribir, _) = await PermisosHelper.ObtenerPermisoEfectivoAsync(
+                _context, login, PermisoAutorizarFecha);
+            return puedeEscribir
+                ? (true, "Permiso de escritura autorizado.")
+                : (false, "El permiso efectivo COBRANZA_AUTORIZAR_FECHA no tiene PuedeEscribir habilitado. Revisa el perfil y las excepciones individuales.");
+        }
+
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> DiagnosticoReprogramacion(int id, CancellationToken ct = default)
+        {
+            var permiso = await DiagnosticarPermisoFechaAsync();
+            var compromiso = await _context.CobranzaCompromisos.AsNoTracking()
+                .Where(x => x.Id == id)
+                .Select(x => new { x.Id, x.Estatus, x.SaldoPendienteActual, x.FechaCompromiso })
+                .FirstOrDefaultAsync(ct);
+            if (compromiso == null) return NotFound();
+            var abierto = EstatusReprogramable(compromiso.Estatus) && compromiso.SaldoPendienteActual > 0;
+            return Content(System.Text.Json.JsonSerializer.Serialize(new
+            {
+                version = VersionFechas,
+                usuario = User.Identity?.Name,
+                permiso = PermisoAutorizarFecha,
+                puedeEscribir = permiso.Permitido,
+                motivoPermiso = permiso.Motivo,
+                compromisoId = compromiso.Id,
+                estatus = compromiso.Estatus,
+                saldoPendiente = compromiso.SaldoPendienteActual,
+                fechaCompromiso = compromiso.FechaCompromiso.ToString("yyyy-MM-dd"),
+                compromisoReprogramable = abierto,
+                puedeReprogramar = permiso.Permitido && abierto
+            }), "application/json");
+        }
+
+        private static bool EstatusReprogramable(string? estatus) =>
+            (estatus ?? "").Trim().ToUpperInvariant() is "PENDIENTE" or "VENCE_HOY" or "INCUMPLIDO" or "PARCIAL" or "REVISAR";
+
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> HistorialFechas(int id, CancellationToken ct = default)
+        {
+            if (!await _context.CobranzaCompromisos.AsNoTracking().AnyAsync(x => x.Id == id, ct))
+                return NotFound();
+
+            var eventos = await _context.CobranzaCompromisoHistoricos.AsNoTracking()
+                .Where(x => x.CobranzaCompromisoId == id && x.TipoEvento == EventoReprogramacion)
+                .OrderByDescending(x => x.FechaEvento).ThenByDescending(x => x.Id)
+                .Select(x => new { x.FechaEvento, x.UsuarioProceso, x.Detalle, x.EstatusAnterior, x.PendienteAnterior })
+                .ToListAsync(ct);
+            return Json(eventos.Select(x => new {
+                fecha = x.FechaEvento.ToString("dd/MM/yyyy HH:mm:ss"),
+                autorizo = x.UsuarioProceso,
+                estatusAnterior = x.EstatusAnterior,
+                saldoAnterior = x.PendienteAnterior,
+                detalle = x.Detalle
+            }));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ReprogramarCompromiso(
+            int id, DateTime? fechaActual, DateTime? nuevaFecha,
+            string? solicitante, string? motivo, CancellationToken ct = default)
+        {
+            var permisoFecha = await DiagnosticarPermisoFechaAsync();
+            if (!permisoFecha.Permitido)
+                return StatusCode(403, new { msg = permisoFecha.Motivo });
+
+            var autorizo = User.Identity!.Name!.Trim();
+            solicitante = solicitante?.Trim();
+            motivo = motivo?.Trim();
+            if (!ModelState.IsValid || id <= 0 || !fechaActual.HasValue || !nuevaFecha.HasValue)
+                return BadRequest(new { msg = "Selecciona una fecha válida." });
+            if (nuevaFecha.Value.Date < DateTime.Today || nuevaFecha.Value.Date >= DateTime.MaxValue.Date)
+                return BadRequest(new { msg = "La nueva fecha debe ser hoy o una fecha futura válida." });
+            if (string.IsNullOrWhiteSpace(solicitante) || solicitante.Length > 100 ||
+                string.IsNullOrWhiteSpace(motivo) || motivo.Length > 400)
+                return BadRequest(new { msg = "Indica el vendedor (máx. 100) y el motivo (máx. 400 caracteres)." });
+
+            var fechaNueva = nuevaFecha.Value.Date;
+            string? ov = null;
+            try
+            {
+                // Serializa lectura y escritura; fecha esperada evita sobrescribir una edición concurrente.
+                // La estrategia permite instalaciones SQL Server con EnableRetryOnFailure.
+                var estrategia = _context.Database.CreateExecutionStrategy();
+                var error = await estrategia.ExecuteAsync(async () =>
+                {
+                    _context.ChangeTracker.Clear();
+                    await using var tx = await _context.Database.BeginTransactionAsync(
+                        System.Data.IsolationLevel.Serializable, ct);
+                    var compromiso = await _context.CobranzaCompromisos
+                        .FirstOrDefaultAsync(x => x.Id == id, ct);
+                    if (compromiso == null) return (IActionResult?)NotFound(new { msg = "Compromiso no encontrado." });
+                    if (!EstatusReprogramable(compromiso.Estatus) || compromiso.SaldoPendienteActual <= 0)
+                        return Conflict(new { msg = "El compromiso no está abierto para reprogramación." });
+                    if (compromiso.FechaCompromiso.Date != fechaActual.Value.Date)
+                        return Conflict(new { msg = "La fecha cambió desde que abriste la ventana. Cierra y actualiza la lista." });
+                    if (compromiso.FechaCompromiso.Date == fechaNueva)
+                        return BadRequest(new { msg = "La nueva fecha debe ser distinta de la actual." });
+
+                    var fechaAnterior = compromiso.FechaCompromiso.Date;
+                    var detalle = $"Fecha anterior: {fechaAnterior:dd/MM/yyyy}\n" +
+                        $"Fecha nueva: {fechaNueva:dd/MM/yyyy}\n" +
+                        $"Solicitó (declarado): {solicitante}\n" +
+                        $"Motivo: {motivo}\n" +
+                        $"Fecha anterior vencida: {(fechaAnterior < DateTime.Today ? "SÍ" : "NO")}";
+
+                    var evento = new CobranzaCompromisoHistorico
+                    {
+                        CobranzaCompromisoId = compromiso.Id,
+                        TipoEvento = EventoReprogramacion,
+                        EstatusAnterior = compromiso.Estatus,
+                        EstatusNuevo = compromiso.Estatus, // El servicio SAP determina el estatus posterior.
+                        PendienteAnterior = compromiso.SaldoPendienteActual,
+                        PendienteNuevo = compromiso.SaldoPendienteActual,
+                        FechaEvento = DateTime.Now,
+                        UsuarioProceso = autorizo,
+                        Detalle = detalle
+                    };
+                    var meta = _context.Entry(evento).Metadata;
+                    foreach (var campo in new[] { nameof(evento.Detalle), nameof(evento.UsuarioProceso), nameof(evento.TipoEvento) })
+                    {
+                        var max = meta.FindProperty(campo)?.GetMaxLength();
+                        var valor = _context.Entry(evento).Property(campo).CurrentValue as string;
+                        if (max.HasValue && valor != null && valor.Length > max.Value)
+                            return BadRequest(new { msg = "El histórico no admite la longitud requerida. Revisa la configuración de la columna " + campo + "." });
+                    }
+                    compromiso.FechaCompromiso = fechaNueva;
+                    _context.CobranzaCompromisoHistoricos.Add(evento);
+                    ov = compromiso.OrdenVentaConsecutivo;
+                    await _context.SaveChangesAsync(ct);
+                    await tx.CommitAsync(ct);
+                    return (IActionResult?)null;
+                });
+                if (error != null) return error;
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                _logger.LogError(ex, "Error reprogramando compromiso {Id}", id);
+                return StatusCode(500, new { msg = "No se pudo confirmar el guardado. Actualiza la lista y revisa el histórico antes de reintentar." });
+            }
+
+            // Fuera de la transacción: no se revierte una autorización si SAP no responde.
+            try
+            {
+                _context.ChangeTracker.Clear();
+                var ok = await _sync.SincronizarCompromisoAsync(id, autorizo, ct);
+                TempData[ok ? "Success" : "Error"] = ok
+                    ? "Fecha de compromiso modificada, con autorización registrada y validación SAP realizada."
+                    : "Fecha guardada e histórico registrado. La validación SAP quedó pendiente; ejecuta Validar ahora en el detalle.";
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                _logger.LogError(ex, "Fecha guardada; validación SAP pendiente para {Id}", id);
+                TempData["Error"] = "Fecha guardada e histórico registrado. No se pudo validar contra SAP; ejecuta Validar ahora en el detalle.";
+            }
+            return Json(new
+            {
+                ok = true,
+                url = Url.Action(nameof(Compromisos), new
+                {
+                    estatus = "TODOS",
+                    cliente = ov,
+                    desde = fechaNueva.ToString("yyyy-MM-dd"),
+                    hasta = fechaNueva.ToString("yyyy-MM-dd")
+                })
+            });
+        }
+
+        // =========================================================
         // VER / DESCARGAR EVIDENCIA ADJUNTA POR VENDEDOR
         // =========================================================
         [HttpGet]
@@ -845,7 +1040,7 @@ namespace Plataforma_CG.Controllers
 
                 query =
                     query.Where(x =>
-                        x.FechaRegistro >= inicio);
+                        x.FechaCompromiso >= inicio);
             }
 
             if (hasta.HasValue)
@@ -855,7 +1050,7 @@ namespace Plataforma_CG.Controllers
 
                 query =
                     query.Where(x =>
-                        x.FechaRegistro < fin);
+                        x.FechaCompromiso < fin);
             }
 
             var rows =

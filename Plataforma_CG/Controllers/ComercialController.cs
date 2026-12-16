@@ -2658,6 +2658,12 @@ ORDER BY
             string clienteUp =
                 Norm(model.Cliente);
 
+            if (string.IsNullOrWhiteSpace(clienteUp))
+            {
+                TempData["Error"] = "Selecciona un cliente válido antes de guardar.";
+                return RedirectToAction(nameof(comercial));
+            }
+
             decimal totalPedido =
                 model.Productos?
                     .Sum(p =>
@@ -2750,6 +2756,15 @@ ORDER BY
                     // =================================================
                     // CONSULTAR FACTURAS VENCIDAS DIRECTAMENTE EN SAP
                     // =================================================
+                    var bloqueosLocales = await ObtenerBloqueosCompromisosLocalesAsync(clienteUp, ct);
+                    if (bloqueosLocales.Count > 0)
+                    {
+                        _logger.LogWarning("COBRANZA_V4: OV bloqueada. Cliente={Cliente}; Usuario={Usuario}; Compromisos={Cantidad}",
+                            clienteUp, User.Identity?.Name, bloqueosLocales.Count);
+                        TempData["Error"] = MensajeBloqueoCompromisosLocales(bloqueosLocales);
+                        return RedirectToAction(nameof(comercial));
+                    }
+
                     facturasVencidasAlGuardar =
                         await _sap
                             .ObtenerFacturasVencidasClienteAsync(
@@ -2805,35 +2820,61 @@ ORDER BY
                                     on f.CobranzaCompromisoId equals c.Id
                                 where
                                     c.ClienteCodigo != null &&
-                                    c.ClienteCodigo.Trim().ToUpper() == clienteUp &&
-                                    f.Pagada != true
+                                    c.ClienteCodigo.Trim().ToUpper() == clienteUp
                                 select new
                                 {
                                     f.SapDocEntry,
+                                    CompromisoId = c.Id,
+                                    c.FechaCompromiso,
                                     c.Estatus,
                                     c.FechaRegistro
                                 }
                             )
                             .ToListAsync(ct);
 
-                        docEntriesConCompromisoActivo =
-                            compromisosCliente
-                                .Where(x =>
-                                    estatusActivosCobranza.Contains(
-                                        (x.Estatus ?? "").Trim()
-                                    )
-                                )
-                                .Select(x =>
-                                    Convert.ToInt32(
-                                        x.SapDocEntry,
-                                        CultureInfo.InvariantCulture
-                                    )
-                                )
-                                .Where(x =>
-                                    x > 0 &&
-                                    docEntriesSap.Contains(x)
-                                )
-                                .ToHashSet();
+                        // Mismo criterio que el endpoint: último compromiso activo por factura.
+                        // SAP determina si sigue abierta; no confiar en la bandera Pagada local.
+                        var compromisosPorFactura = compromisosCliente
+                            .Where(x => estatusActivosCobranza.Contains((x.Estatus ?? "").Trim()))
+                            .Select(x => new
+                            {
+                                DocEntry = Convert.ToInt32(x.SapDocEntry, CultureInfo.InvariantCulture),
+                                x.CompromisoId,
+                                x.FechaCompromiso,
+                                x.FechaRegistro
+                            })
+                            .Where(x => x.DocEntry > 0 && docEntriesSap.Contains(x.DocEntry))
+                            .GroupBy(x => x.DocEntry)
+                            .ToDictionary(g => g.Key, g => g
+                                .OrderByDescending(x => x.FechaRegistro)
+                                .ThenByDescending(x => x.CompromisoId)
+                                .First());
+
+                        var hoyCobranza = DateTime.Today;
+                        var incumplidos = facturasVencidasAlGuardar
+                            .Where(f => f.Pendiente > 0m)
+                            .Select(f => new
+                            {
+                                Factura = f,
+                                DocEntry = Convert.ToInt32(f.DocEntry, CultureInfo.InvariantCulture)
+                            })
+                            .Where(f => compromisosPorFactura.TryGetValue(f.DocEntry, out var previo)
+                                && previo.FechaCompromiso.Date < hoyCobranza)
+                            .Select(f => $"Factura {f.Factura.DocNum}: compromiso {compromisosPorFactura[f.DocEntry].FechaCompromiso:dd/MM/yyyy}, pendiente {f.Factura.Pendiente:N2}")
+                            .ToList();
+
+                        if (incumplidos.Count > 0)
+                        {
+                            TempData["Error"] =
+                                "PEDIDO BLOQUEADO: existen compromisos de pago vencidos con saldo pendiente en SAP. " +
+                                "Solicita a Cobranza una reprogramación autorizada o la liquidación de las facturas. " +
+                                "La orden NO fue guardada. " +
+                                string.Join("; ", incumplidos.Take(5)) +
+                                (incumplidos.Count > 5 ? $" y {incumplidos.Count - 5} factura(s) más." : "");
+                            return RedirectToAction(nameof(comercial));
+                        }
+
+                        docEntriesConCompromisoActivo = compromisosPorFactura.Keys.ToHashSet();
                     }
 
                     cantidadCompromisosActivosPrevios =
@@ -2880,7 +2921,7 @@ ORDER BY
                         "La orden NO fue guardada. Intenta nuevamente.";
 
                     return RedirectToAction(
-                        nameof(OrdenVenta)
+                        nameof(comercial)
                     );
                 }
 
@@ -3014,7 +3055,7 @@ ORDER BY
                             "Debes capturar un compromiso de pago para cada factura.";
 
                         return RedirectToAction(
-                            nameof(OrdenVenta)
+                            nameof(comercial)
                         );
                     }
 
@@ -3072,7 +3113,7 @@ ORDER BY
                                 $"Falta capturar el compromiso de pago de la factura {docNumSap}.";
 
                             return RedirectToAction(
-                                nameof(OrdenVenta)
+                                nameof(comercial)
                             );
                         }
 
@@ -3094,7 +3135,7 @@ ORDER BY
                                 $"Debes capturar la fecha compromiso de pago de la factura {docNumSap}.";
 
                             return RedirectToAction(
-                                nameof(OrdenVenta)
+                                nameof(comercial)
                             );
                         }
 
@@ -3109,7 +3150,7 @@ ORDER BY
                                 $"La fecha compromiso de la factura {docNumSap} no puede ser anterior a hoy.";
 
                             return RedirectToAction(
-                                nameof(OrdenVenta)
+                                nameof(comercial)
                             );
                         }
 
@@ -3126,7 +3167,7 @@ ORDER BY
                                 $"Captura un motivo/comentario de al menos 5 caracteres para la factura {docNumSap}.";
 
                             return RedirectToAction(
-                                nameof(OrdenVenta)
+                                nameof(comercial)
                             );
                         }
 
@@ -3138,7 +3179,7 @@ ORDER BY
                                 $"El motivo de la factura {docNumSap} no puede exceder 1000 caracteres.";
 
                             return RedirectToAction(
-                                nameof(OrdenVenta)
+                                nameof(comercial)
                             );
                         }
 
@@ -3166,7 +3207,7 @@ ORDER BY
                                     $"La evidencia de la factura {docNumSap} debe ser JPG, JPEG, PNG, WEBP o PDF.";
 
                                 return RedirectToAction(
-                                    nameof(OrdenVenta)
+                                    nameof(comercial)
                                 );
                             }
 
@@ -3178,7 +3219,7 @@ ORDER BY
                                     $"La evidencia de la factura {docNumSap} no puede superar 8 MB.";
 
                                 return RedirectToAction(
-                                    nameof(OrdenVenta)
+                                    nameof(comercial)
                                 );
                             }
                         }
@@ -3763,12 +3804,29 @@ ORDER BY
 
 
             await using var tx =
-                await _context.Database
-                    .BeginTransactionAsync(ct);
-
+                await _context.Database.BeginTransactionAsync(
+                    esMuestra ? IsolationLevel.ReadCommitted : IsolationLevel.Serializable, ct);
 
             try
             {
+                // COBRANZA V4: segunda consulta dentro de la transacción, ANTES
+                // de insertar OV, facturas, compromisos o evidencia. La lectura
+                // serializable mantiene protegido el conjunto hasta el COMMIT.
+                // Nunca usar el saldo HTML, ni la lista de facturas nuevas de SAP
+                // para decidir si un compromiso vencido anterior bloquea al cliente.
+                if (!esMuestra)
+                {
+                    var bloqueosFinales = await ObtenerBloqueosCompromisosLocalesAsync(clienteUp, ct);
+                    if (bloqueosFinales.Count > 0)
+                    {
+                        await tx.RollbackAsync(ct);
+                        _logger.LogWarning("COBRANZA_V4: OV bloqueada antes de insertar. Cliente={Cliente}; Usuario={Usuario}; Compromisos={Cantidad}",
+                            clienteUp, User.Identity?.Name, bloqueosFinales.Count);
+                        TempData["Error"] = MensajeBloqueoCompromisosLocales(bloqueosFinales);
+                        return RedirectToAction(nameof(comercial));
+                    }
+                }
+
                 // =====================================================
                 // 1) CABECERA ORDEN DE VENTA
                 // =====================================================
@@ -33793,9 +33851,73 @@ ORDER BY
         // using Plataforma_CG.ViewModels;
         // ============================================================================
 
+        // Bloqueo conservador: el saldo local de un compromiso vencido no se
+        // considera liquidado solo porque no aparezca en la lista de SAP.
+        // Cobranza debe conciliar el pago o autorizar una fecha nueva.
+        private async Task<List<string>> ObtenerBloqueosCompromisosLocalesAsync(
+            string cliente, CancellationToken ct)
+        {
+            var codigo = (cliente ?? "").Trim().ToUpperInvariant();
+            var hoy = DateTime.Today;
+            var vencidos = await _context.CobranzaCompromisos.AsNoTracking()
+                .Where(x => x.ClienteCodigo != null && x.ClienteCodigo.Trim().ToUpper() == codigo
+                    && x.FechaCompromiso < hoy && x.SaldoPendienteActual > 0m
+                    && (x.Estatus == null || x.Estatus.Trim().ToUpper() != "CUMPLIDO"))
+                .OrderBy(x => x.FechaCompromiso).ThenBy(x => x.Id)
+                .Select(x => new { x.Id, x.OrdenVentaConsecutivo, x.FechaCompromiso, x.SaldoPendienteActual, x.Estatus })
+                .ToListAsync(ct);
+            return vencidos.Select(x =>
+                $"{x.OrdenVentaConsecutivo} (compromiso #{x.Id}): {x.FechaCompromiso:dd/MM/yyyy}, saldo {x.SaldoPendienteActual:N2}, {x.Estatus}")
+                .ToList();
+        }
+
+        private static string MensajeBloqueoCompromisosLocales(List<string> bloqueos) =>
+            "PEDIDO BLOQUEADO: existen compromisos de pago vencidos con saldo pendiente registrado en SIGO. " +
+            "Solicita a Cobranza validar el pago contra SAP o reprogramar la fecha con autorización. " +
+            "La orden NO fue guardada. " + string.Join("; ", bloqueos.Take(5)) +
+            (bloqueos.Count > 5 ? $" y {bloqueos.Count - 5} compromiso(s) más." : "");
+
+        // Contrato JSON de cobranza: listas JSON normales, independiente de
+        // ReferenceHandler.Preserve u otras opciones globales de MVC.
+        private ContentResult JsonCobranza(object datos) =>
+            Content(System.Text.Json.JsonSerializer.Serialize(datos), "application/json; charset=utf-8");
+
+        // Consulta local inmediata para el aviso al seleccionar el cliente.
+        // El permiso de autorización solo se utiliza en Cobranza; no exime de este bloqueo.
+        [Authorize]
+        [HttpGet("Comercial/ValidarBloqueoCobranza")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> ValidarBloqueoCobranza(
+            [FromQuery] string cardCode, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(cardCode))
+                return BadRequest(new { ok = false, mensaje = "Selecciona un cliente válido." });
+            try
+            {
+                var codigo = cardCode.Trim().ToUpperInvariant();
+                var bloqueos = await ObtenerBloqueosCompromisosLocalesAsync(codigo, ct);
+                return JsonCobranza(new
+                {
+                    ok = true,
+                    version = "COBRANZA_V4",
+                    cardCode = codigo,
+                    bloqueadoPorCobranza = bloqueos.Count > 0,
+                    cantidadCompromisosLocalesVencidos = bloqueos.Count,
+                    bloqueosLocales = bloqueos,
+                    mensaje = bloqueos.Count > 0 ? MensajeBloqueoCompromisosLocales(bloqueos) : "Sin bloqueo local de cobranza."
+                });
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                _logger.LogError(ex, "COBRANZA_V4: no se pudo consultar bloqueo. Cliente={Cliente}", cardCode);
+                return StatusCode(500, new { ok = false, mensaje = "No se pudo verificar el bloqueo de cobranza. No se puede guardar hasta validar." });
+            }
+        }
+
         // 1) Endpoint que usa el modal de la OV.
         [Authorize]
         [HttpGet("Comercial/ObtenerFacturasVencidasCliente")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> ObtenerFacturasVencidasCliente(
             [FromQuery] string cardCode,
             CancellationToken ct = default)
@@ -33814,6 +33936,24 @@ ORDER BY
                 var cardCodeUp =
                     cardCode.Trim().ToUpperInvariant();
 
+                var bloqueosLocales = await ObtenerBloqueosCompromisosLocalesAsync(cardCodeUp, ct);
+                if (bloqueosLocales.Count > 0)
+                {
+                    return JsonCobranza(new
+                    {
+                        ok = true,
+                        version = "COBRANZA_V4",
+                        cardCode = cardCodeUp,
+                        bloqueadoPorCobranza = true,
+                        saldoVencido = (decimal?)null,
+                        cantidadFacturas = 0,
+                        cantidadCompromisosLocalesVencidos = bloqueosLocales.Count,
+                        bloqueosLocales,
+                        mensaje = MensajeBloqueoCompromisosLocales(bloqueosLocales),
+                        facturas = Array.Empty<object>()
+                    });
+                }
+
                 // SAP es la fuente del saldo actual de las facturas.
                 var facturas =
                     await _sap.ObtenerFacturasVencidasClienteAsync(cardCode);
@@ -33828,9 +33968,8 @@ ORDER BY
                         "REVISAR"
                     };
 
-                // Traemos los compromisos no pagados del cliente y después
-                // hacemos el cruce por SapDocEntry contra las facturas que
-                // SAP todavía reporta abiertas.
+                // Traemos los compromisos del cliente y cruzamos por SapDocEntry.
+                // SAP es la fuente del saldo pendiente; la bandera Pagada local puede estar desfasada.
                 var compromisosCliente =
                     await (
                         from f in _context.CobranzaCompromisoFacturas.AsNoTracking()
@@ -33838,8 +33977,7 @@ ORDER BY
                             on f.CobranzaCompromisoId equals c.Id
                         where
                             c.ClienteCodigo != null &&
-                            c.ClienteCodigo.Trim().ToUpper() == cardCodeUp &&
-                            f.Pagada != true
+                            c.ClienteCodigo.Trim().ToUpper() == cardCodeUp
                         select new
                         {
                             SapDocEntry = f.SapDocEntry,
@@ -33891,6 +34029,7 @@ ORDER BY
                                 .First()
                         );
 
+                var hoyCobranza = DateTime.Today;
                 var resultadoFacturas =
                     facturas.Select(x =>
                     {
@@ -33937,6 +34076,8 @@ ORDER BY
 
                             // Información de compromiso previo.
                             tieneCompromiso,
+                            compromisoVencido = tieneCompromiso &&
+                                x.Pendiente > 0m && compromiso!.FechaCompromiso.Date < hoyCobranza,
                             compromisoId =
                                 tieneCompromiso
                                     ? compromiso!.CompromisoId
@@ -33977,13 +34118,21 @@ ORDER BY
                 var cantidadConCompromiso =
                     resultadoFacturas.Count(x => x.tieneCompromiso);
 
-                return Json(new
+                return JsonCobranza(new
                 {
                     ok = true,
-                    cardCode,
+                    version = "COBRANZA_V4",
+                    cardCode = cardCodeUp,
                     saldoVencido = facturas.Sum(x => x.Pendiente),
+                    cantidadCompromisosLocalesVencidos = 0,
+                    bloqueosLocales = Array.Empty<string>(),
                     cantidadFacturas = resultadoFacturas.Count,
                     cantidadConCompromiso,
+                    bloqueadoPorCobranza = resultadoFacturas.Any(x => x.compromisoVencido),
+                    cantidadCompromisosVencidos = resultadoFacturas.Count(x => x.compromisoVencido),
+                    mensaje = resultadoFacturas.Any(x => x.compromisoVencido)
+                        ? "Pedido bloqueado: existen facturas con compromiso vencido y saldo pendiente. Solicita a Cobranza la conciliación o reprogramación autorizada."
+                        : "Consulta de cobranza correcta.",
                     cantidadSinCompromiso =
                         resultadoFacturas.Count - cantidadConCompromiso,
                     requiereRevisionCobranza =
@@ -34012,7 +34161,7 @@ ORDER BY
         // ============================================================================
         // AJUSTE DE COBRANZA INTEGRADO
         // - El endpoint anterior ya informa compromisos activos por factura.
-        // - GuardarPedido evita duplicarlos y manda la nueva OV a revisión.
+        // - GuardarPedido bloquea los compromisos vencidos; los vigentes conservan la revisión.
         // - No se requieren parámetros globales de compromiso ni cambios al ViewModel.
         // ============================================================================
 
@@ -34046,6 +34195,8 @@ ORDER BY
 
         public sealed class CrearFolioLogisticaRequest
         {
+            // Seleccionado por el usuario; se valida nuevamente en el servidor.
+            public int? VendedorId { get; set; }
             public DateTime FechaEmbarque { get; set; }
 
             // Se conserva el nombre "Toneladas" para no romper la vista,
@@ -34073,7 +34224,7 @@ ORDER BY
         [Authorize]
         [HttpGet]
         public async Task<IActionResult> ObtenerVendedoresLogisticaActual(
-            CancellationToken ct = default)
+            CancellationToken ct = default, int? vendedorId = null)
         {
             var login =
                 (User?.Identity?.Name ?? "")
@@ -34105,7 +34256,7 @@ ORDER BY
             // USAMOS DIRECTAMENTE UsuarioSQL.VendedorId
             // =====================================================
 
-            var usuario =
+            var usuarios =
                 await _context.UsuarioSQL
                     .AsNoTracking()
                     .Where(u =>
@@ -34125,26 +34276,50 @@ ORDER BY
                         VendedorId =
                             (int?)u.VendedorId
                     })
-                    .FirstOrDefaultAsync(ct);
+                    .Take(2).ToListAsync(ct);
+
+            var usuario = usuarios.Count == 1 ? usuarios[0] : null;
 
 
             if (
-                usuario == null ||
-                !usuario.VendedorId.HasValue ||
-                usuario.VendedorId.Value <= 0
+                usuario == null
             )
             {
                 return BadRequest(new
                 {
                     ok = false,
                     mensaje =
-                        "Tu usuario no tiene un VendedorId configurado en UsuarioSQL."
+                        "No se encontró una cuenta activa única en UsuarioSQL."
                 });
             }
 
 
-            int vendedorId =
-                usuario.VendedorId.Value;
+            // Resolver las asignaciones sin cambiar la búsqueda original del usuario.
+            var ids = await LogisticaIdentidadVendedor.ResolverIdsAsync(_context, usuario.VendedorId, ct);
+            if (ids == null)
+                return BadRequest(new { ok = false, mensaje = "VendedorId inválido o ambiguo en UsuarioSQL. Revisa sus asignaciones." });
+
+            bool delegado = ids.Count == 0;
+            bool requiereSeleccion = ids.Count != 1;
+            var opciones = await LogisticaIdentidadVendedor.CatalogoAsync(_context, ids, ct);
+            if (!requiereSeleccion && !vendedorId.HasValue)
+                vendedorId = ids[0];
+
+            if (!vendedorId.HasValue)
+                return Json(new
+                {
+                    ok = true,
+                    vendedorId = (int?)null,
+                    vendedor = "",
+                    usuario = usuario.Usuario,
+                    requiereSeleccion,
+                    modo = delegado ? "DELEGADO" : "MULTIPLE",
+                    vendedores = opciones.Select(v => new { id = v.Id, nombre = v.Nombre }),
+                    rutas = Array.Empty<object>()
+                });
+
+            if (!LogisticaIdentidadVendedor.PuedeSeleccionar(ids, opciones, vendedorId.Value))
+                return StatusCode(403, new { ok = false, mensaje = "El vendedor seleccionado no está autorizado." });
 
 
             // =====================================================
@@ -34167,7 +34342,7 @@ ORDER BY
             vendedorNombre =
                 string.IsNullOrWhiteSpace(vendedorNombre)
                     ? (
-                        string.IsNullOrWhiteSpace(usuario.Nombre)
+                        requiereSeleccion || string.IsNullOrWhiteSpace(usuario.Nombre)
                             ? $"VENDEDOR {vendedorId}"
                             : usuario.Nombre.Trim()
                     )
@@ -34190,6 +34365,9 @@ ORDER BY r.Nombre;", new { VendedorId = vendedorId }, cancellationToken: ct))).S
                 vendedorId,
                 vendedor = vendedorNombre,
                 usuario = usuario.Usuario,
+                requiereSeleccion,
+                modo = delegado ? "DELEGADO" : requiereSeleccion ? "MULTIPLE" : "UNICO",
+                vendedores = opciones.Select(v => new { id = v.Id, nombre = v.Nombre }),
                 rutas
             });
         }
@@ -34318,7 +34496,7 @@ ORDER BY r.Nombre;", new { VendedorId = vendedorId }, cancellationToken: ct))).S
                     : $"{username}@carnesg.net";
 
 
-            var usuarioSql =
+            var usuariosSql =
                 await _context.UsuarioSQL
                     .AsNoTracking()
                     .Where(u =>
@@ -34338,13 +34516,13 @@ ORDER BY r.Nombre;", new { VendedorId = vendedorId }, cancellationToken: ct))).S
                         VendedorId =
                             (int?)u.VendedorId
                     })
-                    .FirstOrDefaultAsync(ct);
+                    .Take(2).ToListAsync(ct);
+
+            var usuarioSql = usuariosSql.Count == 1 ? usuariosSql[0] : null;
 
 
             if (
-                usuarioSql == null ||
-                !usuarioSql.VendedorId.HasValue ||
-                usuarioSql.VendedorId.Value <= 0
+                usuarioSql == null
             )
             {
                 return BadRequest(new
@@ -34352,14 +34530,27 @@ ORDER BY r.Nombre;", new { VendedorId = vendedorId }, cancellationToken: ct))).S
                     ok = false,
 
                     mensaje =
-                        "Tu usuario no tiene un VendedorId configurado " +
-                        "en UsuarioSQL."
+                        "No se encontró una cuenta activa única en UsuarioSQL."
                 });
             }
 
 
-            int vendedorId =
-                usuarioSql.VendedorId.Value;
+            // La selección del navegador nunca se acepta sin validar UsuarioSQL.
+            var ids = await LogisticaIdentidadVendedor.ResolverIdsAsync(_context, usuarioSql.VendedorId, ct);
+            if (ids == null)
+                return BadRequest(new { ok = false, mensaje = "VendedorId inválido o ambiguo en UsuarioSQL. Revisa sus asignaciones." });
+
+            int? seleccionado = model.VendedorId;
+            if (!seleccionado.HasValue && ids.Count == 1)
+                seleccionado = ids[0];
+            if (seleccionado.GetValueOrDefault() <= 0)
+                return BadRequest(new { ok = false, mensaje = "Selecciona o confirma el vendedor responsable del transporte." });
+
+            var opciones = await LogisticaIdentidadVendedor.CatalogoAsync(_context, ids, ct);
+            if (!LogisticaIdentidadVendedor.PuedeSeleccionar(ids, opciones, seleccionado.Value))
+                return StatusCode(403, new { ok = false, mensaje = "El vendedor seleccionado no está autorizado." });
+
+            int vendedorId = seleccionado.Value;
 
 
             var vendedorNombre =
@@ -34381,7 +34572,7 @@ ORDER BY r.Nombre;", new { VendedorId = vendedorId }, cancellationToken: ct))).S
                     vendedorNombre
                 )
                     ? (
-                        string.IsNullOrWhiteSpace(
+                        ids.Count != 1 || string.IsNullOrWhiteSpace(
                             usuarioSql.Nombre
                         )
                             ? $"VENDEDOR {vendedorId}"
@@ -34917,8 +35108,12 @@ END CATCH;
                 .Take(2).ToListAsync(ct);
             if (usuarios.Count != 1) return null;
             var usuario = usuarios[0];
+            if (usuario.VendedorId.GetValueOrDefault() < 0) return null;
             if (usuario.VendedorId.GetValueOrDefault() > 0)
-                return usuario.VendedorId == solicitado ? solicitado : null;
+            {
+                var ids = await LogisticaIdentidadVendedor.ResolverIdsAsync(_context, usuario.VendedorId, ct);
+                return ids != null && ids.Contains(solicitado.Value) ? solicitado : null;
+            }
 
             // Administración de Ventas (perfil 2007) y administradores sin vendedor.
             if (usuario.PerfilId == 2007 || User.IsInRole("Administrador") || User.IsInRole("Sistemas"))

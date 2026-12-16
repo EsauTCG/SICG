@@ -8,6 +8,9 @@
     var fechaDesde = Model.Desde ?? DateTime.Today;
     var fechaHasta = Model.Hasta ?? DateTime.Today;
     var hoy = DateTime.Today;
+    var puedeReprogramar = ViewBag.PuedeReprogramar == true;
+    var motivoPermisoFecha = ViewBag.MotivoPermisoFecha as string ?? "No se recibió el diagnóstico del controlador. Verifica que la DLL y la vista estén actualizadas.";
+    var versionFechas = ViewBag.VersionFechas as string ?? "CONTROLADOR ANTERIOR";
 
     var fechaEntregaPorCompromiso = ViewBag.FechaEntregaPorCompromiso as System.Collections.Generic.Dictionary<int, DateTime?>
         ?? new System.Collections.Generic.Dictionary<int, DateTime?>();
@@ -41,8 +44,8 @@
 
 <style>
     /* =====================================================================
-           COMPROMISOS DE COBRANZA · SIGO — hoja de estilos única
-           ===================================================================== */
+               COMPROMISOS DE COBRANZA · SIGO — hoja de estilos única
+               ===================================================================== */
     #cobranzaApp {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -780,6 +783,79 @@
             grid-template-columns: 1fr 1fr;
         }
     }
+
+    #cobranzaApp .cob-fecha-accion {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 4px;
+        margin-top: 3px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--es-tinto);
+        cursor: pointer;
+        font: 600 10.5px var(--es-font);
+    }
+
+        #cobranzaApp .cob-fecha-accion:hover {
+            background: var(--es-tinto-soft);
+        }
+
+    #cobFechaDialog {
+        width: min(560px, calc(100vw - 24px));
+        max-height: 90dvh;
+        overflow: auto;
+        padding: 20px;
+        border: 1px solid var(--es-line);
+        border-radius: 12px;
+        background: var(--es-surface);
+        color: var(--es-ink);
+        box-shadow: 0 16px 48px #0003;
+    }
+
+        #cobFechaDialog::backdrop {
+            background: #0008;
+        }
+
+        #cobFechaDialog h2 {
+            margin: 0 0 4px;
+            font-size: 18px;
+        }
+
+        #cobFechaDialog .cob-fecha-fields {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 12px 0;
+        }
+
+        #cobFechaDialog .cob-full {
+            grid-column: 1 / -1;
+        }
+
+        #cobFechaDialog textarea.form-control {
+            height: auto;
+            min-height: 90px;
+            padding: 8px 10px;
+            resize: vertical;
+        }
+
+        #cobFechaDialog .cob-hist-item {
+            border-top: 1px solid var(--es-line);
+            padding: 10px 0;
+        }
+
+            #cobFechaDialog .cob-hist-item pre {
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+                font: inherit;
+                margin: 5px 0 0;
+            }
+
+        #cobFechaDialog [hidden] {
+            display: none !important;
+        }
 </style>
 
 <div id="cobranzaApp">
@@ -937,7 +1013,10 @@
                     {
                         foreach (var x in Model.Items)
                         {
-                            var est = (x.Estatus ?? "").ToUpperInvariant();
+                            var est = (x.Estatus ?? "").Trim().ToUpperInvariant();
+                            var compromisoEditable = x.SaldoPendienteActual > 0 && (est == "PENDIENTE" || est == "VENCE_HOY" || est == "INCUMPLIDO" || est == "PARCIAL" || est == "REVISAR");
+                            var editarFecha = puedeReprogramar && compromisoEditable;
+                            var motivoEdicion = !puedeReprogramar ? motivoPermisoFecha : x.SaldoPendienteActual <= 0 ? "El compromiso no tiene saldo pendiente." : !compromisoEditable ? "El estatus " + est + " no admite reprogramación." : "Autorizar cambio de fecha";
                             var badgeClass = est switch
                             {
                                 "CUMPLIDO" => "badge-cumplido",
@@ -981,6 +1060,15 @@
                                     {
                                         <small style="color:var(--es-info)">hoy</small>
                                     }
+                                    <div>
+                                        <button type="button" class="cob-fecha-accion no-copy" data-cob-fecha
+                                                data-id="@x.Id" data-ov="@x.OrdenVentaConsecutivo" data-cliente="@x.ClienteNombre"
+                                                data-fecha="@x.FechaCompromiso.ToString("yyyy-MM-dd")"
+                                                data-editar="@(editarFecha ? "1" : "0")" data-motivo="@motivoEdicion"
+                                                title="@motivoEdicion">
+                                            <i class="bi @(editarFecha ? "bi-calendar-event" : "bi-clock-history")"></i> @(editarFecha ? "Reprogramar" : "Histórico")
+                                        </button>
+                                    </div>
                                 </td>
                                 <td class="center">@x.Facturas</td>
                                 <td class="fecha @(x.UltimoPagoSap.HasValue ? "" : "cob-muted")">@(x.UltimoPagoSap?.ToString("dd/MM/yyyy") ?? "Sin pagos")</td>
@@ -1008,16 +1096,119 @@
         </div>
     </section>
 
+    <dialog id="cobFechaDialog" aria-labelledby="cobFechaTitulo">
+        <div class="cob-header">
+            <div><h2 id="cobFechaTitulo">Fecha de compromiso</h2><div id="cobFechaInfo" class="cob-muted"></div></div>
+            <button type="button" class="cob-btn" id="cobFechaCerrar" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div id="cobFechaActualTexto" style="margin:10px 0;font-weight:600"></div>
+        @if (puedeReprogramar)
+        {
+            <form id="cobFechaForm" method="post" action="@Url.Action("ReprogramarCompromiso", "Cobranza")" hidden>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="cobFechaId" />
+                <input type="hidden" name="fechaActual" id="cobFechaActual" />
+                <div class="cob-fecha-fields">
+                    <div class="cob-field cob-full">
+                        <label for="cobFechaNueva">Nueva fecha de compromiso *</label>
+                        <input class="form-control" type="date" name="nuevaFecha" id="cobFechaNueva" min="@hoy.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div class="cob-field cob-full">
+                        <label for="cobFechaSolicita">Vendedor que solicita el cambio *</label>
+                        <input class="form-control" name="solicitante" id="cobFechaSolicita" maxlength="100" required autocomplete="off" />
+                    </div>
+                    <div class="cob-field cob-full">
+                        <label for="cobFechaMotivo">Motivo / comentario *</label>
+                        <textarea class="form-control" name="motivo" id="cobFechaMotivo" maxlength="400" rows="3" required></textarea>
+                    </div>
+                    <div class="cob-field cob-full"><label>Autoriza (usuario en sesión)</label><strong>@(User.Identity?.Name)</strong></div>
+                </div>
+                <p class="cob-muted">La fecha anterior, el motivo y la autorización quedarán registrados en el histórico.</p>
+                <div class="cob-actions"><button type="submit" id="cobFechaGuardar" class="cob-btn primary"><i class="bi bi-check-lg"></i> Autorizar y guardar</button></div>
+                <div id="cobFechaError" class="cob-alert err" role="alert" hidden></div>
+            </form>
+        }
+        <p id="cobFechaSoloLectura" class="cob-muted" hidden>Consulta de histórico.</p>
+        <hr style="border:0;border-top:1px solid var(--es-line);margin:16px 0" />
+        <strong><i class="bi bi-clock-history"></i> Histórico de reprogramaciones</strong>
+        <div id="cobFechaHistorial" aria-live="polite" data-url="@Url.Action("HistorialFechas", "Cobranza")"></div>
+    </dialog>
+
     <footer class="cob-statusbar">
         <span>Periodo de compromisos: <strong>@fechaDesde.ToString("dd/MM/yyyy")</strong> al <strong>@fechaHasta.ToString("dd/MM/yyyy")</strong></span>
         <span>Usuario: @(User?.Identity?.Name ?? "")</span>
-        <span>Comercial · Cobranza</span>
+        <span>Comercial · Cobranza · @versionFechas</span>
+        <span>Reprogramación: <strong title="@motivoPermisoFecha">@(puedeReprogramar ? "Autorizada" : "Solo consulta")</strong></span>
     </footer>
 </div>
 
 <script>
     (() => {
         const $ = id => document.getElementById(id);
+
+
+        // El modal permanece fuera del tbody; los botones nuevos funcionan por delegación.
+        const dialog = $('cobFechaDialog'), fechaForm = $('cobFechaForm'), hist = $('cobFechaHistorial');
+        let cargaHistorial = 0, guardandoFecha = false;
+        function fechaVisible(f) { return f.split('-').reverse().join('/'); }
+        document.getElementById('cobTabla').addEventListener('click', async ev => {
+            const btn = ev.target.closest('[data-cob-fecha]');
+            if (!btn) return;
+            const seq = ++cargaHistorial;
+            $('cobFechaInfo').textContent = btn.dataset.ov + ' · ' + btn.dataset.cliente;
+            $('cobFechaActualTexto').textContent = 'Fecha actual: ' + fechaVisible(btn.dataset.fecha);
+            const editable = !!fechaForm && btn.dataset.editar === '1';
+            $('cobFechaSoloLectura').hidden = editable;
+            $('cobFechaSoloLectura').textContent = editable ? '' : (btn.dataset.editar === '1' && !fechaForm ? 'El permiso cambió. Recarga la página completa.' : btn.dataset.motivo || 'No se permite reprogramar.');
+            $('cobFechaTitulo').textContent = editable ? 'Reprogramar compromiso de pago' : 'Histórico de fechas';
+            if (fechaForm) {
+                fechaForm.reset(); fechaForm.hidden = !editable;
+                $('cobFechaId').value = btn.dataset.id;
+                $('cobFechaActual').value = btn.dataset.fecha;
+                $('cobFechaError').hidden = true;
+            }
+            hist.textContent = 'Cargando histórico…';
+            dialog.showModal();
+            try {
+                const url = new URL(hist.dataset.url, location.href); url.searchParams.set('id', btn.dataset.id);
+                const resp = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const items = await resp.json();
+                if (seq !== cargaHistorial || !dialog.open) return;
+                hist.replaceChildren();
+                if (!items.length) { hist.textContent = 'Sin reprogramaciones registradas.'; return; }
+                for (const item of items) {
+                    const box = document.createElement('div'); box.className = 'cob-hist-item';
+                    const head = document.createElement('strong'); head.textContent = item.fecha + ' · Autorizó: ' + (item.autorizo || '');
+                    const detalle = document.createElement('pre'); detalle.textContent = item.detalle || '';
+                    const estado = document.createElement('div'); estado.className = 'cob-muted';
+                    estado.textContent = 'Estatus anterior: ' + (item.estatusAnterior || 'Sin dato') + (item.saldoAnterior == null ? '' : ' · Saldo: ' + Number(item.saldoAnterior).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                    box.append(head, estado, detalle); hist.append(box);
+                }
+            } catch (e) { if (seq === cargaHistorial && dialog.open) hist.textContent = 'No fue posible consultar el histórico.'; }
+        });
+        $('cobFechaCerrar').addEventListener('click', () => { if (!guardandoFecha) dialog.close(); });
+        dialog.addEventListener('cancel', ev => { if (guardandoFecha) ev.preventDefault(); });
+        dialog.addEventListener('close', () => { ++cargaHistorial; });
+        fechaForm?.addEventListener('submit', async ev => {
+            ev.preventDefault();
+            if (guardandoFecha) return;
+            const error = $('cobFechaError'); error.hidden = true;
+            if ($('cobFechaNueva').value === $('cobFechaActual').value) {
+                error.textContent = 'Selecciona una fecha diferente.'; error.hidden = false; return;
+            }
+            guardandoFecha = true; $('cobFechaGuardar').disabled = true; $('cobFechaCerrar').disabled = true;
+            try {
+                const resp = await fetch(fechaForm.action, { method: 'POST', credentials: 'same-origin', body: new FormData(fechaForm), headers: { Accept: 'application/json' } });
+                const data = await resp.json().catch(() => null);
+                if (!resp.ok || !data?.ok || !data.url) throw new Error(data?.msg || 'No se pudo confirmar la operación. Actualiza y revisa el histórico antes de reintentar.');
+                location.assign(data.url);
+            } catch (e) {
+                error.textContent = e.message; error.hidden = false;
+            } finally {
+                guardandoFecha = false; $('cobFechaGuardar').disabled = false; $('cobFechaCerrar').disabled = false;
+            }
+        });
 
         // ---------- Fechas invertidas ----------
         // CORRECCIÓN: si "desde" es posterior a "hasta" se intercambian antes de buscar (antes no traía nada sin explicar)
@@ -1036,7 +1227,7 @@
         const escribiendo = () => document.activeElement?.closest?.('#cobForm');
 
         async function actualizar() {
-            if (cargando) return;
+            if (cargando || dialog.open) return;
             cargando = true;
             live.classList.add('is-loading');
             try {
@@ -1045,6 +1236,7 @@
                 const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
                 const nuevoTbody = doc.getElementById('cobTbody'), nuevosKpis = doc.getElementById('cobKpis'), nuevaTabla = doc.getElementById('cobTabla');
                 if (!nuevoTbody || !nuevosKpis) throw new Error('respuesta inesperada');
+                if (dialog.open) return;
                 const antes = new Set([...document.querySelectorAll('#cobTbody tr[data-id]')].map(tr => tr.dataset.id));
                 const wrap = document.querySelector('.cob-table-wrap'), scroll = wrap.scrollTop;
                 $('cobKpis').innerHTML = nuevosKpis.innerHTML;
@@ -1066,7 +1258,7 @@
         }
 
         setInterval(() => {
-            if (pausado || cargando || document.hidden) return;
+            if (pausado || cargando || document.hidden || dialog.open) return;
             if (escribiendo()) return; // espera a que termines de escribir
             restante--;
             const c = $('cobCuenta'); if (c) c.textContent = Math.max(0, restante);

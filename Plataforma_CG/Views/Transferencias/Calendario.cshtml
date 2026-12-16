@@ -16,9 +16,9 @@
 
 <style>
     /* =====================================================================
-                               CALENDARIO DE LOGÍSTICA · SIGO — hoja de estilos única
-                               Mismo sistema visual que el resto de módulos.
-                               ===================================================================== */
+                                       CALENDARIO DE LOGÍSTICA · SIGO — hoja de estilos única
+                                       Mismo sistema visual que el resto de módulos.
+                                       ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -273,6 +273,10 @@
         font: 500 13px/1.2 var(--es-font);
         box-shadow: none;
         outline: none;
+    }
+
+    #sol-vendedor-nombre[hidden], #sol-vendedor-id[hidden] {
+        display: none !important;
     }
 
     .cl-mask textarea.form-control {
@@ -1373,6 +1377,48 @@
         color: var(--cap-color);
         font-size: 10px;
     }
+    /* Seguimiento adicional de puntualidad */
+    .pt-panel {
+        margin: 7px 0;
+        padding: 7px 9px;
+        border: 1px solid var(--es-line);
+        border-left: 3px solid var(--pt-color,var(--es-line-strong));
+        border-radius: 7px;
+        background: var(--pt-bg,var(--es-head));
+        font-size: 11.5px;
+        overflow-wrap: anywhere;
+    }
+
+    .pt-ok {
+        --pt-color: var(--es-ok);
+        --pt-bg: var(--es-ok-bg);
+    }
+
+    .pt-warn {
+        --pt-color: var(--es-warn);
+        --pt-bg: var(--es-warn-bg);
+    }
+
+    .pt-bad {
+        --pt-color: var(--es-bad);
+        --pt-bg: var(--es-bad-bg);
+    }
+
+    .pt-neutral {
+        --pt-color: var(--es-muted);
+    }
+
+    .pt-estado {
+        color: var(--pt-color);
+    }
+
+    .pt-kpis {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        padding: 8px 14px;
+        font-size: 12px;
+    }
 </style>
 
 <div class="clx calendario-logistica-app">
@@ -1386,6 +1432,7 @@
             </div>
         </div>
         <div class="cl-header__actions">
+            <button type="button" class="btn-light" id="btn-tiempos-ruta" style="display:none;"><i class="bi bi-clock-history"></i> Tiempos de ruta</button>
             <button type="button" class="btn-light" id="btn-catalogo-rutas" style="display:none;"><i class="bi bi-signpost-split"></i> Catálogo de rutas</button>
             <button type="button" class="btn-light" id="btn-catalogo-transportes" style="display:none;"><i class="bi bi-truck-front"></i> Catálogo de transportes</button>
             <button type="button" class="btn-light" id="btn-exportar-excel"><i class="bi bi-file-earmark-excel" style="color:var(--es-ok)"></i> Excel</button>
@@ -1466,6 +1513,13 @@
         </div>
     </section>
 
+    <section class="cl-card pt-kpis" aria-label="Puntualidad del periodo">
+        <span style="color:var(--es-ok)">A tiempo: <b id="pt-kpi-ok">—</b></span>
+        <span style="color:var(--es-warn)">En riesgo: <b id="pt-kpi-warn">—</b></span>
+        <span style="color:var(--es-bad)">Retrasados: <b id="pt-kpi-bad">—</b></span>
+        <span class="form-text">Actualización de puntualidad cada minuto · Folios del periodo</span>
+    </section>
+
     <!-- Calendario -->
     <section class="cl-card section-calendar">
         <div class="cl-cal-head">
@@ -1499,6 +1553,35 @@
     <p id="compartir-transporte-info" role="status"></p>
     <div class="modal-actions"><button type="button" class="btn-light" id="compartir-transporte-cerrar">Cerrar</button><button type="button" class="btn-main" id="compartir-transporte-guardar" disabled>Guardar invitados</button></div>
 </dialog>
+
+<div class="cl-mask" id="rt-modal" role="dialog" aria-modal="true" aria-labelledby="rt-title">
+    <div class="modal-box" style="width:min(1100px,96vw)">
+        <div class="modal-title"><span id="rt-title"><i class="bi bi-clock-history"></i> Catálogo de tiempos de ruta</span><button type="button" class="modal-close" id="rt-cerrar" aria-label="Cerrar">×</button></div>
+        <div class="modal-body">
+            <div class="cl-panel">
+                <div class="cl-panel__body">
+                    <div class="modal-grid">
+                        <div><label class="form-label" for="rt-ruta">Ruta</label><select id="rt-ruta" class="form-select"></select></div>
+                        <div><label class="form-label" for="rt-planta">Planta de origen</label><select id="rt-planta" class="form-select"><option>PLANTA 1</option><option>TIF 776</option></select></div>
+                        <div><label class="form-label" for="rt-horas">Traslado (horas)</label><input id="rt-horas" type="number" min="0" max="720" step="1" class="form-control" /></div>
+                        <div><label class="form-label" for="rt-minutos">Traslado (minutos adicionales)</label><input id="rt-minutos" type="number" min="0" max="59" step="1" class="form-control" /></div>
+                        <div><label class="form-label" for="rt-espera">Espera de andén (min)</label><input id="rt-espera" type="number" min="0" max="10080" step="1" class="form-control" /></div>
+                        <div><label class="form-label" for="rt-carga">Carga (min)</label><input id="rt-carga" type="number" min="0" max="10080" step="1" class="form-control" /></div>
+                        <div><label class="form-label" for="rt-validacion">Validación (min)</label><input id="rt-validacion" type="number" min="0" max="10080" step="1" class="form-control" /></div>
+                        <div><label class="form-label" for="rt-liberacion">Liberación (min)</label><input id="rt-liberacion" type="number" min="0" max="10080" step="1" class="form-control" /></div>
+                        <div><label class="form-label" for="rt-alerta">Margen de alerta (min)</label><input id="rt-alerta" type="number" min="0" max="10080" step="1" class="form-control" /></div>
+                        <div><label class="form-label" for="rt-activo">Configuración</label><label><input id="rt-activo" type="checkbox" checked /> Activa</label></div>
+                    </div>
+                    <div class="form-text" id="rt-info" aria-live="polite"></div>
+                    <div class="transportes-form-actions"><button type="button" id="rt-guardar" class="btn-main">Guardar tiempos</button><button type="button" id="rt-recargar" class="btn-light">Actualizar catálogo</button></div>
+                </div>
+            </div>
+            <div class="cl-panel" style="margin-top:12px"><div class="cl-panel__title">Tiempos por ruta y planta</div><div class="transportes-table-wrap"><table class="transportes-table"><thead><tr><th>Ruta</th><th>Planta</th><th>Traslado</th><th>Operación</th><th>Estatus</th><th>Acción</th></tr></thead><tbody id="rt-body"></tbody></table></div></div>
+            <div class="transporte-note">Los cambios aplican a futuras capturas. Los compromisos guardados conservan sus tiempos. Captura tiempos reales, incluyendo descansos y demoras habituales.</div>
+        </div>
+        <div class="modal-actions"><button type="button" class="btn-light" id="rt-cerrar2">Cerrar</button></div>
+    </div>
+</div>
 
 <div class="cl-mask" id="modal-catalogo-rutas" role="dialog" aria-modal="true" aria-labelledby="rutas-admin-title">
     <div class="modal-box" style="width:min(950px,96vw)">
@@ -1627,18 +1710,45 @@
                         </div>
                         @* Botones de cancelación deshabilitados en la versión anterior. Para reactivarlos agrega aquí
                            botones con id="btn-cancelar-fletera" y id="btn-cancelar-registro". *@
-                        <div id="m-auditoria-logistica" class="motivo-box"></div>
-                        <div class="motivo-box" id="motivo-info" style="display:none;"></div>
+                        <div class="cl-panel" style="margin-top:10px;">
+                            <div class="cl-panel__title"><i class="bi bi-clock-history"></i> Puntualidad de entrega</div>
+                            <div class="cl-panel__body">
+                                <div id="pt-detalle"></div>
+                                <div id="pt-config" style="margin-top:10px;">
+                                    <div class="modal-grid">
+                                        <div><label class="form-label" for="pt-planta">Planta de carga</label><select id="pt-planta" class="form-select"><option value="">Selecciona...</option><option>PLANTA 1</option><option>TIF 776</option></select></div>
+                                        <div><label class="form-label" for="pt-entrega">Entrega comprometida (hora planta)</label><input type="datetime-local" id="pt-entrega" step="1" class="form-control" /></div>
+                                    </div>
+                                    <div id="pt-resumen-ruta" class="form-text" style="margin-top:8px;font-weight:600"></div>
+                                    <div id="pt-horas-previstas" class="form-text"></div>
+                                    <button type="button" class="mini-btn" id="pt-usar-catalogo" style="margin-top:6px;">Usar tiempos del catálogo</button>
+                                    <details id="pt-avanzado" style="margin-top:8px;">
+                                        <summary style="cursor:pointer;">Configuración avanzada / excepción</summary><div class="modal-grid" style="margin-top:8px;">
+                                        <div><label class="form-label" for="pt-traslado">Traslado (min)</label><input type="number" id="pt-traslado" class="form-control" min="1" max="43200" step="1" /></div>
+                                        <div><label class="form-label" for="pt-espera">Espera de andén (min)</label><input type="number" id="pt-espera" class="form-control" min="0" step="1" /></div>
+                                        <div><label class="form-label" for="pt-carga">Carga (min)</label><input type="number" id="pt-carga" class="form-control" min="0" step="1" /></div>
+                                        <div><label class="form-label" for="pt-validacion">Validación (min)</label><input type="number" id="pt-validacion" class="form-control" min="0" step="1" /></div>
+                                        <div><label class="form-label" for="pt-liberacion">Liberación (min)</label><input type="number" id="pt-liberacion" class="form-control" min="0" step="1" /></div>
+                                        <div><label class="form-label" for="pt-alerta">Margen de alerta (min)</label><input type="number" id="pt-alerta" class="form-control" min="0" step="1" /></div>
+                                    </div>
+                                </details>
+                                <div id="pt-info" class="form-text"></div>
+                                <button type="button" id="pt-guardar" class="btn-main" style="margin-top:8px;">Guardar compromiso</button>
+                            </div>
+                        </div>
                     </div>
+                    <div id="m-auditoria-logistica" class="motivo-box"></div>
+                    <div class="motivo-box" id="motivo-info" style="display:none;"></div>
                 </div>
             </div>
         </div>
-
-        <div class="modal-actions">
-            <button type="button" class="btn-light" id="btn-cancelar2"><i class="bi bi-x-lg"></i> Cerrar</button>
-            <button type="button" class="btn-main" id="btn-guardar"><i class="bi bi-check2-square"></i> Guardar logística</button>
-        </div>
     </div>
+
+    <div class="modal-actions">
+        <button type="button" class="btn-light" id="btn-cancelar2"><i class="bi bi-x-lg"></i> Cerrar</button>
+        <button type="button" class="btn-main" id="btn-guardar"><i class="bi bi-check2-square"></i> Guardar logística</button>
+    </div>
+</div>
 </div>
 
 <div class="cl-mask" id="modal-pases" role="dialog" aria-modal="true" aria-labelledby="titulo-pases">
@@ -1877,6 +1987,12 @@
         </div>
         <div class="modal-body">
             <div class="modal-grid">
+                <div class="full">
+                    <label class="form-label" id="sol-vendedor-label" for="sol-vendedor-id">Vendedor responsable</label>
+                    <input type="text" id="sol-vendedor-nombre" class="form-control" readonly hidden />
+                    <select id="sol-vendedor-id" class="form-select" disabled><option value="">Cargando vendedores…</option></select>
+                    <div class="form-text" id="sol-vendedor-info" aria-live="polite"></div>
+                </div>
                 <div>
                     <label class="form-label" for="sol-fecha-embarque">Fecha para embarcar</label>
                     <input type="date" id="sol-fecha-embarque" class="form-control" />
@@ -1908,10 +2024,7 @@
                     <label class="form-label">Semáforo</label>
                     <div id="sol-tipo-viaje-preview" class="viaje-preview"></div>
                 </div>
-                <div class="full">
-                    <label class="form-label" for="sol-vendedor-nombre">Vendedor</label>
-                    <input type="text" id="sol-vendedor-nombre" class="form-control" placeholder="Se toma de tu usuario" readonly />
-                </div>
+
             </div>
             <div class="motivo-box" id="sol-info">
                 Al guardar se genera un folio LOG. Ese folio aparecerá en la orden de venta cuando coincidan la fecha y el vendedor.
@@ -2023,11 +2136,13 @@
             let data = [];
             let cargaSeq = 0;
             let vendedorSolicitudActual = null;
+            let vendedorSolicitudSeq = 0, guardandoSolicitud = false;
 
             // Permisos resueltos desde UsuarioSQL en el servidor.
             // VendedorId > 0  => vendedor: solicita transporte, logística en solo lectura.
             // VendedorId vacío => logística: edición habilitada.
             let vendedorCompartirActual = 0;
+            let vendedoresCalendarioActual = [];
             let puedeEditarLogistica = false;
             let puedeSolicitarTransporte = false;
             let puedeLeerCatalogoTransportes = false;
@@ -2166,6 +2281,7 @@
                     const r = await leerJson(response);
                     if (!response.ok || !r || r.ok === false) throw new Error(msgDe(r, response.status));
                     vendedorCompartirActual = Number(r.vendedorId ?? r.VendedorId ?? 0);
+                    vendedoresCalendarioActual = (r.vendedorIds || (vendedorCompartirActual ? [vendedorCompartirActual] : [])).map(Number);
                     puedeEditarLogistica = Boolean(r.puedeEditarLogistica ?? r.PuedeEditarLogistica);
                     permisoGenerarPase = Boolean(r.puedeEscribirPases ?? r.PuedeEscribirPases);
                     permisoConsultarPase = Boolean(r.puedeLeerPases ?? r.PuedeLeerPases);
@@ -2176,6 +2292,7 @@
                 } catch (error) {
                     console.error('Permisos logística:', error);
                     vendedorCompartirActual = 0;
+                    vendedoresCalendarioActual = [];
                     permisoGenerarPase = permisoConsultarPase = false;
                     puedeEditarLogistica = puedeSolicitarTransporte = puedeLeerCatalogoTransportes = puedeEscribirCatalogoTransportes = puedeEliminarCatalogoTransportes = false;
                     toast('danger', 'No se pudieron confirmar tus permisos de logística; la pantalla queda en solo lectura.\n' + (error?.message || ''));
@@ -2194,36 +2311,58 @@
             }
 
             /* ================= Solicitud de transporte (vendedor) ================= */
-            async function cargarVendedorSolicitud() {
+            const $solVendedorId = $('sol-vendedor-id');
+            const $solVendedorInfo = $('sol-vendedor-info');
+            function limpiarRutasSolicitud(mensaje) {
                 vendedorSolicitudActual = null;
-                $solVendedorNombre.value = 'Cargando vendedor…';
                 $solDestino.disabled = true;
-                $solDestino.innerHTML = '<option value="">Cargando rutas...</option>';
+                $solDestino.replaceChildren(new Option(mensaje, ''));
                 $('sol-ruta-info').textContent = '';
+            }
+            async function cargarVendedorSolicitud(id = null) {
+                const seq = ++vendedorSolicitudSeq;
+                limpiarRutasSolicitud('Selecciona primero un vendedor…');
+                if (id === null) {
+                    $solVendedorNombre.hidden = true;
+                    $solVendedorNombre.value = '';
+                    $solVendedorId.hidden = false;
+                    $solVendedorId.disabled = true;
+                    $solVendedorId.replaceChildren(new Option('Cargando vendedores…', ''));
+                    $solVendedorInfo.textContent = '';
+                }
+                if (id === '') return;
                 try {
-                    const response = await fetch(URL_VENDEDORES_FOLIO, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                    const url = new URL(URL_VENDEDORES_FOLIO, window.location.href);
+                    if (id !== null) url.searchParams.set('vendedorId', id);
+                    const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
                     const r = await leerJson(response);
+                    if (seq !== vendedorSolicitudSeq) return;
                     if (!response.ok || !r || r.ok === false) throw new Error(msgDe(r, response.status));
-                    const id = Number(r.vendedorId ?? r.VendedorId ?? r.id ?? 0);
-                    const nombre = String(r.vendedor ?? r.Vendedor ?? r.nombre ?? r.Nombre ?? '').trim();
-                    if (!id) throw new Error('Tu usuario no tiene un vendedor configurado (UsuarioSQL.VendedorId).');
-                    vendedorSolicitudActual = { id, nombre };
-                    $solDestino.innerHTML = '<option value="">Selecciona una ruta...</option>';
-                    for (const ruta of (r.rutas || [])) {
-                        const opt = document.createElement('option');
-                        opt.value = String(ruta.rutaId ?? ruta.RutaId);
-                        opt.textContent = ruta.destino ?? ruta.Destino;
-                        $solDestino.appendChild(opt);
+                    if (id === null) {
+                        $solVendedorId.replaceChildren(new Option('Selecciona vendedor…', ''));
+                        for (const v of (r.vendedores || [])) $solVendedorId.add(new Option(`${v.nombre} (${v.id})`, String(v.id)));
+                        $solVendedorId.disabled = !r.requiereSeleccion || $solVendedorId.options.length <= 1;
+                        $solVendedorId.hidden = !r.requiereSeleccion && !!r.vendedorId;
+                        $solVendedorNombre.hidden = !$solVendedorId.hidden;
+                        $('sol-vendedor-label').htmlFor = $solVendedorId.hidden ? 'sol-vendedor-nombre' : 'sol-vendedor-id';
+                        $solVendedorInfo.textContent = r.modo === 'DELEGADO'
+                            ? 'Selecciona a quién se asignará el folio. Tu usuario quedará como solicitante.'
+                            : r.modo === 'MULTIPLE' ? 'Confirma con cuál de tus vendedores deseas operar.' : 'Identificado con tu sesión de SIGO.';
                     }
+                    if (!r.vendedorId) {
+                        if (id === null && $solVendedorId.options.length <= 1) $solVendedorInfo.textContent = 'No hay vendedores disponibles en ClienteSap.';
+                        return;
+                    }
+                    vendedorSolicitudActual = { id: Number(r.vendedorId), nombre: r.vendedor };
+                    $solVendedorNombre.value = r.vendedor || `Vendedor ${r.vendedorId}`;
+                    $solVendedorId.value = String(r.vendedorId);
+                    $solDestino.replaceChildren(new Option('Selecciona una ruta…', ''));
+                    for (const ruta of (r.rutas || [])) $solDestino.add(new Option(ruta.destino ?? ruta.Destino, String(ruta.rutaId ?? ruta.RutaId)));
                     $solDestino.disabled = $solDestino.options.length <= 1;
                     $('sol-ruta-info').textContent = $solDestino.disabled ? 'Sin rutas autorizadas para este vendedor.' : `${$solDestino.options.length - 1} rutas autorizadas.`;
-                    $solVendedorNombre.value = nombre || `Vendedor ${id}`;
-                    return true;
                 } catch (error) {
-                    console.error('Vendedor de logística:', error);
-                    $solVendedorNombre.value = 'SIN VENDEDOR CONFIGURADO';
-                    $solInfo.textContent = error?.message || 'No se pudo obtener el vendedor ligado a tu usuario.';
-                    return false;
+                    if (seq !== vendedorSolicitudSeq) return;
+                    $solVendedorInfo.textContent = error.message || 'No fue posible identificar al vendedor.';
                 }
             }
 
@@ -2270,7 +2409,8 @@
             }
 
             async function abrirSolicitudFolio() {
-                if (!puedeSolicitarTransporte) { toast('warning', 'Las solicitudes de transporte corresponden al vendedor; tu usuario no tiene vendedor asignado.'); return; }
+                if (guardandoSolicitud) return;
+                if (!puedeSolicitarTransporte) { toast('warning', 'Tu usuario no está autorizado para solicitar transporte.'); return; }
                 const hoy = toDateString(getTodayNoon());
                 const sugerida = $fechaBase.value || hoy;
                 $solFecha.min = hoy;
@@ -2283,10 +2423,12 @@
                 $solInfo.textContent = 'Al guardar se genera un folio LOG. Ese folio aparecerá en la orden de venta cuando coincidan la fecha y el vendedor.';
                 abrirVentana($modalSolicitudFolio);
                 await Promise.all([cargarTiposTransporte(), cargarVendedorSolicitud()]);
-                $solTipoTransporte.focus();
+                if (!$solVendedorId.hidden && !$solVendedorId.disabled) $solVendedorId.focus();
+                else $solTipoTransporte.focus();
             }
 
             async function guardarSolicitudFolio() {
+                if (guardandoSolicitud) return;
                 const fechaEmbarque = ($solFecha.value || '').trim();
                 const tipoTransporteId = Number($solTipoTransporte.value || 0);
                 const kg = Number($solToneladas.value || 0);
@@ -2297,6 +2439,7 @@
                 const capMax = Number(sel?.dataset?.maximo || 0);
 
                 const fallo = (txt, el) => { toast('warning', txt); el?.focus(); };
+                if (!vendedorSolicitudActual?.id) return fallo('Selecciona o confirma el vendedor responsable.', $solVendedorId);
                 if (!fechaEmbarque) return fallo('Selecciona la fecha para embarcar.', $solFecha);
                 if (fechaEmbarque < toDateString(getTodayNoon())) return fallo('La fecha de embarque no puede ser anterior a hoy.', $solFecha);
                 if (!tipoTransporteId) return fallo('Selecciona el tipo de transporte.', $solTipoTransporte);
@@ -2304,15 +2447,16 @@
                 if (capMax > 0 && kg > capMax) return fallo(`La carga (${nf.format(kg)} kg) excede la capacidad máxima del transporte (${nf.format(capMax)} kg).`, $solToneladas);
                 if (!rutaId || $solDestino.disabled) return fallo('Selecciona una ruta autorizada.', $solDestino);
                 if (!['TENTATIVO', 'CONFIRMADO'].includes(tipoViaje)) return fallo('Indica si el viaje es tentativo o confirmado.', $solTipoViaje);
-                if (!vendedorSolicitudActual?.id) return fallo('No se pudo identificar el vendedor de tu usuario. Revisa UsuarioSQL.VendedorId.');
 
                 const original = $btnGuardarSolicitudFolio.innerHTML;
                 try {
                     $btnGuardarSolicitudFolio.disabled = true;
+                    guardandoSolicitud = true;
+                    $solVendedorId.disabled = true;
                     $btnGuardarSolicitudFolio.innerHTML = '<span class="cl-spinner"></span> Generando…';
                     const response = await fetch(URL_CREAR_FOLIO, {
                         method: 'POST', headers: headersJson(),
-                        body: JSON.stringify({ FechaEmbarque: fechaEmbarque, TipoTransporteId: tipoTransporteId, Toneladas: kg, RutaId: rutaId, Destino: destino, TipoViaje: tipoViaje })
+                        body: JSON.stringify({ FechaEmbarque: fechaEmbarque, TipoTransporteId: tipoTransporteId, Toneladas: kg, RutaId: rutaId, Destino: destino, TipoViaje: tipoViaje, VendedorId: vendedorSolicitudActual.id })
                     });
                     const r = await leerJson(response) || {};
                     if (!response.ok || !(r.ok ?? false)) throw new Error(msgDe(r, response.status));
@@ -2328,6 +2472,8 @@
                 } finally {
                     $btnGuardarSolicitudFolio.disabled = false;
                     $btnGuardarSolicitudFolio.innerHTML = original;
+                    guardandoSolicitud = false;
+                    $solVendedorId.disabled = $solVendedorId.hidden || $solVendedorId.options.length <= 1;
                 }
             }
 
@@ -2373,19 +2519,19 @@
                 const lista = Array.isArray(documentos) ? documentos : [];
                 if (!lista.length) return '<span class="badge-mini">Sin documentos ligados</span>';
                 return `
-                                                                    <div class="log-docs-box ${escapeHtml(claseExtra)}">
-                                                                        <div class="log-docs-head"><span>Tipo</span><span>Documento</span><span>Cliente</span><span style="text-align:right;">Kg</span></div>
-                                                                        ${lista.map(d => {
+                                                                                    <div class="log-docs-box ${escapeHtml(claseExtra)}">
+                                                                                        <div class="log-docs-head"><span>Tipo</span><span>Documento</span><span>Cliente</span><span style="text-align:right;">Kg</span></div>
+                                                                                        ${lista.map(d => {
                     const consecutivo = d.documentoConsecutivo || (d.documentoId ? `#${d.documentoId}` : 'SIN FOLIO');
                     const cliente = d.clienteNombre || d.clienteCodigo || '';
                     return `<div class="log-doc-item" title="${escapeHtml(d.tipoDocumento)} · ${escapeHtml(consecutivo)} · ${escapeHtml(cliente)} · ${nf.format(d.kg || 0)} kg">
-                                                                                <span class="log-doc-type">${escapeHtml(d.tipoDocumento || 'DOC')}</span>
-                                                                                <span class="log-doc-folio">${escapeHtml(consecutivo)}</span>
-                                                                                <span class="log-doc-client">${escapeHtml(cliente || '—')}</span>
-                                                                                <span class="log-doc-kg">${nf.format(d.kg || 0)}</span>
-                                                                            </div>`;
+                                                                                                <span class="log-doc-type">${escapeHtml(d.tipoDocumento || 'DOC')}</span>
+                                                                                                <span class="log-doc-folio">${escapeHtml(consecutivo)}</span>
+                                                                                                <span class="log-doc-client">${escapeHtml(cliente || '—')}</span>
+                                                                                                <span class="log-doc-kg">${nf.format(d.kg || 0)}</span>
+                                                                                            </div>`;
                 }).join('')}
-                                                                    </div>`;
+                                                                                    </div>`;
             }
 
             function mapPedidoToItem(x) {
@@ -2517,10 +2663,10 @@
                 const color = pct > 100 || pct < 70 ? 'bad' : pct < 90 ? 'warn' : 'ok';
                 const estado = pct > 100 ? 'EXCESO DE CAPACIDAD' : pct < 70 ? 'BAJA OCUPACIÓN' : pct < 90 ? 'FALTA COMPLETAR' : 'CARGA ÓPTIMA';
                 return `<div class="cap-panel cap-${color}"><div class="cap-txt"><strong>CAPACIDAD UTILIZADA</strong><strong class="cap-pct">${pct.toFixed(2)}%</strong></div>
-                                                            <div class="cap-bar"><span style="width:${Math.min(100, pct)}%"></span></div>
-                                                            <div class="cap-txt">${nf.format(kg)} / ${nf.format(max)} kg</div>
-                                                            <strong class="cap-state">● ${estado}</strong><div class="cap-txt">${kg > max ? 'Excedente' : 'Disponible'}: ${nf.format(Math.abs(max - kg))} kg</div>
-                                                            ${x.capacidadNominalKg > 0 && kg > x.capacidadNominalKg ? '<div class="cap-txt">Supera capacidad nominal</div>' : ''}</div>`;
+                                                                            <div class="cap-bar"><span style="width:${Math.min(100, pct)}%"></span></div>
+                                                                            <div class="cap-txt">${nf.format(kg)} / ${nf.format(max)} kg</div>
+                                                                            <strong class="cap-state">● ${estado}</strong><div class="cap-txt">${kg > max ? 'Excedente' : 'Disponible'}: ${nf.format(Math.abs(max - kg))} kg</div>
+                                                                            ${x.capacidadNominalKg > 0 && kg > x.capacidadNominalKg ? '<div class="cap-txt">Supera capacidad nominal</div>' : ''}</div>`;
             }
             function fechaAuditoria(s) {
                 if (!s) return 'Sin registro';
@@ -2535,42 +2681,160 @@
                     (s != null && Number(s) >= 0 ? `<div class="embarque-row"><strong>Respuesta: ${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min ${s % 60} s</strong></div>` : '');
             }
 
+            // Seguimiento independiente: no vuelve a ejecutar las escrituras de GetPedidosLogistica.
+            const puntualidadUrl = '@Url.Action("ObtenerPuntualidad", "Calendario")';
+            const puntualidadGuardarUrl = '@Url.Action("GuardarPuntualidad", "Calendario")';
+            let puntualidadMap = new Map(), puntualidadSeq = 0, puntualidadDisponible = false, puntualidadGuardando = false;
+            const ptCampos = [['pt-traslado', 'minutosTraslado', null], ['pt-espera', 'minutosEsperaAnden', 60], ['pt-carga', 'minutosCarga', 120], ['pt-validacion', 'minutosValidacion', 30], ['pt-liberacion', 'minutosLiberacion', 30], ['pt-alerta', 'minutosAlerta', 60]];
+            function ptTiempo(v) { if (v == null || !Number.isFinite(Number(v))) return '—'; const n = Math.abs(Number(v)); return `${Math.floor(n / 60)} h ${n % 60} min`; }
+            function ptColor(s) { return ['RETRASADO', 'ENTREGADO CON RETRASO'].includes(s) ? 'bad' : ['EN RIESGO', 'ENTREGA SIN CONFIRMAR', 'REVISAR PASES / PLANTAS'].includes(s) ? 'warn' : ['A TIEMPO', 'ENTREGADO A TIEMPO'].includes(s) ? 'ok' : 'neutral'; }
+            function puntualidadHtml(id, detalle = false) {
+                if (!puntualidadDisponible) return '<div class="pt-panel pt-neutral">Puntualidad no disponible</div>';
+                const p = puntualidadMap.get(Number(id));
+                if (!p) return '<div class="pt-panel pt-neutral">Sin datos de puntualidad</div>';
+                const estado = p.semaforoPuntualidad || 'SIN CONFIGURAR';
+                const row = (l, v) => `<div class="embarque-row"><span class="embarque-label">${l}:</span> <span>${escapeHtml(v)}</span></div>`;
+                const fecha = s => s ? fechaAuditoria(s) : '—';
+                const margen = p.minutosMargen;
+                const medir = ['RETRASADO', 'EN RIESGO', 'A TIEMPO', 'ENTREGADO A TIEMPO', 'ENTREGADO CON RETRASO'].includes(estado);
+                return `<div class="pt-panel pt-${ptColor(estado)}"><strong class="pt-estado">● ${escapeHtml(estado)}</strong>${row('Situación', p.situacionUnidad || '—')}
+                            ${row('Entrada', fecha(p.fechaEntrada))}${row('Salida límite', fecha(p.fechaLimiteSalida))}${row('Salida real', fecha(p.fechaSalida))}
+                            ${row('Compromiso', fecha(p.fechaEntregaComprometida))}${row('ETA', fecha(p.fechaLlegadaEstimada))}
+                            ${p.minutosPermanenciaPlanta != null ? row('En planta', ptTiempo(p.minutosPermanenciaPlanta)) : ''}
+                            ${medir && margen != null ? `<strong>${margen < 0 ? (p.fechaEntregaReal ? 'Retraso real' : 'Retraso proyectado') : 'Margen'}: ${ptTiempo(margen)}</strong>` : ''}
+                            ${detalle ? row('Asignación andén', fecha(p.fechaAsignacionAnden)) + row('Inicio carga', fecha(p.fechaInicioCarga)) + row('Fin carga', fecha(p.fechaTerminoCarga)) + row('Salida autorizada', fecha(p.fechaAutorizacionSalida)) + row('Entrega real', fecha(p.fechaEntregaReal)) + (!p.fechaSalida && p.fechaEntrada ? row('Pendiente estimado', ptTiempo(p.minutosPendientesEstimados)) + row('ETA si sale ahora', fecha(p.fechaLlegadaMinima)) : '') : ''}
+                            <div class="form-text">${p.fechaSalida ? 'ETA desde salida real; sin GPS.' : 'Proyección por tiempos estándar; no confirma la validación real.'} ${detalle ? 'Última consulta: ' + escapeHtml(fecha(p.fechaCalculo)) : ''}</div></div>`;
+            }
+            function ptPintar() {
+                document.querySelectorAll('[data-pt-folio]').forEach(el => { el.innerHTML = puntualidadHtml(el.dataset.ptFolio); });
+                const items = getFilteredData();
+                for (const [id, estado] of [['pt-kpi-ok', 'A TIEMPO'], ['pt-kpi-warn', 'EN RIESGO'], ['pt-kpi-bad', 'RETRASADO']])
+                    $(id).textContent = puntualidadDisponible ? items.filter(x => puntualidadMap.get(x.id)?.semaforoPuntualidad === estado).length : '—';
+                if (currentEditId && $modal.classList.contains('show')) $('pt-detalle').innerHTML = puntualidadHtml(currentEditId, true);
+            }
+            async function consultarPuntualidad() {
+                const seq = ++puntualidadSeq;
+                const days = getVisibleDays();
+                const params = new URLSearchParams({ fechaInicio: toDateString(days[0]), fechaFin: toDateString(days[days.length - 1]) });
+                try {
+                    const response = await fetch(`${puntualidadUrl}?${params}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                    const r = await leerJson(response);
+                    if (seq !== puntualidadSeq) return;
+                    if (!response.ok || !r?.ok || !Array.isArray(r.items)) throw new Error(msgDe(r, response.status));
+                    puntualidadMap = new Map(r.items.map(x => [Number(x.folioId), x])); puntualidadDisponible = true;
+                } catch (e) { if (seq !== puntualidadSeq) return; puntualidadDisponible = false; puntualidadMap.clear(); console.error('Puntualidad:', e); }
+                ptPintar();
+            }
+            function ptAbrir(item) {
+                ++ptRutaSeq;
+                const p = puntualidadMap.get(item.id) || {};
+                $('pt-detalle').innerHTML = puntualidadHtml(item.id, true);
+                $('pt-planta').value = p.plantaOrigen || '';
+                $('pt-entrega').value = p.fechaEntregaComprometida ? String(p.fechaEntregaComprometida).slice(0, 19) : '';
+                for (const [id, key, def] of ptCampos) $(id).value = p[key] ?? def ?? '';
+                const editable = puedeEditarLogistica && puntualidadDisponible && !['CANCELADO', 'FLETERA CANCELADA'].includes(item.estatus) && !p.fechaEntregaReal && !(p.fechaSalida && p.fechaEntregaComprometida);
+                $('pt-config').hidden = !puedeEditarLogistica;
+                ['pt-planta', 'pt-entrega', ...ptCampos.map(c => c[0]), 'pt-guardar'].forEach(id => $(id).disabled = !editable);
+                $('pt-info').textContent = editable ? (p.fechaEntregaComprometida ? 'Compromiso guardado: se conservan sus tiempos.' : 'Selecciona la planta para cargar los tiempos del catálogo.') + ' Horarios en hora de planta/servidor.' : 'Configuración de solo lectura o seguimiento no disponible.';
+                $('pt-usar-catalogo').disabled = !editable || !$('pt-planta').value;
+                $('pt-avanzado').open = false;
+                ptResumenRuta();
+            }
+            let ptRutaSeq = 0;
+            function ptResumenRuta() {
+                const v = $('pt-traslado').value, n = Number(v), entrega = $('pt-entrega').value;
+                const total = ptCampos.slice(1, 5).reduce((a, c) => a + Number($(c[0]).value || 0), 0);
+                const valido = !!v && Number.isInteger(n) && n > 0 && n <= 43200 && Number.isFinite(total) && total >= 0 && total <= 40320;
+                $('pt-resumen-ruta').textContent = valido ? `Traslado: ${ptTiempo(n)} · Operación estándar: ${ptTiempo(total)} · Alerta: ${ptTiempo(Number($('pt-alerta').value || 0))}` : 'Traslado pendiente de configurar.';
+                // Interpretar la captura como hora de planta, sin conversión del navegador.
+                const d = Date.parse(entrega + 'Z');
+                const fmt = t => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
+                $('pt-horas-previstas').textContent = valido && Number.isFinite(d) && Math.abs(d) < 8.63e15 ? `Salida límite: ${fmt(d - n * 60000)} · Ingreso recomendado: ${fmt(d - (n + total) * 60000)}` : '';
+            }
+            async function ptCargarTiempoRuta() {
+                const seq = ++ptRutaSeq, id = currentEditId, planta = $('pt-planta').value;
+                if (!id || !planta || !puedeEditarLogistica || $('pt-planta').disabled) return;
+                $('pt-guardar').disabled = true; $('pt-usar-catalogo').disabled = true;
+                ptCampos.forEach(([control, key, def]) => { $(control).disabled = true; $(control).value = def ?? ''; });
+                $('pt-info').textContent = 'Consultando tiempos de la ruta...'; ptResumenRuta();
+                try {
+                    const qs = new URLSearchParams({ folioId: String(id), plantaOrigen: planta });
+                    const r = await rtRequest(`${rtUrls.folio}?${qs}`);
+                    if (seq !== ptRutaSeq || currentEditId !== id || $('pt-planta').value !== planta) return;
+                    if (r.configurado) {
+                        for (const [control, key] of ptCampos) $(control).value = r.item[key];
+                        $('pt-avanzado').open = false;
+                        $('pt-info').textContent = `Tiempos del catálogo: ${r.item.nombre} / ${planta}. Guarda el compromiso para conservarlos en este folio.`;
+                    } else {
+                        $('pt-avanzado').open = true;
+                        $('pt-info').textContent = 'Ruta sin tiempos activos para esta planta. Configura el catálogo o captura una excepción manual.';
+                    }
+                } catch (e) { if (seq !== ptRutaSeq || currentEditId !== id || $('pt-planta').value !== planta) return; $('pt-avanzado').open = true; $('pt-info').textContent = 'No se pudo consultar el catálogo. Puedes capturar los tiempos manualmente. ' + e.message; }
+                finally { if (seq === ptRutaSeq && currentEditId === id && $('pt-planta').value === planta) { ptCampos.forEach(([control]) => $(control).disabled = false); $('pt-guardar').disabled = false; $('pt-usar-catalogo').disabled = false; ptResumenRuta(); } }
+            }
+            $('pt-planta').addEventListener('change', () => { if ($('pt-planta').value) ptCargarTiempoRuta(); else { ++ptRutaSeq; ptCampos.forEach(([id, key, def]) => { $(id).value = def ?? ''; $(id).disabled = false; }); $('pt-guardar').disabled = false; $('pt-usar-catalogo').disabled = true; $('pt-info').textContent = 'Selecciona la planta de carga.'; ptResumenRuta(); } });
+            $('pt-usar-catalogo').addEventListener('click', () => { if (confirm('¿Cargar los tiempos actuales del catálogo en este folio? El compromiso no se modifica hasta guardar.')) ptCargarTiempoRuta(); });
+            $('pt-entrega').addEventListener('input', ptResumenRuta);
+            for (const [id] of ptCampos) $(id).addEventListener('input', () => { $('pt-info').textContent = 'Excepción manual para este folio. No cambia el catálogo. Horarios en hora de planta/servidor.'; ptResumenRuta(); });
+            $('pt-guardar').addEventListener('click', async () => {
+                if (puntualidadGuardando || !currentEditId || !puedeEditarLogistica || $('pt-guardar').disabled) return;
+                const id = currentEditId;
+                const payload = { FolioId: id, PlantaOrigen: $('pt-planta').value, FechaEntregaComprometida: $('pt-entrega').value };
+                if (!payload.PlantaOrigen || !payload.FechaEntregaComprometida) return toast('warning', 'Captura planta y fecha/hora de entrega.');
+                for (const [control, key] of ptCampos) {
+                    const v = $(control).value; const n = Number(v);
+                    if (v === '' || !Number.isInteger(n) || n < 0 || (key === 'minutosTraslado' && n === 0)) return toast('warning', 'Captura minutos válidos en todos los campos.');
+                    payload[key] = n;
+                }
+                puntualidadGuardando = true; $('pt-guardar').disabled = true;
+                ['pt-planta', 'pt-entrega', 'pt-usar-catalogo', ...ptCampos.map(c => c[0])].forEach(x => $(x).disabled = true);
+                try {
+                    const response = await fetch(puntualidadGuardarUrl, { method: 'POST', headers: headersJson(), body: JSON.stringify(payload) });
+                    const r = await leerJson(response);
+                    if (!response.ok || !r?.ok) throw new Error(msgDe(r, response.status));
+                    toast('success', r.mensaje); await consultarPuntualidad();
+                    if (currentEditId === id && currentEditItem) ptAbrir(currentEditItem);
+                } catch (e) { toast('danger', e.message); if (currentEditId === id) ['pt-planta', 'pt-entrega', 'pt-usar-catalogo', 'pt-guardar', ...ptCampos.map(c => c[0])].forEach(x => $(x).disabled = false); }
+                finally { puntualidadGuardando = false; }
+            });
+
             function tarjetaHtml(x) {
                 const nDocs = x.cantidadDocumentos || x.documentos?.length || 0;
                 const motivo = getMotivoResumen(x);
                 return `
-                                                                    <div class="embarque-card ${getCardClass(x.estatus)}">
-                                                                        <div class="embarque-head">
-                                                                            <div style="min-width:0">
-                                                                                <div class="embarque-folio">${escapeHtml(x.folio || '')}</div>
-                                                                                <div class="embarque-ruta">${escapeHtml((x.rutas || []).join(', '))}</div>
-                                                                            </div>
-                                                                            <div class="embarque-kg" title="Kg planeados en OV">${nf.format(x.kilos)} kg</div>
-                                                                        </div>
-                                                                        <div class="embarque-chips">
-                                                                            <span class="status-chip ${getChipClass(x.estatus)}">${escapeHtml(x.estatus)}</span>
-                                                                            ${renderTipoViajeChip(x.tipoViaje)}
-                                                                        </div>
-                                                                        <div class="embarque-row"><span class="embarque-label">Destino:</span> ${escapeHtml(x.destino || 'Sin definir')}</div>
-                                                                        <div class="embarque-row"><span class="embarque-label">Transporte:</span> ${escapeHtml(x.tipoTransporte || 'Sin definir')}</div>
-                                                                        ${capacidadHtml(x)}
-                                                                        ${auditoriaHtml(x)}
-                                                                        <div class="embarque-row" style="margin-top:6px"><span class="embarque-label">Fletera:</span> ${x.fletera ? `<b>${escapeHtml(x.fletera)}</b>` : '<span style="color:var(--es-warn)">Sin asignar</span>'}</div>
-                                                                        ${x.horaLlegadaUnidad || x.espacioTarimas ? `<div class="embarque-row"><span class="embarque-label">Unidad:</span> ${x.horaLlegadaUnidad ? escapeHtml(x.horaLlegadaUnidad) + ' h' : ''}${x.horaLlegadaUnidad && x.espacioTarimas ? ' · ' : ''}${x.espacioTarimas ? nf.format(x.espacioTarimas) + ' tarimas' : ''}</div>` : ''}
-                                                                        <div class="embarque-row"><span class="embarque-label">Vendedor:</span> ${escapeHtml(x.vendedor || 'Sin vendedor')}</div>
-                                                                        ${motivo ? `<div class="embarque-row" style="color:var(--es-bad)"><span class="embarque-label">Motivo:</span> ${escapeHtml(motivo)}</div>` : ''}
-                                                                        ${nDocs
+                                                                                    <div class="embarque-card ${getCardClass(x.estatus)}">
+                                                                                        <div class="embarque-head">
+                                                                                            <div style="min-width:0">
+                                                                                                <div class="embarque-folio">${escapeHtml(x.folio || '')}</div>
+                                                                                                <div class="embarque-ruta">${escapeHtml((x.rutas || []).join(', '))}</div>
+                                                                                            </div>
+                                                                                            <div class="embarque-kg" title="Kg planeados en OV">${nf.format(x.kilos)} kg</div>
+                                                                                        </div>
+                                                                                        <div class="embarque-chips">
+                                                                                            <span class="status-chip ${getChipClass(x.estatus)}">${escapeHtml(x.estatus)}</span>
+                                                                                            ${renderTipoViajeChip(x.tipoViaje)}
+                                                                                        </div>
+                                                                                        <div class="embarque-row"><span class="embarque-label">Destino:</span> ${escapeHtml(x.destino || 'Sin definir')}</div>
+                                                                                        <div class="embarque-row"><span class="embarque-label">Transporte:</span> ${escapeHtml(x.tipoTransporte || 'Sin definir')}</div>
+                                                                                        ${capacidadHtml(x)}
+                                                                                        <div data-pt-folio="${x.id}">${puntualidadHtml(x.id)}</div>
+                                                                                        ${auditoriaHtml(x)}
+                                                                                        <div class="embarque-row" style="margin-top:6px"><span class="embarque-label">Fletera:</span> ${x.fletera ? `<b>${escapeHtml(x.fletera)}</b>` : '<span style="color:var(--es-warn)">Sin asignar</span>'}</div>
+                                                                                        ${x.horaLlegadaUnidad || x.espacioTarimas ? `<div class="embarque-row"><span class="embarque-label">Unidad:</span> ${x.horaLlegadaUnidad ? escapeHtml(x.horaLlegadaUnidad) + ' h' : ''}${x.horaLlegadaUnidad && x.espacioTarimas ? ' · ' : ''}${x.espacioTarimas ? nf.format(x.espacioTarimas) + ' tarimas' : ''}</div>` : ''}
+                                                                                        <div class="embarque-row"><span class="embarque-label">Vendedor:</span> ${escapeHtml(x.vendedor || 'Sin vendedor')}</div>
+                                                                                        ${motivo ? `<div class="embarque-row" style="color:var(--es-bad)"><span class="embarque-label">Motivo:</span> ${escapeHtml(motivo)}</div>` : ''}
+                                                                                        ${nDocs
                         ? `<details class="embarque-docs"><summary>${nf.format(nDocs)} documento${nDocs === 1 ? '' : 's'} ligado${nDocs === 1 ? '' : 's'} · ${nf.format(x.kgCargados || x.kgOrdenVenta || 0)} kg</summary>${renderDocumentosLigados(x.documentos)}</details>`
                         : '<div class="embarque-row"><span class="badge-mini">Aún sin documentos ligados</span></div>'}
-                                                                        <div class="embarque-actions">
-                                                                            <span class="badge-mini" title="Carga solicitada por venta">Solicitado ${nf.format(x.cargaSolicitadaKg || 0)} kg</span>
-                                                                            ${x.estatus === 'CANCELADO'
+                                                                                        <div class="embarque-actions">
+                                                                                            <span class="badge-mini" title="Carga solicitada por venta">Solicitado ${nf.format(x.cargaSolicitadaKg || 0)} kg</span>
+                                                                                            ${x.estatus === 'CANCELADO'
                         ? '<span class="status-chip status-cancelado">Transporte cancelado</span>'
                         : `<button type="button" class="mini-btn js-edit" data-id="${x.id}"><i class="bi ${puedeEditarLogistica ? 'bi-pencil-square' : 'bi-eye'}"></i> ${puedeEditarLogistica ? 'Editar' : 'Ver'}</button>`}
-                                                                            ${vendedorCompartirActual > 0 && x.vendedorId === vendedorCompartirActual && !["CANCELADO", "FLETERA CANCELADA"].includes(x.estatus) ? `<button type="button" class="mini-btn js-compartir" data-id="${x.id}"><i class="bi bi-people"></i> Compartir</button>` : vendedorCompartirActual > 0 && x.vendedorId !== vendedorCompartirActual ? `<span class="badge-mini">Compartido</span>` : ""}
-                                                                            ${permisoConsultarPase ? `<button type="button" class="mini-btn js-pase" data-id="${x.id}"><i class="bi bi-qr-code"></i> Pase QR</button>` : ''}
-                                                                        </div>
-                                                                    </div>`;
+                                                                                            ${vendedorCompartirActual > 0 && x.vendedorId === vendedorCompartirActual && !["CANCELADO", "FLETERA CANCELADA"].includes(x.estatus) ? `<button type="button" class="mini-btn js-compartir" data-id="${x.id}"><i class="bi bi-people"></i> Compartir</button>` : vendedoresCalendarioActual.length > 0 && !vendedoresCalendarioActual.includes(x.vendedorId) ? `<span class="badge-mini">Compartido</span>` : ""}
+                                                                                            ${permisoConsultarPase ? `<button type="button" class="mini-btn js-pase" data-id="${x.id}"><i class="bi bi-qr-code"></i> Pase QR</button>` : ''}
+                                                                                        </div>
+                                                                                    </div>`;
             }
 
             function renderBoard() {
@@ -2593,10 +2857,10 @@
                     const lista = porFecha.get(f) || [];
                     const kg = lista.reduce((a, b) => a + Number(b.kilos || 0), 0);
                     html += `<div class="day-head ${f === hoy ? 'is-today' : ''}">
-                                                                        <span class="day-num">${d.getDate()}</span>
-                                                                        <span class="day-name">${nombresDias[d.getDay()]}</span>
-                                                                        <span class="day-count">${lista.length ? `${lista.length} folio${lista.length === 1 ? '' : 's'} · ${nf.format(kg)} kg` : ''}</span>
-                                                                    </div>`;
+                                                                                        <span class="day-num">${d.getDate()}</span>
+                                                                                        <span class="day-name">${nombresDias[d.getDay()]}</span>
+                                                                                        <span class="day-count">${lista.length ? `${lista.length} folio${lista.length === 1 ? '' : 's'} · ${nf.format(kg)} kg` : ''}</span>
+                                                                                    </div>`;
                 });
                 visibleDays.forEach(d => {
                     const f = toDateString(d);
@@ -2623,36 +2887,36 @@
                 $tbodyListado.innerHTML = items.map(x => {
                     const clientes = [...new Set((x.documentos || []).map(d => d.clienteNombre || d.clienteCodigo).filter(Boolean))];
                     return `<tr>
-                                                                        <td style="white-space:nowrap">${escapeHtml(fechaCorta(x.fecha))}</td>
-                                                                        <td class="td-docs"><b class="embarque-folio">${escapeHtml(x.folio || '')}</b>${renderDocumentosLigados(x.documentos)}</td>
-                                                                        <td>${escapeHtml(x.serie)}</td>
-                                                                        <td>${clientes.length ? clientes.map(c => `<div>${escapeHtml(c)}</div>`).join('') : escapeHtml(x.cliente || '')}</td>
-                                                                        <td>${escapeHtml(x.destino || 'Sin definir')}</td>
-                                                                        <td>${renderTipoViajeChip(x.tipoViaje)}</td>
-                                                                        <td>${escapeHtml((x.rutas || []).join(', '))}</td>
-                                                                        <td>${escapeHtml(x.vendedor)}</td>
-                                                                        <td>${escapeHtml(x.presentacion)}</td>
-                                                                        <td class="num" title="Solicitado: ${nf.format(x.cargaSolicitadaKg || 0)} kg">${nf.format(x.kilos)}</td>
-                                                                        <td>${x.fletera ? escapeHtml(x.fletera) : '<span style="color:var(--es-warn)">Sin asignar</span>'}</td>
-                                                                        <td><span class="status-chip ${getChipClass(x.estatus)}">${escapeHtml(x.estatus)}</span></td>
-                                                                        <td class="num">${nf.format(x.espacioTarimas || 0)}</td>
-                                                                        <td>${escapeHtml(x.horaLlegadaUnidad || '')}</td>
-                                                                        <td class="td-obs">${escapeHtml(x.observacionLogistica || '')}</td>
-                                                                        <td class="td-obs">${escapeHtml(getMotivoResumen(x))}</td>
-                                                                        <td class="td-actions">
-                                                                            ${x.estatus === 'CANCELADO'
+                                                                                        <td style="white-space:nowrap">${escapeHtml(fechaCorta(x.fecha))}</td>
+                                                                                        <td class="td-docs"><b class="embarque-folio">${escapeHtml(x.folio || '')}</b>${renderDocumentosLigados(x.documentos)}<div data-pt-folio="${x.id}">${puntualidadHtml(x.id)}</div></td>
+                                                                                        <td>${escapeHtml(x.serie)}</td>
+                                                                                        <td>${clientes.length ? clientes.map(c => `<div>${escapeHtml(c)}</div>`).join('') : escapeHtml(x.cliente || '')}</td>
+                                                                                        <td>${escapeHtml(x.destino || 'Sin definir')}</td>
+                                                                                        <td>${renderTipoViajeChip(x.tipoViaje)}</td>
+                                                                                        <td>${escapeHtml((x.rutas || []).join(', '))}</td>
+                                                                                        <td>${escapeHtml(x.vendedor)}</td>
+                                                                                        <td>${escapeHtml(x.presentacion)}</td>
+                                                                                        <td class="num" title="Solicitado: ${nf.format(x.cargaSolicitadaKg || 0)} kg">${nf.format(x.kilos)}</td>
+                                                                                        <td>${x.fletera ? escapeHtml(x.fletera) : '<span style="color:var(--es-warn)">Sin asignar</span>'}</td>
+                                                                                        <td><span class="status-chip ${getChipClass(x.estatus)}">${escapeHtml(x.estatus)}</span></td>
+                                                                                        <td class="num">${nf.format(x.espacioTarimas || 0)}</td>
+                                                                                        <td>${escapeHtml(x.horaLlegadaUnidad || '')}</td>
+                                                                                        <td class="td-obs">${escapeHtml(x.observacionLogistica || '')}</td>
+                                                                                        <td class="td-obs">${escapeHtml(getMotivoResumen(x))}</td>
+                                                                                        <td class="td-actions">
+                                                                                            ${x.estatus === 'CANCELADO'
                             ? '<span class="status-chip status-cancelado">Cancelado</span>'
                             : puedeEditarLogistica
                                 ? `<button type="button" class="mini-btn js-edit" data-id="${x.id}"><i class="bi bi-pencil-square"></i> Editar</button>
-                                                                                       <button type="button" class="mini-btn js-fletera" data-id="${x.id}" title="Abrir para capturar la fletera"><i class="bi bi-truck"></i> Fletera</button>`
+                                                                                                       <button type="button" class="mini-btn js-fletera" data-id="${x.id}" title="Abrir para capturar la fletera"><i class="bi bi-truck"></i> Fletera</button>`
                                 : `<button type="button" class="mini-btn js-edit" data-id="${x.id}"><i class="bi bi-eye"></i> Ver</button>`}
-                                                                            ${!x.tieneOv ? '<div style="margin-top:4px"><span class="badge-mini">Aún sin OV ligada</span></div>' : ''}
-                                                                        </td>
-                                                                    </tr>`;
+                                                                                            ${!x.tieneOv ? '<div style="margin-top:4px"><span class="badge-mini">Aún sin OV ligada</span></div>' : ''}
+                                                                                        </td>
+                                                                                    </tr>`;
                 }).join('');
             }
 
-            function pintarTodo() { renderBoard(); renderListado(); }
+            function pintarTodo() { renderBoard(); renderListado(); ptPintar(); }
 
             function exportarExcelLogistica() {
                 const days = getVisibleDays();
@@ -2665,12 +2929,14 @@
             }
 
             async function renderAll() {
+                ++puntualidadSeq; puntualidadDisponible = false; puntualidadMap.clear();
                 $fechaBase.value = toDateString(currentDate);
                 renderRangeTitle();
                 const vigente = await cargarPedidosDesdeBD();
                 if (vigente === false) return;
                 renderVendedores();
                 pintarTodo();
+                await consultarPuntualidad();
             }
 
             /* ================= Ventanas ================= */
@@ -3156,13 +3422,15 @@
                 renderRutas(item.rutas?.length ? item.rutas : ['SIN RUTA']);
                 $('m-auditoria-logistica').innerHTML = capacidadHtml(item) + auditoriaHtml(item);
                 refreshMotivoInfo(item);
+                ptAbrir(item);
                 aplicarPermisosModalLogistica();
                 abrirVentana($modal);
                 if (puedeEditarLogistica) setTimeout(() => (enfocarFletera ? $mFletera : $mDestino).focus(), 60);
             }
 
             function closeModal() {
-                if (generandoPase) return;
+                if (generandoPase || puntualidadGuardando) return;
+                ++ptRutaSeq;
                 cerrarVentana($modal);
                 currentEditId = null;
                 currentEditItem = null;
@@ -3296,12 +3564,12 @@
                     const btnEditar = puedeEscribirCatalogoTransportes ? `<button type="button" class="mini-btn js-transporte-editar" data-id="${id}"><i class="bi bi-pencil-square"></i> Editar</button>` : '';
                     const btnEstado = puedeEliminarCatalogoTransportes ? `<button type="button" class="mini-btn js-transporte-estado" data-id="${id}" data-activo="${activo ? '1' : '0'}"><i class="bi ${activo ? 'bi-slash-circle' : 'bi-check-circle'}"></i> ${activo ? 'Inactivar' : 'Reactivar'}</button>` : '';
                     return `<tr data-id="${id}">
-                                                                        <td><b>${escapeHtml(nombre)}</b></td>
-                                                                        <td class="num">${nf.format(nominal)} kg</td>
-                                                                        <td class="num">${nf.format(maxima)} kg</td>
-                                                                        <td class="center"><span class="transporte-status ${activo ? 'activo' : 'inactivo'}">${activo ? 'Activo' : 'Inactivo'}</span></td>
-                                                                        <td class="center"><div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;">${btnEditar}${btnEstado}${!btnEditar && !btnEstado ? '<span class="badge-mini">Solo lectura</span>' : ''}</div></td>
-                                                                    </tr>`;
+                                                                                        <td><b>${escapeHtml(nombre)}</b></td>
+                                                                                        <td class="num">${nf.format(nominal)} kg</td>
+                                                                                        <td class="num">${nf.format(maxima)} kg</td>
+                                                                                        <td class="center"><span class="transporte-status ${activo ? 'activo' : 'inactivo'}">${activo ? 'Activo' : 'Inactivo'}</span></td>
+                                                                                        <td class="center"><div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;">${btnEditar}${btnEstado}${!btnEditar && !btnEstado ? '<span class="badge-mini">Solo lectura</span>' : ''}</div></td>
+                                                                                    </tr>`;
                 }).join('');
             }
 
@@ -3412,7 +3680,8 @@
             });
 
             $btnNuevoFolio.addEventListener('click', abrirSolicitudFolio);
-            const cerrarSolicitud = () => cerrarVentana($modalSolicitudFolio);
+            const cerrarSolicitud = () => { if (!guardandoSolicitud) { ++vendedorSolicitudSeq; cerrarVentana($modalSolicitudFolio); } };
+            $solVendedorId.addEventListener('change', () => cargarVendedorSolicitud($solVendedorId.value));
             $('btn-cerrar-solicitud-folio').addEventListener('click', cerrarSolicitud);
             $('btn-cancelar-solicitud-folio').addEventListener('click', cerrarSolicitud);
             $btnGuardarSolicitudFolio.addEventListener('click', guardarSolicitudFolio);
@@ -3581,6 +3850,7 @@
                     console.error('Permisos catálogo de rutas:', error);
                 }
                 $('btn-catalogo-rutas').style.display = puedeLeerCatalogoRutas ? '' : 'none';
+                $('btn-tiempos-ruta').style.display = puedeLeerCatalogoRutas ? '' : 'none';
             }
             async function rutasAdminCargar() {
                 const anterior = rutasAdminVendedor.value;
@@ -3625,6 +3895,69 @@
                 rutasAdminOperacion(rutasAdminUrls.estado, { Id: Number(x.id), Activo: !x.activo });
             });
 
+            /* ================= Catálogo de tiempos de ruta ================= */
+            const rtUrls = {
+                catalogo: '@Url.Action("CatalogoTiemposRuta", "Calendario")',
+                guardar: '@Url.Action("GuardarTiempoRuta", "Calendario")',
+                folio: '@Url.Action("ObtenerTiempoRutaFolio", "Calendario")'
+            };
+            const rtModal = $('rt-modal');
+            let rtItems = [], rtEscribir = false, rtBusy = false;
+            const rtOps = ptCampos.slice(1).map(([id, key, def]) => ['rt-' + id.slice(3), key, def]);
+            function rtFila() { return rtItems.find(x => Number(x.rutaId) === Number($('rt-ruta').value) && x.plantaOrigen === $('rt-planta').value); }
+            function rtBloquear() {
+                const editable = rtEscribir && !rtBusy && !!rtFila();
+                ['rt-horas', 'rt-minutos', ...rtOps.map(x => x[0]), 'rt-activo', 'rt-guardar'].forEach(id => $(id).disabled = !editable);
+                ['rt-ruta', 'rt-planta', 'rt-recargar'].forEach(id => $(id).disabled = rtBusy);
+            }
+            function rtPintar() {
+                const x = rtFila();
+                $('rt-horas').value = x?.minutosTraslado != null ? Math.floor(x.minutosTraslado / 60) : '';
+                $('rt-minutos').value = x?.minutosTraslado != null ? x.minutosTraslado % 60 : 0;
+                for (const [id, key, def] of rtOps) $(id).value = x?.[key] ?? def;
+                $('rt-activo').checked = x?.activo !== false;
+                $('rt-info').textContent = !x ? 'Selecciona una ruta.' : x.minutosTraslado == null ? 'Sin configurar. Registra el tiempo real de esta ruta.' : `${x.activo ? 'Activo' : 'Inactivo'} · ${ptTiempo(x.minutosTraslado)} · ${x.usuarioActualizacion || ''} ${x.fechaActualizacion ? fechaAuditoria(x.fechaActualizacion) : ''}`;
+                $('rt-body').innerHTML = rtItems.map((r, i) => `<tr><td>${escapeHtml(r.nombre)}</td><td>${escapeHtml(r.plantaOrigen)}</td><td>${r.minutosTraslado == null ? '—' : ptTiempo(r.minutosTraslado)}</td><td>${r.minutosTraslado == null ? '—' : ptTiempo(r.minutosEsperaAnden + r.minutosCarga + r.minutosValidacion + r.minutosLiberacion)}</td><td>${r.minutosTraslado == null ? 'Sin configurar' : r.activo ? 'Activo' : 'Inactivo'}</td><td><button type="button" class="mini-btn" data-rt-i="${i}">Ver / editar</button></td></tr>`).join('') || '<tr><td colspan="6">Sin rutas activas.</td></tr>';
+                rtBloquear();
+            }
+            async function rtRequest(url, payload) {
+                const response = await fetch(url, payload ? { method: 'POST', headers: headersJson(), body: JSON.stringify(payload) } : { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                const r = await leerJson(response);
+                if (!response.ok || !r?.ok) throw new Error(msgDe(r, response.status));
+                return r;
+            }
+            async function rtCargar() {
+                const anterior = $('rt-ruta').value;
+                const r = await rtRequest(rtUrls.catalogo);
+                rtItems = r.items || []; rtEscribir = r.puedeEscribir === true;
+                const rutas = new Map(rtItems.map(x => [Number(x.rutaId), x.nombre]));
+                $('rt-ruta').replaceChildren(new Option('Selecciona ruta...', ''), ...Array.from(rutas, ([id, n]) => new Option(n, String(id))));
+                $('rt-ruta').value = anterior;
+                rtPintar();
+            }
+            async function rtOperacion(payload) {
+                if (rtBusy) return;
+                rtBusy = true; rtBloquear();
+                try { if (payload) { const r = await rtRequest(rtUrls.guardar, payload); toast('success', r.mensaje); } await rtCargar(); abrirVentana(rtModal); }
+                catch (e) { toast('danger', e.message); }
+                finally { rtBusy = false; rtBloquear(); }
+            }
+            $('btn-tiempos-ruta').addEventListener('click', () => rtOperacion());
+            $('rt-recargar').addEventListener('click', () => rtOperacion());
+            $('rt-ruta').addEventListener('change', rtPintar);
+            $('rt-planta').addEventListener('change', rtPintar);
+            $('rt-body').addEventListener('click', e => { const b = e.target.closest('[data-rt-i]'); if (!b || rtBusy) return; const x = rtItems[Number(b.dataset.rtI)]; if (!x) return; $('rt-ruta').value = String(x.rutaId); $('rt-planta').value = x.plantaOrigen; rtPintar(); });
+            const rtCerrar = () => { if (!rtBusy) cerrarVentana(rtModal); };
+            $('rt-cerrar').addEventListener('click', rtCerrar); $('rt-cerrar2').addEventListener('click', rtCerrar); registrarCierre(rtModal, rtCerrar);
+            $('rt-guardar').addEventListener('click', () => {
+                const x = rtFila(); if (!x || !rtEscribir || rtBusy) return;
+                const h = Number($('rt-horas').value), m = Number($('rt-minutos').value);
+                if ($('rt-horas').value === '' || $('rt-minutos').value === '' || !Number.isInteger(h) || !Number.isInteger(m) || h < 0 || m < 0 || m > 59 || h * 60 + m < 1 || h * 60 + m > 43200) return toast('warning', 'Captura horas y minutos de traslado válidos.');
+                const payload = { RutaId: Number(x.rutaId), PlantaOrigen: x.plantaOrigen, MinutosTraslado: h * 60 + m, Activo: $('rt-activo').checked };
+                for (const [id, key] of rtOps) { const v = $(id).value, n = Number(v); if (v === '' || !Number.isInteger(n) || n < 0 || n > 10080) return toast('warning', 'Revisa los minutos de operación.'); payload[key] = n; }
+                rtOperacion(payload);
+            });
+
             /* ================= Inicio ================= */
             (async function inicializarCalendarioLogistica() {
                 renderRutas(['SIN RUTA']);
@@ -3632,6 +3965,7 @@
                 await cargarPermisosLogisticaActual();
                 await cargarPermisosCatalogoRutas();
                 await renderAll();
+                setInterval(() => { if (!document.hidden && !puntualidadGuardando) consultarPuntualidad(); }, 60000);
             })();
         })();
     </script>

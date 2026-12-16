@@ -1,0 +1,242 @@
+@model CalidadTemperaturaPagina
+@{
+    Layout = "~/Views/Shared/_Layout2.cshtml";
+    ViewData["Title"] = "Control de temperatura";
+    var hoy = Model.Hoy.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var plantas = Model.Ubicaciones.Select(u => u.Planta).Distinct().ToList();
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/calidad-temperatura.css" asp-append-version="true">
+}
+
+<div id="calidad-temperatura" data-mediciones="@Url.Action("Mediciones")" data-exportar="@Url.Action("Exportar")"
+     data-hoy="@hoy">
+    <script id="catalogo" type="application/json">@Json.Serialize(new { Model.Tipos, Model.Ubicaciones, Model.Rangos })</script>
+    <header class="module-header">
+        <div class="shell title-area">
+            <p class="section-label">Calidad</p>
+            <h1>Control de temperatura</h1>
+            <p>Captura y consulta las mediciones de la cadena de frío.</p>
+        </div>
+    </header>
+
+    <div class="shell main">
+        <nav class="module-nav" aria-label="Control de temperatura">
+            <button type="button" aria-pressed="true" aria-controls="captura" data-page="captura">
+                <i class="bi bi-thermometer-half" aria-hidden="true"></i> Capturar
+            </button>
+            <button type="button" aria-pressed="false" aria-controls="bitacora" data-page="bitacora">
+                <i class="bi bi-clock-history" aria-hidden="true"></i> Bitácora
+            </button>
+        </nav>
+
+        @if (!Model.CatalogoDisponible || plantas.Count == 0)
+        {
+            <p class="notice" role="status">
+                @(Model.CatalogoDisponible
+                    ? "Falta configurar al menos una ubicación activa para capturar mediciones."
+                    : "El catálogo de ubicaciones no está disponible. Actualiza la página para reintentar.")
+            </p>
+        }
+
+        <div class="workspace" id="captura">
+            <section class="panel capture-panel" aria-labelledby="nueva-medicion">
+                <div class="panel-title">
+                    <span class="panel-icon"><i class="bi bi-thermometer-half" aria-hidden="true"></i></span>
+                    <div>
+                        <h2 id="nueva-medicion">Nueva medición</h2>
+                        <p>Selecciona el punto de control y registra la lectura.</p>
+                    </div>
+                </div>
+
+                <form id="captura-form" method="post" asp-action="Guardar">
+                    <fieldset id="campos-captura" disabled="@(plantas.Count == 0)">
+                        <fieldset class="measurement-types">
+                            <legend>Tipo de medición</legend>
+                            <div class="type-grid">
+                                @foreach (var tipo in Model.Tipos)
+                                {
+                                    <label class="type-option">
+                                        <input type="radio" name="tipo" value="@tipo.Clave" checked="@(tipo.Clave == "area")">
+                                        <span><i class="bi bi-@tipo.Icono" aria-hidden="true"></i>@tipo.Nombre</span>
+                                    </label>
+                                }
+                            </div>
+                        </fieldset>
+                        <div class="form-grid">
+                            <label class="field" for="planta">Planta
+                                <select id="planta" required>
+                                    <option value="">Elige planta</option>
+                                    @foreach (var planta in plantas)
+                                    {
+                                        <option value="@planta">@planta</option>
+                                    }
+                                </select>
+                            </label>
+                            <label class="field" for="zona">Zona
+                                <select id="zona" required disabled><option value="">Sin planta</option></select>
+                            </label>
+                            <label class="field" for="metodo">Método de medición
+                                <select id="metodo" required></select>
+                            </label>
+                            <label class="field" for="punto"><span>Punto de toma <small>Opcional</small></span>
+                                <input id="punto" maxlength="100" placeholder="Ej. Puerta 2">
+                            </label>
+                        </div>
+                        <div class="form-grid" id="trazabilidad" hidden>
+                            <p class="field-hint wide">Ingresa la etiqueta o el lote. Puedes usar un lector que escriba el código en el campo.</p>
+                            <label class="field" for="referencia">Etiqueta o arete
+                                <input id="referencia" maxlength="80" autocomplete="off" placeholder="Captura o escanea el código">
+                            </label>
+                            <label class="field" for="lote">Lote
+                                <input id="lote" maxlength="80" autocomplete="off">
+                            </label>
+                        </div>
+
+                        <div class="reading">
+                            <div class="reading-heading">
+                                <label for="temperatura">Temperatura</label>
+                                <span id="origen" class="pill">Manual</span>
+                            </div>
+                            <div class="temperature-input">
+                                <button id="signo" type="button" class="icon-button" aria-label="Cambiar el signo de la temperatura">±</button>
+                                <input id="temperatura" required type="text" inputmode="decimal" maxlength="8"
+                                       autocomplete="off" placeholder="—" aria-label="Temperatura en grados Celsius"
+                                       aria-describedby="rango evaluacion">
+                                <span aria-hidden="true">°C</span>
+                            </div>
+                            <div class="reading-meta">
+                                <div id="rango" class="field-hint">Selecciona la zona para consultar el rango.</div>
+                                <span id="evaluacion" class="pill" role="status" hidden></span>
+                            </div>
+                            <button type="button" class="text-button" id="ir-bluetooth">
+                                <i class="bi bi-bluetooth" aria-hidden="true"></i> Usar termómetro Bluetooth
+                            </button>
+                        </div>
+
+                        <label class="field" for="observacion"><span>Observación <small id="observacion-opcional">Opcional</small></span>
+                            <textarea id="observacion" rows="2" maxlength="500" placeholder="Anota un hallazgo o la acción tomada"></textarea>
+                        </label>
+                        <p class="notice" id="captura-mensaje" role="status" hidden></p>
+                        <button type="submit" class="button primary save" id="guardar">
+                            <i class="bi bi-check2" aria-hidden="true"></i> Guardar medición
+                        </button>
+                    </fieldset>
+                </form>
+            </section>
+
+            <aside class="side-panels">
+                <section class="panel" id="equipo-panel" aria-labelledby="equipo-titulo" tabindex="-1">
+                    <div class="panel-title">
+                        <span class="panel-icon"><i class="bi bi-bluetooth" aria-hidden="true"></i></span>
+                        <div>
+                            <h2 id="equipo-titulo">Termómetro Bluetooth</h2>
+                            <p>Recibe una lectura desde un equipo BLE compatible.</p>
+                        </div>
+                    </div>
+                    <div class="equipment-state" role="status">
+                        <span class="pill" id="equipo-estado"><span class="status-dot"></span><span>Sin conexión</span></span>
+                        <p id="equipo-mensaje" class="field-hint">Enciende el equipo y activa el Bluetooth del móvil.</p>
+                    </div>
+                    <div class="live-reading" id="equipo-lectura" hidden>
+                        <div><span class="field-hint">Última lectura recibida</span><strong id="equipo-temperatura"></strong></div>
+                        <button class="button secondary" type="button" id="usar-lectura">Usar lectura</button>
+                    </div>
+                    <div class="equipment-actions">
+                        <button type="button" class="button secondary" id="equipo-conectar">
+                            <i class="bi bi-bluetooth" aria-hidden="true"></i> Conectar termómetro
+                        </button>
+                        <button type="button" class="button secondary" id="equipo-desconectar" hidden>Desconectar</button>
+                    </div>
+                    <details class="equipment-help">
+                        <summary>¿Qué termómetros puedo conectar?</summary>
+                        <p>SIGO se conecta a equipos con el servicio BLE estándar de termómetro. El Testo 104-IR (0560 1040)
+                            se usa con captura manual. La conexión directa del 104-IR BT (0560 1045 60) está pendiente de validación.</p>
+                    </details>
+                </section>
+
+                <section class="panel" aria-labelledby="recientes-titulo">
+                    <div class="panel-title">
+                        <span class="panel-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
+                        <div>
+                            <h2 id="recientes-titulo">Mediciones de hoy</h2>
+                            <p>Últimos registros de la bitácora.</p>
+                        </div>
+                    </div>
+                    <p id="recientes-estado" class="field-hint" role="status">Cargando mediciones…</p>
+                    <div id="recientes"></div>
+                    <button class="text-button recent-link" type="button" data-page="bitacora">Ver bitácora <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                </section>
+            </aside>
+        </div>
+
+        <section class="panel history-panel" id="bitacora" aria-labelledby="bitacora-titulo" hidden>
+            <div class="panel-title history-heading">
+                <span class="panel-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
+                <div>
+                    <h2 id="bitacora-titulo">Bitácora de temperaturas</h2>
+                    <p>Consulta el historial por periodo y ubicación.</p>
+                </div>
+                <a class="button secondary" id="exportar" hidden><i class="bi bi-download" aria-hidden="true"></i> Exportar CSV</a>
+            </div>
+            <form id="filtros" class="filter-grid">
+                <label class="field" for="desde">Desde <input type="date" id="desde" name="desde" value="@hoy" required></label>
+                <label class="field" for="hasta">Hasta <input type="date" id="hasta" name="hasta" value="@hoy" required></label>
+                <label class="field" for="filtro-planta">Planta
+                    <select id="filtro-planta" name="planta">
+                        <option value="">Todas</option>
+                        @foreach (var planta in plantas)
+                        {
+                            <option value="@planta">@planta</option>
+                        }
+                    </select>
+                </label>
+                <label class="field" for="filtro-tipo">Tipo
+                    <select id="filtro-tipo" name="tipo">
+                        <option value="">Todos</option>
+                        @foreach (var tipo in Model.Tipos)
+                        {
+                            <option value="@tipo.Clave">@tipo.Nombre</option>
+                        }
+                    </select>
+                </label>
+                <label class="field" for="filtro-evaluacion">Evaluación
+                    <select id="filtro-evaluacion" name="evaluacion">
+                        <option value="">Todas</option>
+                        <option value="dentro">Dentro de rango</option>
+                        <option value="fuera">Fuera de rango</option>
+                        <option value="sin-rango">Sin rango</option>
+                    </select>
+                </label>
+                <label class="field" for="filtro-referencia">Etiqueta, arete o lote
+                    <input id="filtro-referencia" name="referencia" maxlength="80" autocomplete="off">
+                </label>
+                <button type="submit" class="button primary filter-button"><i class="bi bi-funnel" aria-hidden="true"></i> Aplicar filtros</button>
+            </form>
+            <dl class="history-summary" id="resumen" hidden>
+                <div><dt>Mediciones</dt><dd id="total"></dd></div>
+                <div><dt>Fuera de rango</dt><dd id="total-fuera"></dd></div>
+                <div><dt>Por Bluetooth</dt><dd id="total-bluetooth"></dd></div>
+            </dl>
+            <p id="historial-estado" class="field-hint" role="status"></p>
+            <div id="historial"></div>
+            <nav class="pagination" id="paginacion" aria-label="Páginas de la bitácora" hidden>
+                <button type="button" class="button secondary" id="anterior">Anterior</button>
+                <span id="pagina"></span>
+                <button type="button" class="button secondary" id="siguiente">Siguiente</button>
+            </nav>
+        </section>
+    </div>
+
+    <dialog id="detalle" aria-labelledby="detalle-titulo">
+        <div class="detail-header">
+            <h2 id="detalle-titulo">Detalle de medición</h2>
+            <form method="dialog" asp-antiforgery="false"><button class="icon-button" aria-label="Cerrar detalle"><i class="bi bi-x-lg" aria-hidden="true"></i></button></form>
+        </div>
+        <dl class="detail-grid" id="detalle-campos"></dl>
+    </dialog>
+</div>
+
+@section Scripts {
+    <script type="module" src="~/js/calidad-temperatura.js" asp-append-version="true"></script>
+}
