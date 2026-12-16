@@ -1,0 +1,1625 @@
+@{
+    ViewData["Title"] = "Precios semanales por canal";
+    Layout = "~/Views/Shared/_Layout2.cshtml";
+}
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+@Html.AntiForgeryToken()
+
+<style>
+    .pc-page {
+        --pc-accent: #8d3e46;
+        --pc-ink: #282124;
+        --pc-muted: #71686a;
+        --pc-line: #e8e1e2;
+        --pc-bg: #f7f5f5;
+        --pc-surface: #fff;
+        --pc-field: #fff;
+        --pc-head: #faf7f7;
+        --pc-row: #fcf9f9;
+        --pc-input-line: #dcd4d5;
+        --pc-light-button: #f3eeee;
+        padding: 20px;
+        color: var(--pc-ink);
+        font-family: Poppins, "Segoe UI", sans-serif;
+    }
+
+    .pc-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        margin-bottom: 18px;
+    }
+
+    .pc-header h1 {
+        margin: 0 0 4px;
+        font-size: 24px;
+        font-weight: 700;
+    }
+
+    .pc-header p {
+        margin: 0;
+        color: var(--pc-muted);
+        font-size: 13px;
+    }
+
+    .pc-card {
+        border: 1px solid var(--pc-line);
+        border-radius: 12px;
+        background: var(--pc-surface);
+        box-shadow: 0 4px 18px #3121240b;
+    }
+
+    .pc-filters {
+        display: grid;
+        grid-template-columns: minmax(230px, 2fr) repeat(5, minmax(130px, 1fr));
+        align-items: end;
+        gap: 12px;
+        padding: 16px;
+    }
+
+    .pc-field label {
+        display: block;
+        margin: 0 0 5px;
+        color: var(--pc-muted);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .pc-field input,
+    .pc-field select {
+        width: 100%;
+        height: 40px;
+        padding: 7px 10px;
+        border: 1px solid var(--pc-input-line);
+        border-radius: 7px;
+        background: var(--pc-field);
+        color: var(--pc-ink);
+    }
+
+    .pc-field[hidden] {
+        display: none;
+    }
+
+    .pc-provider-search {
+        margin-bottom: 5px;
+    }
+
+    .pc-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 11px 16px;
+        border-top: 1px solid var(--pc-line);
+        color: var(--pc-muted);
+        font-size: 12px;
+    }
+
+    .pc-badge {
+        display: inline-block;
+        padding: 4px 9px;
+        border-radius: 999px;
+        background: #f6ebec;
+        color: #75343b;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .pc-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--pc-line);
+    }
+
+    .pc-toolbar h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    .pc-actions,
+    .pc-week-nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .pc-btn {
+        padding: 9px 14px;
+        border: 0;
+        border-radius: 7px;
+        font: 600 12px Poppins, sans-serif;
+        cursor: pointer;
+    }
+
+    .pc-btn-primary {
+        background: var(--pc-accent);
+        color: #fff;
+    }
+
+    .pc-btn-light {
+        background: var(--pc-light-button);
+        color: var(--pc-ink);
+    }
+
+    .pc-btn:disabled {
+        opacity: .55;
+        cursor: not-allowed;
+    }
+
+    .pc-table-wrap {
+        overflow: auto;
+        max-height: calc(100vh - 360px);
+    }
+
+    .pc-table {
+        width: 100%;
+        min-width: 650px;
+        border-collapse: collapse;
+        background: var(--pc-surface);
+        color: var(--pc-ink);
+    }
+
+    .pc-table th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--pc-line);
+        background: var(--pc-head);
+        color: var(--pc-muted);
+        font-size: 10px;
+        letter-spacing: .04em;
+        text-align: left;
+        text-transform: uppercase;
+    }
+
+    .pc-table th.pc-week-current {
+        background: #f4e64b;
+        color: #3a3210;
+    }
+
+    .pc-table td {
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--pc-line);
+        background: var(--pc-surface);
+        font-size: 12px;
+    }
+
+    .pc-table th:nth-child(1),
+    .pc-table td:nth-child(1) {
+        position: sticky;
+        left: 0;
+        width: 110px;
+        min-width: 110px;
+        max-width: 110px;
+        box-sizing: border-box;
+        z-index: 2;
+        background: var(--pc-head);
+    }
+
+    .pc-table th:nth-child(2),
+    .pc-table td:nth-child(2) {
+        position: sticky;
+        left: 110px;
+        width: 220px;
+        min-width: 220px;
+        max-width: 220px;
+        box-sizing: border-box;
+        z-index: 2;
+        background: var(--pc-surface);
+        box-shadow: 2px 0 4px #00000012;
+    }
+
+    .pc-table th:nth-child(3),
+    .pc-table td:nth-child(3) {
+        position: sticky;
+        left: 330px;
+        width: 88px;
+        min-width: 88px;
+        max-width: 88px;
+        box-sizing: border-box;
+        z-index: 2;
+        background: var(--pc-surface);
+        box-shadow: 2px 0 4px #00000012;
+    }
+
+    .pc-table th:nth-child(1),
+    .pc-table th:nth-child(2),
+    .pc-table th:nth-child(3) {
+        top: 0;
+        z-index: 3;
+        background: var(--pc-head);
+    }
+
+    .pc-table tbody tr:hover td {
+        background: var(--pc-row);
+    }
+
+    .pc-table td.code {
+        color: #887c7e;
+        font-family: Consolas, monospace;
+        white-space: nowrap;
+    }
+
+    .pc-price {
+        width: 150px;
+        height: 36px;
+        padding: 5px 9px;
+        border: 1px solid var(--pc-input-line);
+        border-radius: 6px;
+        background: var(--pc-field);
+        color: var(--pc-ink);
+        font: 600 13px Poppins, sans-serif;
+        text-align: right;
+    }
+
+    .pc-price:focus {
+        outline: 2px solid #e9c8cc;
+        border-color: var(--pc-accent);
+    }
+
+    .pc-price.pc-week-current {
+        border-color: #e3cf31;
+        background: #fffbe0;
+        color: #362f0e;
+    }
+
+    .pc-week-head {
+        min-width: 112px;
+        text-align: center !important;
+        white-space: nowrap;
+    }
+
+    .pc-week-head small {
+        display: block;
+        margin-top: 3px;
+        font-size: 9px;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .pc-tara {
+        width: 76px;
+        height: 36px;
+        padding: 5px 7px;
+        border: 1px solid var(--pc-input-line);
+        border-radius: 6px;
+        background: var(--pc-field);
+        color: var(--pc-ink);
+        font: 600 12px Poppins, sans-serif;
+        text-align: right;
+    }
+
+    .pc-empty {
+        padding: 35px 16px !important;
+        color: var(--pc-muted);
+        text-align: center;
+    }
+
+    .pc-status {
+        min-height: 20px;
+        color: var(--pc-muted);
+        font-size: 12px;
+    }
+
+    .pc-status.error {
+        color: #a3333d;
+    }
+
+    .pc-status.ok {
+        color: #27734c;
+    }
+
+    .pc-pending-changes {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 8px;
+        border: 1px solid #e6c76e;
+        border-radius: 6px;
+        background: #fff5d8;
+        color: #77530a;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .pc-pending-changes[hidden] {
+        display: none;
+    }
+
+    .pc-week-nav button {
+        width: 32px;
+        height: 32px;
+        border: 1px solid var(--pc-line);
+        border-radius: 6px;
+        background: white;
+        color: var(--pc-accent);
+        cursor: pointer;
+    }
+
+    .pc-modal {
+        width: min(1100px, 96vw);
+        max-height: 88vh;
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid var(--pc-line);
+        border-radius: 12px;
+        background: var(--pc-surface);
+        color: var(--pc-ink);
+    }
+
+    .pc-modal::backdrop {
+        background: #08090bb8;
+        backdrop-filter: blur(2px);
+    }
+
+    .pc-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--pc-line);
+    }
+
+    .pc-modal-header h3 {
+        margin: 0;
+        font-size: 17px;
+    }
+
+    .pc-modal-body {
+        padding: 14px 20px 20px;
+    }
+
+    .pc-log-table-wrap {
+        max-height: 62vh;
+        overflow: auto;
+        border: 1px solid var(--pc-line);
+        border-radius: 8px;
+    }
+
+    .pc-log-table {
+        width: 100%;
+        border-collapse: collapse;
+        color: var(--pc-ink);
+        font-size: 12px;
+    }
+
+    .pc-log-table th,
+    .pc-log-table td {
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--pc-line);
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    .pc-log-table th {
+        position: sticky;
+        top: 0;
+        background: var(--pc-head);
+        color: var(--pc-muted);
+        font-size: 10px;
+        text-transform: uppercase;
+    }
+
+    .pc-log-empty {
+        padding: 28px !important;
+        color: var(--pc-muted);
+        text-align: center !important;
+    }
+
+    .pc-classification-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        max-height: 55vh;
+        overflow: auto;
+        padding: 4px;
+    }
+
+    .pc-classification-option {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 9px 10px;
+        border: 1px solid var(--pc-line);
+        border-radius: 7px;
+        background: var(--pc-surface);
+        color: var(--pc-ink);
+        font-size: 12px;
+        cursor: pointer;
+    }
+
+    .pc-classification-option:hover {
+        background: var(--pc-row);
+    }
+
+    .pc-classification-option input {
+        accent-color: var(--pc-accent);
+    }
+
+    .pc-classification-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+    }
+
+    .pc-classification-toolbar input,
+    .pc-classification-toolbar select {
+        width: min(100%, 260px);
+        height: 36px;
+        padding: 5px 9px;
+        border: 1px solid var(--pc-input-line);
+        border-radius: 6px;
+        background: var(--pc-field);
+        color: var(--pc-ink);
+        font: 400 13px Poppins, sans-serif;
+    }
+
+    @@media (max-width: 700px) {
+        .pc-classification-list {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    body[data-theme="dark"] .pc-page {
+        --pc-accent: #d27b84;
+        --pc-ink: #edf0f3;
+        --pc-muted: #aeb5bf;
+        --pc-line: #363b43;
+        --pc-bg: #16181c;
+        --pc-surface: #202328;
+        --pc-field: #181a1e;
+        --pc-head: #282c33;
+        --pc-row: #292d33;
+        --pc-input-line: #454b55;
+        --pc-light-button: #30343b;
+    }
+
+    body[data-theme="dark"] .pc-card {
+        box-shadow: 0 4px 18px #00000026;
+    }
+
+    body[data-theme="dark"] .pc-badge {
+        background: #3a2427;
+        color: #f0b6bc;
+    }
+
+    body[data-theme="dark"] .pc-table td.code {
+        color: #b6bec8;
+    }
+
+    body[data-theme="dark"] .pc-week-nav button {
+        background: var(--pc-surface);
+        color: #e6a1a8;
+    }
+
+    body[data-theme="dark"] .pc-table th.pc-week-current {
+        background: #eadb45;
+        color: #302a0b;
+    }
+
+    body[data-theme="dark"] .pc-price.pc-week-current {
+        background: #fff4a8;
+        color: #302a0b;
+    }
+
+    body[data-theme="dark"] .pc-pending-changes {
+        border-color: #735b28;
+        background: #3a301a;
+        color: #f0d184;
+    }
+
+    @@media (max-width: 1000px) {
+        .pc-filters {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @@media (max-width: 600px) {
+        .pc-page {
+            padding: 12px;
+        }
+
+        .pc-header,
+        .pc-toolbar {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .pc-filters {
+            grid-template-columns: 1fr;
+        }
+
+        .pc-actions {
+            justify-content: space-between;
+        }
+    }
+</style>
+
+<main class="pc-page">
+    <header class="pc-header">
+        <div>
+            <h1>Precios semanales por canal</h1>
+            <p>Administra precios semanales de proveedores cárnicos por planta y clasificación.</p>
+        </div>
+        <span class="pc-badge">Captura semanal</span>
+    </header>
+
+    <section class="pc-card" aria-label="Filtros de precios">
+        <div class="pc-filters">
+            <div class="pc-field">
+                <label for="buscarProveedor">Proveedor</label>
+                <input id="buscarProveedor"
+                       class="pc-provider-search"
+                       type="search"
+                       placeholder="Buscar proveedor…"
+                       autocomplete="off">
+                <select id="proveedor">
+                    <option value="">Cargando proveedores…</option>
+                </select>
+            </div>
+            <div class="pc-field">
+                <label for="planta">Planta</label>
+                <select id="planta">
+                    <option value="P1">P1</option>
+                    <option value="TIF">TIF</option>
+                </select>
+            </div>
+            <div class="pc-field">
+                <label for="tipoCanal">Tipo</label>
+                <select id="tipoCanal">
+                    <option value="Canal">Canal</option>
+                    <option value="Peso Pie">Peso Pie</option>
+                    <option value="Caja">Caja</option>
+                </select>
+            </div>
+            <div class="pc-field" id="campoFiltroTipoArticulo" hidden>
+                <label for="filtroTipoArticulo">Tipo de artículo</label>
+                <select id="filtroTipoArticulo">
+                    <option value="">Todos los tipos</option>
+                </select>
+            </div>
+            <div class="pc-field">
+                <label for="anio">Año</label>
+                <select id="anio"></select>
+            </div>
+            <div class="pc-field">
+                <label for="semana">Semana</label>
+                <select id="semana"></select>
+            </div>
+        </div>
+        <div class="pc-summary">
+            <span id="resumenCatalogo">Cargando catálogos…</span>
+            <span id="rangoSemana"></span>
+        </div>
+    </section>
+
+    <section class="pc-card" style="margin-top:16px">
+        <div class="pc-toolbar">
+            <div>
+                <h2>Clasificaciones y precios</h2>
+                <div class="pc-status" id="estado" role="status" aria-live="polite"></div>
+                <div id="avisoCambiosPendientes"
+                     class="pc-pending-changes"
+                     role="status"
+                     aria-live="polite"
+                     hidden>Hay cambios sin guardar</div>
+            </div>
+            <div class="pc-actions">
+                <div class="pc-week-nav">
+                    <button type="button"
+                            id="semanaAnterior"
+                            aria-label="Periodo anterior de ocho semanas">‹</button>
+                    <button type="button"
+                            id="semanaSiguiente"
+                            aria-label="Periodo siguiente de ocho semanas">›</button>
+                </div>
+                <input id="buscarClasificacion"
+                       class="pc-price"
+                       type="search"
+                       placeholder="Buscar clasificación…"
+                       style="text-align: left; font-weight: 400;">
+                <button type="button"
+                        id="abrirClasificaciones"
+                        class="pc-btn pc-btn-light">Clasificaciones</button>
+                <button type="button"
+                        id="abrirLog"
+                        class="pc-btn pc-btn-light">Movimientos</button>
+                <button type="button"
+                        id="guardar"
+                        class="pc-btn pc-btn-primary">Guardar precios</button>
+            </div>
+        </div>
+        <div class="pc-table-wrap">
+            <table class="pc-table">
+                <thead>
+                    <tr id="cabecera">
+                        <th style="width: 110px;">Artículo</th>
+                        <th style="min-width: 220px;">Clasificación</th>
+                        <th>Tara %</th>
+                    </tr>
+                </thead>
+                <tbody id="filas">
+                    <tr>
+                        <td colspan="11" class="pc-empty">
+                            Selecciona un proveedor para cargar sus clasificaciones.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <dialog id="modalMovimientos" class="pc-modal" aria-labelledby="tituloMovimientos">
+        <div class="pc-modal-header">
+            <div>
+                <h3 id="tituloMovimientos">Log de movimientos</h3>
+                <div id="estadoLog" class="pc-status" role="status" aria-live="polite">
+                    El historial se carga para el proveedor y filtros seleccionados.
+                </div>
+            </div>
+            <button type="button"
+                    id="cerrarLog"
+                    class="pc-btn pc-btn-light"
+                    aria-label="Cerrar log de movimientos">Cerrar</button>
+        </div>
+        <div class="pc-modal-body">
+            <div class="pc-log-table-wrap">
+                <table class="pc-log-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha y hora</th>
+                            <th>Artículo</th>
+                            <th>Clasificación</th>
+                            <th>Movimiento</th>
+                            <th>Semana</th>
+                            <th>Anterior</th>
+                            <th>Nuevo</th>
+                            <th>Usuario</th>
+                        </tr>
+                    </thead>
+                    <tbody id="filasMovimientos">
+                        <tr>
+                            <td colspan="8" class="pc-log-empty">
+                                Selecciona «Movimientos» para consultar el historial.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="modalClasificaciones" class="pc-modal" aria-labelledby="tituloClasificaciones">
+        <div class="pc-modal-header">
+            <div>
+                <h3 id="tituloClasificaciones">Clasificaciones del proveedor</h3>
+                <div id="proveedorClasificacionesNombre" class="pc-status"></div>
+            </div>
+            <button type="button"
+                    id="cerrarClasificaciones"
+                    class="pc-btn pc-btn-light"
+                    aria-label="Cerrar asignación de clasificaciones">Cerrar</button>
+        </div>
+        <div class="pc-modal-body">
+            <div class="pc-classification-toolbar">
+                <input id="buscarAsignacion"
+                       class="pc-price"
+                       type="search"
+                       placeholder="Buscar clasificación…"
+                       style="text-align: left; font-weight: 400;">
+                <select id="filtroTipoAsignacion" aria-label="Filtrar por tipo de artículo">
+                    <option value="">Todos los tipos</option>
+                </select>
+                <span id="conteoAsignaciones" class="pc-status"></span>
+            </div>
+            <div id="listaAsignaciones" class="pc-classification-list"></div>
+            <div class="pc-actions" style="justify-content: flex-end; margin-top: 16px;">
+                <button type="button"
+                        id="guardarClasificaciones"
+                        class="pc-btn pc-btn-primary">Guardar clasificaciones</button>
+            </div>
+        </div>
+    </dialog>
+</main>
+
+<script>
+(() => {
+    const api = '/PreciosCanales';
+    const byId = id => document.getElementById(id);
+    const proveedores = byId('proveedor');
+    const clasificaciones = [];
+    let clasificacionesModal = [];
+    let articulosAsignados = new Set();
+    let clasificacionesConfiguradas = false;
+    let semanasDisponibles = 53;
+    let filtrosAplicados = null;
+
+    function semanaISO(date) {
+        const fechaUtc = new Date(Date.UTC(
+            date.getFullYear(),
+            date.getMonth(),
+            date.getDate()
+        ));
+
+        fechaUtc.setUTCDate(
+            fechaUtc.getUTCDate() + 4 - (fechaUtc.getUTCDay() || 7)
+        );
+
+        const inicioAnio = new Date(Date.UTC(fechaUtc.getUTCFullYear(), 0, 1));
+        const numeroSemana = Math.ceil(
+            (((fechaUtc - inicioAnio) / 86400000) + 1) / 7
+        );
+
+        return {
+            anio: fechaUtc.getUTCFullYear(),
+            semana: numeroSemana
+        };
+    }
+
+    function semanasEnAnio(anio) {
+        return semanaISO(new Date(Date.UTC(anio, 11, 28))).semana;
+    }
+
+    function lunesISO(anio, semana) {
+        const cuatroDeEnero = new Date(Date.UTC(anio, 0, 4));
+        const lunes = new Date(cuatroDeEnero);
+        const desplazamiento = (cuatroDeEnero.getUTCDay() || 7) - 1;
+
+        lunes.setUTCDate(
+            cuatroDeEnero.getUTCDate() - desplazamiento + (semana - 1) * 7
+        );
+
+        return lunes;
+    }
+
+    function semanasVisibles() {
+        const anio = Number(byId('anio').value);
+        const semana = Number(byId('semana').value);
+        const ultima = lunesISO(anio, semana);
+        const inicio = new Date(ultima);
+        inicio.setUTCDate(ultima.getUTCDate() - 49);
+
+        return Array.from({ length: 8 }, (_, indice) => {
+            const fecha = new Date(inicio);
+            fecha.setUTCDate(inicio.getUTCDate() + indice * 7);
+
+            const iso = semanaISO(fecha);
+            const fin = new Date(fecha);
+            fin.setUTCDate(fecha.getUTCDate() + 6);
+
+            return {
+                anio: iso.anio,
+                semana: iso.semana,
+                inicio: fecha,
+                fin,
+                actual: indice === 7
+            };
+        });
+    }
+
+    function claveFecha(fecha) {
+        return fecha instanceof Date
+            ? fecha.toISOString().slice(0, 10)
+            : String(fecha).slice(0, 10);
+    }
+
+    function parseFecha(fecha) {
+        const [anio, mes, dia] = String(fecha)
+            .slice(0, 10)
+            .split('-')
+            .map(Number);
+
+        return new Date(Date.UTC(anio, mes - 1, dia));
+    }
+
+    function actualizarRango(semanas = semanasVisibles()) {
+        const formatoFecha = fecha => new Intl.DateTimeFormat('es-MX', {
+            day: '2-digit',
+            month: 'short',
+            timeZone: 'UTC'
+        }).format(fecha);
+
+        byId('rangoSemana').textContent =
+            `Semanas ${semanas[0].semana}–${semanas[7].semana} · ` +
+            `${formatoFecha(semanas[0].inicio)} – ${formatoFecha(semanas[7].fin)}`;
+
+        const encabezadosFijos = [
+            '<th style="width: 110px;">Artículo</th>',
+            '<th style="min-width: 220px;">Clasificación</th>',
+            '<th>Tara %</th>'
+        ].join('');
+
+        const encabezadosSemanas = semanas.map(semana => {
+            const claseActual = semana.actual ? 'pc-week-current' : '';
+            const numeroSemana = String(semana.semana).padStart(2, '0');
+
+            return `<th class="pc-week-head ${claseActual}">
+                SEM ${numeroSemana}
+                <small>${formatoFecha(semana.inicio)}</small>
+            </th>`;
+        }).join('');
+
+        byId('cabecera').innerHTML = encabezadosFijos + encabezadosSemanas;
+    }
+
+    function estado(texto, tipo = '') {
+        const elemento = byId('estado');
+        elemento.textContent = texto;
+        elemento.className = `pc-status ${tipo}`;
+    }
+
+    function cambiosPendientes() {
+        return [...document.querySelectorAll(
+            '#filas input[data-modificado="true"]'
+        )];
+    }
+
+    function actualizarAvisoCambios() {
+        const pendientes = cambiosPendientes();
+        const aviso = byId('avisoCambiosPendientes');
+
+        aviso.hidden = pendientes.length === 0;
+        aviso.textContent = pendientes.length === 1
+            ? '1 cambio sin guardar'
+            : `${pendientes.length} cambios sin guardar`;
+    }
+
+    function limpiarCambiosPendientes() {
+        cambiosPendientes().forEach(input => delete input.dataset.modificado);
+        actualizarAvisoCambios();
+    }
+
+    function confirmarDescartarCambios() {
+        if (cambiosPendientes().length === 0) {
+            return true;
+        }
+
+        const confirmado = window.confirm(
+            'Hay precios o taras modificados sin guardar. ¿Descartar esos cambios?'
+        );
+
+        if (confirmado) {
+            limpiarCambiosPendientes();
+        }
+
+        return confirmado;
+    }
+
+    function leerFiltros() {
+        return {
+            proveedor: proveedores.value,
+            planta: byId('planta').value,
+            tipoCanal: byId('tipoCanal').value,
+            anio: byId('anio').value,
+            semana: byId('semana').value
+        };
+    }
+
+    function reconstruirSemanas(anio, semanaSeleccionada) {
+        semanasDisponibles = semanasEnAnio(Number(anio));
+        byId('semana').innerHTML = '';
+
+        for (let semana = 1; semana <= semanasDisponibles; semana++) {
+            const etiqueta = `Semana ${String(semana).padStart(2, '0')}`;
+            byId('semana').add(new Option(etiqueta, semana));
+        }
+
+        byId('semana').value = Math.min(
+            Number(semanaSeleccionada),
+            semanasDisponibles
+        );
+    }
+
+    function restaurarFiltros(filtros) {
+        if (!filtros) {
+            return;
+        }
+
+        proveedores.value = filtros.proveedor;
+        byId('planta').value = filtros.planta;
+        byId('tipoCanal').value = filtros.tipoCanal;
+
+        if (![...byId('anio').options].some(option => option.value === filtros.anio)) {
+            byId('anio').add(new Option(filtros.anio, filtros.anio));
+        }
+
+        byId('anio').value = filtros.anio;
+        reconstruirSemanas(filtros.anio, filtros.semana);
+    }
+
+    function filtrarProveedores() {
+        const filtro = byId('buscarProveedor').value.trim().toLocaleLowerCase('es-MX');
+
+        for (const option of proveedores.options) {
+            if (!option.value) continue;
+            option.hidden = !option.text.toLocaleLowerCase('es-MX').includes(filtro);
+        }
+    }
+
+    function renderFilas(
+        precios = new Map(),
+        taras = new Map(),
+        semanas = semanasVisibles()) {
+        const filtro = byId('buscarClasificacion').value.trim().toLocaleLowerCase('es-MX');
+        const tipoSeleccionado = byId('filtroTipoArticulo').value;
+        const lista = clasificaciones.filter(clasificacion =>
+            articulosAsignados.has(clasificacion.id)
+            && (tipoSeleccionado === ''
+                || (clasificacion.tipoArticulo || '__SIN_TIPO__') === tipoSeleccionado)
+            && `${clasificacion.id} ${clasificacion.nombre}`
+                .toLocaleLowerCase('es-MX')
+                .includes(filtro)
+        );
+        const tbody = byId('filas');
+
+        if (!proveedores.value) {
+            tbody.innerHTML = `<tr>
+                <td colspan="${3 + semanas.length}" class="pc-empty">
+                    Selecciona un proveedor para cargar sus clasificaciones.
+                </td>
+            </tr>`;
+            return;
+        }
+
+        if (!clasificacionesConfiguradas) {
+            tbody.innerHTML = `<tr>
+                <td colspan="${3 + semanas.length}" class="pc-empty">
+                    Este proveedor aún no tiene clasificaciones asignadas. Usa el botón «Clasificaciones» para configurarlas.
+                </td>
+            </tr>`;
+            return;
+        }
+
+        if (!lista.length) {
+            tbody.innerHTML = `<tr>
+                <td colspan="${3 + semanas.length}" class="pc-empty">
+                    No hay clasificaciones con ese texto.
+                </td>
+            </tr>`;
+            return;
+        }
+
+        tbody.innerHTML = lista.map(clasificacion => {
+            const celdas = semanas.map(semana => {
+                const clave = `${clasificacion.id}|${claveFecha(semana.inicio)}`;
+                const precio = precios.get(clave) ?? '';
+                const valor = precio === '' ? '' : Number(precio).toFixed(2);
+                const claseSemana = semana.actual ? 'pc-week-current' : '';
+                const nombre = escapeHtml(clasificacion.nombre);
+
+                return `<td style="text-align: right;">
+                    <input class="pc-price ${claseSemana}"
+                           type="number"
+                           min="0"
+                           step="0.01"
+                           inputmode="decimal"
+                           data-anio="${semana.anio}"
+                           data-semana="${semana.semana}"
+                           aria-label="Precio de ${nombre}, semana ${semana.semana}"
+                           value="${valor}"
+                           placeholder="—">
+                </td>`;
+            }).join('');
+
+            const tara = taras.get(clasificacion.id) ?? '';
+            const taraValor = tara === '' ? '' : Number(tara).toFixed(2);
+
+            const id = escapeHtml(clasificacion.id);
+            const nombre = escapeHtml(clasificacion.nombre);
+            const tipoArticulo = escapeHtml(clasificacion.tipoArticulo || '__SIN_TIPO__');
+
+            return `<tr data-articulo="${id}" data-tipo-articulo="${tipoArticulo}">
+                <td class="code">${id}</td>
+                <td>${nombre}</td>
+                <td>
+                    <input class="pc-tara"
+                           type="number"
+                           min="0"
+                           max="100"
+                           step="0.01"
+                           inputmode="decimal"
+                           data-tara="true"
+                           aria-label="Tara porcentual de ${nombre}"
+                           value="${taraValor}"
+                           placeholder="0.00">
+                </td>
+                ${celdas}
+            </tr>`;
+        }).join('');
+    }
+
+    function filtrarClasificaciones() {
+        const filtro = byId('buscarClasificacion').value.trim().toLocaleLowerCase('es-MX');
+        const tipoSeleccionado = byId('filtroTipoArticulo').value;
+
+        document.querySelectorAll('#filas tr[data-articulo]').forEach(row => {
+            const codigo = row.children[0].textContent.toLocaleLowerCase('es-MX');
+            const nombre = row.children[1].textContent.toLocaleLowerCase('es-MX');
+            const coincideTexto = codigo.includes(filtro) || nombre.includes(filtro);
+            const tipoArticulo = row.dataset.tipoArticulo || '__SIN_TIPO__';
+            const coincideTipo = tipoSeleccionado === '' || tipoArticulo === tipoSeleccionado;
+            row.hidden = !coincideTexto || !coincideTipo;
+        });
+    }
+
+    function opcionesTipoArticulo(articulos) {
+        const tipos = new Map();
+        articulos.forEach(articulo => {
+            const codigo = String(articulo.tipoArticulo ?? '').trim();
+            const nombre = String(articulo.tipoArticuloNombre ?? '').trim()
+                || (codigo ? 'Sin descripción' : 'Sin tipo');
+            tipos.set(codigo, nombre);
+        });
+
+        return [...tipos.entries()]
+            .sort((a, b) => a[1].localeCompare(b[1], 'es-MX'))
+            .map(([codigo, nombre]) => {
+                const valor = codigo || '__SIN_TIPO__';
+                return `<option value="${escapeHtml(valor)}">${escapeHtml(nombre)}</option>`;
+            })
+            .join('');
+    }
+
+    function actualizarFiltroTipoArticulo() {
+        const esCaja = byId('tipoCanal').value === 'Caja';
+        const campo = byId('campoFiltroTipoArticulo');
+        const filtro = byId('filtroTipoArticulo');
+        const valorAnterior = filtro.value;
+
+        campo.hidden = !esCaja;
+        filtro.innerHTML = '<option value="">Todos los tipos</option>'
+            + opcionesTipoArticulo(clasificaciones);
+
+        if ([...filtro.options].some(option => option.value === valorAnterior)) {
+            filtro.value = valorAnterior;
+        }
+    }
+
+    function filtrarListaAsignaciones() {
+        const filtroTexto = byId('buscarAsignacion').value
+            .trim()
+            .toLocaleLowerCase('es-MX');
+        const tipoSeleccionado = byId('filtroTipoAsignacion').value;
+
+        document.querySelectorAll('.pc-classification-option').forEach(opcion => {
+            const coincideTexto = opcion.dataset.texto.includes(filtroTexto);
+            const tipoArticulo = opcion.dataset.tipoArticulo || '__SIN_TIPO__';
+            const coincideTipo = tipoSeleccionado === ''
+                || tipoArticulo === tipoSeleccionado;
+            opcion.hidden = !coincideTexto || !coincideTipo;
+        });
+    }
+
+    function escapeHtml(value) {
+        const caracteresEspeciales = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        };
+
+        return String(value ?? '').replace(/[&<>"']/g, caracter =>
+            caracteresEspeciales[caracter]
+        );
+    }
+
+    async function leerRespuestaJson(response) {
+        const texto = await response.text();
+
+        try {
+            return texto ? JSON.parse(texto) : {};
+        } catch {
+            if (!response.ok) {
+                return { mensaje: `El servidor respondió con el error ${response.status}.` };
+            }
+
+            throw new Error('El servidor devolvió una respuesta con formato inválido.');
+        }
+    }
+
+    async function cargarPrecios() {
+        if (!confirmarDescartarCambios()) {
+            restaurarFiltros(filtrosAplicados);
+            actualizarRango();
+            return;
+        }
+
+        const semanas = semanasVisibles();
+        actualizarRango(semanas);
+
+        if (!proveedores.value) {
+            articulosAsignados = new Set();
+            clasificacionesConfiguradas = false;
+            clasificaciones.splice(0, clasificaciones.length);
+            actualizarFiltroTipoArticulo();
+            renderFilas();
+            filtrosAplicados = leerFiltros();
+            return;
+        }
+
+        estado('Cargando precios…');
+        const params = new URLSearchParams({
+            proveedor: proveedores.value,
+            planta: byId('planta').value,
+            tipoCanal: byId('tipoCanal').value,
+            anio: byId('anio').value,
+            semana: byId('semana').value,
+            cantidadSemanas: 8
+        });
+
+        try {
+            const response = await fetch(`${api}/Matriz?${params}`);
+            const data = await leerRespuestaJson(response);
+
+            if (!response.ok) throw new Error(data.mensaje || 'No se pudieron cargar los precios.');
+
+            const semanasRespuesta = data.semanas.map(semana => ({
+                ...semana,
+                inicio: parseFecha(semana.inicio),
+                fin: parseFecha(semana.fin)
+            }));
+            const preciosPorClave = new Map(data.precios.map(p => [
+                `${p.articuloId}|${String(p.fechaInicioSemana).slice(0, 10)}`,
+                p.precio
+            ]));
+            const tarasPorArticulo = new Map(data.taras.map(tara => [
+                tara.articuloId,
+                tara.taraPorcentaje
+            ]));
+            articulosAsignados = new Set(data.articulosProveedor);
+            clasificaciones.splice(0, clasificaciones.length, ...data.clasificaciones);
+            actualizarFiltroTipoArticulo();
+            clasificacionesConfiguradas = articulosAsignados.size > 0;
+
+            renderFilas(preciosPorClave, tarasPorArticulo, semanasRespuesta);
+            filtrosAplicados = leerFiltros();
+            estado(clasificacionesConfiguradas
+                ? `${articulosAsignados.size} clasificaciones asignadas. Solo se muestran las de este proveedor.`
+                : 'Asigna las clasificaciones que se compran a este proveedor.');
+        } catch (error) {
+            estado(error.message, 'error');
+        }
+    }
+
+    async function inicializar() {
+        try {
+            const response = await fetch(`${api}/Catalogos`);
+            const data = await leerRespuestaJson(response);
+
+            if (!response.ok) throw new Error(data.detalle || data.mensaje || 'No se pudieron cargar los catálogos.');
+
+            const opcionesProveedor = data.proveedores.map(proveedor =>
+                `<option value="${escapeHtml(proveedor.codigo)}">` +
+                `${escapeHtml(proveedor.nombre)} (${escapeHtml(proveedor.codigo)})</option>`
+            ).join('');
+
+            proveedores.innerHTML =
+                '<option value="">Selecciona un proveedor…</option>' + opcionesProveedor;
+            byId('tipoCanal').innerHTML = data.tiposCanal.map(tipo =>
+                `<option value="${escapeHtml(tipo)}">${escapeHtml(tipo)}</option>`
+            ).join('');
+            actualizarFiltroTipoArticulo();
+
+            byId('resumenCatalogo').textContent =
+                `${data.proveedores.length} proveedores cárnicos · ` +
+                'catálogo filtrado por planta y tipo';
+
+            const current = semanaISO(new Date());
+            for (let anio = current.anio - 1; anio <= current.anio + 1; anio++) {
+                const seleccionado = anio === current.anio;
+                byId('anio').add(new Option(anio, anio, seleccionado, seleccionado));
+            }
+
+            semanasDisponibles = semanasEnAnio(current.anio);
+            for (let semana = 1; semana <= semanasDisponibles; semana++) {
+                const seleccionado = semana === current.semana;
+                const etiqueta = `Semana ${String(semana).padStart(2, '0')}`;
+                byId('semana').add(new Option(etiqueta, semana, seleccionado, seleccionado));
+            }
+
+            actualizarRango();
+            renderFilas();
+        } catch (error) {
+            estado(error.message, 'error');
+            byId('resumenCatalogo').textContent = 'Error al cargar los catálogos';
+        }
+    }
+
+    async function guardarPrecios() {
+        if (!proveedores.value) {
+            estado('Selecciona un proveedor antes de guardar.', 'error');
+            return;
+        }
+
+        const filas = [...document.querySelectorAll('#filas tr[data-articulo]')];
+        const precios = filas.flatMap(row => {
+            const celdasModificadas = [...row.querySelectorAll('input[data-semana]')]
+                .filter(input => input.dataset.modificado === 'true' && input.value.trim() !== '');
+
+            return celdasModificadas.map(input => ({
+                articuloId: row.dataset.articulo,
+                anio: Number(input.dataset.anio),
+                semana: Number(input.dataset.semana),
+                precio: Number(input.value)
+            }));
+        });
+
+        const taras = [...document.querySelectorAll('#filas input[data-tara]')]
+            .filter(input => input.dataset.modificado === 'true' && input.value.trim() !== '')
+            .map(input => ({
+                articuloId: input.closest('tr').dataset.articulo,
+                taraPorcentaje: Number(input.value)
+            }));
+
+        if (!precios.length && !taras.length) {
+            estado('No hay cambios para guardar.', 'error');
+            return;
+        }
+
+        const preciosInvalidos = precios.some(precio =>
+            !Number.isFinite(precio.precio) || precio.precio < 0
+        );
+
+        if (preciosInvalidos) {
+            estado('Revisa los precios capturados.', 'error');
+            return;
+        }
+
+        const tarasInvalidas = taras.some(tara =>
+            !Number.isFinite(tara.taraPorcentaje)
+            || tara.taraPorcentaje < 0
+            || tara.taraPorcentaje > 100
+        );
+
+        if (tarasInvalidas) {
+            estado('La tara debe estar entre 0 y 100%.', 'error');
+            return;
+        }
+
+        const botonGuardar = byId('guardar');
+        botonGuardar.disabled = true;
+        estado('Guardando precios…');
+
+        try {
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+            const response = await fetch(`${api}/GuardarMatriz`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify({
+                    proveedor: proveedores.value,
+                    planta: byId('planta').value,
+                    tipoCanal: byId('tipoCanal').value,
+                    anio: Number(byId('anio').value),
+                    semana: Number(byId('semana').value),
+                    precios,
+                    taras
+                })
+            });
+            const data = await leerRespuestaJson(response);
+
+            if (!response.ok) throw new Error(data.mensaje || 'No fue posible guardar.');
+
+            estado(
+                `${data.cantidadPrecios} precios y ${data.cantidadTaras} taras guardados.`,
+                'ok'
+            );
+            limpiarCambiosPendientes();
+            filtrosAplicados = leerFiltros();
+        } catch (error) {
+            estado(error.message, 'error');
+        } finally {
+            botonGuardar.disabled = false;
+        }
+    }
+
+    function actualizarConteoAsignaciones() {
+        const seleccionadas = document.querySelectorAll(
+            '#listaAsignaciones input[type="checkbox"]:checked'
+        ).length;
+
+        byId('conteoAsignaciones').textContent =
+            `${seleccionadas} de ${clasificacionesModal.length} seleccionadas`;
+    }
+
+    async function abrirModalClasificaciones() {
+        const habiaCambiosPendientes = cambiosPendientes().length > 0;
+
+        if (!confirmarDescartarCambios()) {
+            return;
+        }
+
+        if (habiaCambiosPendientes) {
+            await cargarPrecios();
+        }
+
+        if (!proveedores.value) {
+            estado('Selecciona un proveedor antes de asignar clasificaciones.', 'error');
+            return;
+        }
+
+        byId('proveedorClasificacionesNombre').textContent = proveedores.selectedOptions[0].text;
+        byId('listaAsignaciones').innerHTML = '';
+
+        try {
+            const params = new URLSearchParams({
+                proveedor: proveedores.value,
+                planta: byId('planta').value,
+                tipoCanal: byId('tipoCanal').value
+            });
+            const response = await fetch(`${api}/ClasificacionesProveedor?${params}`);
+            const data = await leerRespuestaJson(response);
+
+            if (!response.ok) {
+                throw new Error(data.mensaje || 'No se pudieron cargar las asignaciones.');
+            }
+
+            const asignadas = new Set(data.articulosAsignados);
+            clasificacionesModal = data.clasificaciones;
+            const filtroTipo = byId('filtroTipoAsignacion');
+            filtroTipo.innerHTML = '<option value="">Todos los tipos</option>'
+                + opcionesTipoArticulo(clasificacionesModal);
+            byId('listaAsignaciones').innerHTML = clasificacionesModal.map(clasificacion => {
+                const id = escapeHtml(clasificacion.id);
+                const nombre = escapeHtml(clasificacion.nombre);
+                const tipoArticulo = String(clasificacion.tipoArticulo ?? '').trim();
+                const tipoDato = escapeHtml(tipoArticulo || '__SIN_TIPO__');
+                const tipoTexto = String(clasificacion.tipoArticuloNombre ?? '').trim()
+                    || (tipoArticulo ? 'Sin descripción' : 'Sin tipo');
+                const marcada = asignadas.has(clasificacion.id) ? 'checked' : '';
+
+                return `<label class="pc-classification-option"
+                              data-texto="${escapeHtml(`${clasificacion.id} ${clasificacion.nombre} ${tipoTexto}`.toLocaleLowerCase('es-MX'))}"
+                              data-tipo-articulo="${tipoDato}">
+                    <input type="checkbox" value="${id}" ${marcada}>
+                    <span><strong>${id}</strong> · ${nombre} <small>${escapeHtml(tipoTexto)}</small></span>
+                </label>`;
+            }).join('');
+
+            byId('buscarAsignacion').value = '';
+            filtroTipo.value = '';
+            filtrarListaAsignaciones();
+            actualizarConteoAsignaciones();
+            byId('modalClasificaciones').showModal();
+        } catch (error) {
+            estado(error.message, 'error');
+        }
+    }
+
+    async function guardarClasificacionesProveedor() {
+        const articulos = [...document.querySelectorAll(
+            '#listaAsignaciones input[type="checkbox"]:checked'
+        )].map(checkbox => checkbox.value);
+
+        if (articulos.length === 0) {
+            byId('conteoAsignaciones').textContent =
+                'Selecciona al menos una clasificación.';
+            return;
+        }
+
+        const boton = byId('guardarClasificaciones');
+        boton.disabled = true;
+
+        try {
+            const token = document.querySelector(
+                'input[name="__RequestVerificationToken"]'
+            ).value;
+            const response = await fetch(`${api}/GuardarClasificacionesProveedor`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify({
+                    proveedor: proveedores.value,
+                    planta: byId('planta').value,
+                    tipoCanal: byId('tipoCanal').value,
+                    articuloIds: articulos
+                })
+            });
+            const data = await leerRespuestaJson(response);
+
+            if (!response.ok) {
+                throw new Error(data.mensaje || 'No se pudieron guardar las asignaciones.');
+            }
+
+            byId('modalClasificaciones').close();
+            estado(`${data.cantidad} clasificaciones asignadas al proveedor.`, 'ok');
+            await cargarPrecios();
+        } catch (error) {
+            byId('conteoAsignaciones').textContent = error.message;
+        } finally {
+            boton.disabled = false;
+        }
+    }
+
+    async function cargarMovimientos() {
+        if (!proveedores.value) {
+            byId('estadoLog').textContent = 'Selecciona un proveedor para consultar su historial.';
+            byId('filasMovimientos').innerHTML = `
+                <tr>
+                    <td colspan="8" class="pc-log-empty">
+                        Selecciona un proveedor para consultar los movimientos.
+                    </td>
+                </tr>`;
+            return;
+        }
+
+        byId('estadoLog').textContent = 'Cargando movimientos…';
+        byId('filasMovimientos').innerHTML = '';
+
+        const params = new URLSearchParams({
+            proveedor: proveedores.value,
+            planta: byId('planta').value,
+            tipoCanal: byId('tipoCanal').value
+        });
+
+        try {
+            const response = await fetch(`${api}/Movimientos?${params}`);
+            const data = await leerRespuestaJson(response);
+
+            if (!response.ok) {
+                throw new Error(data.mensaje || 'No se pudo cargar el log.');
+            }
+
+            if (!data.movimientos.length) {
+                byId('filasMovimientos').innerHTML = `
+                    <tr>
+                        <td colspan="8" class="pc-log-empty">
+                            No hay movimientos registrados para estos filtros.
+                        </td>
+                    </tr>`;
+                byId('estadoLog').textContent = 'Todavía no hay movimientos guardados.';
+                return;
+            }
+
+            byId('filasMovimientos').innerHTML = data.movimientos.map(movimiento => {
+                const esTara = movimiento.movimiento === 'Tara';
+                const sufijo = esTara ? '%' : '';
+                const formatoValor = valor => valor == null
+                    ? '—'
+                    : `${esTara ? '' : '$ '}${Number(valor).toLocaleString('es-MX', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    })}${sufijo}`;
+                const fecha = new Date(movimiento.fechaMovimiento)
+                    .toLocaleString('es-MX');
+
+                return `<tr>
+                    <td>${escapeHtml(fecha)}</td>
+                    <td>${escapeHtml(movimiento.articuloId)}</td>
+                    <td>${escapeHtml(movimiento.clasificacion)}</td>
+                    <td>${escapeHtml(movimiento.movimiento)}</td>
+                    <td>${escapeHtml(movimiento.semana)}</td>
+                    <td>${formatoValor(movimiento.valorAnterior)}</td>
+                    <td>${formatoValor(movimiento.valorNuevo)}</td>
+                    <td>${escapeHtml(movimiento.usuario || 'Sin usuario')}</td>
+                </tr>`;
+            }).join('');
+
+            const limiteAlcanzado = data.movimientos.length >= data.limite;
+            byId('estadoLog').textContent = limiteAlcanzado
+                ? `Mostrando los ${data.limite} movimientos más recientes.`
+                : `${data.movimientos.length} movimientos encontrados.`;
+        } catch (error) {
+            byId('estadoLog').textContent = error.message;
+            byId('filasMovimientos').innerHTML = `
+                <tr>
+                    <td colspan="8" class="pc-log-empty">
+                        No fue posible consultar el historial.
+                    </td>
+                </tr>`;
+        }
+    }
+
+    proveedores.addEventListener('change', cargarPrecios);
+    byId('buscarProveedor').addEventListener('input', filtrarProveedores);
+    byId('buscarClasificacion').addEventListener('input', filtrarClasificaciones);
+
+    byId('filas').addEventListener('input', event => {
+        if (event.target.matches('input[data-semana], input[data-tara]')) {
+            event.target.dataset.modificado = 'true';
+            actualizarAvisoCambios();
+        }
+    });
+
+    ['planta', 'tipoCanal', 'semana'].forEach(id => {
+        byId(id).addEventListener('change', cargarPrecios);
+    });
+
+    byId('anio').addEventListener('change', () => {
+        const anio = Number(byId('anio').value);
+        const actual = Number(byId('semana').value);
+        reconstruirSemanas(anio, actual);
+        cargarPrecios();
+    });
+
+    byId('guardar').addEventListener('click', guardarPrecios);
+    byId('abrirClasificaciones').addEventListener('click', abrirModalClasificaciones);
+    byId('cerrarClasificaciones').addEventListener('click', () => {
+        byId('modalClasificaciones').close();
+    });
+    byId('guardarClasificaciones').addEventListener(
+        'click',
+        guardarClasificacionesProveedor
+    );
+    byId('buscarAsignacion').addEventListener('input', filtrarListaAsignaciones);
+    byId('filtroTipoAsignacion').addEventListener('change', filtrarListaAsignaciones);
+    byId('filtroTipoArticulo').addEventListener('change', filtrarClasificaciones);
+    byId('listaAsignaciones').addEventListener('change', actualizarConteoAsignaciones);
+    byId('modalClasificaciones').addEventListener('click', event => {
+        if (event.target === byId('modalClasificaciones')) {
+            byId('modalClasificaciones').close();
+        }
+    });
+    byId('abrirLog').addEventListener('click', async () => {
+        byId('modalMovimientos').showModal();
+        await cargarMovimientos();
+    });
+    byId('cerrarLog').addEventListener('click', () => {
+        byId('modalMovimientos').close();
+    });
+    byId('modalMovimientos').addEventListener('click', event => {
+        if (event.target === byId('modalMovimientos')) {
+            byId('modalMovimientos').close();
+        }
+    });
+    byId('semanaAnterior').addEventListener('click', () => cambiarSemana(-8));
+    byId('semanaSiguiente').addEventListener('click', () => cambiarSemana(8));
+
+    function cambiarSemana(delta) {
+        let anio = Number(byId('anio').value);
+        let semana = Number(byId('semana').value) + delta;
+
+        if (semana < 1) {
+            anio--;
+            semana = semanasEnAnio(anio);
+        }
+
+        if (semana > semanasEnAnio(anio)) {
+            anio++;
+            semana = 1;
+        }
+
+        const anioDisponible = [...byId('anio').options]
+            .some(option => Number(option.value) === anio);
+
+        if (!anioDisponible) {
+            byId('anio').add(new Option(anio, anio));
+        }
+
+        byId('anio').value = anio;
+        reconstruirSemanas(anio, semana);
+        cargarPrecios();
+    }
+
+    window.addEventListener('beforeunload', event => {
+        if (cambiosPendientes().length === 0) {
+            return;
+        }
+
+        event.preventDefault();
+        event.returnValue = '';
+    });
+
+    inicializar();
+})();
+</script>

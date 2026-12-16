@@ -284,9 +284,6 @@ namespace Plataforma_CG.Controllers
             if (id <= 0 && string.IsNullOrWhiteSpace(contrasena))
                 return Json(new { ok = false, mensaje = "Captura la contraseña para crear el usuario." });
 
-            if (!string.IsNullOrWhiteSpace(contrasena) && contrasena.Length < 8)
-                return Json(new { ok = false, mensaje = "La contraseña debe tener al menos 8 caracteres." });
-
             if (!string.IsNullOrWhiteSpace(contrasena) && contrasena.Length > 255)
                 return Json(new { ok = false, mensaje = "La contraseña excede la longitud permitida." });
 
@@ -416,7 +413,7 @@ namespace Plataforma_CG.Controllers
         [RevisarPermiso("INVENTARIOSISTEMAS", "LEER")]
         public IActionResult ObtenerAuditoriaUsuariosWifi()
         {
-            var eventos = _context.UsuariosWifiAuditoria
+            var eventosUtc = _context.UsuariosWifiAuditoria
                 .AsNoTracking()
                 .OrderByDescending(e => e.Fecha)
                 .Take(200)
@@ -428,6 +425,18 @@ namespace Plataforma_CG.Controllers
                     e.Accion,
                     e.RealizadoPor,
                     e.Fecha
+                })
+                .ToList();
+
+            var eventos = eventosUtc
+                .Select(e => new
+                {
+                    e.UsuarioWifiId,
+                    e.NombreCompleto,
+                    e.NumeroEmpleado,
+                    e.Accion,
+                    e.RealizadoPor,
+                    Fecha = DateTime.SpecifyKind(e.Fecha, DateTimeKind.Utc)
                 })
                 .ToList();
 
