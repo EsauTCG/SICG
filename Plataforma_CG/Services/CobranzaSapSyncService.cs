@@ -38,11 +38,15 @@ namespace Plataforma_CG.Services
 
             try
             {
-                // CUMPLIDO ya no requiere consultas periodicas.
+                // Revalidar también cumplidos con saldo local o facturas inconsistentes.
                 var ids =
                     await _context.CobranzaCompromisos
                         .AsNoTracking()
-                        .Where(x => x.Estatus != "CUMPLIDO")
+                        .Where(x => x.Estatus != "CUMPLIDO" ||
+                            x.SaldoPendienteActual > 0.01m ||
+                            _context.CobranzaCompromisoFacturas.Any(f =>
+                                f.CobranzaCompromisoId == x.Id &&
+                                (!f.Pagada || f.PendienteActual > 0.01m)))
                         .OrderBy(x => x.FechaCompromiso)
                         .Select(x => x.Id)
                         .ToListAsync(ct);
@@ -64,8 +68,13 @@ namespace Plataforma_CG.Services
                         if (ok)
                             revisados++;
                     }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
+                    }
                     catch (Exception ex)
                     {
+                        _context.ChangeTracker.Clear();
                         _logger.LogError(
                             ex,
                             "Error sincronizando compromiso de cobranza Id={Id}",
@@ -142,8 +151,9 @@ namespace Plataforma_CG.Services
             var saldoAnteriorCompromiso =
                 compromiso.SaldoPendienteActual;
 
-            var requiereRevision =
-                false;
+            var requiereRevision = false;
+            var errorPagos = false;
+            var motivosRevision = new List<string>();
 
             // =========================================================
             // PAGOS RECIBIDOS SAP
@@ -156,14 +166,25 @@ namespace Plataforma_CG.Services
 
             try
             {
+                var fechaDesde = facturas.Select(f => (DateTime?)f.FechaFactura)
+                    .Where(f => f.HasValue && f.Value.Year >= 1900)
+                    .Min() ?? compromiso.FechaRegistro.Date;
+                if (fechaDesde > compromiso.FechaRegistro.Date)
+                    fechaDesde = compromiso.FechaRegistro.Date;
+
                 pagosCliente =
                     await _sap.ObtenerPagosAplicadosClienteAsync(
                         compromiso.ClienteCodigo,
-                        compromiso.FechaRegistro.Date.AddDays(-1),
+                        fechaDesde.Date.AddDays(-1),
                         ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
+                errorPagos = true;
                 _logger.LogWarning(
                     ex,
                     "No fue posible leer IncomingPayments de SAP. " +
@@ -235,10 +256,14 @@ namespace Plataforma_CG.Services
                             factura.SapDocEntry,
                             ct);
                 }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
                 catch (Exception ex)
                 {
-                    requiereRevision =
-                        true;
+                    requiereRevision = true;
+                    motivosRevision.Add($"DocEntry {factura.SapDocEntry}: error de consulta (ver log).");
 
                     _logger.LogError(
                         ex,
@@ -253,8 +278,8 @@ namespace Plataforma_CG.Services
 
                 if (estado == null)
                 {
-                    requiereRevision =
-                        true;
+                    requiereRevision = true;
+                    motivosRevision.Add($"DocEntry {factura.SapDocEntry}: factura no encontrada.");
 
                     _logger.LogWarning(
                         "Factura SAP no encontrada. " +
@@ -262,6 +287,17 @@ namespace Plataforma_CG.Services
                         compromiso.Id,
                         factura.SapDocEntry);
 
+                    continue;
+                }
+
+                if (estado.DocEntry != factura.SapDocEntry ||
+                    !string.Equals(estado.CardCode?.Trim(), compromiso.ClienteCodigo?.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    (factura.SapDocNum.GetValueOrDefault() > 0 && estado.DocNum != factura.SapDocNum))
+                {
+                    requiereRevision = true;
+                    motivosRevision.Add($"DocEntry {factura.SapDocEntry}: identidad de factura no coincide.");
+                    _logger.LogWarning("Identidad de factura SAP no coincide. Compromiso={Id}, DocEntry={DocEntry}, ClienteSAP={ClienteSAP}, DocNumSAP={DocNumSAP}",
+                        compromiso.Id, factura.SapDocEntry, estado.CardCode, estado.DocNum);
                     continue;
                 }
 
@@ -278,8 +314,8 @@ namespace Plataforma_CG.Services
                     factura.Pagada =
                         false;
 
-                    requiereRevision =
-                        true;
+                    requiereRevision = true;
+                    motivosRevision.Add($"DocEntry {factura.SapDocEntry}: factura cancelada.");
                 }
                 else
                 {
@@ -573,9 +609,12 @@ namespace Plataforma_CG.Services
                     });
             }
 
+            if (requiereRevision)
+                _logger.LogWarning("Compromiso {Id} en REVISAR: {Motivos}", compromiso.Id, string.Join(" | ", motivosRevision));
+
             await _context.SaveChangesAsync(ct);
 
-            return true;
+            return !requiereRevision && !errorPagos;
         }
     }
 }

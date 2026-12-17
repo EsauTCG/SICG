@@ -37,7 +37,7 @@ namespace Plataforma_CG.Controllers
         private readonly string _connString;
         private readonly PlaneadorOptions _planeadorOpts;
         AccesoJSON aj = new AccesoJSON();
-        
+
         public IActionResult ActivarPlantilla([FromBody] string fecha)
         {
             // model.Fecha contiene la fecha enviada
@@ -51,7 +51,8 @@ namespace Plataforma_CG.Controllers
 
             }
             return Json(new
-            {ok=res,
+            {
+                ok = res,
                 mensaje = "Plantilla activada correctamente."
             });
         }
@@ -129,7 +130,7 @@ namespace Plataforma_CG.Controllers
                 // de las pieles seleccionadas.
                 try
                 {
-                   res= apl.InsertarPielesPedido(model,User.Identity.Name);
+                    res = apl.InsertarPielesPedido(model, User.Identity.Name);
                 }
                 catch (Exception)
                 {
@@ -144,18 +145,18 @@ namespace Plataforma_CG.Controllers
         }
         AccesoEtiquetacion aet = new AccesoEtiquetacion();
         [HttpGet]
-        public async Task<IActionResult> BuscarProductos(string busq,int ubic)
+        public async Task<IActionResult> BuscarProductos(string busq, int ubic)
         {
             var res = new List<PlanEtiModel>();
-            if (ubic==0)
+            if (ubic == 0)
             {
-                res= aet.ConsultarEtiquetacion(busq);
+                res = aet.ConsultarEtiquetacion(busq);
             }
             else
             {
-                res=aet.ConsultarEtiquetacionP1(busq);
+                res = aet.ConsultarEtiquetacionP1(busq);
             }
-                return Ok(res);
+            return Ok(res);
         }
         [HttpGet]
         public IActionResult BuscarSkusLogEtiq(int ubic, string fechain, string fechafin, string? busq)
@@ -252,7 +253,7 @@ namespace Plataforma_CG.Controllers
             }
 
             return Ok(res);
-        
+
         }
 
         private static void RegistrarNombre(
@@ -274,17 +275,17 @@ namespace Plataforma_CG.Controllers
         public async Task<IActionResult> ListarEtiquetas(int ubic)
         {
             var res = new List<EtiquetasModel>();
-            if (ubic==0)
+            if (ubic == 0)
             {
-                res= aet.ConsultarEtiquetas();
+                res = aet.ConsultarEtiquetas();
             }
             else
             {
                 res = aet.ConsultarEtiquetasP1();
             }
-                return Ok(res);
+            return Ok(res);
         }
-        
+
         [HttpPost]
         public async Task<IActionResult> ModificarEtiqueta(string sku, int etiqueta, int ubic)
         {
@@ -292,26 +293,26 @@ namespace Plataforma_CG.Controllers
 
             var usr = User.Identity.Name;
             var res = false;
-            string ubica="";
-            if (ubic==0)
+            string ubica = "";
+            if (ubic == 0)
             {
                 ubica = "TIF";
-                etold = aet.ConsultarEtiquetacion(sku).Where(id => id.SKU == sku).FirstOrDefault().Etiquetacion; 
+                etold = aet.ConsultarEtiquetacion(sku).Where(id => id.SKU == sku).FirstOrDefault().Etiquetacion;
             }
             else
             {
                 ubica = "P1";
                 etold = aet.ConsultarEtiquetacionP1(sku).Where(id => id.SKU == sku).FirstOrDefault().Etiquetacion;
             }
-            if (aet.LogEtiquetas(sku, etold, etiqueta, usr,ubica))
+            if (aet.LogEtiquetas(sku, etold, etiqueta, usr, ubica))
             {
-                if (ubic==0)
+                if (ubic == 0)
                 {
                     res = aet.ModificarEtiquetacion(sku, etiqueta);
                 }
                 else
                 {
-                    res= aet.ModificarEtiquetacionP1(sku, etiqueta);
+                    res = aet.ModificarEtiquetacionP1(sku, etiqueta);
                 }
             }
             return Ok(res);
@@ -326,6 +327,50 @@ namespace Plataforma_CG.Controllers
         public async Task<IActionResult> MapaCanales()
         {
             return View("~/Views/Operaciones/MapaCanales.cshtml");
+        }
+
+        // Inventario activo de TIF. Misma consulta para mapa y Excel.
+        [HttpGet]
+        [Microsoft.AspNetCore.Authorization.Authorize]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> CanalesTifJson(
+            [FromServices] IConfiguration config, CancellationToken ct)
+        {
+            try
+            {
+                var datos = await CanaleroTifService.ConsultarAsync(config, ct);
+                return Json(CanaleroTifService.PosicionesVirtuales(datos));
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                HttpContext.RequestServices.GetRequiredService<ILogger<OperacionesController>>()
+                    .LogError(ex, "Error consultando inventario activo del canalero TIF.");
+                return StatusCode(503, new { mensaje = "No se pudo consultar el inventario real de TIF. Revisa la conexión y el log." });
+            }
+        }
+
+        [HttpGet]
+        [Microsoft.AspNetCore.Authorization.Authorize]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> ExportarCanalesTifExcel(
+            [FromServices] IConfiguration config, CancellationToken ct)
+        {
+            try
+            {
+                var datos = await CanaleroTifService.ConsultarAsync(config, ct);
+                var contenido = CanaleroTifService.GenerarExcel(datos, DateTime.Now);
+                return File(contenido,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    $"INVENTARIO_CANALES_TIF_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                HttpContext.RequestServices.GetRequiredService<ILogger<OperacionesController>>()
+                    .LogError(ex, "Error exportando inventario activo del canalero TIF.");
+                return StatusCode(503, new { mensaje = "No se pudo exportar el inventario real de TIF. Revisa la conexión y el log." });
+            }
         }
 
         public async Task<IActionResult> Estudios()
@@ -654,7 +699,7 @@ namespace Plataforma_CG.Controllers
                 ProductoCodigo = sku,
                 Iny = ape.CalcularPlan(sku)
             };
-                
+
 
             return Json(resultado);
         }
@@ -673,9 +718,9 @@ namespace Plataforma_CG.Controllers
 
             return Json(resultado);
         }
-        
+
         [HttpGet]
-        public IActionResult ObtenerEtiquetacionSku( string sku)
+        public IActionResult ObtenerEtiquetacionSku(string sku)
         {
             var resultado = new
             {
@@ -688,7 +733,7 @@ namespace Plataforma_CG.Controllers
         public IActionResult ObtenerConversiones(string sku, bool soloActivas = false)
         {
 
-            var resultado =ape.ObtenerCatalogoConversion(sku, soloActivas);
+            var resultado = ape.ObtenerCatalogoConversion(sku, soloActivas);
 
             return Json(resultado);
         }
@@ -1008,9 +1053,9 @@ namespace Plataforma_CG.Controllers
                 // guardar encabezado
 
                 string solicitudId = ape.CrearSolicitud(model.Fecha);
-                    ape.InsertarSolicitud(
-                        solicitudId,"2",model.TipoId
-                    );
+                ape.InsertarSolicitud(
+                    solicitudId, "2", model.TipoId
+                );
                 ape.InsertarSolicitud(
                         solicitudId, "3", model.TipoNombre
                     );
@@ -1020,7 +1065,7 @@ namespace Plataforma_CG.Controllers
 
                 // guardar detalle
 
-                foreach (var item in model.Productos.Where(i=>i.Cantidad>0))
+                foreach (var item in model.Productos.Where(i => i.Cantidad > 0))
                 {
                     ape.InsertarSolicitudDetalle(
                         solicitudId,
@@ -1133,9 +1178,9 @@ namespace Plataforma_CG.Controllers
 
 
         [HttpGet]
-        public IActionResult ObtenerKgEmpaqueProduccion(string fechain,string fechafin,string sku,int clasi)
+        public IActionResult ObtenerKgEmpaqueProduccion(string fechain, string fechafin, string sku, int clasi)
         {
-            
+
             if (string.IsNullOrWhiteSpace(sku))
             {
                 return BadRequest(new
@@ -1147,7 +1192,7 @@ namespace Plataforma_CG.Controllers
             }
 
             // Posteriormente aquí irá la consulta real
-            double kg = ars.ConsultarProduccion(fechain, fechafin, sku, clasi); 
+            double kg = ars.ConsultarProduccion(fechain, fechafin, sku, clasi);
 
             return Ok(new
             {
@@ -1167,7 +1212,7 @@ namespace Plataforma_CG.Controllers
         [HttpGet]
         public IActionResult ObtenerEstatusSolicitud()
         {
-            var res=ape.ConsultarEstatusSolicitud();
+            var res = ape.ConsultarEstatusSolicitud();
             return Json(res);
         }
 

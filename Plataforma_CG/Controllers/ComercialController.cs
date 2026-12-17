@@ -2689,8 +2689,8 @@ ORDER BY
 
             // Si el cliente ya tiene un compromiso ACTIVO sobre alguna
             // factura que SAP todavía reporta con saldo, la nueva OV se
-            // guarda pero queda en revisión. No se duplica el compromiso.
-            bool requiereRevisionCobranza =
+            // guarda normalmente. No se duplica el compromiso.
+            bool tieneCompromisosPreviosCobranza =
                 false;
 
             var facturasSinCompromiso =
@@ -2756,15 +2756,7 @@ ORDER BY
                     // =================================================
                     // CONSULTAR FACTURAS VENCIDAS DIRECTAMENTE EN SAP
                     // =================================================
-                    var bloqueosLocales = await ObtenerBloqueosCompromisosLocalesAsync(clienteUp, ct);
-                    if (bloqueosLocales.Count > 0)
-                    {
-                        _logger.LogWarning("COBRANZA_V4: OV bloqueada. Cliente={Cliente}; Usuario={Usuario}; Compromisos={Cantidad}",
-                            clienteUp, User.Identity?.Name, bloqueosLocales.Count);
-                        TempData["Error"] = MensajeBloqueoCompromisosLocales(bloqueosLocales);
-                        return RedirectToAction(nameof(comercial));
-                    }
-
+                    // Los compromisos vencidos son informativos; no impiden guardar.
                     facturasVencidasAlGuardar =
                         await _sap
                             .ObtenerFacturasVencidasClienteAsync(
@@ -2850,37 +2842,13 @@ ORDER BY
                                 .ThenByDescending(x => x.CompromisoId)
                                 .First());
 
-                        var hoyCobranza = DateTime.Today;
-                        var incumplidos = facturasVencidasAlGuardar
-                            .Where(f => f.Pendiente > 0m)
-                            .Select(f => new
-                            {
-                                Factura = f,
-                                DocEntry = Convert.ToInt32(f.DocEntry, CultureInfo.InvariantCulture)
-                            })
-                            .Where(f => compromisosPorFactura.TryGetValue(f.DocEntry, out var previo)
-                                && previo.FechaCompromiso.Date < hoyCobranza)
-                            .Select(f => $"Factura {f.Factura.DocNum}: compromiso {compromisosPorFactura[f.DocEntry].FechaCompromiso:dd/MM/yyyy}, pendiente {f.Factura.Pendiente:N2}")
-                            .ToList();
-
-                        if (incumplidos.Count > 0)
-                        {
-                            TempData["Error"] =
-                                "PEDIDO BLOQUEADO: existen compromisos de pago vencidos con saldo pendiente en SAP. " +
-                                "Solicita a Cobranza una reprogramación autorizada o la liquidación de las facturas. " +
-                                "La orden NO fue guardada. " +
-                                string.Join("; ", incumplidos.Take(5)) +
-                                (incumplidos.Count > 5 ? $" y {incumplidos.Count - 5} factura(s) más." : "");
-                            return RedirectToAction(nameof(comercial));
-                        }
-
                         docEntriesConCompromisoActivo = compromisosPorFactura.Keys.ToHashSet();
                     }
 
                     cantidadCompromisosActivosPrevios =
                         docEntriesConCompromisoActivo.Count;
 
-                    requiereRevisionCobranza =
+                    tieneCompromisosPreviosCobranza =
                         cantidadCompromisosActivosPrevios > 0;
 
                     facturasSinCompromiso =
@@ -3232,20 +3200,13 @@ ORDER BY
             // INFO CRÉDITO
             // =========================================================
 
-            decimal credito =
-                model.Credito;
-
-            decimal saldo =
-                model.Saldo;
-
-            decimal otrosPedidos =
-                model.OtrosPedidos;
-
-
-            decimal totalDisponible =
-                credito
-                - saldo
-                - otrosPedidos;
+            // Crédito: obtener un snapshot desde SAP, nunca desde el formulario.
+            // La consulta se realiza en la validación final, antes de guardar.
+            decimal credito = 0m;
+            decimal saldo = 0m;
+            decimal otrosPedidos = 0m;
+            decimal totalDisponible = 0m;
+            bool creditoSapConsultado = false;
 
 
             const decimal TOL =
@@ -3695,12 +3656,54 @@ ORDER BY
             // VALIDACIÓN CRÉDITO
             // =========================================================
 
+            // Independiente de las consultas de precio y de cobranza.
+            // Un fallo de SAP no equivale a crédito agotado ni a crédito aprobado.
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                var clienteCreditoSap = await _sap.ObtenerClientePorCodigoAsync(clienteUp);
+                ct.ThrowIfCancellationRequested();
+
+                if (clienteCreditoSap != null)
+                {
+                    credito = clienteCreditoSap.CreditLimit;
+                    saldo = clienteCreditoSap.CurrentAccountBalance;
+                    otrosPedidos = clienteCreditoSap.TotalPendiente;
+                    totalDisponible = decimal.Round(
+                        credito - saldo - otrosPedidos, 2,
+                        MidpointRounding.AwayFromZero);
+                    creditoSapConsultado = true;
+                }
+                else
+                {
+                    _logger.LogWarning(
+                        "No se obtuvo el crédito SAP para {Cliente}. OV pendiente de validación.",
+                        clienteUp);
+                }
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                _logger.LogWarning(ex,
+                    "No se pudo validar el crédito SAP para {Cliente}. OV pendiente de validación.",
+                    clienteUp);
+            }
+
+            decimal importeCredito = decimal.Round(
+                totalPedido, 2, MidpointRounding.AwayFromZero);
+
+            // La deuda vencida y los compromisos NO son condiciones de autorización.
+            // Si no hay dato SAP, se guarda la OV pendiente de revisión, sin aprobar a ciegas.
             bool requiereAutorizacionCredito =
-                sapDisponible &&
-                (
-                    totalPedido >
-                    totalDisponible
-                );
+                !creditoSapConsultado || importeCredito > totalDisponible;
+
+            _logger.LogInformation(
+                "Validación crédito OV: Cliente={Cliente}, Consultado={Consultado}, " +
+                "Limite={Limite}, Saldo={Saldo}, Otros={Otros}, Disponible={Disponible}, " +
+                "Importe={Importe}, Motivo={Motivo}",
+                clienteUp, creditoSapConsultado, credito, saldo, otrosPedidos,
+                totalDisponible, importeCredito,
+                !creditoSapConsultado ? "SAP_NO_DISPONIBLE" :
+                requiereAutorizacionCredito ? "EXCEDE_CREDITO" : "DENTRO_DEL_CREDITO");
 
 
             // =========================================================
@@ -3711,8 +3714,7 @@ ORDER BY
                 (
                     requiereAutorizacionPrecio ||
                     requiereAutorizacionPresupuesto ||
-                    requiereAutorizacionCredito ||
-                    requiereRevisionCobranza
+                    requiereAutorizacionCredito
                 )
                     ? 2
                     : 1;
@@ -3809,23 +3811,7 @@ ORDER BY
 
             try
             {
-                // COBRANZA V4: segunda consulta dentro de la transacción, ANTES
-                // de insertar OV, facturas, compromisos o evidencia. La lectura
-                // serializable mantiene protegido el conjunto hasta el COMMIT.
-                // Nunca usar el saldo HTML, ni la lista de facturas nuevas de SAP
-                // para decidir si un compromiso vencido anterior bloquea al cliente.
-                if (!esMuestra)
-                {
-                    var bloqueosFinales = await ObtenerBloqueosCompromisosLocalesAsync(clienteUp, ct);
-                    if (bloqueosFinales.Count > 0)
-                    {
-                        await tx.RollbackAsync(ct);
-                        _logger.LogWarning("COBRANZA_V4: OV bloqueada antes de insertar. Cliente={Cliente}; Usuario={Usuario}; Compromisos={Cantidad}",
-                            clienteUp, User.Identity?.Name, bloqueosFinales.Count);
-                        TempData["Error"] = MensajeBloqueoCompromisosLocales(bloqueosFinales);
-                        return RedirectToAction(nameof(comercial));
-                    }
-                }
+                // No se bloquea la OV por compromisos de cobranza vencidos.
 
                 // =====================================================
                 // 1) CABECERA ORDEN DE VENTA
@@ -3883,19 +3869,13 @@ ORDER BY
                         // =============================================
 
                         Saldo =
-                            sapDisponible
-                                ? model.Saldo
-                                : 0m,
+                            creditoSapConsultado ? saldo : 0m,
 
                         OtrosPedidos =
-                            sapDisponible
-                                ? model.OtrosPedidos
-                                : 0m,
+                            creditoSapConsultado ? otrosPedidos : 0m,
 
                         Credito =
-                            sapDisponible
-                                ? model.Credito
-                                : 0m,
+                            creditoSapConsultado ? credito : 0m,
 
 
                         // =============================================
@@ -3921,14 +3901,8 @@ ORDER BY
                         // AUTORIZACIONES
                         // =============================================
 
-                        // Si ya existían compromisos activos de cobranza,
-                        // reutilizamos el flujo de revisión de crédito para
-                        // detener la OV hasta que sea revisada.
-                        AutorizacionCredito =
-                            !(
-                                requiereAutorizacionCredito ||
-                                requiereRevisionCobranza
-                            ),
+                        // Cobranza es informativa; se conserva la autorización real de crédito.
+                        AutorizacionCredito = !requiereAutorizacionCredito,
 
                         // Actualmente lo tienes forzado
                         // a autorizado.
@@ -4733,20 +4707,20 @@ WHERE
                 // MENSAJE
                 // =====================================================
 
-                if (requiereRevisionCobranza && requiereCompromisoCobranza)
+                if (tieneCompromisosPreviosCobranza && requiereCompromisoCobranza)
                 {
                     TempData["Success"] =
                         $"Pedido guardado. Consecutivo: {pedido.Consecutivo}. " +
                         $"El cliente ya tenía {cantidadCompromisosActivosPrevios} compromiso(s) activo(s) de cobranza; " +
-                        $"la OV quedó EN REVISIÓN. Además se generaron {facturasSinCompromiso.Count} compromiso(s) nuevo(s) " +
+                        $"se conservaron sin bloquear la OV. Además se generaron {facturasSinCompromiso.Count} compromiso(s) nuevo(s) " +
                         $"para las facturas que todavía no tenían compromiso.";
                 }
-                else if (requiereRevisionCobranza)
+                else if (tieneCompromisosPreviosCobranza)
                 {
                     TempData["Success"] =
                         $"Pedido guardado. Consecutivo: {pedido.Consecutivo}. " +
                         $"El cliente ya tiene {cantidadCompromisosActivosPrevios} compromiso(s) activo(s) de cobranza. " +
-                        $"No se duplicaron compromisos y la OV quedó EN REVISIÓN.";
+                        $"No se duplicaron compromisos; no se aplica bloqueo adicional por cobranza.";
                 }
                 else if (requiereCompromisoCobranza)
                 {
@@ -33851,10 +33825,8 @@ ORDER BY
         // using Plataforma_CG.ViewModels;
         // ============================================================================
 
-        // Bloqueo conservador: el saldo local de un compromiso vencido no se
-        // considera liquidado solo porque no aparezca en la lista de SAP.
-        // Cobranza debe conciliar el pago o autorizar una fecha nueva.
-        private async Task<List<string>> ObtenerBloqueosCompromisosLocalesAsync(
+        // Avisos locales informativos: no modifican saldos ni bloquean la OV.
+        private async Task<List<string>> ObtenerAvisosCompromisosLocalesAsync(
             string cliente, CancellationToken ct)
         {
             var codigo = (cliente ?? "").Trim().ToUpperInvariant();
@@ -33871,10 +33843,10 @@ ORDER BY
                 .ToList();
         }
 
-        private static string MensajeBloqueoCompromisosLocales(List<string> bloqueos) =>
-            "PEDIDO BLOQUEADO: existen compromisos de pago vencidos con saldo pendiente registrado en SIGO. " +
-            "Solicita a Cobranza validar el pago contra SAP o reprogramar la fecha con autorización. " +
-            "La orden NO fue guardada. " + string.Join("; ", bloqueos.Take(5)) +
+        private static string MensajeAvisoCompromisosLocales(List<string> bloqueos) =>
+            "Aviso: existen compromisos de pago vencidos con saldo registrado en SIGO. " +
+            "Solicita a Cobranza su conciliación o reprogramación autorizada. Puedes guardar el pedido. " +
+            string.Join("; ", bloqueos.Take(5)) +
             (bloqueos.Count > 5 ? $" y {bloqueos.Count - 5} compromiso(s) más." : "");
 
         // Contrato JSON de cobranza: listas JSON normales, independiente de
@@ -33883,7 +33855,7 @@ ORDER BY
             Content(System.Text.Json.JsonSerializer.Serialize(datos), "application/json; charset=utf-8");
 
         // Consulta local inmediata para el aviso al seleccionar el cliente.
-        // El permiso de autorización solo se utiliza en Cobranza; no exime de este bloqueo.
+        // Se conserva la ruta anterior por compatibilidad; devuelve avisos, no bloqueos.
         [Authorize]
         [HttpGet("Comercial/ValidarBloqueoCobranza")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -33895,22 +33867,22 @@ ORDER BY
             try
             {
                 var codigo = cardCode.Trim().ToUpperInvariant();
-                var bloqueos = await ObtenerBloqueosCompromisosLocalesAsync(codigo, ct);
+                var bloqueos = await ObtenerAvisosCompromisosLocalesAsync(codigo, ct);
                 return JsonCobranza(new
                 {
                     ok = true,
-                    version = "COBRANZA_V4",
+                    version = "COBRANZA_V5",
                     cardCode = codigo,
-                    bloqueadoPorCobranza = bloqueos.Count > 0,
+                    bloqueadoPorCobranza = false,
                     cantidadCompromisosLocalesVencidos = bloqueos.Count,
                     bloqueosLocales = bloqueos,
-                    mensaje = bloqueos.Count > 0 ? MensajeBloqueoCompromisosLocales(bloqueos) : "Sin bloqueo local de cobranza."
+                    mensaje = bloqueos.Count > 0 ? MensajeAvisoCompromisosLocales(bloqueos) : "Sin bloqueo local de cobranza."
                 });
             }
             catch (Exception ex) when (!(ex is OperationCanceledException))
             {
-                _logger.LogError(ex, "COBRANZA_V4: no se pudo consultar bloqueo. Cliente={Cliente}", cardCode);
-                return StatusCode(500, new { ok = false, mensaje = "No se pudo verificar el bloqueo de cobranza. No se puede guardar hasta validar." });
+                _logger.LogError(ex, "COBRANZA_V5: no se pudo consultar bloqueo. Cliente={Cliente}", cardCode);
+                return StatusCode(500, new { ok = false, mensaje = "No se pudieron consultar los avisos locales de cobranza." });
             }
         }
 
@@ -33936,23 +33908,7 @@ ORDER BY
                 var cardCodeUp =
                     cardCode.Trim().ToUpperInvariant();
 
-                var bloqueosLocales = await ObtenerBloqueosCompromisosLocalesAsync(cardCodeUp, ct);
-                if (bloqueosLocales.Count > 0)
-                {
-                    return JsonCobranza(new
-                    {
-                        ok = true,
-                        version = "COBRANZA_V4",
-                        cardCode = cardCodeUp,
-                        bloqueadoPorCobranza = true,
-                        saldoVencido = (decimal?)null,
-                        cantidadFacturas = 0,
-                        cantidadCompromisosLocalesVencidos = bloqueosLocales.Count,
-                        bloqueosLocales,
-                        mensaje = MensajeBloqueoCompromisosLocales(bloqueosLocales),
-                        facturas = Array.Empty<object>()
-                    });
-                }
+                var bloqueosLocales = await ObtenerAvisosCompromisosLocalesAsync(cardCodeUp, ct);
 
                 // SAP es la fuente del saldo actual de las facturas.
                 var facturas =
@@ -34121,22 +34077,22 @@ ORDER BY
                 return JsonCobranza(new
                 {
                     ok = true,
-                    version = "COBRANZA_V4",
+                    version = "COBRANZA_V5",
                     cardCode = cardCodeUp,
                     saldoVencido = facturas.Sum(x => x.Pendiente),
-                    cantidadCompromisosLocalesVencidos = 0,
-                    bloqueosLocales = Array.Empty<string>(),
+                    cantidadCompromisosLocalesVencidos = bloqueosLocales.Count,
+                    bloqueosLocales,
                     cantidadFacturas = resultadoFacturas.Count,
                     cantidadConCompromiso,
-                    bloqueadoPorCobranza = resultadoFacturas.Any(x => x.compromisoVencido),
+                    bloqueadoPorCobranza = false,
                     cantidadCompromisosVencidos = resultadoFacturas.Count(x => x.compromisoVencido),
                     mensaje = resultadoFacturas.Any(x => x.compromisoVencido)
-                        ? "Pedido bloqueado: existen facturas con compromiso vencido y saldo pendiente. Solicita a Cobranza la conciliación o reprogramación autorizada."
+                        ? "Aviso: hay compromisos vencidos con saldo pendiente. Puedes guardar la OV; Cobranza conserva su seguimiento."
                         : "Consulta de cobranza correcta.",
                     cantidadSinCompromiso =
                         resultadoFacturas.Count - cantidadConCompromiso,
-                    requiereRevisionCobranza =
-                        cantidadConCompromiso > 0,
+                    requiereRevisionCobranza = false,
+                    tieneCompromisosPreviosCobranza = cantidadConCompromiso > 0,
                     facturas = resultadoFacturas
                 });
             }
@@ -34161,7 +34117,7 @@ ORDER BY
         // ============================================================================
         // AJUSTE DE COBRANZA INTEGRADO
         // - El endpoint anterior ya informa compromisos activos por factura.
-        // - GuardarPedido bloquea los compromisos vencidos; los vigentes conservan la revisión.
+        // - GuardarPedido permite compromisos vigentes y vencidos; no duplica los existentes.
         // - No se requieren parámetros globales de compromiso ni cambios al ViewModel.
         // ============================================================================
 

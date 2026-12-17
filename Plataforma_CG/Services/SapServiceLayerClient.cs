@@ -330,14 +330,14 @@ namespace Plataforma_CG.Services
             if (response.Headers.TryGetValues("Preference-Applied", out var preferencias))
             {
                 foreach (var preferencia in preferencias)
-                foreach (var parte in preferencia.Split(';', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    var valor = parte.Trim();
-                    const string clave = "odata.maxpagesize=";
-                    if (valor.StartsWith(clave, StringComparison.OrdinalIgnoreCase) &&
-                        int.TryParse(valor[clave.Length..], out var aplicado) && aplicado > 0)
-                        return aplicado;
-                }
+                    foreach (var parte in preferencia.Split(';', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        var valor = parte.Trim();
+                        const string clave = "odata.maxpagesize=";
+                        if (valor.StartsWith(clave, StringComparison.OrdinalIgnoreCase) &&
+                            int.TryParse(valor[clave.Length..], out var aplicado) && aplicado > 0)
+                            return aplicado;
+                    }
             }
 
             // SAP suele ignorar Prefer y usar su página predeterminada de 20.
@@ -4638,7 +4638,9 @@ namespace Plataforma_CG.Services
                 $"{baseUrl}/Invoices({docEntry})" +
                 "?$select=DocEntry,DocNum,CardCode,DocDate,DocDueDate,DocTotal,PaidToDate,DocCurrency,DocumentStatus,Cancelled";
 
-            var response = await GetWithReLoginAsync(url);
+            ct.ThrowIfCancellationRequested();
+            using var response = await GetWithReLoginAsync(url);
+            ct.ThrowIfCancellationRequested();
 
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
                 return null;
@@ -4658,7 +4660,7 @@ namespace Plataforma_CG.Services
             decimal ObtenerDecimal(string propiedad)
             {
                 if (!x.TryGetProperty(propiedad, out var p))
-                    return 0m;
+                    throw new InvalidOperationException($"Factura {docEntry}: SAP no devolvió {propiedad}.");
 
                 if (p.ValueKind == JsonValueKind.Number)
                     return p.GetDecimal();
@@ -4673,7 +4675,7 @@ namespace Plataforma_CG.Services
                     return valor;
                 }
 
-                return 0m;
+                throw new InvalidOperationException($"Factura {docEntry}: valor inválido de {propiedad}.");
             }
 
             DateTime? ObtenerFecha(string propiedad)
@@ -4691,10 +4693,20 @@ namespace Plataforma_CG.Services
             var pagado = ObtenerDecimal("PaidToDate");
             var pendiente = Math.Max(0m, total - pagado);
 
+            if (!x.TryGetProperty("DocEntry", out var identidad) ||
+                !identidad.TryGetInt32(out var entradaReal) || entradaReal != docEntry ||
+                !x.TryGetProperty("CardCode", out var clienteReal) ||
+                clienteReal.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(clienteReal.GetString()))
+                throw new InvalidOperationException($"Factura {docEntry}: identidad SAP inválida.");
+
             var cancelled =
                 x.TryGetProperty("Cancelled", out var c)
                     ? c.GetString() ?? ""
                     : "";
+
+            if (!new[] { "tNO", "N", "tYES", "Y", "C" }.Contains(cancelled, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Factura {docEntry}: indicador Cancelled desconocido: {cancelled}.");
 
             return new EstadoFacturaCobranzaSapViewModel
             {
@@ -4742,7 +4754,8 @@ namespace Plataforma_CG.Services
 
                 Cancelada =
                     cancelled.Equals("tYES", StringComparison.OrdinalIgnoreCase) ||
-                    cancelled.Equals("Y", StringComparison.OrdinalIgnoreCase)
+                    cancelled.Equals("Y", StringComparison.OrdinalIgnoreCase) ||
+                    cancelled.Equals("C", StringComparison.OrdinalIgnoreCase)
             };
         }
 
@@ -4782,11 +4795,15 @@ namespace Plataforma_CG.Services
                 $"?$filter=CardCode eq '{codigo}' and DocDate ge '{desde}'" +
                 "&$orderby=DocDate desc";
 
+            var paginas = new HashSet<string>(StringComparer.Ordinal);
             while (!string.IsNullOrWhiteSpace(urlActual))
             {
                 ct.ThrowIfCancellationRequested();
 
-                var response =
+                if (!paginas.Add(urlActual))
+                    throw new InvalidOperationException("SAP devolvió una página de pagos repetida.");
+
+                using var response =
                     await GetWithReLoginAsync(urlActual);
 
                 if (!response.IsSuccessStatusCode)
@@ -4808,15 +4825,33 @@ namespace Plataforma_CG.Services
                 if (doc.RootElement.TryGetProperty("value", out var value) &&
                     value.ValueKind == JsonValueKind.Array)
                 {
-                    foreach (var pago in value.EnumerateArray())
+                    foreach (var resumen in value.EnumerateArray())
                     {
+                        ct.ThrowIfCancellationRequested();
+                        var pago = resumen;
+                        // Algunas respuestas de colección no incluyen PaymentInvoices.
+                        if (!pago.TryGetProperty("PaymentInvoices", out var detalle) ||
+                            detalle.ValueKind != JsonValueKind.Array)
+                        {
+                            if (!pago.TryGetProperty("DocEntry", out var entrada) ||
+                                !entrada.TryGetInt32(out var idPago) || idPago <= 0)
+                                throw new InvalidOperationException("SAP devolvió un pago sin DocEntry.");
+                            using var respuestaDetalle = await GetWithReLoginAsync(
+                                $"{baseUrl}/IncomingPayments({idPago})");
+                            var jsonDetalle = await respuestaDetalle.Content.ReadAsStringAsync();
+                            if (!respuestaDetalle.IsSuccessStatusCode)
+                                throw new InvalidOperationException($"SAP no pudo consultar pago {idPago}. HTTP {(int)respuestaDetalle.StatusCode}. {jsonDetalle}");
+                            using var documentoDetalle = JsonDocument.Parse(jsonDetalle);
+                            pago = documentoDetalle.RootElement.Clone();
+                        }
                         var cancelled =
                             pago.TryGetProperty("Cancelled", out var c)
                                 ? c.GetString() ?? ""
                                 : "";
 
                         if (cancelled.Equals("tYES", StringComparison.OrdinalIgnoreCase) ||
-                            cancelled.Equals("Y", StringComparison.OrdinalIgnoreCase))
+                            cancelled.Equals("Y", StringComparison.OrdinalIgnoreCase) ||
+                            cancelled.Equals("C", StringComparison.OrdinalIgnoreCase))
                         {
                             continue;
                         }
@@ -4857,7 +4892,7 @@ namespace Plataforma_CG.Services
                         if (!pago.TryGetProperty("PaymentInvoices", out var lineas) ||
                             lineas.ValueKind != JsonValueKind.Array)
                         {
-                            continue;
+                            throw new InvalidOperationException($"SAP no devolvió PaymentInvoices para pago {pagoDocEntry}.");
                         }
 
                         foreach (var linea in lineas.EnumerateArray())
@@ -4879,6 +4914,7 @@ namespace Plataforma_CG.Services
                                     tipoProp.GetString() ?? "";
 
                                 if (!string.IsNullOrWhiteSpace(tipo) &&
+                                    !tipo.Equals("13", StringComparison.OrdinalIgnoreCase) &&
                                     !tipo.Equals(
                                         "it_Invoice",
                                         StringComparison.OrdinalIgnoreCase))
@@ -4887,25 +4923,12 @@ namespace Plataforma_CG.Services
                                 }
                             }
 
-                            decimal montoAplicado = 0m;
-
-                            if (linea.TryGetProperty("SumApplied", out var suma))
-                            {
-                                if (suma.ValueKind == JsonValueKind.Number)
-                                {
-                                    montoAplicado =
-                                        suma.GetDecimal();
-                                }
-                                else if (
-                                    suma.ValueKind == JsonValueKind.String)
-                                {
-                                    decimal.TryParse(
-                                        suma.GetString(),
-                                        System.Globalization.NumberStyles.Any,
-                                        System.Globalization.CultureInfo.InvariantCulture,
-                                        out montoAplicado);
-                                }
-                            }
+                            if (!linea.TryGetProperty("SumApplied", out var suma) ||
+                                !decimal.TryParse(suma.ToString(),
+                                    System.Globalization.NumberStyles.Float,
+                                    System.Globalization.CultureInfo.InvariantCulture,
+                                    out var montoAplicado))
+                                throw new InvalidOperationException($"Pago {pagoDocEntry}: SumApplied inválido.");
 
                             DateTime? fechaAplicacion =
                                 fechaPagoCabecera;
@@ -4950,6 +4973,11 @@ namespace Plataforma_CG.Services
                     }
                 }
 
+                else
+                {
+                    throw new InvalidOperationException("SAP no devolvió una colección válida de pagos (value).");
+                }
+
                 string? nextLink = null;
 
                 if (doc.RootElement.TryGetProperty("odata.nextLink", out var n1) &&
@@ -4970,6 +4998,10 @@ namespace Plataforma_CG.Services
                 {
                     urlActual =
                         null;
+                }
+                else if (nextLink.StartsWith("?", StringComparison.Ordinal))
+                {
+                    urlActual = new Uri(new Uri(urlActual), nextLink).ToString();
                 }
                 else if (
                     Uri.TryCreate(

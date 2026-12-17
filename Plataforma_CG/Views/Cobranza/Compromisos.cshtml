@@ -17,6 +17,12 @@
     var montoPorCompromiso = ViewBag.MontoPorCompromiso as System.Collections.Generic.Dictionary<int, decimal>
         ?? new System.Collections.Generic.Dictionary<int, decimal>();
 
+    var documentosPorCompromiso = ViewBag.DocumentosPorCompromiso as System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<Plataforma_CG.ViewModels.CobranzaFacturaDetalleViewModel>>
+        ?? new System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<Plataforma_CG.ViewModels.CobranzaFacturaDetalleViewModel>>();
+    var autorizacionesPorCompromiso = ViewBag.AutorizacionesPorCompromiso as System.Collections.Generic.Dictionary<int, int>
+        ?? new System.Collections.Generic.Dictionary<int, int>();
+    var modo = ViewBag.ModoCobranza as string ?? "TODOS";
+
     var estatusTexto = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["PENDIENTE"] = "Pendiente",
@@ -33,6 +39,7 @@
     {
         estatus = est,
         cliente = Model.Cliente,
+        modo = modo,
         desde = fechaDesde.ToString("yyyy-MM-dd"),
         hasta = fechaHasta.ToString("yyyy-MM-dd")
     });
@@ -44,8 +51,8 @@
 
 <style>
     /* =====================================================================
-               COMPROMISOS DE COBRANZA · SIGO — hoja de estilos única
-               ===================================================================== */
+                       COMPROMISOS DE COBRANZA · SIGO — hoja de estilos única
+                       ===================================================================== */
     #cobranzaApp {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -81,8 +88,11 @@
         display: flex;
         flex-direction: column;
         gap: 10px;
-        height: calc(100dvh - 92px);
-        min-height: 600px;
+        /* CORRECCIÓN: antes era 100dvh − 92px con mínimo de 600px y lo que no cabía se cortaba.
+               Ahora el script mide el espacio real (encabezado y pie del layout) y lo pone en --cob-alto. */
+        box-sizing: border-box;
+        height: var(--cob-alto, calc(100dvh - 92px));
+        min-height: 0;
         padding: 14px 16px 8px;
         background: var(--es-paper);
         overflow: hidden;
@@ -745,6 +755,130 @@
             color: var(--es-ink);
         }
 
+    /* ---------- Pantallas bajas: todo más compacto para dejar espacio a la tabla ---------- */
+    @@media (max-height: 920px) and (min-width: 761px) {
+        #cobranzaApp {
+            gap: 8px;
+            padding: 10px 14px 6px;
+        }
+
+        .cob-header p {
+            display: none;
+        }
+
+        .cob-header__icon {
+            width: 34px;
+            height: 34px;
+            font-size: 16px;
+            border-radius: 9px;
+        }
+
+        .cob-header h1 {
+            font-size: 18px;
+        }
+
+        .cob-alert {
+            padding: 6px 12px;
+        }
+
+        .cob-filtros {
+            padding: 8px 12px;
+        }
+
+        .cob-filters {
+            gap: 8px 10px;
+        }
+
+        .cob-field label {
+            margin-bottom: 3px;
+            font-size: 11.5px;
+        }
+
+        #cobranzaApp .cob-field .form-control, #cobranzaApp .cob-field .form-select, .cob-btn {
+            height: 34px;
+        }
+
+        .cob-kpis {
+            gap: 8px;
+        }
+
+        .cob-kpi {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            column-gap: 8px;
+            padding: 6px 10px;
+            border-top-width: 2px;
+        }
+
+        .cob-kpi-label {
+            flex: 1 1 100%;
+            font-size: 11px;
+        }
+
+        .cob-kpi-value {
+            font-size: 17px;
+            margin-top: 0;
+        }
+
+        .cob-kpi-note {
+            flex: 1;
+            min-width: 0;
+            font-size: 10.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .cob-kpi-bar {
+            flex: 1 1 100%;
+            height: 4px;
+            margin-top: 3px;
+        }
+
+        .cob-table-head {
+            padding: 6px 12px;
+        }
+
+        .cob-statusbar {
+            font-size: 11px;
+            gap: 14px;
+        }
+    }
+
+    /* Modo "Ampliar tabla": oculta los indicadores para ganar espacio */
+    #cobranzaApp.cob-compacto .cob-kpis {
+        display: none;
+    }
+
+    #cobranzaApp.cob-compacto .cob-header p {
+        display: none;
+    }
+
+    #cobAmpliar[aria-pressed="true"] {
+        background: var(--es-tinto-soft);
+        border-color: var(--es-tinto-line);
+        color: var(--es-tinto);
+    }
+
+    .cob-header__tools {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    /* Si la ventana es muy baja, la página se desplaza en vez de cortar la tabla */
+    #cobranzaApp.cob-scroll {
+        height: auto;
+        overflow: visible;
+    }
+
+        #cobranzaApp.cob-scroll .cob-table-card {
+            flex: none;
+            height: max(420px, 75dvh);
+        }
+
     @@media (max-width: 1300px) {
         .cob-kpis {
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -856,6 +990,95 @@
         #cobFechaDialog [hidden] {
             display: none !important;
         }
+
+    #cobranzaApp .cob-table-wrap {
+        overflow-x: auto;
+    }
+
+    #cobranzaApp .cob-table {
+        min-width: 1760px;
+    }
+
+    #cobranzaApp .cob-sort {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        text-align: inherit;
+        width: 100%;
+    }
+
+    #cobranzaApp th.num .cob-sort {
+        justify-content: flex-end;
+    }
+
+    #cobranzaApp th.center .cob-sort {
+        justify-content: center;
+    }
+
+    #cobranzaApp .cob-sort:focus-visible {
+        outline: 2px solid var(--es-tinto);
+    }
+
+    #cobranzaApp .cob-doc-line {
+        display: block;
+        padding: 3px 0;
+        min-height: 25px;
+        border-bottom: 1px solid var(--es-row-line);
+    }
+
+        #cobranzaApp .cob-doc-line:last-child {
+            border-bottom: 0;
+        }
+
+    #cobranzaApp .cob-doc-due {
+        color: var(--es-warn);
+        font-weight: 600;
+    }
+
+    #cobranzaApp .cob-doc-overdue {
+        color: var(--es-bad);
+        font-weight: 600;
+    }
+
+    #cobranzaApp .cob-doc-paid {
+        color: var(--es-ok);
+    }
+
+    #cobranzaApp .cob-filter-mode {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+    }
+
+        #cobranzaApp .cob-filter-mode select {
+            width: auto;
+            min-width: 230px;
+            max-width: 100%;
+        }
+
+        #cobranzaApp .cob-filter-mode small {
+            color: var(--es-muted);
+        }
+
+    /* CORRECCIÓN: "Vista rápida" ocupaba un renglón completo de alto (la regla general de
+           .form-select a 100% le ganaba al width:auto). Ahora va en una sola línea. */
+    #cobranzaApp .cob-field.cob-filter-mode > label {
+        margin: 0;
+    }
+
+    #cobranzaApp .cob-field.cob-filter-mode .form-select {
+        width: auto;
+        min-width: 280px;
+        max-width: 100%;
+    }
 </style>
 
 <div id="cobranzaApp">
@@ -867,10 +1090,13 @@
                 <p>Seguimiento de las promesas de pago de clientes con saldo vencido, validado automáticamente contra los pagos en SAP Business One.</p>
             </div>
         </div>
-        <div class="cob-live" id="cobLive" role="status" aria-live="polite">
-            <span class="dot" aria-hidden="true"></span>
-            <span id="cobLiveTxt">Actualización automática en <b id="cobCuenta">60</b> s</span>
-            <button type="button" id="cobPausa" aria-pressed="false"><i class="bi bi-pause-fill"></i> Pausar</button>
+        <div class="cob-header__tools">
+            <button type="button" class="cob-btn" id="cobAmpliar" aria-pressed="false" style="height:32px" title="Oculta los indicadores para que la tabla tenga más espacio"><i class="bi bi-arrows-angle-expand"></i> <span>Ampliar tabla</span></button>
+            <div class="cob-live" id="cobLive" role="status" aria-live="polite">
+                <span class="dot" aria-hidden="true"></span>
+                <span id="cobLiveTxt">Actualización automática en <b id="cobCuenta">60</b> s</span>
+                <button type="button" id="cobPausa" aria-pressed="false"><i class="bi bi-pause-fill"></i> Pausar</button>
+            </div>
         </div>
     </header>
 
@@ -910,9 +1136,20 @@
             <div class="cob-actions">
                 <a asp-controller="Cobranza" asp-action="Compromisos" class="cob-btn"><i class="bi bi-eraser"></i> Limpiar</a>
                 <a class="cob-btn" asp-controller="Cobranza" asp-action="ExportarCsv"
-                   asp-route-estatus="@Model.Estatus" asp-route-cliente="@Model.Cliente"
+                   asp-route-estatus="@Model.Estatus" asp-route-cliente="@Model.Cliente" asp-route-modo="@modo"
                    asp-route-desde="@fechaDesde.ToString("yyyy-MM-dd")" asp-route-hasta="@fechaHasta.ToString("yyyy-MM-dd")"><i class="bi bi-filetype-csv ok"></i> Exportar CSV</a>
                 <button type="submit" class="cob-btn primary"><i class="bi bi-search"></i> Buscar</button>
+            </div>
+            <div class="cob-field cob-filter-mode">
+                <label for="cobModo">Vista rápida</label>
+                <select id="cobModo" name="modo" class="form-select">
+                    <option value="TODOS" selected="@(modo == "TODOS")">Por fecha de compromiso</option>
+                    <option value="ENTREGA7" selected="@(modo == "ENTREGA7")">Entregas OV próximas (7 días)</option>
+                    <option value="VENCE7" selected="@(modo == "VENCE7")">Facturas por vencer (7 días)</option>
+                    <option value="VENCE_ENTREGA7" selected="@(modo == "VENCE_ENTREGA7")">Vencen hasta 7 días después de entrega OV</option>
+                    <option value="AUTORIZADOS" selected="@(modo == "AUTORIZADOS")">Reprogramaciones autorizadas</option>
+                </select>
+                <small id="cobModoNota"></small>
             </div>
             <div class="cob-aviso" id="cobAviso" role="status" aria-live="polite"></div>
         </form>
@@ -970,44 +1207,50 @@
     <section class="cob-card cob-table-card">
         <div class="cob-table-head">
             <span><i class="bi bi-table"></i> Compromisos <small id="cobConteo">· @Model.Items.Count registro(s)</small></span>
-            <small>Barra izquierda roja = compromiso vencido sin cumplir · clic derecho para copiar a Excel</small>
+            <small>Clic en encabezados para ordenar · vencimiento SAP en rojo (vencido), ámbar (próximo), verde (pagado)</small>
         </div>
         <div class="cob-table-wrap">
             <table class="cob-table" id="cobTabla">
                 <colgroup>
-                    <col style="width:8.5%">
-                    <col style="width:7.5%">
-                    <col style="width:16%">
-                    <col style="width:7%">
-                    <col style="width:9%">
-                    <col style="width:9%">
-                    <col style="width:10.5%">
-                    <col style="width:8.5%">
-                    <col style="width:5.5%">
-                    <col style="width:7.5%">
-                    <col style="width:8%">
-                    <col style="width:3%">
+                    <col style="width:7.619%">
+                    <col style="width:6.667%">
+                    <col style="width:11.429%">
+                    <col style="width:6.667%">
+                    <col style="width:6.667%">
+                    <col style="width:6.667%">
+                    <col style="width:7.619%">
+                    <col style="width:7.619%">
+                    <col style="width:3.810%">
+                    <col style="width:6.667%">
+                    <col style="width:7.619%">
+                    <col style="width:5.714%">
+                    <col style="width:6.667%">
+                    <col style="width:5.714%">
+                    <col style="width:2.857%">
                 </colgroup>
                 <thead>
                     <tr>
-                        <th>Estatus</th>
-                        <th>OV</th>
-                        <th>Cliente</th>
-                        <th class="center">Entrega OV</th>
-                        <th class="num">Monto OV</th>
-                        <th class="num">Saldo inicial</th>
-                        <th class="num">Saldo actual</th>
-                        <th>Compromiso</th>
-                        <th class="center">Facturas</th>
-                        <th>Último pago SAP</th>
-                        <th>Última validación</th>
-                        <th class="no-copy"></th>
+                        <th class="" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="0" data-sort-type="text">Estatus <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="1" data-sort-type="text">OV <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="2" data-sort-type="text">Cliente <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="center" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="3" data-sort-type="date">Entrega OV <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="num" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="4" data-sort-type="number">Monto OV <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="num" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="5" data-sort-type="number">Saldo inicial <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="num" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="6" data-sort-type="number">Saldo actual <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="7" data-sort-type="date">Compromiso <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="center" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="8" data-sort-type="number">Facturas <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="9" data-sort-type="number">Documento SAP <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="10" data-sort-type="date">Vencimiento SAP <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="11" data-sort-type="date">Último pago SAP <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="12" data-sort-type="date">Última validación <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="" aria-sort="none"><button type="button" class="cob-sort" data-sort-col="13" data-sort-type="number">Autorizaciones <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+                        <th class="no-copy">Detalle</th>
                     </tr>
                 </thead>
                 <tbody id="cobTbody">
                     @if (Model.Items.Count == 0)
                     {
-                        <tr><td colspan="12" class="cob-empty"><i class="bi bi-inbox"></i>No hay compromisos con estos filtros.</td></tr>
+                        <tr><td colspan="15" class="cob-empty"><i class="bi bi-inbox"></i>No hay compromisos con estos filtros.</td></tr>
                     }
                     else
                     {
@@ -1027,6 +1270,11 @@
                                 _ => "badge-pendiente"
                             };
                             var fechaEntrega = fechaEntregaPorCompromiso.TryGetValue(x.Id, out var fechaOv) ? fechaOv : null;
+                            var docs = documentosPorCompromiso.TryGetValue(x.Id, out var listaDocs) ? listaDocs : new System.Collections.Generic.List<Plataforma_CG.ViewModels.CobranzaFacturaDetalleViewModel>();
+                            var autorizaciones = autorizacionesPorCompromiso.TryGetValue(x.Id, out var cantidadAut) ? cantidadAut : 0;
+                            var primerDocumento = docs.Where(f => f.SapDocNum.HasValue).Select(f => f.SapDocNum).OrderBy(n => n).FirstOrDefault();
+                            var primerVencimiento = docs.Select(f => (DateTime?)f.FechaVencimiento).Where(d => d.HasValue).OrderBy(d => d).FirstOrDefault();
+                            var diasEntrega = fechaEntrega.HasValue ? (int?)(fechaEntrega.Value.Date - hoy).Days : null;
                             var montoOv = montoPorCompromiso.TryGetValue(x.Id, out var montoTotal) ? montoTotal : 0m;
                             var pagado = x.SaldoVencidoInicial > 0 ? Math.Max(0m, Math.Min(100m, (x.SaldoVencidoInicial - x.SaldoPendienteActual) / x.SaldoVencidoInicial * 100m)) : 0m;
                             var vencido = x.FechaCompromiso.Date < hoy && est != "CUMPLIDO";
@@ -1039,7 +1287,13 @@
                                     <span class="cob-client-name">@x.ClienteNombre</span>
                                     <span class="cob-client-code">@x.ClienteCodigo</span>
                                 </td>
-                                <td class="center fecha">@(fechaEntrega?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td class="center fecha" data-sort="@(fechaEntrega?.ToString("yyyy-MM-dd") ?? "")">
+                                    @(fechaEntrega?.ToString("dd/MM/yyyy") ?? "—")
+                                    @if (diasEntrega.HasValue && diasEntrega.Value >= 0 && diasEntrega.Value <= 7)
+                                    {
+                                        <small class="cob-doc-due" style="display:block">@(diasEntrega.Value == 0 ? "Hoy" : "En " + diasEntrega.Value + " d")</small>
+                                    }
+                                </td>
                                 <td class="num" data-copy="@montoOv.ToString("0.00", inv)">@montoOv.ToString("C2")</td>
                                 <td class="num" data-copy="@x.SaldoVencidoInicial.ToString("0.00", inv)">@x.SaldoVencidoInicial.ToString("C2")</td>
                                 <td class="num" data-copy="@x.SaldoPendienteActual.ToString("0.00", inv)" title="Pagado: @pagado.ToString("0.#")% del saldo inicial">
@@ -1050,7 +1304,7 @@
                                         <span class="cob-saldo-pct">@pagado.ToString("0")% pagado</span>
                                     }
                                 </td>
-                                <td class="fecha cob-compromiso @(vencido ? "vencido" : "")" data-copy="@x.FechaCompromiso.ToString("dd/MM/yyyy")">
+                                <td class="fecha cob-compromiso @(vencido ? "vencido" : "")" data-sort="@x.FechaCompromiso.ToString("yyyy-MM-dd")" data-copy="@x.FechaCompromiso.ToString("dd/MM/yyyy")">
                                     @x.FechaCompromiso.ToString("dd/MM/yyyy")
                                     @if (vencido)
                                     {
@@ -1071,8 +1325,64 @@
                                     </div>
                                 </td>
                                 <td class="center">@x.Facturas</td>
-                                <td class="fecha @(x.UltimoPagoSap.HasValue ? "" : "cob-muted")">@(x.UltimoPagoSap?.ToString("dd/MM/yyyy") ?? "Sin pagos")</td>
-                                <td class="fecha @(x.FechaUltimaValidacion.HasValue ? "" : "cob-muted")">@(x.FechaUltimaValidacion?.ToString("dd/MM HH:mm") ?? "Pendiente")</td>
+                                <td data-sort="@(primerDocumento?.ToString(inv) ?? "")" data-copy="@(string.Join("; ", docs.Select(f => f.SapDocNum?.ToString() ?? "Sin folio")))">
+                                    @if (docs.Count == 0)
+                                    {
+                                        <span class="cob-muted">—</span>
+                                    }
+                                    @foreach (var f in docs)
+                                    {
+                                        <span class="cob-doc-line" title="DocEntry: @f.SapDocEntry · Saldo: @f.PendienteActual.ToString("N2") @f.Moneda">@(f.SapDocNum?.ToString() ?? "Sin folio")</span>
+                                    }
+                                </td>
+                                <td data-sort="@(primerVencimiento?.ToString("yyyy-MM-dd") ?? "")" data-copy="@(string.Join("; ", docs.Select(f => ((DateTime?)f.FechaVencimiento)?.ToString("dd/MM/yyyy") ?? "Sin fecha")))">
+                                    @if (docs.Count == 0)
+                                    {
+                                        <span class="cob-muted">—</span>
+                                    }
+                                    @foreach (var f in docs)
+                                    {
+                                        var fv = (DateTime?)f.FechaVencimiento;
+                                        var abierto = !f.Pagada && f.PendienteActual > 0.01m;
+                                        var claseVence = !abierto ? (f.Pagada ? "cob-doc-paid" : "cob-muted") : fv.HasValue && fv.Value.Date < hoy ? "cob-doc-overdue" : fv.HasValue && fv.Value.Date <= hoy.AddDays(7) ? "cob-doc-due" : "";
+                                        var antesEntrega = abierto && fv.HasValue && fechaEntrega.HasValue && fv.Value.Date <= fechaEntrega.Value.Date;
+                                        var cercaEntrega = abierto && fv.HasValue && fechaEntrega.HasValue && (fv.Value.Date - fechaEntrega.Value.Date).Days >= 0 && (fv.Value.Date - fechaEntrega.Value.Date).Days <= 7;
+                                        <span class="cob-doc-line @claseVence" title="@(antesEntrega ? "Vence antes o el día de entrega" : cercaEntrega ? "Vence dentro de los 7 días posteriores a la entrega" : "")">
+                                            @(fv?.ToString("dd/MM/yyyy") ?? "—")
+                                            @if (f.Pagada)
+                                            {
+                                                <i class="bi bi-check-circle" title="Pagada"></i>
+                                            }
+                                            else if (antesEntrega)
+                                            {
+
+                                                <i class="bi bi-exclamation-triangle" title="Vence antes o el día de entrega"></i>
+                                            }
+                                            else if (cercaEntrega)
+                                            {
+
+                                                <i class="bi bi-calendar-event cob-doc-due" title="Vence dentro de 7 días desde la entrega"></i>
+                                            }
+                                        </span>
+                                    }
+                                </td>
+                                <td data-sort="@(x.UltimoPagoSap?.ToString("yyyy-MM-ddTHH:mm:ss") ?? "")" class="fecha @(x.UltimoPagoSap.HasValue ? "" : "cob-muted")">@(x.UltimoPagoSap?.ToString("dd/MM/yyyy") ?? "Sin pagos")</td>
+                                <td data-sort="@(x.FechaUltimaValidacion?.ToString("yyyy-MM-ddTHH:mm:ss") ?? "")" class="fecha @(x.FechaUltimaValidacion.HasValue ? "" : "cob-muted")">@(x.FechaUltimaValidacion?.ToString("dd/MM HH:mm") ?? "Pendiente")</td>
+                                <td data-sort="@autorizaciones" data-copy="@autorizaciones">
+                                    @if (autorizaciones > 0)
+                                    {
+                                        <button type="button" class="cob-fecha-accion no-copy" data-cob-fecha data-id="@x.Id"
+                                                data-ov="@x.OrdenVentaConsecutivo" data-cliente="@x.ClienteNombre"
+                                                data-fecha="@x.FechaCompromiso.ToString("yyyy-MM-dd")" data-editar="0" data-motivo="Historial de autorizaciones registradas.">
+                                            <i class="bi bi-clock-history"></i> Ver (@autorizaciones)
+                                        </button>
+                                    }
+                                    else
+                                    {
+
+                                        <span class="cob-muted">Sin cambios</span>
+                                    }
+                                </td>
                                 <td class="center no-copy">
                                     <a class="cob-btn-detail" asp-controller="Cobranza" asp-action="Detalle" asp-route-id="@x.Id" title="Ver detalle del compromiso de @x.OrdenVentaConsecutivo" aria-label="Ver detalle de @x.OrdenVentaConsecutivo"><i class="bi bi-arrow-right"></i></a>
                                 </td>
@@ -1088,7 +1398,7 @@
                             <th class="num">@Model.Items.Sum(x => montoPorCompromiso.TryGetValue(x.Id, out var m) ? m : 0m).ToString("C2")</th>
                             <th class="num">@Model.Items.Sum(x => x.SaldoVencidoInicial).ToString("C2")</th>
                             <th class="num">@Model.Items.Sum(x => x.SaldoPendienteActual).ToString("C2")</th>
-                            <th colspan="5"></th>
+                            <th colspan="8"></th>
                         </tr>
                     </tfoot>
                 }
@@ -1135,7 +1445,22 @@
     </dialog>
 
     <footer class="cob-statusbar">
-        <span>Periodo de compromisos: <strong>@fechaDesde.ToString("dd/MM/yyyy")</strong> al <strong>@fechaHasta.ToString("dd/MM/yyyy")</strong></span>
+        <span>
+            @if (modo == "TODOS")
+            {
+                <text>Periodo de compromisos: <strong>@fechaDesde.ToString("dd/MM/yyyy")</strong> al <strong>@fechaHasta.ToString("dd/MM/yyyy")</strong></text>
+            }
+            else if (modo == "AUTORIZADOS")
+            {
+
+                <text>Autorizaciones: <strong>Todo el histórico</strong></text>
+            }
+            else
+            {
+
+                <text>Horizonte: <strong>@hoy.ToString("dd/MM/yyyy")</strong> al <strong>@hoy.AddDays(7).ToString("dd/MM/yyyy")</strong></text>
+            }
+        </span>
         <span>Usuario: @(User?.Identity?.Name ?? "")</span>
         <span>Comercial · Cobranza · @versionFechas</span>
         <span>Reprogramación: <strong title="@motivoPermisoFecha">@(puedeReprogramar ? "Autorizada" : "Solo consulta")</strong></span>
@@ -1143,6 +1468,67 @@
 </div>
 
 <script>
+    /* ================= Ajuste de altura a la pantalla =================
+       Mide cuánto ocupan el encabezado y el pie del layout y deja a la vista
+       exactamente el espacio que queda. Si no alcanza, la página se desplaza
+       en lugar de cortar la tabla. */
+    (() => {
+        const CLAVE_COMPACTO = 'cobranza-compacto';
+        const raiz = () => document.getElementById('cobranzaApp');
+
+        function ajustarAltoCobranza() {
+            const r = raiz();
+            if (!r) return;
+            r.classList.remove('cob-scroll');
+            if (window.matchMedia('(max-width: 760px)').matches) { r.style.removeProperty('--cob-alto'); return; }
+
+            // Se mide con la vista "alta" para que el espacio vacío no cuente como pie
+            r.style.setProperty('--cob-alto', '200vh');
+            const caja = r.getBoundingClientRect();
+            const top = caja.top + window.scrollY;
+            const debajo = Math.max(0, document.documentElement.scrollHeight - (caja.bottom + window.scrollY));
+            const disponible = Math.floor(window.innerHeight - top - debajo - 2);
+
+            // La tabla necesita al menos ~260px útiles; lo demás son encabezado, filtros e indicadores
+            const fijo = [...r.children].filter(el => !el.classList.contains('cob-table-card') && el.tagName !== 'DIALOG' && el.offsetParent !== null)
+                .reduce((s, el) => s + el.getBoundingClientRect().height, 0);
+            const huecos = parseFloat(getComputedStyle(r).rowGap || '0') * Math.max(0, r.children.length - 2);
+            if (disponible - fijo - huecos < 260) {
+                r.style.removeProperty('--cob-alto');
+                r.classList.add('cob-scroll');
+            } else {
+                r.style.setProperty('--cob-alto', disponible + 'px');
+            }
+        }
+
+        function aplicarCompacto(on, guardar) {
+            const r = raiz(), b = document.getElementById('cobAmpliar');
+            r?.classList.toggle('cob-compacto', on);
+            if (b) {
+                b.setAttribute('aria-pressed', String(on));
+                b.querySelector('span').textContent = on ? 'Ver indicadores' : 'Ampliar tabla';
+                b.querySelector('i').className = 'bi ' + (on ? 'bi-arrows-angle-contract' : 'bi-arrows-angle-expand');
+            }
+            if (guardar) { try { localStorage.setItem(CLAVE_COMPACTO, on ? '1' : '0'); } catch { } }
+            ajustarAltoCobranza();
+        }
+
+        let t = 0;
+        const programar = () => { clearTimeout(t); t = setTimeout(ajustarAltoCobranza, 80); };
+        function init() {
+            let guardado = false;
+            try { guardado = localStorage.getItem(CLAVE_COMPACTO) === '1'; } catch { }
+            aplicarCompacto(guardado, false);
+            document.getElementById('cobAmpliar')?.addEventListener('click', () => aplicarCompacto(!raiz().classList.contains('cob-compacto'), true));
+            window.addEventListener('resize', programar);
+            window.addEventListener('load', ajustarAltoCobranza);
+            document.fonts?.ready?.then(ajustarAltoCobranza);
+            setTimeout(ajustarAltoCobranza, 400);
+        }
+        window.ajustarAltoCobranza = ajustarAltoCobranza;
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true }); else init();
+    })();
+
     (() => {
         const $ = id => document.getElementById(id);
 
@@ -1210,6 +1596,48 @@
             }
         });
 
+        // Ordenamiento de la lista actual; persiste durante el refresco automático.
+        let ordenCol = null, ordenDir = 1;
+        const comparador = new Intl.Collator('es-MX', { numeric: true, sensitivity: 'base' });
+        function aplicarOrden() {
+            if (ordenCol === null) return;
+            const btn = document.querySelector('#cobTabla [data-sort-col="' + ordenCol + '"]');
+            const tipo = btn.dataset.sortType;
+            const filas = [...$('cobTbody').querySelectorAll('tr[data-id]')];
+            function valor(fila) {
+                const celda = fila.cells[ordenCol];
+                return (celda.dataset.sort ?? celda.dataset.copy ?? celda.textContent).trim();
+            }
+            filas.sort((a, b) => {
+                const x = valor(a), y = valor(b);
+                if (!x || !y) return x ? -1 : y ? 1 : 0;
+                const cmp = tipo === 'number' ? Number(x) - Number(y) : tipo === 'date' ? x.localeCompare(y) : comparador.compare(x, y);
+                return ordenDir * cmp || Number(a.dataset.id) - Number(b.dataset.id);
+            });
+            for (const fila of filas) $('cobTbody').appendChild(fila);
+        }
+        $('cobTabla').addEventListener('click', ev => {
+            const btn = ev.target.closest('[data-sort-col]');
+            if (!btn) return;
+            const col = Number(btn.dataset.sortCol);
+            ordenDir = ordenCol === col ? -ordenDir : 1;
+            ordenCol = col;
+            document.querySelectorAll('#cobTabla [data-sort-col]').forEach(b => {
+                const activo = b === btn;
+                b.closest('th').setAttribute('aria-sort', activo ? (ordenDir === 1 ? 'ascending' : 'descending') : 'none');
+                b.querySelector('i').className = activo ? (ordenDir === 1 ? 'bi bi-arrow-up' : 'bi bi-arrow-down') : 'bi bi-arrow-down-up';
+            });
+            aplicarOrden();
+        });
+        function actualizarModo() {
+            const modo = $('cobModo').value;
+            const especial = modo !== 'TODOS';
+            $('fechaDesde').disabled = especial; $('fechaHasta').disabled = especial;
+            $('cobModoNota').textContent = modo === 'ENTREGA7' ? 'Entregas de hoy a +7 días con facturas pendientes; no usa el rango de compromiso.' : modo === 'VENCE7' ? 'Facturas pendientes que vencen de hoy a +7 días; no usa el rango de compromiso.' : modo === 'VENCE_ENTREGA7' ? 'OV con entrega de hoy a +7 días y factura pendiente que vence entre la entrega y 7 días después.' : modo === 'AUTORIZADOS' ? 'Histórico de todos los cambios autorizados, sin rango de compromiso.' : 'Filtra por fecha de compromiso.';
+        }
+        $('cobModo').addEventListener('change', actualizarModo);
+        actualizarModo();
+
         // ---------- Fechas invertidas ----------
         // CORRECCIÓN: si "desde" es posterior a "hasta" se intercambian antes de buscar (antes no traía nada sin explicar)
         $('cobForm')?.addEventListener('submit', () => {
@@ -1241,11 +1669,13 @@
                 const wrap = document.querySelector('.cob-table-wrap'), scroll = wrap.scrollTop;
                 $('cobKpis').innerHTML = nuevosKpis.innerHTML;
                 $('cobTbody').innerHTML = nuevoTbody.innerHTML;
+                aplicarOrden();
                 const pie = $('cobTabla').tFoot, pieNuevo = nuevaTabla?.tFoot;
                 if (pie && pieNuevo) pie.innerHTML = pieNuevo.innerHTML; else if (pie && !pieNuevo) pie.remove(); else if (!pie && pieNuevo) $('cobTabla').appendChild(pieNuevo);
                 if (antes.size) document.querySelectorAll('#cobTbody tr[data-id]').forEach(tr => { if (!antes.has(tr.dataset.id)) tr.classList.add('is-recien'); });
                 $('cobConteo').textContent = `· ${document.querySelectorAll('#cobTbody tr[data-id]').length} registro(s)`;
                 wrap.scrollTop = scroll;
+                window.ajustarAltoCobranza?.();
                 txt.innerHTML = `Actualizado ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })} · siguiente en <b id="cobCuenta">${INTERVALO}</b> s`;
             } catch (e) {
                 console.error('No se pudo actualizar:', e);

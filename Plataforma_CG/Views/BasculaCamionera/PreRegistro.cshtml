@@ -3,1095 +3,1773 @@
     ViewData["Title"] = "Pre-registro Báscula";
 }
 
-<link rel="stylesheet" href="~/css/pre-registro-bascula-grid.css" asp-append-version="true" />
+@section Styles {
+    <style>
+        /* =====================================================================
+                   PRE-REGISTRO DE BÁSCULA · SIGO
+                   Mismo sistema visual que el resto de módulos, a todo lo ancho.
+                   Todo va acotado a .prx y a sus ventanas: ya no depende de
+                   pre-registro-bascula-grid.css ni de scripts que movían la pantalla.
+                   ===================================================================== */
+        .prx, .prx-dlg {
+            --c-tinto: var(--es-tinto, #8d3e46);
+            --c-tinto-deep: var(--es-tinto-deep, #5c2229);
+            --c-tinto-soft: var(--es-tinto-soft, #f7eced);
+            --c-tinto-line: var(--es-tinto-line, #e8d3d6);
+            --c-surface: var(--es-surface, #fff);
+            --c-field: var(--es-field, #fff);
+            --c-head: var(--es-head, #faf7f7);
+            --c-ink: var(--es-ink, #231a1c);
+            --c-muted: var(--es-muted, #76686b);
+            --c-line: var(--es-line, #e6dfe0);
+            --c-line-strong: var(--es-line-strong, #cfc4c6);
+            --c-row: #f0eaeb;
+            --c-hover: #fcf9f9;
+            --ok: #2f7a55;
+            --ok-bg: #e7f3ec;
+            --warn: #9a6410;
+            --warn-bg: #fbf1de;
+            --bad: #b42d2d;
+            --bad-bg: #fbe9e8;
+            --info: #2f5d86;
+            --info-bg: #e9f0f7;
+            --neutral: #5f6368;
+            --neutral-bg: #efecec;
+            font-family: var(--es-font, "Poppins", "Segoe UI", system-ui, sans-serif);
+            color: var(--c-ink);
+        }
 
-<div class="pre-app" id="preRegistroApp">
-    <div class="pre-wrap">
-        <div class="pre-header">
-            <div class="pre-title">
-                <h1>Pre-registro de Báscula</h1>
-                @*  <p>Captura previa para CEDIS, Compras, Embarques o Producción. Caseta solo escanea el QR y pesa.</p> *@
-            </div>
-            <div class="pre-actions">
-                @* <button class="pre-btn" type="button" id="btnAbrirBascula">Ir a caseta</button> *@
-                <button class="pre-btn success" type="button" id="btnRecargar">Recargar pendientes</button>
+        body[data-theme="dark"] .prx, body[data-theme="dark"] .prx-dlg {
+            --c-row: #30343b;
+            --c-hover: #2a2e34;
+            --ok: #6cc596;
+            --ok-bg: #1d3328;
+            --warn: #e0b061;
+            --warn-bg: #3a2f1b;
+            --bad: #f08a83;
+            --bad-bg: #3d2223;
+            --info: #8bb8e0;
+            --info-bg: #1e2b38;
+            --neutral: #c3c8cf;
+            --neutral-bg: #2c3036;
+        }
+
+        /* A todo lo ancho, solo en esta pantalla */
+        .container:has(> .prx), .container-fluid:has(> .prx), main:has(> .prx) {
+            max-width: none !important;
+            width: 100% !important;
+        }
+
+        .prx {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 12px 18px 26px;
+            font-size: 13px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+            .prx *, .prx *::before, .prx *::after, .prx-dlg *, .prx-dlg *::before, .prx-dlg *::after {
+                box-sizing: border-box;
+            }
+
+            .prx .bi, .prx-dlg .bi, .pr-toast .bi {
+                font-family: "bootstrap-icons" !important;
+            }
+
+            .prx h1, .prx h2, .prx p {
+                margin: 0;
+            }
+
+            .prx [hidden], .prx-dlg [hidden] {
+                display: none !important;
+            }
+
+        /* ---------- Encabezado ---------- */
+        .pr-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .pr-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .pr-title__icon {
+            width: 44px;
+            height: 44px;
+            flex: none;
+            border-radius: 11px;
+            display: grid;
+            place-items: center;
+            background: var(--c-tinto);
+            color: #fff;
+            font-size: 21px;
+        }
+
+        .pr-title h1 {
+            font-size: 21px;
+            font-weight: 700;
+            line-height: 1.2;
+            color: var(--c-ink);
+        }
+
+        .pr-title p {
+            margin-top: 2px;
+            font-size: 12.5px;
+            color: var(--c-muted);
+        }
+
+        .pr-head__btns {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        /* ---------- Botones ---------- */
+        .pre-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 14px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 8px;
+            background: var(--c-field);
+            color: var(--c-ink);
+            font: 600 12.5px var(--es-font, "Poppins", sans-serif);
+            white-space: nowrap;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background .12s, border-color .12s, color .12s;
+        }
+
+            .pre-btn i {
+                color: var(--c-tinto);
+            }
+
+            .pre-btn:hover {
+                background: var(--c-tinto-soft);
+                border-color: var(--c-tinto-line);
+                color: var(--c-ink);
+            }
+
+            .pre-btn:focus-visible {
+                outline: 2px solid var(--c-tinto);
+                outline-offset: 2px;
+            }
+
+            .pre-btn:disabled {
+                opacity: .5;
+                cursor: not-allowed;
+            }
+
+            .pre-btn.primary {
+                background: var(--c-tinto);
+                border-color: var(--c-tinto);
+                color: #fff;
+            }
+
+                .pre-btn.primary i {
+                    color: #fff;
+                }
+
+                .pre-btn.primary:hover:not(:disabled) {
+                    background: var(--c-tinto-deep);
+                    border-color: var(--c-tinto-deep);
+                    color: #fff;
+                }
+
+            .pre-btn.success i {
+                color: var(--ok);
+            }
+
+            .pre-btn.danger i {
+                color: var(--bad);
+            }
+
+            .pre-btn.danger:hover {
+                background: var(--bad-bg);
+                border-color: color-mix(in srgb, var(--bad) 35%, transparent);
+                color: var(--bad);
+            }
+
+            .pre-btn.small {
+                height: 30px;
+                padding: 0 10px;
+                font-size: 12px;
+                border-radius: 7px;
+            }
+
+            .pre-btn.icon {
+                width: 30px;
+                padding: 0;
+            }
+
+            .pre-btn.destacar {
+                animation: pr-latido 1.6s ease-in-out 3;
+            }
+
+        @@keyframes pr-latido {
+            50% {
+                box-shadow: 0 0 0 5px color-mix(in srgb, var(--c-tinto) 28%, transparent);
+            }
+        }
+
+        /* ---------- Tarjetas ---------- */
+        .pr-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 360px;
+            gap: 12px;
+            align-items: start;
+        }
+
+        .pr-card {
+            background: var(--c-surface);
+            border: 1px solid var(--c-line);
+            border-radius: 12px;
+            min-width: 0;
+        }
+
+        .pr-card__head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--c-line);
+        }
+
+        .pr-card__title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+            .pr-card__title .ic {
+                width: 30px;
+                height: 30px;
+                flex: none;
+                border-radius: 8px;
+                display: grid;
+                place-items: center;
+                background: var(--c-tinto-soft);
+                color: var(--c-tinto);
+                font-size: 15px;
+            }
+
+            .pr-card__title small {
+                display: block;
+                font-size: 11.5px;
+                font-weight: 400;
+                color: var(--c-muted);
+            }
+
+        .pr-card__body {
+            padding: 14px 16px;
+        }
+
+        /* ---------- Formulario ---------- */
+        .pr-sec {
+            margin: 0 0 12px;
+            padding: 0 0 12px;
+            border-bottom: 1px dashed var(--c-line);
+        }
+
+            .pr-sec:last-of-type {
+                border-bottom: 0;
+            }
+
+        .pr-sec__t {
+            margin: 0 0 8px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: .07em;
+            text-transform: uppercase;
+            color: var(--c-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px 12px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+            .form-group.span-2 {
+                grid-column: span 2;
+            }
+
+            .form-group.span-4 {
+                grid-column: 1 / -1;
+            }
+
+            .form-group label {
+                margin: 0;
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--c-muted);
+            }
+
+        .required-mark {
+            color: var(--bad);
+        }
+
+        .prx input[type=text], .prx input[type=number], .prx input[type=search], .prx select, .prx textarea, .prx-dlg input, .prx-dlg textarea {
+            width: 100%;
+            height: 36px;
+            padding: 0 11px;
+            border: 1px solid var(--c-line-strong);
+            border-radius: 8px;
+            background-color: var(--c-field);
+            color: var(--c-ink);
+            font: 500 13px var(--es-font, "Poppins", sans-serif);
+            outline: none;
+        }
+
+        .prx select {
+            padding-right: 30px;
+            font-weight: 600;
+        }
+
+        .prx textarea, .prx-dlg textarea {
+            height: auto;
+            min-height: 76px;
+            padding: 8px 11px;
+            resize: vertical;
+            line-height: 1.45;
+        }
+
+            .prx input:focus, .prx select:focus, .prx textarea:focus, .prx-dlg input:focus, .prx-dlg textarea:focus {
+                border-color: var(--c-tinto);
+                box-shadow: 0 0 0 3px rgba(141,62,70,.16);
+            }
+
+        body[data-theme="dark"] .prx input, body[data-theme="dark"] .prx select, body[data-theme="dark"] .prx textarea, body[data-theme="dark"] .prx-dlg input, body[data-theme="dark"] .prx-dlg textarea {
+            color-scheme: dark;
+        }
+
+        .prx .input-error {
+            border-color: var(--bad) !important;
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 14%, transparent) !important;
+        }
+
+        #placas {
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: .04em;
+        }
+
+        .hint {
+            font-size: 11px;
+            color: var(--c-muted);
+            line-height: 1.35;
+        }
+
+        .lookup-row {
+            display: flex;
+            gap: 6px;
+        }
+
+            .lookup-row input {
+                flex: 1;
+                min-width: 0;
+            }
+
+            .lookup-row .pre-btn {
+                height: 36px;
+            }
+
+        .pr-mov {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+            .pr-mov.entrada {
+                background: var(--ok-bg);
+                color: var(--ok);
+            }
+
+            .pr-mov.salida {
+                background: var(--info-bg);
+                color: var(--info);
+            }
+
+        .validation-summary {
+            display: none;
+            margin: 4px 0 12px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: var(--bad-bg);
+            color: var(--bad);
+            font-size: 12.5px;
+        }
+
+            .validation-summary.active {
+                display: block;
+            }
+
+            .validation-summary ul {
+                margin: 6px 0 0;
+                padding-left: 18px;
+                columns: 2;
+            }
+
+        .form-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding-top: 4px;
+        }
+
+        /* ---------- Resultado / hoja QR ---------- */
+        .pr-result {
+            position: sticky;
+            top: 12px;
+        }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: var(--neutral-bg);
+            color: var(--neutral);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+            .status::before {
+                content: "";
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: currentColor;
+            }
+
+            .status.ok {
+                background: var(--ok-bg);
+                color: var(--ok);
+            }
+
+            .status.err {
+                background: var(--bad-bg);
+                color: var(--bad);
+            }
+
+            .status.wait {
+                background: var(--warn-bg);
+                color: var(--warn);
+            }
+
+        .pr-qr {
+            display: grid;
+            place-items: center;
+            margin: 12px 0;
+            padding: 14px;
+            border: 1px dashed var(--c-line-strong);
+            border-radius: 12px;
+            background: #fff;
+            min-height: 210px;
+        }
+
+            .pr-qr canvas, .pr-qr img {
+                display: block;
+                width: 180px !important;
+                height: 180px !important;
+                image-rendering: pixelated;
+            }
+
+            .pr-qr .vacio {
+                color: #9a8f92;
+                text-align: center;
+                font-size: 12px;
+            }
+
+                .pr-qr .vacio i {
+                    display: block;
+                    font-size: 40px;
+                    color: #d8cfd1;
+                    margin-bottom: 6px;
+                }
+
+        .big-folio {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+            .big-folio label {
+                display: block;
+                font-size: 10.5px;
+                font-weight: 700;
+                letter-spacing: .08em;
+                text-transform: uppercase;
+                color: var(--c-muted);
+            }
+
+            .big-folio strong {
+                display: block;
+                font-size: 26px;
+                font-weight: 800;
+                color: var(--c-tinto);
+                font-variant-numeric: tabular-nums;
+                letter-spacing: .02em;
+            }
+
+        .code-panel {
+            margin-top: 8px;
+        }
+
+            .code-panel label {
+                display: block;
+                margin-bottom: 3px;
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--c-muted);
+            }
+
+        .code-box {
+            padding: 7px 10px;
+            border: 1px solid var(--c-line);
+            border-radius: 8px;
+            background: var(--c-head);
+            font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace;
+            overflow-wrap: anywhere;
+            color: var(--c-ink);
+        }
+
+        .pr-result-btns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .pr-result .hint {
+            margin-top: 10px;
+        }
+
+        /* ---------- Lista de pendientes ---------- */
+        .filter-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--c-line);
+            background: var(--c-head);
+        }
+
+            .filter-row select {
+                width: 200px;
+            }
+
+            .filter-row .pr-q {
+                position: relative;
+                flex: 1;
+                min-width: 220px;
+            }
+
+                .filter-row .pr-q i {
+                    position: absolute;
+                    left: 11px;
+                    top: 50%;
+                    transform: translateY(-50%);
+                    color: var(--c-muted);
+                }
+
+                .filter-row .pr-q input {
+                    padding-left: 32px;
+                }
+
+        .pr-count {
+            align-self: center;
+            margin-left: auto;
+            font-size: 12px;
+            color: var(--c-muted);
+            white-space: nowrap;
+        }
+
+        .table-wrap {
+            overflow: auto;
+            max-height: 60vh;
+        }
+
+        .pr-table {
+            width: 100%;
+            min-width: 1180px;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 12.5px;
+            color: var(--c-ink);
+        }
+
+            .pr-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                padding: 9px 10px;
+                background: var(--c-head);
+                border-bottom: 1px solid var(--c-line);
+                color: var(--c-muted);
+                font-size: 11.5px;
+                font-weight: 600;
+                text-align: left;
+                white-space: nowrap;
+            }
+
+            .pr-table tbody td {
+                padding: 8px 10px;
+                border-bottom: 1px solid var(--c-row);
+                background: var(--c-surface);
+                vertical-align: middle;
+                max-width: 220px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .pr-table tbody tr:hover td {
+                background: var(--c-hover);
+            }
+
+            .pr-table tbody td.acc {
+                max-width: none;
+                overflow: visible;
+            }
+
+            .pr-table .folio {
+                font-weight: 700;
+                font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+            }
+
+            .pr-table .num {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .pr-table .placa {
+                font-weight: 700;
+                letter-spacing: .04em;
+            }
+
+        .pr-acc {
+            display: flex;
+            gap: 4px;
+        }
+
+        .pr-est {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+            .pr-est::before {
+                content: "";
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                background: currentColor;
+            }
+
+            .pr-est.PENDIENTE_CASETA {
+                background: var(--warn-bg);
+                color: var(--warn);
+            }
+
+            .pr-est.ESCANEADO_CASETA {
+                background: var(--info-bg);
+                color: var(--info);
+            }
+
+            .pr-est.PESADO_ENTRADA {
+                background: var(--c-tinto-soft);
+                color: var(--c-tinto);
+            }
+
+            .pr-est.CERRADO {
+                background: var(--ok-bg);
+                color: var(--ok);
+            }
+
+            .pr-est.CANCELADO {
+                background: var(--neutral-bg);
+                color: var(--neutral);
+            }
+
+        .pr-empty td {
+            padding: 40px 16px !important;
+            text-align: center;
+            color: var(--c-muted);
+            white-space: normal !important;
+            max-width: none !important;
+        }
+
+        .pr-empty i {
+            display: block;
+            font-size: 28px;
+            color: var(--c-line-strong);
+            margin-bottom: 6px;
+        }
+
+        .pr-empty.err td {
+            color: var(--bad);
+        }
+
+        /* ---------- Ventanas (catálogo y cancelación) ---------- */
+        .prx-dlg {
+            width: min(760px, calc(100vw - 24px));
+            max-height: 86vh;
+            padding: 0;
+            border: 0;
+            border-radius: 14px;
+            background: var(--c-surface);
+            color: var(--c-ink);
+            box-shadow: 0 24px 60px -20px rgba(0,0,0,.5);
+            overflow: hidden;
+        }
+
+            .prx-dlg::backdrop {
+                background: rgba(22,24,28,.55);
+            }
+
+            .prx-dlg[open] {
+                display: flex;
+                flex-direction: column;
+            }
+
+            .prx-dlg .dlg-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 14px 18px;
+                background: var(--c-tinto-deep);
+                color: #fff;
+            }
+
+                .prx-dlg .dlg-head strong {
+                    font-size: 15px;
+                    font-weight: 600;
+                }
+
+            .prx-dlg .close-x {
+                width: 32px;
+                height: 32px;
+                border: 0;
+                border-radius: 8px;
+                background: rgba(255,255,255,.14);
+                color: #fff;
+                font-size: 20px;
+                line-height: 1;
+                cursor: pointer;
+            }
+
+            .prx-dlg .dlg-search {
+                padding: 12px 18px;
+                border-bottom: 1px solid var(--c-line);
+                background: var(--c-head);
+            }
+
+            .prx-dlg .dlg-body {
+                overflow: auto;
+                flex: 1;
+                min-height: 0;
+            }
+
+            .prx-dlg table {
+                width: 100%;
+                border-collapse: separate;
+                border-spacing: 0;
+                font-size: 12.5px;
+            }
+
+            .prx-dlg thead th {
+                position: sticky;
+                top: 0;
+                padding: 8px 12px;
+                background: var(--c-head);
+                border-bottom: 1px solid var(--c-line);
+                color: var(--c-muted);
+                font-size: 11.5px;
+                font-weight: 600;
+                text-align: left;
+            }
+
+            .prx-dlg tbody td {
+                padding: 8px 12px;
+                border-bottom: 1px solid var(--c-row);
+            }
+
+            .prx-dlg tbody tr[data-i] {
+                cursor: pointer;
+            }
+
+                .prx-dlg tbody tr[data-i]:hover td, .prx-dlg tbody tr.activa td {
+                    background: var(--c-tinto-soft);
+                }
+
+            .prx-dlg .dlg-foot {
+                display: flex;
+                justify-content: flex-end;
+                gap: 8px;
+                padding: 12px 18px;
+                border-top: 1px solid var(--c-line);
+                background: var(--c-head);
+            }
+
+            .prx-dlg .dlg-pad {
+                padding: 16px 18px;
+            }
+
+                .prx-dlg .dlg-pad label {
+                    display: block;
+                    margin-bottom: 5px;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: var(--c-muted);
+                }
+
+        #preCancelDialog {
+            width: min(480px, calc(100vw - 24px));
+        }
+
+        .pr-toast {
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            z-index: 2100;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            max-width: min(92vw, 420px);
+            padding: 12px 16px;
+            border-radius: 12px;
+            color: #fff;
+            font: 600 13px var(--es-font, "Poppins", sans-serif);
+            box-shadow: 0 18px 40px -12px rgba(0,0,0,.4);
+            animation: pr-entra .2s ease-out;
+        }
+
+            .pr-toast.ok {
+                background: #237049;
+            }
+
+            .pr-toast.bad {
+                background: #a32323;
+            }
+
+            .pr-toast.info {
+                background: #2f3a48;
+            }
+
+            .pr-toast i {
+                font-size: 17px;
+                line-height: 1.1;
+            }
+
+        @@keyframes pr-entra {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+        }
+
+        /* ---------- Adaptación ---------- */
+        @@media (max-width: 1200px) {
+            .pr-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .pr-result {
+                position: static;
+            }
+
+                .pr-result .pr-card__body {
+                    display: grid;
+                    grid-template-columns: 220px minmax(0, 1fr);
+                    gap: 0 16px;
+                }
+
+                .pr-result .status, .pr-result .pr-qr {
+                    grid-column: 1;
+                }
+
+                .pr-result .pr-qr {
+                    grid-row: 2 / span 4;
+                    margin-top: 10px;
+                }
+        }
+
+        @@media (max-width: 760px) {
+            .prx {
+                padding: 10px 8px 22px;
+            }
+
+            .pr-head__btns, .pr-head__btns .pre-btn {
+                width: 100%;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .form-group.span-2, .form-group.span-4 {
+                grid-column: 1 / -1;
+            }
+
+            .validation-summary ul {
+                columns: 1;
+            }
+
+            .form-actions .pre-btn {
+                flex: 1 1 calc(50% - 4px);
+            }
+
+            .pr-result .pr-card__body {
+                display: block;
+            }
+
+            .filter-row select {
+                width: 100%;
+            }
+
+            .pr-count {
+                margin-left: 0;
+            }
+
+            .pr-toast {
+                left: 12px;
+                right: 12px;
+                bottom: 12px;
+                max-width: none;
+            }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            .pr-toast, .pre-btn.destacar {
+                animation: none;
+            }
+        }
+    </style>
+}
+
+<div class="prx pre-app" id="preRegistroApp">
+    @* Token de seguridad para crear y cancelar *@
+    <form id="preTokenForm" hidden>@Html.AntiForgeryToken()</form>
+
+    <!-- ===================== ENCABEZADO ===================== -->
+    <header class="pr-head">
+        <div class="pr-title">
+            <span class="pr-title__icon"><i class="bi bi-truck"></i></span>
+            <div>
+                <h1>Pre-registro de báscula</h1>
+                <p>Captura previa para CEDIS, Compras, Embarques o Producción. Caseta solo escanea el QR y pesa.</p>
             </div>
         </div>
+        <div class="pr-head__btns">
+            <button class="pre-btn" type="button" id="btnRecargar"><i class="bi bi-arrow-clockwise"></i> Recargar pendientes</button>
+        </div>
+    </header>
 
-        <div class="grid-main">
-            <div class="card">
-                <div class="card-title">
-                    <div>Captura del pre-registro</div>
-                    <span>Esta información se cargará automáticamente en caseta al escanear el QR</span>
-                </div>
-
-                <form id="frmPreRegistro" autocomplete="off">
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label>Área origen <span class="required-mark">*</span></label>
-                            <select id="areaOrigen" required data-required-label="Área origen">
-                                <option value="CEDIS">CEDIS</option>
-                                <option value="Compras">Compras</option>
-                                <option value="Embarques">Embarques</option>
-                                <option value="Producción">Producción</option>
-                                <option value="Ventas">Ventas</option>
-                                <option value="Logística">Logística</option>
-                                <option value="Otro">Otro</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Tipo movimiento <span class="required-mark">*</span></label>
-                            <select id="tipoMovimiento" required data-required-label="Tipo movimiento">
-                                <option value="Entrada proveedor">Entrada proveedor</option>
-                                <option value="Entrada traslado">Entrada traslado</option>
-                                <option value="Entrada devolución">Entrada devolución</option>
-                                <option value="Salida venta">Salida venta</option>
-                                <option value="Salida traslado">Salida traslado</option>
-                                <option value="Salida maquila">Salida maquila</option>
-                                <option value="Salida desperdicio">Salida desperdicio</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Clasificación <span class="required-mark">*</span></label>
-                            <select id="clasificacion" required data-required-label="Clasificación">
-                                <option value="Ganado en pie">Ganado en pie</option>
-                                <option value="Cajas de carne">Cajas de carne</option>
-                                <option value="Canal / medias canales">Canal / medias canales</option>
-                                <option value="Insumos">Insumos</option>
-                                <option value="Subproducto">Subproducto</option>
-                                <option value="Material empaque">Material empaque</option>
-                                <option value="Otro">Otro</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label id="cantidadLabel">Cantidad de animales <span class="required-mark">*</span></label>
-                            <input id="cantidad"
-                                   type="number"
-                                   min="1"
-                                   step="1"
-                                   value="1"
-                                   inputmode="numeric"
-                                   required
-                                   data-required-label="Cantidad"
-                                   placeholder="Ej. 35" />
-                            <div class="hint" id="cantidadHint">Capture cuántos animales, cajas, piezas o unidades transporta.</div>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Placas <span class="required-mark">*</span></label>
-                            <input id="placas" type="text" maxlength="40" placeholder="ABC-123" required data-required-label="Placas" />
-                        </div>
-
-                        <div class="form-group span-2">
-                            <label>Proveedor / cliente <span class="required-mark">*</span></label>
-                            <div class="lookup-row">
-                                <input id="tercero" type="text" required data-required-label="Proveedor / cliente" placeholder="Nombre proveedor o cliente" />
-                                <button class="pre-btn small primary" type="button" id="btnBuscarTercero">Buscar</button>
+    <div class="pr-grid">
+        <!-- ===================== CAPTURA ===================== -->
+        <section class="pr-card">
+            <div class="pr-card__head">
+                <h2 class="pr-card__title"><span class="ic"><i class="bi bi-pencil-square"></i></span><span>Captura del pre-registro<small>Se cargará automáticamente en caseta al escanear el QR.</small></span></h2>
+                <span class="pr-mov entrada" id="preMovChip"><i class="bi bi-box-arrow-in-down"></i> Entrada</span>
+            </div>
+            <div class="pr-card__body">
+                <form id="frmPreRegistro" autocomplete="off" novalidate>
+                    <div class="pr-sec">
+                        <div class="pr-sec__t"><i class="bi bi-diagram-3"></i> Movimiento</div>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="areaOrigen">Área origen <span class="required-mark">*</span></label>
+                                <select id="areaOrigen" required data-required-label="Área origen">
+                                    <option value="CEDIS">CEDIS</option>
+                                    <option value="Compras">Compras</option>
+                                    <option value="Embarques">Embarques</option>
+                                    <option value="Producción">Producción</option>
+                                    <option value="Ventas">Ventas</option>
+                                    <option value="Logística">Logística</option>
+                                    <option value="Otro">Otro</option>
+                                </select>
                             </div>
-                            <div class="hint">Para entradas normalmente es proveedor; para salidas normalmente es cliente.</div>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Código SAP <span class="required-mark">*</span></label>
-                            <input id="codigoSap" type="text" maxlength="60" placeholder="Código SAP" required data-required-label="Código SAP" />
-                        </div>
-
-                        <div class="form-group">
-                            <label>Documento <span class="required-mark">*</span></label>
-                            <input id="documento" type="text" maxlength="120" placeholder="Orden, factura, remisión" required data-required-label="Documento" />
-                        </div>
-
-                        <div class="form-group span-2">
-                            <label>Producto <span class="required-mark">*</span></label>
-                            <div class="lookup-row">
-                                <input id="producto" type="text" required data-required-label="Producto" placeholder="Producto / material" />
-                                <button class="pre-btn small primary" type="button" id="btnBuscarProducto">Buscar</button>
+                            <div class="form-group">
+                                <label for="tipoMovimiento">Tipo de movimiento <span class="required-mark">*</span></label>
+                                <select id="tipoMovimiento" required data-required-label="Tipo movimiento">
+                                    <option value="Entrada proveedor">Entrada proveedor</option>
+                                    <option value="Entrada traslado">Entrada traslado</option>
+                                    <option value="Entrada devolución">Entrada devolución</option>
+                                    <option value="Salida venta">Salida venta</option>
+                                    <option value="Salida traslado">Salida traslado</option>
+                                    <option value="Salida maquila">Salida maquila</option>
+                                    <option value="Salida desperdicio">Salida desperdicio</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="clasificacion">Clasificación <span class="required-mark">*</span></label>
+                                <select id="clasificacion" required data-required-label="Clasificación">
+                                    <option value="Ganado en pie">Ganado en pie</option>
+                                    <option value="Cajas de carne">Cajas de carne</option>
+                                    <option value="Canal / medias canales">Canal / medias canales</option>
+                                    <option value="Insumos">Insumos</option>
+                                    <option value="Subproducto">Subproducto</option>
+                                    <option value="Material empaque">Material empaque</option>
+                                    <option value="Otro">Otro</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label id="cantidadLabel" for="cantidad">Cantidad de animales <span class="required-mark">*</span></label>
+                                <input id="cantidad" type="number" min="1" step="1" value="1" inputmode="numeric" required data-required-label="Cantidad" placeholder="Ej. 35" />
+                                <div class="hint" id="cantidadHint">Capture cuántos animales, cajas, piezas o unidades transporta.</div>
                             </div>
                         </div>
+                    </div>
 
-                        <div class="form-group">
-                            <label>SKU <span class="required-mark">*</span></label>
-                            <input id="sku" type="text" maxlength="80" placeholder="SKU / código artículo" required data-required-label="SKU" />
+                    <div class="pr-sec">
+                        <div class="pr-sec__t"><i class="bi bi-building"></i> Proveedor / cliente y documento</div>
+                        <div class="form-grid">
+                            <div class="form-group span-2">
+                                <label for="tercero" id="lblTercero">Proveedor <span class="required-mark">*</span></label>
+                                <div class="lookup-row">
+                                    <input id="tercero" type="text" required data-required-label="Proveedor / cliente" placeholder="Nombre proveedor o cliente (Enter para buscar)" />
+                                    <button class="pre-btn small primary" type="button" id="btnBuscarTercero"><i class="bi bi-search"></i> Buscar</button>
+                                </div>
+                                <div class="hint" id="hintTercero">Para entradas normalmente es proveedor; para salidas, cliente.</div>
+                            </div>
+                            <div class="form-group">
+                                <label for="codigoSap">Código SAP <span class="required-mark">*</span></label>
+                                <input id="codigoSap" type="text" maxlength="60" placeholder="Código SAP" required data-required-label="Código SAP" />
+                            </div>
+                            <div class="form-group">
+                                <label for="documento">Documento <span class="required-mark">*</span></label>
+                                <input id="documento" type="text" maxlength="120" placeholder="Orden, factura, remisión" required data-required-label="Documento" />
+                            </div>
+                            <div class="form-group span-2">
+                                <label for="producto">Producto <span class="required-mark">*</span></label>
+                                <div class="lookup-row">
+                                    <input id="producto" type="text" required data-required-label="Producto" placeholder="Producto / material (Enter para buscar)" />
+                                    <button class="pre-btn small primary" type="button" id="btnBuscarProducto"><i class="bi bi-search"></i> Buscar</button>
+                                </div>
+                            </div>
+                            <div class="form-group span-2">
+                                <label for="sku">SKU <span class="required-mark">*</span></label>
+                                <input id="sku" type="text" maxlength="80" placeholder="SKU / código de artículo" required data-required-label="SKU" />
+                            </div>
                         </div>
+                    </div>
 
-                        <div class="form-group">
-                            <label>Chofer <span class="required-mark">*</span></label>
-                            <input id="chofer" type="text" maxlength="160" placeholder="Nombre chofer" required data-required-label="Chofer" />
-                        </div>
-
-                        <div class="form-group span-2">
-                            <label>Origen <span class="required-mark">*</span></label>
-                            <input id="origen"
-                                   type="text"
-                                   maxlength="180"
-                                   list="ubicacionesSugeridas"
-                                   value="PLANTA 1"
-                                   placeholder="PLANTA 1, TIF 776 u otra ubicación"
-                                   required
-                                   data-required-label="Origen" />
-                            <div class="hint">Se propone PLANTA 1, pero puede escribir cualquier origen.</div>
-                        </div>
-
-                        <div class="form-group span-2">
-                            <label>Destino <span class="required-mark">*</span></label>
-                            <input id="destino"
-                                   type="text"
-                                   maxlength="180"
-                                   list="ubicacionesSugeridas"
-                                   value="TIF 776"
-                                   placeholder="TIF 776, PLANTA 1 u otra ubicación"
-                                   required
-                                   data-required-label="Destino" />
-                            <div class="hint">Se propone TIF 776, pero puede escribir cualquier destino.</div>
-                        </div>
-
-                        <datalist id="ubicacionesSugeridas">
-                            <option value="PLANTA 1"></option>
-                            <option value="TIF 776"></option>
-                        </datalist>
-
-                        <div class="form-group span-2">
-                            <label>Condición <span class="required-mark">*</span></label>
-                            <input id="condicion" type="text" maxlength="120" placeholder="Normal, refrigerado, jaula, caja seca, etc." required data-required-label="Condición" />
-                        </div>
-
-                        <div class="form-group span-4">
-                            <label>Observaciones <span class="required-mark">*</span></label>
-                            <textarea id="observaciones" maxlength="1000" placeholder="Indicaciones para caseta" required data-required-label="Observaciones"></textarea>
+                    <div class="pr-sec">
+                        <div class="pr-sec__t"><i class="bi bi-truck-front"></i> Transporte y ruta</div>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="placas">Placas <span class="required-mark">*</span></label>
+                                <input id="placas" type="text" maxlength="40" placeholder="ABC-123" required data-required-label="Placas" />
+                            </div>
+                            <div class="form-group">
+                                <label for="chofer">Chofer <span class="required-mark">*</span></label>
+                                <input id="chofer" type="text" maxlength="160" placeholder="Nombre del chofer" required data-required-label="Chofer" />
+                            </div>
+                            <div class="form-group">
+                                <label for="origen">Origen <span class="required-mark">*</span></label>
+                                <input id="origen" type="text" maxlength="180" list="ubicacionesSugeridas" value="PLANTA 1" placeholder="PLANTA 1, TIF 776 u otra" required data-required-label="Origen" />
+                            </div>
+                            <div class="form-group">
+                                <label for="destino">Destino <span class="required-mark">*</span></label>
+                                <input id="destino" type="text" maxlength="180" list="ubicacionesSugeridas" value="TIF 776" placeholder="TIF 776, PLANTA 1 u otra" required data-required-label="Destino" />
+                            </div>
+                            <datalist id="ubicacionesSugeridas">
+                                <option value="PLANTA 1"></option>
+                                <option value="TIF 776"></option>
+                            </datalist>
+                            <div class="form-group span-4">
+                                <label for="condicion">Condición <span class="required-mark">*</span></label>
+                                <input id="condicion" type="text" maxlength="120" list="condicionesSugeridas" placeholder="Normal, refrigerado, jaula, caja seca, etc." required data-required-label="Condición" />
+                                <datalist id="condicionesSugeridas">
+                                    <option value="Normal"></option>
+                                    <option value="Refrigerado"></option>
+                                    <option value="Congelado"></option>
+                                    <option value="Jaula"></option>
+                                    <option value="Caja seca"></option>
+                                    <option value="Granel"></option>
+                                </datalist>
+                            </div>
+                            <div class="form-group span-4">
+                                <label for="observaciones">Observaciones para caseta <span class="required-mark">*</span></label>
+                                <textarea id="observaciones" maxlength="1000" placeholder="Indicaciones para caseta" required data-required-label="Observaciones"></textarea>
+                                <div class="hint"><span id="obsCont">0</span> / 1000</div>
+                            </div>
                         </div>
                     </div>
 
                     <div class="validation-summary" id="validationSummary" aria-live="polite"></div>
 
-                    <div class="result-box">
-                        <div class="form-actions" style="justify-content:flex-start;">
-                            <button class="pre-btn success" type="submit" id="btnCrearPreRegistro">Crear pre-registro</button>
-                            <button class="pre-btn" type="button" id="btnLimpiar">Limpiar</button>
-                            <button class="pre-btn primary" type="button" id="btnImprimirUltimo" disabled>Imprimir hoja QR</button>
-                            <button class="pre-btn warning" type="button" id="btnCopiarUltimo" disabled>Copiar código QR</button>
-                        </div>
+                    <div class="form-actions">
+                        <button class="pre-btn primary" type="submit" id="btnCrearPreRegistro"><i class="bi bi-qr-code"></i> Crear pre-registro</button>
+                        <button class="pre-btn" type="button" id="btnLimpiar"><i class="bi bi-eraser"></i> Limpiar</button>
                     </div>
                 </form>
             </div>
+        </section>
 
-            <div class="card">
-                <div class="card-title">
-                    <div>Resultado para caseta</div>
-                    <span>Entrega esta hoja al operador para que solo escanee y pese</span>
+        <!-- ===================== HOJA PARA CASETA ===================== -->
+        <aside class="pr-card pr-result">
+            <div class="pr-card__head">
+                <h2 class="pr-card__title"><span class="ic"><i class="bi bi-upc-scan"></i></span><span>Hoja para caseta<small>El operador solo escanea y pesa.</small></span></h2>
+            </div>
+            <div class="pr-card__body">
+                <span class="status" id="resultStatus">Sin pre-registro creado</span>
+                <div class="pr-qr" id="qrPreview" aria-label="Código QR"><div class="vacio"><i class="bi bi-qr-code"></i>El QR aparecerá aquí al crear el pre-registro.</div></div>
+                <div class="big-folio">
+                    <label>Folio de pre-registro</label>
+                    <strong id="folioPreview">---</strong>
                 </div>
-                <div class="result-box">
-                    <span class="status" id="resultStatus">Sin pre-registro creado</span>
-                    <div class="folio-box">
-                        <div class="big-folio">
-                            <label>Folio pre-registro</label>
-                            <strong id="folioPreview">---</strong>
-                        </div>
-                        <div class="code-panel">
-                            <label>Código que leerá caseta</label>
-                            <div class="code-box" id="scanPayloadPreview">---</div>
-                        </div>
-                        <div class="code-panel">
-                            <label>URL hoja QR</label>
-                            <div class="code-box" id="hojaUrlPreview">---</div>
-                        </div>
-                    </div>
-                    <div class="hint" style="margin-top:8px;">
-                        El operador abre la vista de báscula, escanea esta hoja y se llenan los datos automáticamente. Si el camión llega sin hoja, caseta puede capturar manualmente.
-                    </div>
+                <div class="code-panel">
+                    <label>Código que leerá caseta</label>
+                    <div class="code-box" id="scanPayloadPreview">---</div>
                 </div>
+                <div class="code-panel">
+                    <label>URL de la hoja QR</label>
+                    <div class="code-box" id="hojaUrlPreview">---</div>
+                </div>
+                <div class="pr-result-btns">
+                    <button class="pre-btn primary" type="button" id="btnImprimirUltimo" disabled><i class="bi bi-printer"></i> Imprimir hoja</button>
+                    <button class="pre-btn" type="button" id="btnCopiarUltimo" disabled><i class="bi bi-clipboard"></i> Copiar código</button>
+                </div>
+                <div class="hint">Si el camión llega sin hoja, caseta puede capturar manualmente.</div>
             </div>
-        </div>
-
-        <div class="card">
-            <div class="card-title">
-                <div>Pre-registros pendientes / en proceso</div>
-                <span>Control de folios que aún no se han cerrado en báscula</span>
-            </div>
-            <div class="filter-row">
-                <select id="filtroEstatus">
-                    <option value="PENDIENTE_CASETA">Pendiente caseta</option>
-                    <option value="ESCANEADO_CASETA">Escaneado caseta</option>
-                    <option value="PESADO_ENTRADA">Pesado entrada</option>
-                    <option value="CERRADO">Cerrado</option>
-                    <option value="CANCELADO">Cancelado</option>
-                    <option value="">Todos</option>
-                </select>
-                <input id="filtroQ" type="text" placeholder="Buscar folio, tercero, producto, placas, documento, origen o destino" />
-                <button class="pre-btn primary" type="button" id="btnBuscarPendientes">Buscar</button>
-            </div>
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Folio</th>
-                            <th>Estatus</th>
-                            <th>Tipo</th>
-                            <th>Tercero</th>
-                            <th>Producto</th>
-                            <th>Cantidad</th>
-                            <th>Placas</th>
-                            <th>Documento</th>
-                            <th>Origen</th>
-                            <th>Destino</th>
-                            <th>Área</th>
-                            <th>Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tblPreRegistros">
-                        <tr><td colspan="12">Cargando...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+        </aside>
     </div>
-</div>
 
-<div class="modal-backdrop" id="catalogModal">
-    <div class="modal">
-        <div class="modal-head">
-            <strong id="catalogTitle">Catálogo</strong>
-            <button class="close-x" type="button" id="btnCerrarCatalogo">×</button>
+    <!-- ===================== PENDIENTES ===================== -->
+    <section class="pr-card">
+        <div class="pr-card__head">
+            <h2 class="pr-card__title"><span class="ic"><i class="bi bi-list-check"></i></span><span>Pre-registros pendientes / en proceso<small>Folios que aún no se cierran en báscula.</small></span></h2>
         </div>
-        <div class="modal-search">
-            <input id="catalogSearch" type="text" placeholder="Buscar..." />
+        <div class="filter-row">
+            <select id="filtroEstatus" aria-label="Estatus">
+                <option value="PENDIENTE_CASETA">Pendiente caseta</option>
+                <option value="ESCANEADO_CASETA">Escaneado caseta</option>
+                <option value="PESADO_ENTRADA">Pesado entrada</option>
+                <option value="CERRADO">Cerrado</option>
+                <option value="CANCELADO">Cancelado</option>
+                <option value="">Todos</option>
+            </select>
+            <div class="pr-q"><i class="bi bi-search"></i><input id="filtroQ" type="search" placeholder="Folio, tercero, producto, placas, documento, origen o destino" /></div>
+            <button class="pre-btn primary" type="button" id="btnBuscarPendientes"><i class="bi bi-search"></i> Buscar</button>
+            <span class="pr-count" id="preConteo"></span>
         </div>
-        <div class="modal-body">
-            <table>
-                <thead id="catalogHead"></thead>
-                <tbody id="catalogBody"></tbody>
+        <div class="table-wrap">
+            <table class="pr-table">
+                <thead>
+                    <tr>
+                        <th>Folio</th>
+                        <th>Estatus</th>
+                        <th>Tipo</th>
+                        <th>Tercero</th>
+                        <th>Producto</th>
+                        <th class="num">Cantidad</th>
+                        <th>Placas</th>
+                        <th>Documento</th>
+                        <th>Origen</th>
+                        <th>Destino</th>
+                        <th>Área</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tblPreRegistros">
+                    <tr class="pr-empty"><td colspan="12">Cargando…</td></tr>
+                </tbody>
             </table>
         </div>
-    </div>
+    </section>
 </div>
 
-<script>
-(function () {
-    'use strict';
+<!-- ===================== CATÁLOGO (proveedor/cliente o producto) ===================== -->
+<dialog class="prx-dlg" id="catalogModal" aria-labelledby="catalogTitle">
+    <div class="dlg-head">
+        <strong id="catalogTitle">Catálogo</strong>
+        <button class="close-x" type="button" id="btnCerrarCatalogo" aria-label="Cerrar">×</button>
+    </div>
+    <div class="dlg-search">
+        <input id="catalogSearch" type="search" placeholder="Buscar… (↑ ↓ para moverte, Enter para elegir)" />
+    </div>
+    <div class="dlg-body">
+        <table>
+            <thead id="catalogHead"></thead>
+            <tbody id="catalogBody"></tbody>
+        </table>
+    </div>
+</dialog>
 
-    function prepararContenedorPreRegistro() {
-        const root = document.getElementById('preRegistroApp');
-        if (!root) return;
+<!-- ===================== CANCELAR PRE-REGISTRO ===================== -->
+<dialog class="prx-dlg" id="preCancelDialog" aria-labelledby="preCancelTitulo">
+    <div class="dlg-head">
+        <strong id="preCancelTitulo">Cancelar pre-registro</strong>
+        <button class="close-x" type="button" data-cerrar aria-label="Cerrar">×</button>
+    </div>
+    <div class="dlg-pad">
+        <p style="margin:0 0 12px">Folio <b id="preCancelFolio">—</b>. Caseta ya no podrá usar esta hoja.</p>
+        <label for="preCancelMotivo">Motivo de cancelación *</label>
+        <textarea id="preCancelMotivo" maxlength="300" placeholder="Ej. El camión no llegó, se capturó con datos erróneos…"></textarea>
+    </div>
+    <div class="dlg-foot">
+        <button class="pre-btn" type="button" data-cerrar>Volver</button>
+        <button class="pre-btn danger" type="button" id="preCancelConfirmar"><i class="bi bi-x-circle"></i> Cancelar pre-registro</button>
+    </div>
+</dialog>
 
-        let parent = root.parentElement;
+@section Scripts {
+    <script src="/lib/qrcode/qrcode.min.js"></script>
+    <script>
+        (function () {
+            "use strict";
 
-        while (parent && parent !== document.body) {
-            if (
-                parent.matches('.container, .container-fluid, .pb-3') ||
-                parent.matches('main[role="main"]')
-            ) {
-                parent.classList.add(
-                    'pre-registro-sidebar-host',
-                    'pre-registro-sidebar-host-clean'
-                );
+            var ENDPOINT_CREAR = "/BasculaCamionera/PreRegistro/Crear";
+            var ENDPOINT_LISTAR = "/BasculaCamionera/PreRegistro/Listar";
+            var ENDPOINT_CANCELAR = "/BasculaCamionera/PreRegistro/Cancelar";
+            var ENDPOINT_CLIENTES = "/BasculaCamionera/BuscarClientes";
+            var ENDPOINT_ARTICULOS = "/BasculaCamionera/BuscarArticulos";
+            var URL_BASCULA = "/BasculaCamionera";
+
+            var ultimo = null;
+            var catalogMode = "";
+            var catalogRows = [];
+            var catalogActiva = -1;
+            var catalogSeq = 0;
+            var cancelToken = "";
+
+            var REQUIRED_FIELDS = [
+                { id: "areaOrigen", label: "Área origen" },
+                { id: "tipoMovimiento", label: "Tipo movimiento" },
+                { id: "clasificacion", label: "Clasificación" },
+                { id: "cantidad", label: "Cantidad" },
+                { id: "placas", label: "Placas" },
+                { id: "tercero", label: "Proveedor / cliente" },
+                { id: "codigoSap", label: "Código SAP" },
+                { id: "documento", label: "Documento" },
+                { id: "producto", label: "Producto" },
+                { id: "sku", label: "SKU" },
+                { id: "chofer", label: "Chofer" },
+                { id: "origen", label: "Origen" },
+                { id: "destino", label: "Destino" },
+                { id: "condicion", label: "Condición" },
+                { id: "observaciones", label: "Observaciones" }
+            ];
+
+            var ESTATUS_TXT = { PENDIENTE_CASETA: "Pendiente caseta", ESCANEADO_CASETA: "Escaneado caseta", PESADO_ENTRADA: "Pesado entrada", CERRADO: "Cerrado", CANCELADO: "Cancelado" };
+
+            function byId(id) { return document.getElementById(id); }
+            function val(id) { var el = byId(id); return el ? String(el.value || "").trim() : ""; }
+            function setVal(id, value) { var el = byId(id); if (el) el.value = value == null ? "" : value; }
+            function setText(id, value) { var el = byId(id); if (el) el.textContent = value == null ? "" : value; }
+            function safeOn(id, eventName, handler) { var el = byId(id); if (el) el.addEventListener(eventName, handler); }
+
+            function esc(value) {
+                return String(value == null ? "" : value)
+                    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                    .replace(/\"/g, "&quot;").replace(/'/g, "&#039;");
             }
 
-            parent = parent.parentElement;
-        }
-    }
+            // ---------- Seguridad y respuestas del servidor ----------
+            // CORRECCIÓN: crear y cancelar no mandaban el token de seguridad
+            function token() { var i = document.querySelector('#preTokenForm input[name="__RequestVerificationToken"]'); return i ? i.value : ""; }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener(
-            'DOMContentLoaded',
-            prepararContenedorPreRegistro,
-            { once: true }
-        );
-    } else {
-        prepararContenedorPreRegistro();
-    }
-})();
-</script>
-
-<script>
-(function () {
-    'use strict';
-
-    const ROOT_SELECTOR = '#preRegistroApp';
-    const SIDEBAR_SELECTORS = [
-        '#sidebar',
-        '.sidebar',
-        '.main-sidebar',
-        '.app-sidebar',
-        '.sidebar-wrapper',
-        '.left-sidebar',
-        'aside',
-        '[id*="sidebar" i]',
-        '[class*="sidebar" i]',
-        '[data-sidebar]'
-    ].join(',');
-
-    let root = null;
-    let parent = null;
-    let sidebar = null;
-
-    let intervalId = 0;
-    let finalTimerId = 0;
-    let lastWidth = -1;
-    let lastLeft = -1;
-
-    function esSidebarValido(element) {
-        if (!element || !document.documentElement.contains(element)) {
-            return false;
-        }
-
-        /*
-         * Excluir paneles laterales internos de topología y cualquier
-         * elemento perteneciente al propio módulo.
-         */
-        if (root && (element === root || root.contains(element))) {
-            return false;
-        }
-
-        const style = window.getComputedStyle(element);
-        const rect = element.getBoundingClientRect();
-        const viewportWidth = document.documentElement.clientWidth;
-        const viewportHeight = window.innerHeight;
-
-        return (
-            style.display !== 'none' &&
-            style.visibility !== 'hidden' &&
-            Number.parseFloat(style.opacity || '1') > 0.05 &&
-            rect.left <= 10 &&
-            rect.width >= 150 &&
-            rect.width <= Math.min(470, viewportWidth * 0.60) &&
-            rect.height >= Math.max(400, viewportHeight * 0.52)
-        );
-    }
-
-    function buscarSidebar() {
-        let mejor = null;
-        let mejorPuntaje = -1;
-
-        document.querySelectorAll(SIDEBAR_SELECTORS).forEach(function (element) {
-            if (!esSidebarValido(element)) return;
-
-            const rect = element.getBoundingClientRect();
-            const puntaje = rect.height + (rect.width * 2);
-
-            if (puntaje > mejorPuntaje) {
-                mejor = element;
-                mejorPuntaje = puntaje;
-            }
-        });
-
-        if (mejor) return mejor;
-
-        /*
-         * Respaldo geométrico para layouts cuyo menú no usa una clase
-         * o identificador relacionado con sidebar.
-         */
-        const puntosY = [
-            140,
-            Math.round(window.innerHeight * 0.40),
-            Math.round(window.innerHeight * 0.72)
-        ];
-
-        puntosY.some(function (y) {
-            return [5, 24, 70].some(function (x) {
-                const elementos = document.elementsFromPoint(x, y);
-
-                for (const element of elementos) {
-                    let actual = element;
-
-                    while (actual && actual !== document.body) {
-                        if (esSidebarValido(actual)) {
-                            mejor = actual;
-                            return true;
-                        }
-
-                        actual = actual.parentElement;
-                    }
-                }
-
-                return false;
-            });
-        });
-
-        return mejor;
-    }
-
-    function bordeDerechoSidebar() {
-        if (!sidebar || !esSidebarValido(sidebar)) {
-            sidebar = buscarSidebar();
-        }
-
-        if (!sidebar) return 0;
-
-        return Math.max(
-            0,
-            Math.round(sidebar.getBoundingClientRect().right)
-        );
-    }
-
-    function aplicarAjuste() {
-        root ??= document.querySelector(ROOT_SELECTOR);
-        if (!root) return;
-
-        parent = root.parentElement;
-        if (!parent) return;
-
-        const parentRect = parent.getBoundingClientRect();
-        const viewportRight = document.documentElement.clientWidth;
-        const sidebarRight = bordeDerechoSidebar();
-
-        const containerRight = Math.min(
-            viewportRight,
-            parentRect.right
-        );
-
-        /*
-         * Si _Layout2 ya desplazó el contenido se respeta esa posición.
-         * Si el menú se superpone, el módulo comienza en su borde derecho.
-         */
-        const targetLeft = Math.max(
-            parentRect.left,
-            sidebarRight
-        );
-
-        const leftOffset = Math.max(
-            0,
-            Math.round(targetLeft - parentRect.left)
-        );
-
-        const availableWidth = Math.max(
-            320,
-            Math.floor(containerRight - targetLeft)
-        );
-
-        if (
-            Math.abs(availableWidth - lastWidth) < 2 &&
-            Math.abs(leftOffset - lastLeft) < 2
-        ) {
-            return;
-        }
-
-        lastWidth = availableWidth;
-        lastLeft = leftOffset;
-
-        root.style.setProperty('position', 'relative', 'important');
-        root.style.setProperty('left', leftOffset + 'px', 'important');
-        root.style.setProperty('width', availableWidth + 'px', 'important');
-        root.style.setProperty('max-width', availableWidth + 'px', 'important');
-        root.style.setProperty('margin-left', '0', 'important');
-        root.style.setProperty('margin-right', '0', 'important');
-    }
-
-    function detenerSecuencia() {
-        if (intervalId) {
-            window.clearInterval(intervalId);
-            intervalId = 0;
-        }
-
-        if (finalTimerId) {
-            window.clearTimeout(finalTimerId);
-            finalTimerId = 0;
-        }
-    }
-
-    function ajustarDuranteTransicion() {
-        detenerSecuencia();
-        aplicarAjuste();
-
-        /*
-         * Frecuencia moderada para mantener fluida la animación sin
-         * recalcular continuamente tablas, Select2 y topología.
-         */
-        intervalId = window.setInterval(aplicarAjuste, 70);
-
-        finalTimerId = window.setTimeout(function () {
-            detenerSecuencia();
-            aplicarAjuste();
-
-            /*
-             * Actualiza una sola vez los componentes originales que
-             * escuchan el evento resize.
-             */
-            window.dispatchEvent(new Event('resize'));
-        }, 490);
-    }
-
-    function clickRelacionadoConSidebar(event) {
-        const target = event.target instanceof Element
-            ? event.target
-            : null;
-
-        if (!target) return false;
-
-        const control = target.closest(
-            'button, a, [role="button"], [aria-expanded], [aria-controls]'
-        );
-
-        if (!control) return false;
-
-        const descriptor = [
-            control.id,
-            control.className,
-            control.getAttribute('aria-controls'),
-            control.getAttribute('title'),
-            control.getAttribute('data-target'),
-            control.getAttribute('data-bs-target')
-        ]
-            .filter(Boolean)
-            .join(' ')
-            .toLowerCase();
-
-        const rect = control.getBoundingClientRect();
-
-        return (
-            descriptor.includes('sidebar') ||
-            descriptor.includes('menu') ||
-            descriptor.includes('toggle') ||
-            descriptor.includes('collapse') ||
-            rect.left < 330
-        );
-    }
-
-    function iniciarSidebarRapido() {
-        root = document.querySelector(ROOT_SELECTOR);
-        if (!root) return;
-
-        parent = root.parentElement;
-        sidebar = buscarSidebar();
-
-        aplicarAjuste();
-
-        window.addEventListener(
-            'resize',
-            function (event) {
-                /*
-                 * El resize sintético actualiza la lógica original, pero
-                 * no reinicia esta misma secuencia.
-                 */
-                if (event.isTrusted) {
-                    ajustarDuranteTransicion();
-                }
-            },
-            { passive: true }
-        );
-
-        window.addEventListener(
-            'orientationchange',
-            ajustarDuranteTransicion,
-            { passive: true }
-        );
-
-        document.addEventListener('click', function (event) {
-            if (!clickRelacionadoConSidebar(event)) return;
-
-            window.setTimeout(function () {
-                sidebar = buscarSidebar() || sidebar;
-                ajustarDuranteTransicion();
-            }, 0);
-        }, true);
-
-        /*
-         * Sólo se observan el padre inmediato y el sidebar.
-         * No se instala MutationObserver sobre toda la página.
-         */
-        if ('ResizeObserver' in window) {
-            const resizeObserver = new ResizeObserver(
-                ajustarDuranteTransicion
-            );
-
-            if (parent) {
-                resizeObserver.observe(parent);
+            // CORRECCIÓN: si la sesión expiraba el servidor regresaba HTML y salía "Unexpected token <"
+            async function leerJson(resp) {
+                var ct = (resp.headers.get("content-type") || "").toLowerCase();
+                if (ct.indexOf("json") >= 0) return resp.json();
+                var txt = await resp.text().catch(function () { return ""; });
+                if (resp.status === 401 || resp.status === 403 || /<html/i.test(txt) || resp.redirected)
+                    throw new Error("Tu sesión terminó o no tienes permiso. Recarga la página e inicia sesión.");
+                throw new Error("El servidor respondió " + resp.status + ".");
             }
 
-            if (sidebar) {
-                resizeObserver.observe(sidebar);
-            }
-        }
-
-        if (sidebar) {
-            const mutationObserver = new MutationObserver(
-                ajustarDuranteTransicion
-            );
-
-            mutationObserver.observe(sidebar, {
-                attributes: true,
-                attributeFilter: [
-                    'class',
-                    'style',
-                    'aria-expanded',
-                    'aria-hidden',
-                    'data-state'
-                ]
-            });
-        }
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener(
-            'DOMContentLoaded',
-            iniciarSidebarRapido,
-            { once: true }
-        );
-    } else {
-        iniciarSidebarRapido();
-    }
-})();
-</script>
-
-<script src="/lib/qrcode/qrcode.min.js"></script>
-<script>
-    if (typeof QRCode === "undefined") {
-        document.write('<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script>');
-    }
-</script>
-<script>
-    (function () {
-        "use strict";
-
-        var ENDPOINT_CREAR = "/BasculaCamionera/PreRegistro/Crear";
-        var ENDPOINT_LISTAR = "/BasculaCamionera/PreRegistro/Listar";
-        var ENDPOINT_CANCELAR = "/BasculaCamionera/PreRegistro/Cancelar";
-        var ENDPOINT_CLIENTES = "/BasculaCamionera/BuscarClientes";
-        var ENDPOINT_ARTICULOS = "/BasculaCamionera/BuscarArticulos";
-        var URL_BASCULA = "/BasculaCamionera";
-
-        var ultimo = null;
-        var catalogMode = "";
-        var catalogRows = [];
-
-        var REQUIRED_FIELDS = [
-            { id: "areaOrigen", label: "Área origen" },
-            { id: "tipoMovimiento", label: "Tipo movimiento" },
-            { id: "clasificacion", label: "Clasificación" },
-            { id: "cantidad", label: "Cantidad" },
-            { id: "placas", label: "Placas" },
-            { id: "tercero", label: "Proveedor / cliente" },
-            { id: "codigoSap", label: "Código SAP" },
-            { id: "documento", label: "Documento" },
-            { id: "producto", label: "Producto" },
-            { id: "sku", label: "SKU" },
-            { id: "chofer", label: "Chofer" },
-            { id: "origen", label: "Origen" },
-            { id: "destino", label: "Destino" },
-            { id: "condicion", label: "Condición" },
-            { id: "observaciones", label: "Observaciones" }
-        ];
-
-        function byId(id) { return document.getElementById(id); }
-        function val(id) { var el = byId(id); return el ? String(el.value || "").trim() : ""; }
-        function setVal(id, value) { var el = byId(id); if (el) el.value = value == null ? "" : value; }
-        function setText(id, value) { var el = byId(id); if (el) el.textContent = value == null ? "" : value; }
-
-        function setStatus(text, type) {
-            var el = byId("resultStatus");
-            if (!el) return;
-            el.textContent = text;
-            el.classList.remove("ok", "err");
-            if (type) el.classList.add(type);
-        }
-
-        function safeOn(id, eventName, handler) {
-            var el = byId(id);
-            if (el) el.addEventListener(eventName, handler);
-        }
-
-        function limpiarErrores() {
-            REQUIRED_FIELDS.forEach(function (f) {
-                var el = byId(f.id);
-                if (el) el.classList.remove("input-error");
-            });
-
-            var summary = byId("validationSummary");
-            if (summary) {
-                summary.classList.remove("active");
-                summary.innerHTML = "";
-            }
-        }
-
-        function mostrarErrores(camposFaltantes) {
-            var summary = byId("validationSummary");
-            if (!summary) return;
-
-            summary.innerHTML =
-                "<strong>No se puede crear el pre-registro.</strong>" +
-                "Capture todos los campos obligatorios antes de guardar:" +
-                "<ul>" + camposFaltantes.map(function (x) { return "<li>" + esc(x.label) + "</li>"; }).join("") + "</ul>";
-
-            summary.classList.add("active");
-        }
-
-        function marcarErrores(camposFaltantes) {
-            limpiarErrores();
-
-            camposFaltantes.forEach(function (f) {
-                var el = byId(f.id);
-                if (el) el.classList.add("input-error");
-            });
-
-            mostrarErrores(camposFaltantes);
-
-            if (camposFaltantes.length) {
-                var first = byId(camposFaltantes[0].id);
-                if (first) {
-                    first.focus();
-                    first.scrollIntoView({ behavior: "smooth", block: "center" });
-                }
-            }
-        }
-
-        function campoTieneValor(id) {
-            var el = byId(id);
-            if (!el) return false;
-            return String(el.value || "").trim().length > 0;
-        }
-
-        function limpiar() {
-            ["placas", "tercero", "codigoSap", "documento", "producto", "sku", "chofer", "condicion", "observaciones"].forEach(function (id) {
-                setVal(id, "");
-            });
-
-            setVal("cantidad", "1");
-            setVal("origen", "PLANTA 1");
-            setVal("destino", "TIF 776");
-            actualizarEtiquetaCantidad();
-            ultimo = null;
-            setStatus("Sin pre-registro creado", "");
-            setText("folioPreview", "---");
-            setText("scanPayloadPreview", "---");
-            setText("hojaUrlPreview", "---");
-            byId("btnImprimirUltimo").disabled = true;
-            byId("btnCopiarUltimo").disabled = true;
-            byId("tercero").focus();
-        }
-
-        function buildDto() {
-            return {
-                areaOrigen: val("areaOrigen"),
-                tipoMovimiento: val("tipoMovimiento"),
-                clasificacion: val("clasificacion"),
-                cantidad: Number(val("cantidad") || 0),
-                tercero: val("tercero"),
-                codigoSap: val("codigoSap"),
-                placas: val("placas"),
-                producto: val("producto"),
-                sku: val("sku"),
-                documento: val("documento"),
-                chofer: val("chofer"),
-                origen: val("origen"),
-                destino: val("destino"),
-                condicion: val("condicion"),
-                observaciones: val("observaciones")
-            };
-        }
-
-        function validar(dto) {
-            var faltantes = REQUIRED_FIELDS.filter(function (f) {
-                return !campoTieneValor(f.id);
-            });
-
-            if (faltantes.length) {
-                marcarErrores(faltantes);
-                return "Faltan campos obligatorios.";
-            }
-
-            if (!Number.isFinite(dto.cantidad) || dto.cantidad <= 0) {
-                marcarErrores([{ id: "cantidad", label: "Cantidad mayor a cero" }]);
-                return "La cantidad debe ser mayor a cero.";
-            }
-
-            limpiarErrores();
-            return "";
-        }
-
-        async function crearPreRegistro(ev) {
-            if (ev) ev.preventDefault();
-
-            var dto = buildDto();
-            var error = validar(dto);
-            if (error) {
-                setStatus("Faltan campos obligatorios", "err");
-                return;
-            }
-
-            setStatus("Creando pre-registro...", "");
-            byId("btnCrearPreRegistro").disabled = true;
-
-            try {
-                var resp = await fetch(ENDPOINT_CREAR, {
-                    method: "POST",
-                    headers: {
-                        "Accept": "application/json",
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(dto)
+            async function postJson(url, body) {
+                var resp = await fetch(url, {
+                    method: "POST", credentials: "same-origin",
+                    headers: { "Accept": "application/json", "Content-Type": "application/json", "RequestVerificationToken": token() },
+                    body: JSON.stringify(body)
                 });
-
-                var data = await resp.json();
-
-                if (!resp.ok || !data || data.ok !== true) {
-                    throw new Error((data && data.msg) ? data.msg : "No se pudo crear el pre-registro.");
-                }
-
-                ultimo = data;
-                var pre = data.preRegistro || {};
-                var hojaUrl = data.hojaUrl || ("/BasculaCamionera/PreRegistro/Hoja?token=" + encodeURIComponent(data.token || pre.token || ""));
-                var fullHojaUrl = new URL(hojaUrl, window.location.origin).href;
-
-                setStatus("Pre-registro creado", "ok");
-                setText("folioPreview", pre.folioPreRegistro || "---");
-                setText("scanPayloadPreview", data.scanPayload || data.qrPayload || ("BASPRE|" + (data.token || pre.token || "")));
-                setText("hojaUrlPreview", fullHojaUrl);
-                byId("btnImprimirUltimo").disabled = false;
-                byId("btnCopiarUltimo").disabled = false;
-
-                await listarPreRegistros();
-
-                if (confirm("Pre-registro creado correctamente. ¿Desea imprimir la hoja QR ahora?")) {
-                    window.open(fullHojaUrl, "_blank");
-                }
-            } catch (err) {
-                setStatus("Error al crear", "err");
-                alert(err.message);
-            } finally {
-                byId("btnCrearPreRegistro").disabled = false;
+                var data = await leerJson(resp);
+                return { resp: resp, data: data };
             }
-        }
 
-        async function listarPreRegistros() {
-            var estatus = encodeURIComponent(val("filtroEstatus"));
-            var q = encodeURIComponent(val("filtroQ"));
-            var tbody = byId("tblPreRegistros");
-            tbody.innerHTML = "<tr><td colspan='12'>Cargando...</td></tr>";
+            // ---------- Avisos ----------
+            var toastTimer = 0;
+            function aviso(msg, tipo) {
+                var old = document.querySelector(".pr-toast"); if (old) old.remove();
+                var el = document.createElement("div");
+                tipo = tipo || "info";
+                el.className = "pr-toast " + tipo;
+                el.setAttribute("role", tipo === "bad" ? "alert" : "status");
+                el.innerHTML = '<i class="bi ' + ({ ok: "bi-check-circle-fill", bad: "bi-x-octagon-fill" }[tipo] || "bi-info-circle-fill") + '"></i><span></span>';
+                el.querySelector("span").textContent = msg;
+                document.body.appendChild(el);
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(function () { el.remove(); }, tipo === "bad" ? 7000 : 3500);
+            }
 
-            try {
-                var resp = await fetch(ENDPOINT_LISTAR + "?estatus=" + estatus + "&q=" + q + "&take=150", { headers: { "Accept": "application/json" } });
-                var data = await resp.json();
-                if (!resp.ok || !data || data.ok !== true) throw new Error((data && data.msg) ? data.msg : "No se pudo consultar pre-registros.");
+            function setStatus(text, type) {
+                var el = byId("resultStatus");
+                if (!el) return;
+                el.textContent = text;
+                el.classList.remove("ok", "err", "wait");
+                if (type) el.classList.add(type);
+            }
 
-                var rows = data.rows || [];
-                if (!rows.length) {
-                    tbody.innerHTML = "<tr><td colspan='12'>No hay pre-registros con esos filtros.</td></tr>";
+            // ---------- Validación ----------
+            function limpiarErrores() {
+                REQUIRED_FIELDS.forEach(function (f) { var el = byId(f.id); if (el) el.classList.remove("input-error"); });
+                var summary = byId("validationSummary");
+                if (summary) { summary.classList.remove("active"); summary.innerHTML = ""; }
+            }
+
+            function marcarErrores(faltantes) {
+                limpiarErrores();
+                faltantes.forEach(function (f) { var el = byId(f.id); if (el) el.classList.add("input-error"); });
+                var summary = byId("validationSummary");
+                if (summary) {
+                    summary.innerHTML = "<strong>No se puede crear el pre-registro.</strong> Captura los campos obligatorios:" +
+                        "<ul>" + faltantes.map(function (x) { return "<li>" + esc(x.label) + "</li>"; }).join("") + "</ul>";
+                    summary.classList.add("active");
+                }
+                if (faltantes.length) {
+                    var first = byId(faltantes[0].id);
+                    if (first) { first.focus(); first.scrollIntoView({ behavior: "smooth", block: "center" }); }
+                }
+            }
+
+            function campoTieneValor(id) { var el = byId(id); return !!el && String(el.value || "").trim().length > 0; }
+
+            function buildDto() {
+                return {
+                    areaOrigen: val("areaOrigen"), tipoMovimiento: val("tipoMovimiento"), clasificacion: val("clasificacion"),
+                    cantidad: Number(val("cantidad") || 0), tercero: val("tercero"), codigoSap: val("codigoSap"),
+                    placas: val("placas").toUpperCase(), producto: val("producto"), sku: val("sku"), documento: val("documento"),
+                    chofer: val("chofer"), origen: val("origen"), destino: val("destino"), condicion: val("condicion"), observaciones: val("observaciones")
+                };
+            }
+
+            function validar(dto) {
+                var faltantes = REQUIRED_FIELDS.filter(function (f) { return !campoTieneValor(f.id); });
+                if (faltantes.length) { marcarErrores(faltantes); return "Faltan campos obligatorios."; }
+                if (!Number.isFinite(dto.cantidad) || dto.cantidad <= 0 || Math.floor(dto.cantidad) !== dto.cantidad) {
+                    marcarErrores([{ id: "cantidad", label: "Cantidad entera mayor a cero" }]);
+                    return "La cantidad debe ser un número entero mayor a cero.";
+                }
+                // MEJORA: origen y destino iguales suele ser un error de captura
+                if (dto.origen.toUpperCase() === dto.destino.toUpperCase()) {
+                    marcarErrores([{ id: "destino", label: "El destino es igual al origen" }]);
+                    return "Origen y destino son iguales.";
+                }
+                limpiarErrores();
+                return "";
+            }
+
+            // ---------- Crear ----------
+            function urlHoja(data, pre) {
+                var hojaUrl = (data && data.hojaUrl) || ("/BasculaCamionera/PreRegistro/Hoja?token=" + encodeURIComponent((data && data.token) || (pre && pre.token) || ""));
+                return new URL(hojaUrl, window.location.origin).href;
+            }
+            function payloadDe(data, pre) {
+                return (data && (data.scanPayload || data.qrPayload)) || ("BASPRE|" + ((data && data.token) || (pre && pre.token) || ""));
+            }
+
+            function dibujarQr(texto) {
+                var cont = byId("qrPreview");
+                if (!cont) return;
+                cont.innerHTML = "";
+                if (!texto || typeof QRCode === "undefined") {
+                    cont.innerHTML = '<div class="vacio"><i class="bi bi-qr-code"></i>' + (texto ? "No se pudo dibujar el QR aquí; imprime la hoja." : "El QR aparecerá aquí al crear el pre-registro.") + "</div>";
                     return;
                 }
-
-                tbody.innerHTML = rows.map(function (r) {
-                    var hoja = "/BasculaCamionera/PreRegistro/Hoja?token=" + encodeURIComponent(r.token || "");
-                    var payload = "BASPRE|" + (r.token || "");
-                    return "<tr>" +
-                        td(r.folioPreRegistro) +
-                        td(r.estatus) +
-                        td(r.tipoMovimiento) +
-                        td(r.tercero) +
-                        td(r.producto) +
-                        td(formatearCantidad(r.cantidad)) +
-                        td(r.placas) +
-                        td(r.documento) +
-                        td(r.origen) +
-                        td(r.destino) +
-                        td(r.areaOrigen) +
-                        "<td>" +
-                            "<button class='pre-btn small primary' type='button' data-print='" + esc(hoja) + "'>Imprimir</button> " +
-                            "<button class='pre-btn small warning' type='button' data-copy='" + esc(payload) + "'>Copiar</button> " +
-                            (r.estatus !== "CERRADO" && r.estatus !== "CANCELADO" ? "<button class='pre-btn small danger' type='button' data-cancel='" + esc(r.token || "") + "'>Cancelar</button>" : "") +
-                        "</td>" +
-                        "</tr>";
-                }).join("");
-            } catch (err) {
-                tbody.innerHTML = "<tr><td colspan='11'>" + esc(err.message) + "</td></tr>";
-            }
-        }
-
-        function formatearCantidad(value) {
-            var n = Number(value || 0);
-            if (!Number.isFinite(n)) return "";
-            return n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
-        }
-
-        function actualizarEtiquetaCantidad() {
-            var clasificacion = val("clasificacion").toLowerCase();
-            var label = "Cantidad de unidades";
-            var hint = "Capture cuántas unidades transporta.";
-
-            if (clasificacion.indexOf("ganado") >= 0) {
-                label = "Cantidad de animales";
-                hint = "Capture cuántos animales transporta.";
-            } else if (clasificacion.indexOf("caja") >= 0) {
-                label = "Cantidad de cajas";
-                hint = "Capture cuántas cajas transporta.";
-            } else if (clasificacion.indexOf("canal") >= 0) {
-                label = "Cantidad de canales / medias canales";
-                hint = "Capture cuántas canales o medias canales transporta.";
-            } else if (clasificacion.indexOf("material") >= 0 || clasificacion.indexOf("insumo") >= 0) {
-                label = "Cantidad de piezas / unidades";
-                hint = "Capture cuántas piezas, bultos o unidades transporta.";
+                try { new QRCode(cont, { text: texto, width: 180, height: 180, correctLevel: QRCode.CorrectLevel ? QRCode.CorrectLevel.M : undefined }); }
+                catch (e) { cont.innerHTML = '<div class="vacio"><i class="bi bi-qr-code"></i>No se pudo dibujar el QR; imprime la hoja.</div>'; }
             }
 
-            var labelEl = byId("cantidadLabel");
-            if (labelEl) labelEl.innerHTML = esc(label) + ' <span class="required-mark">*</span>';
+            var creando = false;
+            async function crearPreRegistro(ev) {
+                if (ev) ev.preventDefault();
+                if (creando) return;
 
-            setText("cantidadHint", hint);
-        }
+                var dto = buildDto();
+                var error = validar(dto);
+                if (error) { setStatus(error, "err"); return; }
 
-        function td(value) {
-            return "<td title='" + esc(value) + "'>" + esc(value || "") + "</td>";
-        }
+                creando = true;
+                setStatus("Creando pre-registro…", "wait");
+                var btn = byId("btnCrearPreRegistro");
+                var htmlBtn = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Creando…';
 
-        function esc(value) {
-            return String(value == null ? "" : value)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/\"/g, "&quot;")
-                .replace(/'/g, "&#039;");
-        }
+                try {
+                    var r = await postJson(ENDPOINT_CREAR, dto);
+                    var data = r.data;
+                    if (!r.resp.ok || !data || data.ok !== true) throw new Error((data && data.msg) ? data.msg : "No se pudo crear el pre-registro.");
 
-        async function copiarTexto(texto) {
-            try {
-                await navigator.clipboard.writeText(texto);
-                alert("Copiado: " + texto);
-            } catch (e) {
-                prompt("Copie manualmente:", texto);
-            }
-        }
+                    ultimo = data;
+                    var pre = data.preRegistro || {};
+                    var hoja = urlHoja(data, pre);
+                    var payload = payloadDe(data, pre);
 
-        async function cancelarToken(token) {
-            if (!token) return;
-            var motivo = prompt("Motivo de cancelación:", "Cancelado desde pre-registro");
-            if (motivo === null) return;
+                    setStatus("Pre-registro creado", "ok");
+                    setText("folioPreview", pre.folioPreRegistro || "---");
+                    setText("scanPayloadPreview", payload);
+                    setText("hojaUrlPreview", hoja);
+                    dibujarQr(payload);
+                    byId("btnImprimirUltimo").disabled = false;
+                    byId("btnCopiarUltimo").disabled = false;
 
-            try {
-                var resp = await fetch(ENDPOINT_CANCELAR, {
-                    method: "POST",
-                    headers: { "Accept": "application/json", "Content-Type": "application/json" },
-                    body: JSON.stringify({ token: token, motivo: motivo || "Cancelado" })
-                });
-                var data = await resp.json();
-                if (!resp.ok || !data || data.ok !== true) throw new Error((data && data.msg) ? data.msg : "No se pudo cancelar.");
-                await listarPreRegistros();
-            } catch (err) {
-                alert(err.message);
-            }
-        }
+                    // CORRECCIÓN: antes se preguntaba con confirm() y luego se abría la hoja; como pasaba
+                    // después de esperar al servidor, el navegador bloqueaba la ventana. Ahora se resalta
+                    // el botón Imprimir y el usuario la abre con un clic.
+                    var bImp = byId("btnImprimirUltimo");
+                    bImp.classList.remove("destacar"); void bImp.offsetWidth; bImp.classList.add("destacar");
+                    bImp.focus({ preventScroll: true });
+                    if (window.matchMedia("(max-width: 1200px)").matches) byId("qrPreview").scrollIntoView({ behavior: "smooth", block: "center" });
+                    aviso("Pre-registro " + (pre.folioPreRegistro || "") + " creado. Imprime la hoja para caseta.", "ok");
 
-        async function buscarCatalogo(tipo) {
-            catalogMode = tipo;
-            catalogRows = [];
-            var title = tipo === "producto" ? "Buscar producto / artículo" : "Buscar proveedor / cliente";
-            setText("catalogTitle", title);
-            byId("catalogModal").classList.add("active");
-            setVal("catalogSearch", tipo === "producto" ? val("producto") : val("tercero"));
-            await cargarCatalogo();
-            byId("catalogSearch").focus();
-        }
-
-        async function cargarCatalogo() {
-            var q = encodeURIComponent(val("catalogSearch"));
-            var head = byId("catalogHead");
-            var body = byId("catalogBody");
-            body.innerHTML = "<tr><td>Cargando...</td></tr>";
-
-            try {
-                var url = catalogMode === "producto"
-                    ? ENDPOINT_ARTICULOS + "?q=" + q + "&take=60"
-                    : ENDPOINT_CLIENTES + "?q=" + q + "&take=60";
-
-                var resp = await fetch(url, { headers: { "Accept": "application/json" } });
-                var data = await resp.json();
-                if (!resp.ok || !data || data.ok !== true) throw new Error((data && data.msg) ? data.msg : "No se pudo cargar catálogo.");
-                catalogRows = data.rows || [];
-
-                if (catalogMode === "producto") {
-                    head.innerHTML = "<tr><th>Código</th><th>Producto</th><th>Acción</th></tr>";
-                    body.innerHTML = catalogRows.length ? catalogRows.map(function (r, i) {
-                        return "<tr><td>" + esc(r.productoCodigo) + "</td><td>" + esc(r.productoNombre) + "</td><td><button class='pre-btn small primary' data-select-catalog='" + i + "'>Seleccionar</button></td></tr>";
-                    }).join("") : "<tr><td colspan='3'>Sin resultados.</td></tr>";
-                } else {
-                    head.innerHTML = "<tr><th>Código SAP</th><th>Nombre</th><th>Clasificación</th><th>Acción</th></tr>";
-                    body.innerHTML = catalogRows.length ? catalogRows.map(function (r, i) {
-                        return "<tr><td>" + esc(r.codigoSap) + "</td><td>" + esc(r.nombre) + "</td><td>" + esc(r.clasificacion || r.canal || "") + "</td><td><button class='pre-btn small primary' data-select-catalog='" + i + "'>Seleccionar</button></td></tr>";
-                    }).join("") : "<tr><td colspan='4'>Sin resultados.</td></tr>";
+                    await listarPreRegistros();
+                } catch (err) {
+                    setStatus("Error al crear", "err");
+                    aviso(err.message, "bad");
+                } finally {
+                    creando = false;
+                    btn.disabled = false;
+                    btn.innerHTML = htmlBtn;
                 }
-            } catch (err) {
-                head.innerHTML = "";
-                body.innerHTML = "<tr><td>" + esc(err.message) + "</td></tr>";
-            }
-        }
-
-        function seleccionarCatalogo(index) {
-            var r = catalogRows[Number(index)] || null;
-            if (!r) return;
-
-            if (catalogMode === "producto") {
-                setVal("sku", r.productoCodigo || "");
-                setVal("producto", r.productoNombre || "");
-            } else {
-                setVal("codigoSap", r.codigoSap || "");
-                setVal("tercero", r.nombre || "");
             }
 
-            byId("catalogModal").classList.remove("active");
-        }
+            function limpiar() {
+                ["placas", "tercero", "codigoSap", "documento", "producto", "sku", "chofer", "condicion", "observaciones"].forEach(function (id) { setVal(id, ""); });
+                setVal("cantidad", "1");
+                setVal("origen", "PLANTA 1");
+                setVal("destino", "TIF 776");
+                actualizarEtiquetaCantidad();
+                actualizarTercero();
+                limpiarErrores();
+                setText("obsCont", "0");
+                ultimo = null;
+                setStatus("Sin pre-registro creado", "");
+                setText("folioPreview", "---");
+                setText("scanPayloadPreview", "---");
+                setText("hojaUrlPreview", "---");
+                dibujarQr("");
+                byId("btnImprimirUltimo").disabled = true;
+                byId("btnCopiarUltimo").disabled = true;
+                byId("tercero").focus();
+            }
 
-        function abrirUltimaHoja() {
-            if (!ultimo) return;
-            var pre = ultimo.preRegistro || {};
-            var hojaUrl = ultimo.hojaUrl || ("/BasculaCamionera/PreRegistro/Hoja?token=" + encodeURIComponent(ultimo.token || pre.token || ""));
-            window.open(new URL(hojaUrl, window.location.origin).href, "_blank");
-        }
+            // ---------- Lista ----------
+            var listaSeq = 0;
+            async function listarPreRegistros() {
+                var seq = ++listaSeq;
+                var estatus = encodeURIComponent(val("filtroEstatus"));
+                var q = encodeURIComponent(val("filtroQ"));
+                var tbody = byId("tblPreRegistros");
+                tbody.innerHTML = "<tr class='pr-empty'><td colspan='12'><span class='spinner-border spinner-border-sm'></span> Cargando…</td></tr>";
 
-        function copiarUltimo() {
-            if (!ultimo) return;
-            var pre = ultimo.preRegistro || {};
-            copiarTexto(ultimo.scanPayload || ultimo.qrPayload || ("BASPRE|" + (ultimo.token || pre.token || "")));
-        }
+                try {
+                    var resp = await fetch(ENDPOINT_LISTAR + "?estatus=" + estatus + "&q=" + q + "&take=150", { headers: { "Accept": "application/json" }, cache: "no-store", credentials: "same-origin" });
+                    var data = await leerJson(resp);
+                    if (seq !== listaSeq) return;
+                    if (!resp.ok || !data || data.ok !== true) throw new Error((data && data.msg) ? data.msg : "No se pudo consultar pre-registros.");
 
-        safeOn("frmPreRegistro", "submit", crearPreRegistro);
-        safeOn("btnLimpiar", "click", limpiar);
-        safeOn("btnRecargar", "click", listarPreRegistros);
-        safeOn("btnBuscarPendientes", "click", listarPreRegistros);
-        safeOn("btnAbrirBascula", "click", function () { window.location.href = URL_BASCULA; });
-        safeOn("btnImprimirUltimo", "click", abrirUltimaHoja);
-        safeOn("btnCopiarUltimo", "click", copiarUltimo);
-        safeOn("btnBuscarTercero", "click", function () { buscarCatalogo("tercero"); });
-        safeOn("btnBuscarProducto", "click", function () { buscarCatalogo("producto"); });
-        safeOn("clasificacion", "change", actualizarEtiquetaCantidad);
-        safeOn("btnCerrarCatalogo", "click", function () { byId("catalogModal").classList.remove("active"); });
-        safeOn("catalogSearch", "keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); cargarCatalogo(); } });
-        safeOn("catalogSearch", "input", debounce(cargarCatalogo, 350));
+                    var rows = data.rows || [];
+                    setText("preConteo", rows.length ? rows.length + " folio(s)" + (rows.length >= 150 ? " · se muestran los primeros 150" : "") : "");
+                    if (!rows.length) {
+                        tbody.innerHTML = "<tr class='pr-empty'><td colspan='12'><i class='bi bi-inbox'></i>No hay pre-registros con esos filtros.</td></tr>";
+                        return;
+                    }
 
-        REQUIRED_FIELDS.forEach(function (f) {
-            var el = byId(f.id);
-            if (!el) return;
+                    tbody.innerHTML = rows.map(function (r) {
+                        var hoja = "/BasculaCamionera/PreRegistro/Hoja?token=" + encodeURIComponent(r.token || "");
+                        var payload = "BASPRE|" + (r.token || "");
+                        var est = String(r.estatus || "");
+                        var cancelable = est !== "CERRADO" && est !== "CANCELADO";
+                        return "<tr>" +
+                            "<td class='folio' title='" + esc(r.folioPreRegistro) + "'>" + esc(r.folioPreRegistro || "") + "</td>" +
+                            "<td><span class='pr-est " + esc(est) + "'>" + esc(ESTATUS_TXT[est] || est) + "</span></td>" +
+                            td(r.tipoMovimiento) + td(r.tercero) + td(r.producto) +
+                            "<td class='num'>" + esc(formatearCantidad(r.cantidad)) + "</td>" +
+                            "<td class='placa'>" + esc(r.placas || "") + "</td>" +
+                            td(r.documento) + td(r.origen) + td(r.destino) + td(r.areaOrigen) +
+                            "<td class='acc'><div class='pr-acc'>" +
+                            "<button class='pre-btn small' type='button' data-print='" + esc(hoja) + "' title='Imprimir hoja QR'><i class='bi bi-printer'></i> Imprimir</button>" +
+                            "<button class='pre-btn small icon' type='button' data-copy='" + esc(payload) + "' title='Copiar código para caseta' aria-label='Copiar código'><i class='bi bi-clipboard'></i></button>" +
+                            (cancelable ? "<button class='pre-btn small icon danger' type='button' data-cancel='" + esc(r.token || "") + "' data-folio='" + esc(r.folioPreRegistro || "") + "' title='Cancelar' aria-label='Cancelar'><i class='bi bi-x-circle'></i></button>" : "") +
+                            "</div></td>" +
+                            "</tr>";
+                    }).join("");
+                } catch (err) {
+                    if (seq !== listaSeq) return;
+                    setText("preConteo", "");
+                    // CORRECCIÓN: la fila de error usaba 11 columnas en una tabla de 12
+                    tbody.innerHTML = "<tr class='pr-empty err'><td colspan='12'><i class='bi bi-wifi-off'></i>" + esc(err.message) + "</td></tr>";
+                }
+            }
 
-            var handler = function () {
-                if (campoTieneValor(f.id)) el.classList.remove("input-error");
+            function formatearCantidad(value) {
+                var n = Number(value || 0);
+                return Number.isFinite(n) ? n.toLocaleString("es-MX", { maximumFractionDigits: 2 }) : "";
+            }
+            function td(value) { return "<td title='" + esc(value) + "'>" + esc(value || "") + "</td>"; }
 
-                var faltantes = REQUIRED_FIELDS.filter(function (x) { return !campoTieneValor(x.id); });
-                if (!faltantes.length) limpiarErrores();
-            };
+            // ---------- Etiquetas dinámicas ----------
+            function actualizarEtiquetaCantidad() {
+                var c = val("clasificacion").toLowerCase();
+                var label = "Cantidad de unidades", hint = "Capture cuántas unidades transporta.";
+                if (c.indexOf("ganado") >= 0) { label = "Cantidad de animales"; hint = "Capture cuántos animales transporta."; }
+                else if (c.indexOf("caja") >= 0) { label = "Cantidad de cajas"; hint = "Capture cuántas cajas transporta."; }
+                else if (c.indexOf("canal") >= 0) { label = "Canales / medias canales"; hint = "Capture cuántas canales o medias canales transporta."; }
+                else if (c.indexOf("material") >= 0 || c.indexOf("insumo") >= 0) { label = "Piezas / unidades"; hint = "Capture cuántas piezas, bultos o unidades transporta."; }
+                var labelEl = byId("cantidadLabel");
+                if (labelEl) labelEl.innerHTML = esc(label) + ' <span class="required-mark">*</span>';
+                setText("cantidadHint", hint);
+            }
 
-            el.addEventListener("input", handler);
-            el.addEventListener("change", handler);
-        });
+            // MEJORA: el campo dice "Proveedor" en entradas y "Cliente" en salidas
+            function actualizarTercero() {
+                var salida = val("tipoMovimiento").toLowerCase().indexOf("salida") === 0;
+                var lbl = byId("lblTercero");
+                if (lbl) lbl.innerHTML = (salida ? "Cliente" : "Proveedor") + ' <span class="required-mark">*</span>';
+                setText("hintTercero", salida ? "Cliente que recibe la mercancía (búscalo en el catálogo SAP)." : "Proveedor que entrega (búscalo en el catálogo SAP).");
+                var chip = byId("preMovChip");
+                if (chip) {
+                    chip.className = "pr-mov " + (salida ? "salida" : "entrada");
+                    chip.innerHTML = salida ? '<i class="bi bi-box-arrow-up-right"></i> Salida' : '<i class="bi bi-box-arrow-in-down"></i> Entrada';
+                }
+            }
 
-        byId("tblPreRegistros").addEventListener("click", function (e) {
-            var t = e.target;
-            if (!t) return;
-            if (t.dataset.print) window.open(t.dataset.print, "_blank");
-            if (t.dataset.copy) copiarTexto(t.dataset.copy);
-            if (t.dataset.cancel) cancelarToken(t.dataset.cancel);
-        });
+            // ---------- Copiar ----------
+            // CORRECCIÓN: sin permiso de portapapeles (sitio sin https) se abría un prompt; ahora se copia igual
+            async function copiarTexto(texto) {
+                var ok = false;
+                try {
+                    if (window.isSecureContext && navigator.clipboard) { await navigator.clipboard.writeText(texto); ok = true; }
+                } catch (e) { }
+                if (!ok) {
+                    var ta = document.createElement("textarea");
+                    ta.value = texto; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;left:-9999px;top:0";
+                    document.body.appendChild(ta); ta.select();
+                    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+                    ta.remove();
+                }
+                aviso(ok ? "Código copiado: " + texto : "No se pudo copiar. Código: " + texto, ok ? "ok" : "bad");
+            }
 
-        byId("catalogBody").addEventListener("click", function (e) {
-            var t = e.target;
-            if (t && t.dataset.selectCatalog !== undefined) seleccionarCatalogo(t.dataset.selectCatalog);
-        });
+            // ---------- Cancelar ----------
+            // MEJORA: ventana propia con motivo obligatorio en lugar de prompt()
+            function cancelarToken(tok, folio) {
+                if (!tok) return;
+                cancelToken = tok;
+                setText("preCancelFolio", folio || "—");
+                setVal("preCancelMotivo", "");
+                byId("preCancelDialog").showModal();
+                byId("preCancelMotivo").focus();
+            }
+            async function confirmarCancelacion() {
+                var motivo = val("preCancelMotivo");
+                if (motivo.length < 5) { byId("preCancelMotivo").classList.add("input-error"); byId("preCancelMotivo").focus(); return; }
+                var btn = byId("preCancelConfirmar");
+                btn.disabled = true;
+                try {
+                    var r = await postJson(ENDPOINT_CANCELAR, { token: cancelToken, motivo: motivo });
+                    if (!r.resp.ok || !r.data || r.data.ok !== true) throw new Error((r.data && r.data.msg) ? r.data.msg : "No se pudo cancelar.");
+                    byId("preCancelDialog").close();
+                    aviso("Pre-registro cancelado.", "ok");
+                    await listarPreRegistros();
+                } catch (err) {
+                    aviso(err.message, "bad");
+                } finally { btn.disabled = false; }
+            }
 
-        function debounce(fn, ms) {
-            var timer = null;
-            return function () {
-                clearTimeout(timer);
-                timer = setTimeout(fn, ms);
-            };
-        }
+            // ---------- Catálogos ----------
+            async function buscarCatalogo(tipo) {
+                catalogMode = tipo;
+                catalogRows = [];
+                setText("catalogTitle", tipo === "producto" ? "Buscar producto / artículo" : (val("tipoMovimiento").toLowerCase().indexOf("salida") === 0 ? "Buscar cliente" : "Buscar proveedor"));
+                var dlg = byId("catalogModal");
+                if (!dlg.open) dlg.showModal();
+                setVal("catalogSearch", tipo === "producto" ? val("producto") : val("tercero"));
+                byId("catalogSearch").focus();
+                byId("catalogSearch").select();
+                await cargarCatalogo();
+            }
 
-        actualizarEtiquetaCantidad();
-        listarPreRegistros();
-    })();
-</script>
+            async function cargarCatalogo() {
+                var seq = ++catalogSeq;
+                var q = encodeURIComponent(val("catalogSearch"));
+                var head = byId("catalogHead"), body = byId("catalogBody");
+                body.innerHTML = "<tr><td colspan='4' style='padding:20px;text-align:center;color:var(--c-muted)'><span class='spinner-border spinner-border-sm'></span> Cargando…</td></tr>";
+                try {
+                    var url = catalogMode === "producto" ? ENDPOINT_ARTICULOS + "?q=" + q + "&take=60" : ENDPOINT_CLIENTES + "?q=" + q + "&take=60";
+                    var resp = await fetch(url, { headers: { "Accept": "application/json" }, credentials: "same-origin" });
+                    var data = await leerJson(resp);
+                    // CORRECCIÓN: una búsqueda lenta podía pisar los resultados de una más reciente
+                    if (seq !== catalogSeq) return;
+                    if (!resp.ok || !data || data.ok !== true) throw new Error((data && data.msg) ? data.msg : "No se pudo cargar el catálogo.");
+                    catalogRows = data.rows || [];
+                    catalogActiva = catalogRows.length ? 0 : -1;
+
+                    if (catalogMode === "producto") {
+                        head.innerHTML = "<tr><th>Código</th><th>Producto</th></tr>";
+                        body.innerHTML = catalogRows.length ? catalogRows.map(function (r, i) {
+                            return "<tr data-i='" + i + "'><td style='font-family:ui-monospace,Consolas,monospace;font-weight:700'>" + esc(r.productoCodigo) + "</td><td>" + esc(r.productoNombre) + "</td></tr>";
+                        }).join("") : "<tr><td colspan='2' style='padding:20px;text-align:center;color:var(--c-muted)'>Sin resultados.</td></tr>";
+                    } else {
+                        head.innerHTML = "<tr><th>Código SAP</th><th>Nombre</th><th>Clasificación</th></tr>";
+                        body.innerHTML = catalogRows.length ? catalogRows.map(function (r, i) {
+                            return "<tr data-i='" + i + "'><td style='font-family:ui-monospace,Consolas,monospace;font-weight:700'>" + esc(r.codigoSap) + "</td><td>" + esc(r.nombre) + "</td><td>" + esc(r.clasificacion || r.canal || "") + "</td></tr>";
+                        }).join("") : "<tr><td colspan='3' style='padding:20px;text-align:center;color:var(--c-muted)'>Sin resultados.</td></tr>";
+                    }
+                    marcarActiva();
+                } catch (err) {
+                    if (seq !== catalogSeq) return;
+                    head.innerHTML = "";
+                    body.innerHTML = "<tr><td style='padding:20px;text-align:center;color:var(--bad)'>" + esc(err.message) + "</td></tr>";
+                }
+            }
+
+            function marcarActiva() {
+                document.querySelectorAll("#catalogBody tr[data-i]").forEach(function (tr) {
+                    var on = Number(tr.dataset.i) === catalogActiva;
+                    tr.classList.toggle("activa", on);
+                    if (on) tr.scrollIntoView({ block: "nearest" });
+                });
+            }
+
+            function seleccionarCatalogo(index) {
+                var r = catalogRows[Number(index)] || null;
+                if (!r) return;
+                if (catalogMode === "producto") { setVal("sku", r.productoCodigo || ""); setVal("producto", r.productoNombre || ""); }
+                else { setVal("codigoSap", r.codigoSap || ""); setVal("tercero", r.nombre || ""); }
+                ["sku", "producto", "codigoSap", "tercero"].forEach(function (id) { var el = byId(id); if (el && el.value) el.classList.remove("input-error"); });
+                byId("catalogModal").close();
+                var sig = byId(catalogMode === "producto" ? "placas" : "documento");
+                if (sig) sig.focus();
+            }
+
+            function abrirUltimaHoja() { if (ultimo) window.open(urlHoja(ultimo, ultimo.preRegistro || {}), "_blank"); }
+            function copiarUltimo() { if (ultimo) copiarTexto(payloadDe(ultimo, ultimo.preRegistro || {})); }
+
+            function debounce(fn, ms) {
+                var timer = null;
+                return function () { clearTimeout(timer); timer = setTimeout(fn, ms); };
+            }
+
+            // ---------- Eventos ----------
+            safeOn("frmPreRegistro", "submit", crearPreRegistro);
+            safeOn("btnLimpiar", "click", limpiar);
+            safeOn("btnRecargar", "click", listarPreRegistros);
+            safeOn("btnBuscarPendientes", "click", listarPreRegistros);
+            safeOn("btnAbrirBascula", "click", function () { window.location.href = URL_BASCULA; });
+            safeOn("btnImprimirUltimo", "click", abrirUltimaHoja);
+            safeOn("btnCopiarUltimo", "click", copiarUltimo);
+            safeOn("btnBuscarTercero", "click", function () { buscarCatalogo("tercero"); });
+            safeOn("btnBuscarProducto", "click", function () { buscarCatalogo("producto"); });
+            safeOn("clasificacion", "change", actualizarEtiquetaCantidad);
+            safeOn("tipoMovimiento", "change", actualizarTercero);
+            safeOn("filtroEstatus", "change", listarPreRegistros);
+            safeOn("filtroQ", "keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); listarPreRegistros(); } });
+            safeOn("filtroQ", "input", debounce(listarPreRegistros, 450));
+            safeOn("placas", "input", function () { var el = byId("placas"), p = el.selectionStart; el.value = el.value.toUpperCase(); try { el.setSelectionRange(p, p); } catch (e) { } });
+            safeOn("observaciones", "input", function () { setText("obsCont", val("observaciones").length); });
+            // Enter en Proveedor o Producto abre el buscador (antes enviaba el formulario a medias)
+            ["tercero", "producto"].forEach(function (id) {
+                safeOn(id, "keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); buscarCatalogo(id === "producto" ? "producto" : "tercero"); } });
+            });
+
+            safeOn("btnCerrarCatalogo", "click", function () { byId("catalogModal").close(); });
+            safeOn("catalogSearch", "input", debounce(cargarCatalogo, 350));
+            safeOn("catalogSearch", "keydown", function (e) {
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    if (!catalogRows.length) return;
+                    catalogActiva = (catalogActiva + (e.key === "ArrowDown" ? 1 : -1) + catalogRows.length) % catalogRows.length;
+                    marcarActiva();
+                } else if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (catalogActiva >= 0) seleccionarCatalogo(catalogActiva); else cargarCatalogo();
+                }
+            });
+            byId("catalogBody").addEventListener("click", function (e) {
+                var tr = e.target.closest("tr[data-i]");
+                if (tr) seleccionarCatalogo(tr.dataset.i);
+            });
+            byId("catalogModal").addEventListener("click", function (e) { if (e.target === this) this.close(); });
+
+            document.querySelectorAll("#preCancelDialog [data-cerrar]").forEach(function (b) { b.addEventListener("click", function () { byId("preCancelDialog").close(); }); });
+            safeOn("preCancelConfirmar", "click", confirmarCancelacion);
+            safeOn("preCancelMotivo", "input", function () { byId("preCancelMotivo").classList.remove("input-error"); });
+
+            REQUIRED_FIELDS.forEach(function (f) {
+                var el = byId(f.id);
+                if (!el) return;
+                var handler = function () {
+                    if (campoTieneValor(f.id)) el.classList.remove("input-error");
+                    if (!REQUIRED_FIELDS.some(function (x) { return !campoTieneValor(x.id); })) limpiarErrores();
+                };
+                el.addEventListener("input", handler);
+                el.addEventListener("change", handler);
+            });
+
+            // Botones de la tabla (funciona aunque se dé clic sobre el ícono)
+            byId("tblPreRegistros").addEventListener("click", function (e) {
+                var b = e.target.closest("button");
+                if (!b) return;
+                if (b.dataset.print) window.open(b.dataset.print, "_blank");
+                if (b.dataset.copy) copiarTexto(b.dataset.copy);
+                if (b.dataset.cancel) cancelarToken(b.dataset.cancel, b.dataset.folio);
+            });
+
+            // QR: si la copia local no existe se carga desde CDN (antes con document.write, ya no recomendado)
+            function asegurarQr(cb) {
+                if (typeof QRCode !== "undefined") return cb();
+                var s = document.createElement("script");
+                s.src = "https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js";
+                s.onload = cb; s.onerror = cb;
+                document.head.appendChild(s);
+            }
+
+            actualizarEtiquetaCantidad();
+            actualizarTercero();
+            asegurarQr(function () { });
+            listarPreRegistros();
+        })();
+    </script>
+}

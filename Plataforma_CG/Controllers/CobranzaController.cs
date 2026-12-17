@@ -43,7 +43,8 @@ namespace Plataforma_CG.Controllers
             string? cliente = null,
             DateTime? desde = null,
             DateTime? hasta = null,
-            CancellationToken ct = default)
+            CancellationToken ct = default,
+            string? modo = null)
         {
             var query =
                 _context.CobranzaCompromisos
@@ -77,7 +78,30 @@ namespace Plataforma_CG.Controllers
                         x.OrdenVentaConsecutivo.Contains(c));
             }
 
-            if (desde.HasValue)
+            modo = NormalizarModoCobranza(modo);
+            var hoyFiltro = DateTime.Today;
+            var finFiltro = hoyFiltro.AddDays(8);
+            if (modo == "ENTREGA7")
+                query = query.Where(x => _context.OrdenVenta.Any(o =>
+                    o.Id == x.OrdenVentaId && o.FechaEntrega >= hoyFiltro && o.FechaEntrega < finFiltro)
+                    && _context.CobranzaCompromisoFacturas.Any(f => f.CobranzaCompromisoId == x.Id && !f.Pagada && f.PendienteActual > 0.01m));
+            else if (modo == "VENCE7")
+                query = query.Where(x => _context.CobranzaCompromisoFacturas.Any(f =>
+                    f.CobranzaCompromisoId == x.Id && !f.Pagada && f.PendienteActual > 0.01m
+                    && f.FechaVencimiento >= hoyFiltro && f.FechaVencimiento < finFiltro));
+            else if (modo == "VENCE_ENTREGA7")
+                query = query.Where(x => _context.OrdenVenta.Any(o => o.Id == x.OrdenVentaId
+                    && o.FechaEntrega >= hoyFiltro && o.FechaEntrega < finFiltro
+                    && _context.CobranzaCompromisoFacturas.Any(f => f.CobranzaCompromisoId == x.Id
+                        && !f.Pagada && f.PendienteActual > 0.01m
+                        && EF.Functions.DateDiffDay(o.FechaEntrega, f.FechaVencimiento) >= 0
+                        && EF.Functions.DateDiffDay(o.FechaEntrega, f.FechaVencimiento) <= 7)));
+            else if (modo == "AUTORIZADOS")
+                query = query.Where(x => _context.CobranzaCompromisoHistoricos.Any(h =>
+                    h.CobranzaCompromisoId == x.Id && h.TipoEvento == EventoReprogramacion));
+
+            // Los modos especiales tienen su propio periodo (o todo el histórico).
+            if (modo == "TODOS" && desde.HasValue)
             {
                 var inicio =
                     desde.Value.Date;
@@ -87,7 +111,7 @@ namespace Plataforma_CG.Controllers
                         x.FechaCompromiso >= inicio);
             }
 
-            if (hasta.HasValue)
+            if (modo == "TODOS" && hasta.HasValue)
             {
                 var fin =
                     hasta.Value.Date.AddDays(1);
@@ -109,6 +133,36 @@ namespace Plataforma_CG.Controllers
                 registros
                     .Select(x => x.Id)
                     .ToList();
+
+            var documentos = await _context.CobranzaCompromisoFacturas.AsNoTracking()
+                .Where(f => ids.Contains(f.CobranzaCompromisoId))
+                .OrderBy(f => f.FechaVencimiento).ThenBy(f => f.Id)
+                .Select(f => new
+                {
+                    f.CobranzaCompromisoId,
+                    Factura = new CobranzaFacturaDetalleViewModel
+                    {
+                        Id = f.Id,
+                        SapDocEntry = f.SapDocEntry,
+                        SapDocNum = f.SapDocNum,
+                        FechaFactura = f.FechaFactura,
+                        FechaVencimiento = f.FechaVencimiento,
+                        Moneda = f.Moneda,
+                        Importe = f.Importe,
+                        PendienteActual = f.PendienteActual,
+                        Pagada = f.Pagada
+                    }
+                }).ToListAsync(ct);
+            var documentosPorCompromiso = documentos.GroupBy(f => f.CobranzaCompromisoId)
+                .ToDictionary(g => g.Key, g => g.Select(f => f.Factura).ToList());
+            var autorizacionesPorCompromiso = await _context.CobranzaCompromisoHistoricos.AsNoTracking()
+                .Where(h => ids.Contains(h.CobranzaCompromisoId) && h.TipoEvento == EventoReprogramacion)
+                .GroupBy(h => h.CobranzaCompromisoId)
+                .Select(g => new { Id = g.Key, Cantidad = g.Count() })
+                .ToDictionaryAsync(x => x.Id, x => x.Cantidad, ct);
+            ViewBag.DocumentosPorCompromiso = documentosPorCompromiso;
+            ViewBag.AutorizacionesPorCompromiso = autorizacionesPorCompromiso;
+            ViewBag.ModoCobranza = modo;
 
             var facturasPorCompromiso =
                 ids.Count == 0
@@ -674,7 +728,7 @@ namespace Plataforma_CG.Controllers
                 TempData[ok ? "Success" : "Error"] =
                     ok
                         ? "Compromiso validado correctamente contra SAP."
-                        : "No se encontró el compromiso o no tiene facturas relacionadas.";
+                        : "Validación SAP incompleta: compromiso sin facturas, factura no localizada, cancelada o error consultando saldos/pagos. Revisa el detalle y el log de SIGO.";
             }
             catch (Exception ex)
             {
@@ -999,7 +1053,8 @@ namespace Plataforma_CG.Controllers
             string? cliente = null,
             DateTime? desde = null,
             DateTime? hasta = null,
-            CancellationToken ct = default)
+            CancellationToken ct = default,
+            string? modo = null)
         {
             var query =
                 _context.CobranzaCompromisos
@@ -1033,7 +1088,30 @@ namespace Plataforma_CG.Controllers
                         x.OrdenVentaConsecutivo.Contains(c));
             }
 
-            if (desde.HasValue)
+            modo = NormalizarModoCobranza(modo);
+            var hoyFiltro = DateTime.Today;
+            var finFiltro = hoyFiltro.AddDays(8);
+            if (modo == "ENTREGA7")
+                query = query.Where(x => _context.OrdenVenta.Any(o =>
+                    o.Id == x.OrdenVentaId && o.FechaEntrega >= hoyFiltro && o.FechaEntrega < finFiltro)
+                    && _context.CobranzaCompromisoFacturas.Any(f => f.CobranzaCompromisoId == x.Id && !f.Pagada && f.PendienteActual > 0.01m));
+            else if (modo == "VENCE7")
+                query = query.Where(x => _context.CobranzaCompromisoFacturas.Any(f =>
+                    f.CobranzaCompromisoId == x.Id && !f.Pagada && f.PendienteActual > 0.01m
+                    && f.FechaVencimiento >= hoyFiltro && f.FechaVencimiento < finFiltro));
+            else if (modo == "VENCE_ENTREGA7")
+                query = query.Where(x => _context.OrdenVenta.Any(o => o.Id == x.OrdenVentaId
+                    && o.FechaEntrega >= hoyFiltro && o.FechaEntrega < finFiltro
+                    && _context.CobranzaCompromisoFacturas.Any(f => f.CobranzaCompromisoId == x.Id
+                        && !f.Pagada && f.PendienteActual > 0.01m
+                        && EF.Functions.DateDiffDay(o.FechaEntrega, f.FechaVencimiento) >= 0
+                        && EF.Functions.DateDiffDay(o.FechaEntrega, f.FechaVencimiento) <= 7)));
+            else if (modo == "AUTORIZADOS")
+                query = query.Where(x => _context.CobranzaCompromisoHistoricos.Any(h =>
+                    h.CobranzaCompromisoId == x.Id && h.TipoEvento == EventoReprogramacion));
+
+            // Los modos especiales tienen su propio periodo (o todo el histórico).
+            if (modo == "TODOS" && desde.HasValue)
             {
                 var inicio =
                     desde.Value.Date;
@@ -1043,7 +1121,7 @@ namespace Plataforma_CG.Controllers
                         x.FechaCompromiso >= inicio);
             }
 
-            if (hasta.HasValue)
+            if (modo == "TODOS" && hasta.HasValue)
             {
                 var fin =
                     hasta.Value.Date.AddDays(1);
@@ -1059,6 +1137,39 @@ namespace Plataforma_CG.Controllers
                         x.FechaRegistro)
                     .ToListAsync(ct);
 
+            var ids = rows.Select(x => x.Id).ToList();
+            var documentos = await _context.CobranzaCompromisoFacturas.AsNoTracking()
+                .Where(f => ids.Contains(f.CobranzaCompromisoId))
+                .OrderBy(f => f.FechaVencimiento).ThenBy(f => f.Id)
+                .Select(f => new
+                {
+                    f.CobranzaCompromisoId,
+                    Factura = new CobranzaFacturaDetalleViewModel
+                    {
+                        Id = f.Id,
+                        SapDocEntry = f.SapDocEntry,
+                        SapDocNum = f.SapDocNum,
+                        FechaFactura = f.FechaFactura,
+                        FechaVencimiento = f.FechaVencimiento,
+                        Moneda = f.Moneda,
+                        Importe = f.Importe,
+                        PendienteActual = f.PendienteActual,
+                        Pagada = f.Pagada
+                    }
+                }).ToListAsync(ct);
+            var documentosPorCompromiso = documentos.GroupBy(f => f.CobranzaCompromisoId)
+                .ToDictionary(g => g.Key, g => g.Select(f => f.Factura).ToList());
+            var autorizacionesPorCompromiso = await _context.CobranzaCompromisoHistoricos.AsNoTracking()
+                .Where(h => ids.Contains(h.CobranzaCompromisoId) && h.TipoEvento == EventoReprogramacion)
+                .GroupBy(h => h.CobranzaCompromisoId)
+                .Select(g => new { Id = g.Key, Cantidad = g.Count() })
+                .ToDictionaryAsync(x => x.Id, x => x.Cantidad, ct);
+            var ordenIds = rows.Select(x => x.OrdenVentaId).Distinct().ToList();
+            var entregas = await _context.OrdenVenta.AsNoTracking()
+                .Where(o => ordenIds.Contains(o.Id))
+                .Select(o => new { o.Id, Fecha = (DateTime?)o.FechaEntrega })
+                .ToDictionaryAsync(o => o.Id, o => o.Fecha, ct);
+
             static string Csv(string? s) =>
                 "\"" +
                 (s ?? "")
@@ -1071,10 +1182,13 @@ namespace Plataforma_CG.Controllers
             sb.AppendLine(
                 "Id,OV,ClienteCodigo,ClienteNombre," +
                 "SaldoInicial,SaldoActual,FechaCompromiso," +
-                "Estatus,UsuarioRegistro,FechaRegistro,UltimaValidacion");
+                "Estatus,UsuarioRegistro,FechaRegistro,UltimaValidacion,EntregaOV,DocumentosSAP,VencimientosSAP,Reprogramaciones");
 
             foreach (var x in rows)
             {
+                var docs = documentosPorCompromiso.TryGetValue(x.Id, out var d) ? d : new List<CobranzaFacturaDetalleViewModel>();
+                var fechaEntrega = entregas.TryGetValue(x.OrdenVentaId, out var e) ? e : null;
+                var autorizaciones = autorizacionesPorCompromiso.TryGetValue(x.Id, out var a) ? a : 0;
                 sb.AppendLine(
                     string.Join(
                         ",",
@@ -1094,7 +1208,11 @@ namespace Plataforma_CG.Controllers
                         x.FechaRegistro.ToString(
                             "yyyy-MM-dd HH:mm:ss"),
                         x.FechaUltimaValidacion?.ToString(
-                            "yyyy-MM-dd HH:mm:ss") ?? ""
+                            "yyyy-MM-dd HH:mm:ss") ?? "",
+                        fechaEntrega?.ToString("yyyy-MM-dd") ?? "",
+                        Csv(string.Join("; ", docs.Select(f => f.SapDocNum?.ToString() ?? "Sin folio"))),
+                        Csv(string.Join("; ", docs.Select(f => ((DateTime?)f.FechaVencimiento)?.ToString("yyyy-MM-dd") ?? "Sin fecha"))),
+                        autorizaciones
                     ));
             }
 
@@ -1111,6 +1229,16 @@ namespace Plataforma_CG.Controllers
                 "text/csv; charset=utf-8",
                 $"Cobranza_{DateTime.Now:yyyyMMdd_HHmm}.csv");
         }
+
+        private static string NormalizarModoCobranza(string? modo) =>
+            (modo ?? "").Trim().ToUpperInvariant() switch
+            {
+                "ENTREGA7" => "ENTREGA7",
+                "VENCE7" => "VENCE7",
+                "VENCE_ENTREGA7" => "VENCE_ENTREGA7",
+                "AUTORIZADOS" => "AUTORIZADOS",
+                _ => "TODOS"
+            };
 
         private static int OrdenEstatus(
             string? estatus)

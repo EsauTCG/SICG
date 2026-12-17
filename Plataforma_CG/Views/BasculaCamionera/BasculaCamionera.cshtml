@@ -1,4 +1,4 @@
-﻿@* VERSION BASCULA-CANTIDAD-RUTA-V3 *@
+﻿@* VERSION BASCULA-CANTIDAD-RUTA-V4 (diseño SIGO) *@
 @{
     Layout = "~/Views/Shared/_Layout2.cshtml";
     ViewData["Title"] = "Báscula Camionera";
@@ -7,27 +7,29 @@
 <link rel="stylesheet" href="~/css/bascula-camionera-grid.css" asp-append-version="true" />
 
 
-<div class="window" id="basculaApp" data-version="BASCULA-CANTIDAD-RUTA-V3">
+<div class="window" id="basculaApp" data-version="BASCULA-CANTIDAD-RUTA-V4">
+    @* Token de seguridad que bascula-camionera.js manda en las peticiones POST *@
+    <form id="basTokenForm" hidden>@Html.AntiForgeryToken()</form>
+
     <div class="app-header">
         <div class="brand-block">
-            <div class="brand-mark">CG</div>
+            <div class="brand-mark"><i class="bi bi-truck"></i></div>
             <div>
                 <div class="eyebrow">Caseta de control</div>
-                <h1>Báscula Camionera</h1>
-                <p>Entradas, salidas, ganado, cajas de carne, insumos, bitácora y ticket Epson.</p>
+                <h1>Báscula camionera</h1>
+                <p>Entradas, salidas, ganado, cajas de carne e insumos · Operador: @(User?.Identity?.Name ?? "Supervisor Báscula")</p>
             </div>
         </div>
 
         <div class="toolbar header-actions">
-            <button class="tool-btn primary" type="button" id="btnNuevo">Nuevo</button>
-            <button class="tool-btn" type="button" id="btnImprimirActual">Imprimir ticket</button>
-            <button class="tool-btn" type="button" id="btnExportCsv">Exportar Excel</button>
-            <button class="tool-btn danger" type="button" id="btnLimpiarDemo">Limpiar demo</button>
+            <button class="tool-btn primary" type="button" id="btnNuevo"><i class="bi bi-plus-lg"></i> Nuevo</button>
+            <button class="tool-btn" type="button" id="btnImprimirActual"><i class="bi bi-printer"></i> Imprimir ticket</button>
+            <button class="tool-btn" type="button" id="btnExportCsv"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</button>
         </div>
     </div>
 
     <div class="operator-strip">
-        <div class="strip-item"><span>Caseta</span><strong></strong></div>
+        <div class="strip-item"><span>Caseta</span><strong>Báscula 776</strong></div>
         <div class="strip-item"><span>Operador</span><strong>@(User?.Identity?.Name ?? "Supervisor Báscula")</strong></div>
         <div class="strip-item"><span>Empresa</span><strong>Carnes G SA de CV</strong></div>
         <div class="strip-item"><span>Ambiente</span><strong>Demo local / TCP listo</strong></div>
@@ -36,11 +38,11 @@
     <div class="content">
         <div class="workspace">
             <div class="tabs">
-                <button class="tab active" type="button" data-view="registro">Registro de pesaje</button>
-                <button class="tab" type="button" data-view="pendientes">Pendientes de salida</button>
-                <button class="tab" type="button" data-view="historial">Historial</button>
-                <button class="tab" type="button" data-view="bitacora">Bitácora</button>
-                <button class="tab" type="button" data-view="configuracion">Configuración TCP / Epson</button>
+                <button class="tab active" type="button" data-view="registro"><i class="bi bi-speedometer"></i> Registro de pesaje</button>
+                <button class="tab" type="button" data-view="pendientes"><i class="bi bi-hourglass-split"></i> Pendientes de salida</button>
+                <button class="tab" type="button" data-view="historial"><i class="bi bi-clock-history"></i> Historial</button>
+                <button class="tab" type="button" data-view="bitacora"><i class="bi bi-journal-text"></i> Bitácora</button>
+                <button class="tab" type="button" data-view="configuracion"><i class="bi bi-gear"></i> Configuración TCP / Epson</button>
             </div>
 
             <div class="section">
@@ -91,11 +93,11 @@
                                 <div class="truck-img-shadow"></div>
                             </div>
                         </div>
-@* 
+                        @* 
                         <div class="peso-actions peso-actions-test">
                             <button class="tool-btn primary" type="button" id="btnCapturarPeso">Capturar peso</button>
                             <button class="tool-btn" type="button" id="btnSimularPeso">Simular peso</button> *@
-                           @*  <button class="tool-btn danger" type="button" id="btnProbarCero">Probar 0 kg</button>
+                        @*  <button class="tool-btn danger" type="button" id="btnProbarCero">Probar 0 kg</button>
                         </div> *@
                     </div>
 
@@ -123,43 +125,41 @@
                         <span class="muted">Último movimiento</span>
                     </div>
 
-                <div class="panic-actions-bar" aria-label="Acciones principales de pesaje">
-                    <div class="panic-actions-title">
-                       
-                        
-                    </div>
+                    <div class="panic-actions-bar" aria-label="Acciones principales de pesaje">
+                        <div class="panic-actions-title">
+                        </div>
 
-                    <div class="panic-actions-buttons">
-                        <button class="panic-btn panic-btn-entry"
-                                type="button"
-                                id="btnGuardarEntrada"
-                                title="Guardar el primer peso como entrada">
-                            <span class="panic-btn-icon"><i class="bi bi-box-arrow-in-down"></i></span>
-                            <span class="panic-btn-copy">
-                                <small>PRIMER PESO</small>
-                                <strong>GUARDAR ENTRADA</strong>
-                            </span>
-                        </button>
+                        <div class="panic-actions-buttons">
+                            <button class="panic-btn panic-btn-entry"
+                                    type="button"
+                                    id="btnGuardarEntrada"
+                                    title="Guardar el primer peso como entrada">
+                                <span class="panic-btn-icon"><i class="bi bi-box-arrow-in-down"></i></span>
+                                <span class="panic-btn-copy">
+                                    <small>PRIMER PESO</small>
+                                    <strong>GUARDAR ENTRADA</strong>
+                                </span>
+                            </button>
 
-                        <button class="panic-btn panic-btn-exit"
-                                type="button"
-                                id="btnCerrarSalida"
-                                title="Guardar el segundo peso y cerrar la salida">
-                            <span class="panic-btn-icon"><i class="bi bi-box-arrow-up"></i></span>
-                            <span class="panic-btn-copy">
-                                <small>SEGUNDO PESO</small>
-                                <strong>CERRAR SALIDA</strong>
-                            </span>
-                        </button>
+                            <button class="panic-btn panic-btn-exit"
+                                    type="button"
+                                    id="btnCerrarSalida"
+                                    title="Guardar el segundo peso y cerrar la salida">
+                                <span class="panic-btn-icon"><i class="bi bi-box-arrow-up"></i></span>
+                                <span class="panic-btn-copy">
+                                    <small>SEGUNDO PESO</small>
+                                    <strong>CERRAR SALIDA</strong>
+                                </span>
+                            </button>
+                        </div>
                     </div>
-                </div>
                 </div>
 
 
                 <div class="pre-registro-panel pre-registro-panel-operativo">
                     <div class="section-title">
                         <div>Escaneo de pre-registro / QR / código de barras</div>
-                       @*  <span>CEDIS, Compras, Embarques o Producción capturan antes; caseta solo escanea y pesa.</span> *@
+                        @*  <span>CEDIS, Compras, Embarques o Producción capturan antes; caseta solo escanea y pesa.</span> *@
                     </div>
 
                     <div class="form-grid compact">
@@ -177,7 +177,7 @@
                         <div class="form-group">
                             <label>Acción</label>
                             <button class="pm-btn pm-btn-primary" type="button" id="btnBuscarPreRegistro">
-                                Cargar datos
+                                <i class="bi bi-qr-code-scan"></i> Cargar datos
                             </button>
                         </div>
 
@@ -199,7 +199,7 @@
                         <div class="form-group">
                             <label>Modo</label>
                             <button class="pm-btn" type="button" id="btnLiberarCapturaManual">
-                                Captura manual
+                                <i class="bi bi-pencil-square"></i> Captura manual
                             </button>
                         </div>
                     </div>
@@ -259,7 +259,7 @@
                                 <label id="terceroLabel">Proveedor</label>
                                 <div class="lookup-row">
                                     <input id="tercero" type="text" autocomplete="off" placeholder="Buscar proveedor por código o nombre" />
-                                    <button class="lookup-btn" type="button" id="btnBuscarClientes">Catálogo</button>
+                                    <button class="lookup-btn" type="button" id="btnBuscarClientes"><i class="bi bi-search"></i> Catálogo</button>
                                 </div>
                                 <div id="clientesSapPanel" class="lookup-panel"></div>
                             </div>
@@ -278,7 +278,7 @@
                                 <label>Producto / Descripción</label>
                                 <div class="lookup-row">
                                     <input id="producto" type="text" autocomplete="off" placeholder="Buscar artículo por código o nombre" />
-                                    <button class="lookup-btn" type="button" id="btnBuscarArticulos">Catálogo</button>
+                                    <button class="lookup-btn" type="button" id="btnBuscarArticulos"><i class="bi bi-search"></i> Catálogo</button>
                                 </div>
                                 <div id="articulosSapPanel" class="lookup-panel"></div>
                             </div>
@@ -385,7 +385,7 @@
                     </div>
 
                     <div class="pm-actions">
-                        <button class="pm-btn" type="button" id="btnNuevo2">Nuevo movimiento</button>
+                        <button class="pm-btn" type="button" id="btnNuevo2"><i class="bi bi-plus-lg"></i> Nuevo movimiento</button>
                         @*  <button class="pm-btn pm-btn-primary" type="button" id="btnImprimirActual2">Imprimir ticket</button> *@
                     </div>
                 </div>
@@ -456,7 +456,7 @@
                         <div class="form-group">
                             <label>Exportación</label>
                             <div class="history-actions-group">
-                                <button class="pm-btn pm-btn-primary" type="button" id="btnExportExcelHistory">Exportar Excel</button>
+                                <button class="pm-btn pm-btn-primary" type="button" id="btnExportExcelHistory"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</button>
                             </div>
                         </div>
                     </div>
@@ -550,15 +550,21 @@
                     </div>
 
                     <div class="pm-actions">
-                        <button class="pm-btn pm-btn-success" type="button" id="btnConnectScale">Probar TCP</button>
-                        <button class="pm-btn" type="button" id="btnReadCommand">Leer peso real</button>
-                        <button class="pm-btn pm-btn-danger" type="button" id="btnDisconnectScale">Desconectar</button>
-                        <button class="pm-btn" type="button" id="btnDetectarImpresoras">Detectar impresoras</button>
-                        <button class="pm-btn pm-btn-primary" type="button" id="btnSaveConfig">Guardar configuración</button>
+                        <button class="pm-btn pm-btn-success" type="button" id="btnConnectScale"><i class="bi bi-plug"></i> Probar TCP</button>
+                        <button class="pm-btn" type="button" id="btnReadCommand"><i class="bi bi-speedometer2"></i> Leer peso real</button>
+                        <button class="pm-btn pm-btn-danger" type="button" id="btnDisconnectScale"><i class="bi bi-x-circle"></i> Desconectar</button>
+                        <button class="pm-btn" type="button" id="btnDetectarImpresoras"><i class="bi bi-printer"></i> Detectar impresoras</button>
+                        <button class="pm-btn pm-btn-primary" type="button" id="btnSaveConfig"><i class="bi bi-save"></i> Guardar configuración</button>
                     </div>
 
                     <pre id="rawScale" class="raw-box">Esperando datos de báscula...</pre>
-                    <div id="printerList" style="padding:10px;background:#fffafa;border-top:1px solid #d8bcbc;font-size:12px;"></div>
+                    <div id="printerList" class="bas-printers"></div>
+
+                    @* Se movió aquí desde el encabezado: estaba junto a "Nuevo" y era fácil presionarlo por error *@
+                    <div class="bas-zona-riesgo">
+                        <span><b>Caché local de esta computadora.</b> Solo borra movimientos ya sincronizados con el servidor; los pendientes de enviar se conservan.</span>
+                        <button class="tool-btn danger" type="button" id="btnLimpiarDemo"><i class="bi bi-trash"></i> Limpiar caché local</button>
+                    </div>
                 </div>
             </div>
         </div>

@@ -9,10 +9,10 @@
 
 <style>
     /* =====================================================================
-                                   INVENTARIO POR PLANTA · SIGO — hoja de estilos única
-                                   Mismo sistema visual que el resto de módulos. Sustituye las capas
-                                   anteriores y la hoja externa inventario-planta-erp-compacto-v6.css.
-                                   ===================================================================== */
+                                       INVENTARIO POR PLANTA · SIGO — hoja de estilos única
+                                       Mismo sistema visual que el resto de módulos. Sustituye las capas
+                                       anteriores y la hoja externa inventario-planta-erp-compacto-v6.css.
+                                       ===================================================================== */
     :root {
         --es-tinto: #8d3e46;
         --es-tinto-deep: #5c2229;
@@ -104,8 +104,11 @@
         display: flex;
         flex-direction: column;
         gap: 10px;
-        height: calc(100dvh - 92px);
-        min-height: 620px;
+        /* CORRECCIÓN: antes era 100dvh − 92px con mínimo de 620px y lo que no cabía se cortaba.
+               Ahora el script mide el espacio real (encabezado y pie del layout) y lo pone en --ip-alto. */
+        box-sizing: border-box;
+        height: var(--ip-alto, calc(100dvh - 92px));
+        min-height: 0;
         padding: 14px 16px 8px;
         background: var(--es-paper);
         overflow: hidden;
@@ -1222,18 +1225,138 @@
         box-shadow: inset 0 0 0 2px var(--es-tinto);
     }
 
-    @@media (max-width: 1400px) {
+    /* ---------- Pantallas bajas: todo más compacto para dejar espacio a las tablas ---------- */
+    @@media (max-height: 920px) and (min-width: 1001px) {
+        .ipx {
+            gap: 8px;
+            padding: 10px 14px 6px;
+        }
+
+        .ip-header p {
+            display: none;
+        }
+
+        .ip-header__icon {
+            width: 34px;
+            height: 34px;
+            font-size: 16px;
+            border-radius: 9px;
+        }
+
+        .ip-header h1 {
+            font-size: 18px;
+        }
+
+        .btn-planta {
+            height: 30px;
+        }
+
+        .ip-filters {
+            padding: 8px 12px;
+        }
+
+        .ipx .form-label {
+            margin-bottom: 3px;
+            font-size: 11.5px;
+        }
+
+        .ipx .form-control, #txt-etiquetacion-buscar, #btn-etiquetacion-abrir, .btn-main, .btn-excel {
+            height: 34px;
+        }
+
+        .main-kpi-grid {
+            gap: 8px;
+        }
+
+        .main-kpi-card {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            column-gap: 8px;
+            padding: 6px 10px;
+            border-top-width: 2px;
+        }
+
+        .main-kpi-title {
+            flex: 1 1 100%;
+            font-size: 11px;
+        }
+
+        .main-kpi-value {
+            font-size: 17px;
+            margin-top: 0;
+        }
+
+        .main-kpi-sub {
+            flex: 1;
+            min-width: 0;
+            font-size: 10.5px;
+        }
+
+        .table-card-head {
+            padding: 6px 10px;
+        }
+
+        .statusbar {
+            font-size: 11px;
+            gap: 14px;
+        }
+    }
+
+    /* Modo "Ampliar tablas": oculta los indicadores para ganar espacio */
+    .ipx.ip-compacto .main-kpi-grid {
+        display: none;
+    }
+
+    .ipx.ip-compacto .ip-header p {
+        display: none;
+    }
+
+    #btn-ip-compacto[aria-pressed="true"] {
+        background: var(--es-tinto-soft);
+        border-color: var(--es-tinto-line);
+        color: var(--es-tinto);
+    }
+
+    @@media (max-width: 1100px) {
         .main-kpi-grid {
             grid-template-columns: repeat(3, minmax(0, 1fr));
         }
+    }
 
+    @@media (max-width: 1200px) {
         .traz-panel {
             grid-template-columns: 1fr;
-            grid-template-rows: minmax(220px, .9fr) minmax(260px, 1.1fr);
+            grid-template-rows: minmax(200px, .85fr) minmax(240px, 1.15fr);
         }
 
         .inv-resize-overlay-tables {
             display: none;
+        }
+    }
+
+    /* Si la ventana es muy baja, la página se desplaza en vez de cortar las tablas */
+    .ipx.ip-scroll {
+        height: auto;
+        overflow: visible;
+    }
+
+        .ipx.ip-scroll .inv-layout {
+            flex: none;
+            height: 620px;
+        }
+
+    @@media (max-width: 1200px) {
+        .ipx.ip-scroll .inv-layout {
+            height: auto;
+        }
+
+        .ipx.ip-scroll .traz-panel {
+            grid-template-rows: 380px 520px;
+        }
+
+        .ipx.ip-scroll .sidebar {
+            max-height: 940px;
         }
     }
 
@@ -1386,9 +1509,12 @@
                 <p>Existencias por cámara, detalle por caja con trazabilidad y ubicación física en rack.</p>
             </div>
         </div>
-        <div class="planta-bar-inline" role="group" aria-label="Planta">
-            <button type="button" class="btn-planta active" data-planta="P1" aria-pressed="true"><i class="bi bi-building"></i> Planta 1</button>
-            <button type="button" class="btn-planta" data-planta="TIF" aria-pressed="false"><i class="bi bi-building"></i> TIF 776</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button type="button" id="btn-ip-compacto" class="ip-btn ip-btn-sm" aria-pressed="false" title="Oculta los indicadores para que las tablas tengan más espacio"><i class="bi bi-arrows-angle-expand"></i> <span>Ampliar tablas</span></button>
+            <div class="planta-bar-inline" role="group" aria-label="Planta">
+                <button type="button" class="btn-planta active" data-planta="P1" aria-pressed="true"><i class="bi bi-building"></i> Planta 1</button>
+                <button type="button" class="btn-planta" data-planta="TIF" aria-pressed="false"><i class="bi bi-building"></i> TIF 776</button>
+            </div>
         </div>
     </header>
 
@@ -1601,6 +1727,68 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     @* CORRECCIÓN: la biblioteca de Excel se fija a una versión (antes cargaba "la más reciente", que puede cambiar sin aviso). *@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <script>
+        /* ================= Ajuste de altura a la pantalla =================
+           Mide cuánto ocupan el encabezado y el pie del layout y deja a la vista
+           exactamente el espacio que queda. Si no alcanza, la página se desplaza
+           en lugar de cortar las tablas. */
+        (() => {
+            const CLAVE_COMPACTO = 'inv-planta-compacto';
+            const raiz = () => document.getElementById('inventarioPlantaApp');
+
+            function ajustarAltoInventario() {
+                const r = raiz();
+                if (!r) return;
+                r.classList.remove('ip-scroll');
+                if (window.matchMedia('(max-width: 1000px)').matches) { r.style.removeProperty('--ip-alto'); return; }
+
+                // Se mide con la vista "alta" para que el espacio vacío no cuente como pie
+                r.style.setProperty('--ip-alto', '200vh');
+                const top = r.getBoundingClientRect().top + window.scrollY;
+                const bottom = r.getBoundingClientRect().bottom + window.scrollY;
+                const debajo = Math.max(0, document.documentElement.scrollHeight - bottom);
+                const disponible = Math.floor(window.innerHeight - top - debajo - 2);
+
+                // Con las tablas apiladas se necesita más alto para que ambas sean útiles
+                const minimo = window.matchMedia('(max-width: 1200px)').matches ? 720 : 480;
+                if (disponible < minimo) {
+                    r.style.removeProperty('--ip-alto');
+                    r.classList.add('ip-scroll');
+                } else {
+                    r.style.setProperty('--ip-alto', disponible + 'px');
+                }
+            }
+
+            function aplicarCompacto(on, guardar) {
+                const r = raiz(), b = document.getElementById('btn-ip-compacto');
+                r?.classList.toggle('ip-compacto', on);
+                if (b) {
+                    b.setAttribute('aria-pressed', String(on));
+                    b.querySelector('span').textContent = on ? 'Ver indicadores' : 'Ampliar tablas';
+                    b.querySelector('i').className = 'bi ' + (on ? 'bi-arrows-angle-contract' : 'bi-arrows-angle-expand');
+                }
+                if (guardar) { try { localStorage.setItem(CLAVE_COMPACTO, on ? '1' : '0'); } catch { } }
+                ajustarAltoInventario();
+            }
+
+            let t = 0;
+            const programar = () => { clearTimeout(t); t = setTimeout(ajustarAltoInventario, 80); };
+            function init() {
+                let guardado = false;
+                try { guardado = localStorage.getItem(CLAVE_COMPACTO) === '1'; } catch { }
+                aplicarCompacto(guardado, false);
+                document.getElementById('btn-ip-compacto')?.addEventListener('click', () => aplicarCompacto(!raiz().classList.contains('ip-compacto'), true));
+                window.addEventListener('resize', programar);
+                window.addEventListener('load', ajustarAltoInventario);
+                document.fonts?.ready?.then(ajustarAltoInventario);
+                // El menú lateral del layout puede cambiar de tamaño al abrir/cerrar
+                setTimeout(ajustarAltoInventario, 400);
+            }
+            window.ajustarAltoInventario = ajustarAltoInventario;
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true }); else init();
+        })();
+    </script>
 
     <script>
         /* ================= Divisores para cambiar anchos (sin cambios de fondo) ================= */
@@ -1997,17 +2185,17 @@
                 return;
             }
             tbody.innerHTML = rows.map((r, i) => `
-                                                                        <tr data-idx="${i}" tabindex="0">
-                                                                            <td class="text-center">${i + 1}</td>
-                                                                            <td>${esc(r.almacen)}</td>
-                                                                            <td>${esc(r.sku)}</td>
-                                                                            <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.nombre)}">${esc(r.nombre)}</td>
-                                                                            <td class="text-end">${nf.format(r.cajas)}</td>
-                                                                            <td class="text-end">${nfK.format(r.kg)}</td>
-                                                                            <td class="text-end">${nfP.format(r.prom)}</td>
-                                                                            <td>${esc(r.lineaId)}</td>
-                                                                            <td><span class="${esActivo(r.estatus) ? "badge-activo" : "badge-inactivo"}">${esc(r.estatus || "-")}</span></td>
-                                                                        </tr>`).join("");
+                                                                                <tr data-idx="${i}" tabindex="0">
+                                                                                    <td class="text-center">${i + 1}</td>
+                                                                                    <td>${esc(r.almacen)}</td>
+                                                                                    <td>${esc(r.sku)}</td>
+                                                                                    <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;" title="${esc(r.nombre)}">${esc(r.nombre)}</td>
+                                                                                    <td class="text-end">${nf.format(r.cajas)}</td>
+                                                                                    <td class="text-end">${nfK.format(r.kg)}</td>
+                                                                                    <td class="text-end">${nfP.format(r.prom)}</td>
+                                                                                    <td>${esc(r.lineaId)}</td>
+                                                                                    <td><span class="${esActivo(r.estatus) ? "badge-activo" : "badge-inactivo"}">${esc(r.estatus || "-")}</span></td>
+                                                                                </tr>`).join("");
         }
 
         // ---------- Detalle (trazabilidad) ----------
@@ -2059,25 +2247,25 @@
                 const fecha = getVal(r, "Fecha", "fecha");
                 const dias = diasInventario(fecha);
                 return `<tr>
-                                                                            <td class="text-center">${i + 1}</td>
-                                                                            <td>${esc(formatDate(fecha))}</td>
-                                                                            <td>${esc(formatDateTime(getVal(r, "FechaIngresoCamara", "fechaIngresoCamara")))}</td>
-                                                                            <td>${esc(getVal(r, "CodigoEtiqueta", "codigoEtiqueta"))}</td>
-                                                                            <td>${esc(getVal(r, "Sku", "sku"))}</td>
-                                                                            <td>${esc(getVal(r, "Producto", "producto"))}</td>
-                                                                            <td>${esc(getVal(r, "Etiquetacion", "etiquetacion") || "-")}</td>
-                                                                            <td class="text-end">${nfK.format(Number(getVal(r, "Kg", "kg") || 0))}</td>
-                                                                            <td>${esc(getVal(r, "Nombre", "nombre"))}</td>
-                                                                            <td>${esc(getVal(r, "Lote", "lote"))}</td>
-                                                                            <td>${esc(getVal(r, "Empaque", "empaque"))}</td>
-                                                                            <td>${esc(getVal(r, "Cantidad", "cantidad"))}</td>
-                                                                            <td>${esc(getVal(r, "Tar", "tar"))}</td>
-                                                                            <td>${esc(getVal(r, "ActTar", "actTar"))}</td>
-                                                                            <td>${esc(getVal(r, "Ubic", "ubic"))}</td>
-                                                                            <td class="text-center ${claseDiasInventario(dias)}">${nf.format(dias)}</td>
-                                                                            <td>${esc(getVal(r, "Reclasificacion", "reclasificacion"))}</td>
-                                                                            <td>${esc(formatDate(getVal(r, "Fechas_Caducidad", "Caducidad", "caducidad")))}</td>
-                                                                        </tr>`;
+                                                                                    <td class="text-center">${i + 1}</td>
+                                                                                    <td>${esc(formatDate(fecha))}</td>
+                                                                                    <td>${esc(formatDateTime(getVal(r, "FechaIngresoCamara", "fechaIngresoCamara")))}</td>
+                                                                                    <td>${esc(getVal(r, "CodigoEtiqueta", "codigoEtiqueta"))}</td>
+                                                                                    <td>${esc(getVal(r, "Sku", "sku"))}</td>
+                                                                                    <td>${esc(getVal(r, "Producto", "producto"))}</td>
+                                                                                    <td>${esc(getVal(r, "Etiquetacion", "etiquetacion") || "-")}</td>
+                                                                                    <td class="text-end">${nfK.format(Number(getVal(r, "Kg", "kg") || 0))}</td>
+                                                                                    <td>${esc(getVal(r, "Nombre", "nombre"))}</td>
+                                                                                    <td>${esc(getVal(r, "Lote", "lote"))}</td>
+                                                                                    <td>${esc(getVal(r, "Empaque", "empaque"))}</td>
+                                                                                    <td>${esc(getVal(r, "Cantidad", "cantidad"))}</td>
+                                                                                    <td>${esc(getVal(r, "Tar", "tar"))}</td>
+                                                                                    <td>${esc(getVal(r, "ActTar", "actTar"))}</td>
+                                                                                    <td>${esc(getVal(r, "Ubic", "ubic"))}</td>
+                                                                                    <td class="text-center ${claseDiasInventario(dias)}">${nf.format(dias)}</td>
+                                                                                    <td>${esc(getVal(r, "Reclasificacion", "reclasificacion"))}</td>
+                                                                                    <td>${esc(formatDate(getVal(r, "Fechas_Caducidad", "Caducidad", "caducidad")))}</td>
+                                                                                </tr>`;
             }).join("");
         }
 
