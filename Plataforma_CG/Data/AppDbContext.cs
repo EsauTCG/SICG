@@ -171,6 +171,11 @@ public DbSet<RefaccionMaquina> RefaccionMaquinas { get; set; }
         public DbSet<UsuarioSerie> UsuarioSeries { get; set; }
 
         public DbSet<ProveedorSap> ProveedorSap { get; set; }
+        public DbSet<CatTipoSku> CatalogoTiposSku { get; set; } = null!;
+        public DbSet<PrecioCanalSemana> PreciosCanalesSemana { get; set; } = null!;
+        public DbSet<TaraCanalProveedor> TarasCanalesProveedor { get; set; } = null!;
+        public DbSet<PrecioCanalMovimiento> PreciosCanalesMovimientos { get; set; } = null!;
+        public DbSet<ProveedorClasificacionCanal> ProveedoresClasificacionesCanal { get; set; } = null!;
 
         // Agregar dentro de AppDbContext:
         public DbSet<CompraTiSolicitud> CompraTiSolicitudes { get; set; }
@@ -555,6 +560,96 @@ public DbSet<RefaccionMaquina> RefaccionMaquinas { get; set; }
                 entity.Property(x => x.Estado).HasMaxLength(100);
                 entity.Property(x => x.Pais).HasMaxLength(100);
                 entity.Property(x => x.CodigoPostal).HasMaxLength(20);
+            });
+
+            modelBuilder.Entity<PrecioCanalSemana>(entity =>
+            {
+                entity.ToTable("PrecioCanalSemana");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.ProveedorCodigo).HasMaxLength(30).IsRequired();
+                entity.Property(x => x.ArticuloId).HasMaxLength(20).IsRequired();
+                entity.Property(x => x.Planta).HasMaxLength(10).IsRequired();
+                entity.Property(x => x.TipoCanal).HasMaxLength(20).IsRequired();
+                entity.Property(x => x.FechaInicioSemana).HasColumnType("date");
+                entity.Property(x => x.Precio).HasColumnType("decimal(19,4)");
+                entity.Property(x => x.UsuarioRegistro).HasMaxLength(150);
+                entity.HasIndex(x => new
+                {
+                    x.ProveedorCodigo,
+                    x.ArticuloId,
+                    x.Planta,
+                    x.TipoCanal,
+                    x.FechaInicioSemana
+                }).IsUnique();
+            });
+
+            modelBuilder.Entity<TaraCanalProveedor>(entity =>
+            {
+                entity.ToTable("TaraCanalProveedor");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.ProveedorCodigo).HasMaxLength(30).IsRequired();
+                entity.Property(x => x.ArticuloId).HasMaxLength(20).IsRequired();
+                entity.Property(x => x.Planta).HasMaxLength(10).IsRequired();
+                entity.Property(x => x.TipoCanal).HasMaxLength(20).IsRequired();
+                entity.Property(x => x.TaraPorcentaje).HasColumnType("decimal(5,2)");
+                entity.Property(x => x.UsuarioModificacion).HasMaxLength(150);
+                entity.HasIndex(x => new
+                {
+                    x.ProveedorCodigo,
+                    x.ArticuloId,
+                    x.Planta,
+                    x.TipoCanal
+                }).IsUnique();
+            });
+
+            modelBuilder.Entity<PrecioCanalMovimiento>(entity =>
+            {
+                entity.ToTable("PrecioCanalMovimiento");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.ProveedorCodigo).HasMaxLength(30).IsRequired();
+                entity.Property(x => x.ArticuloId).HasMaxLength(20).IsRequired();
+                entity.Property(x => x.Planta).HasMaxLength(10).IsRequired();
+                entity.Property(x => x.TipoCanal).HasMaxLength(20).IsRequired();
+                entity.Property(x => x.CampoModificado).HasMaxLength(15).IsRequired();
+                entity.Property(x => x.FechaInicioSemana).HasColumnType("date");
+                entity.Property(x => x.ValorAnterior).HasColumnType("decimal(19,4)");
+                entity.Property(x => x.ValorNuevo).HasColumnType("decimal(19,4)");
+                entity.Property(x => x.Usuario).HasMaxLength(150);
+                entity.HasIndex(x => new
+                {
+                    x.ProveedorCodigo,
+                    x.Planta,
+                    x.TipoCanal,
+                    x.FechaMovimiento
+                });
+            });
+
+            modelBuilder.Entity<ProveedorClasificacionCanal>(entity =>
+            {
+                entity.ToTable("ProveedorClasificacionCanal");
+                entity.HasKey(x => new
+                {
+                    x.ProveedorCodigo,
+                    x.Planta,
+                    x.TipoCanal,
+                    x.ArticuloId
+                });
+                entity.Property(x => x.ProveedorCodigo).HasMaxLength(30).IsRequired();
+                entity.Property(x => x.Planta).HasMaxLength(10).IsRequired();
+                entity.Property(x => x.TipoCanal).HasMaxLength(20).IsRequired();
+                entity.Property(x => x.ArticuloId).HasMaxLength(20).IsRequired();
+                entity.Property(x => x.UsuarioAsignacion).HasMaxLength(150);
+            });
+
+            modelBuilder.Entity<CatTipoSku>(entity =>
+            {
+                entity.ToTable("CatTipoSKU");
+                entity.HasKey(item => item.IdTipoSKU);
+                entity.Property(item => item.IdTipoSKU).HasColumnName("IdTipoSKU");
+                entity.Property(item => item.Descripcion)
+                    .HasColumnName("Descripcion")
+                    .IsUnicode(false)
+                    .IsRequired();
             });
 
 
