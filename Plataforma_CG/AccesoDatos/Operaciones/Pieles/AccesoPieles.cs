@@ -5,7 +5,7 @@ using System.Data.SqlClient;
 
 namespace Plataforma_CG.AccesoDatos.Operaciones.Pieles
 {
-    public class AccesoPieles
+    public partial class AccesoPieles
     {
         private string _cadena = new Conexion().GetCadenaSQLSIGO();
         private string _cadenatif = new Conexion().GetCadenaSQLTIFVentas();

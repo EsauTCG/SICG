@@ -1,0 +1,2795 @@
+﻿@model IEnumerable<dynamic>
+@using System.Globalization
+@using System.Text.Json
+
+@{
+    Layout = "~/Views/Shared/_Layout2.cshtml";
+    ViewData["Title"] = "Preasignación de pieles";
+}
+
+<style>
+    .panel-pieles {
+        --rojo: #b42318;
+        --borde: #e1e5e9;
+        color: #28323c;
+        padding-bottom: 25px;
+    }
+
+    .panel-control-pieles, .lote-pieles, .panel-lista {
+        background: white;
+        border: 1px solid var(--borde);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 2px 10px #00000008;
+        margin-bottom: 20px;
+    }
+
+    .panel-control-pieles {
+        border-top: 5px solid var(--rojo);
+    }
+
+    .panel-control-header {
+        padding: 20px 24px 14px;
+    }
+
+    .panel-control-header-titulo {
+        font-size: 23px;
+        font-weight: 750;
+        color: #272d33;
+    }
+
+    .panel-control-header-subtitulo {
+        font-size: 13px;
+        color: #75808b;
+        margin-top: 4px;
+    }
+
+    .panel-control-body {
+        padding: 10px 24px 22px;
+    }
+
+    .datos-orden-pieles {
+        display: grid;
+        grid-template-columns: minmax(130px, .7fr) minmax(220px, 1.5fr) minmax(160px, 1fr);
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+
+    .campo-pieles label {
+        display: block;
+        font-size: 13px;
+        font-weight: 700;
+        margin-bottom: 7px;
+    }
+
+    .campo-pieles input {
+        width: 100%;
+        min-height: 43px;
+        padding: 9px 12px;
+        border: 1px solid #d4d9df;
+        border-radius: 7px;
+    }
+
+        .campo-pieles input[readonly] {
+            background: #f3f5f7;
+        }
+
+    .acciones-pieles {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .btn-pieles {
+        border: 0;
+        border-radius: 7px;
+        padding: 11px 16px;
+        font-weight: 650;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    .btn-consultar-ordenes {
+        color: white;
+        background: #344054;
+    }
+
+    .btn-seleccionar-pieles {
+        color: white;
+        background: #1670a8;
+    }
+
+    .btn-guardar-pieles {
+        color: white;
+        background: var(--rojo);
+    }
+
+    .btn-por-surtir {
+        color: white;
+        background: #805500;
+    }
+
+    .btn-surtir {
+        color: white;
+        background: #198754;
+    }
+
+    .btn-revertir {
+        color: white;
+        background: #b42318;
+    }
+
+    .btn-cerrar-modal {
+        background: #e9edf1;
+        color: #303943;
+    }
+
+    .mensaje-cantidad, .mensaje-guardar {
+        font-size: 13px;
+        font-weight: 650;
+    }
+
+    .contenedor-lotes {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+    }
+
+    .lote-pieles {
+        margin-bottom: 0;
+    }
+
+    .lote-header {
+        padding: 15px 20px;
+        background: #f8f9fb;
+        border-bottom: 1px solid var(--borde);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .lote-titulo {
+        font-size: 16px;
+        font-weight: 750;
+    }
+
+    .lote-fecha {
+        font-size: 12px;
+        color: #75808b;
+        margin-top: 3px;
+    }
+
+    .lote-contador {
+        font-size: 12px;
+        background: #e9edf2;
+        padding: 6px 10px;
+        border-radius: 20px;
+    }
+
+    .rejilla-pieles {
+        padding: 16px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+        gap: 12px;
+    }
+
+    .tarjeta-piel {
+        border: 1px solid #dfe4e9;
+        border-radius: 8px;
+        padding: 13px;
+        cursor: pointer;
+        background: white;
+        transition: .15s;
+    }
+
+        .tarjeta-piel:hover {
+            border-color: #b42318;
+        }
+
+        .tarjeta-piel.seleccionada {
+            border: 2px solid #198754;
+            background: #f0faf4;
+            padding: 12px;
+        }
+
+        .tarjeta-piel.reservada {
+            background: #fff6e5;
+            border-color: #e5b04c;
+            cursor: not-allowed;
+        }
+
+        .tarjeta-piel.surtida {
+            background: #f0f1f3;
+            border-color: #d6d9dd;
+            color: #8b929a;
+            cursor: not-allowed;
+            opacity: .8;
+        }
+
+    .piel-codigo {
+        font-weight: 750;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+
+    .piel-detalle {
+        font-size: 12px;
+        color: #687481;
+        margin-top: 5px;
+    }
+
+    .piel-peso {
+        font-size: 19px;
+        font-weight: 750;
+        margin-top: 10px;
+    }
+
+    .piel-estado {
+        display: inline-block;
+        font-size: 10px;
+        font-weight: 750;
+        padding: 4px 7px;
+        border-radius: 20px;
+        margin-top: 9px;
+        background: #edf0f3;
+        color: #59636d;
+    }
+
+    .seleccionada .piel-estado {
+        background: #d2f0dc;
+        color: #176b3b;
+    }
+
+    .reservada .piel-estado {
+        background: #ffe7b4;
+        color: #805500;
+    }
+
+    .surtida .piel-estado {
+        background: #e1e4e7;
+        color: #747c84;
+    }
+
+    .badge-estado {
+        display: inline-block;
+        border-radius: 20px;
+        padding: 5px 9px;
+        font-size: 11px;
+        font-weight: 750;
+        white-space: nowrap;
+    }
+
+    .estado-pendiente {
+        background: #e9edf2;
+        color: #4b5563;
+    }
+
+    .estado-por-surtir {
+        background: #fff0cf;
+        color: #805500;
+    }
+
+    .estado-surtida {
+        background: #d7f3e1;
+        color: #176b3b;
+    }
+
+    .tabla-accion {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+        .tabla-accion .btn-pieles {
+            padding: 7px 10px;
+        }
+
+    .detalle-preasignacion {
+        background: #f8f9fb;
+        border: 1px solid #e1e5e9;
+        padding: 12px;
+        border-radius: 7px;
+        margin-bottom: 12px;
+    }
+
+    .sin-datos {
+        padding: 28px;
+        text-align: center;
+        color: #7b8590;
+    }
+
+    #tablaOrdenesPieles tbody tr {
+        cursor: pointer;
+    }
+
+        #tablaOrdenesPieles tbody tr.orden-seleccionada > * {
+            background: #fff0ee;
+        }
+
+    @@media (max-width: 768px) {
+        .datos-orden-pieles {
+            grid-template-columns: 1fr;
+        }
+
+        .panel-control-header {
+            padding: 16px;
+        }
+
+        .panel-control-body {
+            padding: 10px 16px 18px;
+        }
+
+        .acciones-pieles .btn-pieles {
+            flex: 1 1 100%;
+        }
+
+        .rejilla-pieles {
+            grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+            padding: 10px;
+        }
+    }
+</style>
+
+<div class="container-fluid">
+    <div class="panel-pieles">
+
+        <div class="panel-control-pieles">
+            <div class="panel-control-header">
+                <div class="panel-control-header-titulo">
+                    Preasignación de pieles
+                    <span style="font-size:11px;color:#b42318;">MODO PRUEBA</span>
+                </div>
+                <div class="panel-control-header-subtitulo">
+                    Selecciona una orden de venta y reserva las pieles antes de surtir.
+                </div>
+            </div>
+
+            <div class="panel-control-body">
+                <div class="datos-orden-pieles">
+                    <div class="campo-pieles">
+                        <label for="cantidadPielesGlobal">Cantidad de pieles</label>
+                        <input type="number" id="cantidadPielesGlobal"
+                               min="1" step="1" placeholder="Cantidad" />
+                    </div>
+                    <div class="campo-pieles">
+                        <label for="txtClienteOrden">Cliente</label>
+                        <input type="text" id="txtClienteOrden" readonly
+                               placeholder="Sin orden seleccionada" />
+                    </div>
+                    <div class="campo-pieles">
+                        <label for="txtSolicitudSurtidoId">Orden de venta</label>
+                        <input type="text" id="txtSolicitudSurtidoId" readonly
+                               placeholder="Sin orden seleccionada" />
+                    </div>
+                    <div class="card mt-3">
+                        <div class="card-header">
+                            Datos económicos de la orden
+                        </div>
+
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label">Peso de la orden (kg)</label>
+                                    <input id="pesoOrdenPrincipal"
+                                           type="number"
+                                           class="form-control"
+                                           min="0.01"
+                                           step="0.01"
+                                           placeholder="Peso de la orden">
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label">Precio unitario de la orden ($/kg)</label>
+                                    <input id="precioUnitarioPrincipal" type="number"
+                                           class="form-control" min="0" step="0.000001"
+                                           disabled>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label">Importe total de la orden</label>
+                                    <input id="importeOrdenPrincipal" class="form-control" readonly>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label">Kg compilados</label>
+                                    <input id="kgCompiladosPrincipal" class="form-control" readonly>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label">Precio unitario compilado ($/kg)</label>
+                                    <input id="precioCompiladoPrincipal" class="form-control" readonly>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label">Importe total compilado</label>
+                                    <input id="importeCompiladoPrincipal" class="form-control" readonly>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="campo-pieles">
+                        <label for="txtFolioSurtido">Id solicitud de surtido</label>
+                        <input type="text"
+                               id="txtFolioSurtido"
+                               readonly
+                               placeholder="Seleccionar folio de surtido"
+                               onclick="abrirModalOrdenesSurtido()"
+                               style="cursor:pointer; background-color:#fff;" />
+                        <button type="button"
+                                id="btnValidarPedido"
+                                class="btn btn-primary"
+                                onclick="validarPedido()"
+                                disabled>
+                            Validar pedido
+                        </button>
+                    </div>
+                </div>
+
+                <div class="acciones-pieles">
+                    <button type="button" class="btn-pieles btn-consultar-ordenes"
+                            onclick="abrirModalOrdenesPieles()">
+                        Consultar órdenes de venta
+                    </button>
+
+                    <button type="button" class="btn-pieles btn-seleccionar-pieles"
+                            onclick="seleccionarPielesAntiguasGlobal()">
+                        Seleccionar pieles FIFO
+                    </button>
+
+                    <button type="button" class="btn-pieles btn-guardar-pieles"
+                            onclick="guardarPielesSeleccionadas()">
+                        Guardar preasignación
+                    </button>
+
+                    <button type="button" class="btn-pieles btn-por-surtir"
+                            onclick="abrirModalOrdenesPorSurtir()">
+                        Órdenes por surtir
+                    </button>
+                    <div class="mb-3">
+                        <label for="selectorProductoPieles" class="form-label">
+                            Producto
+                        </label>
+
+                        <select id="selectorProductoPieles" class="form-select">
+                            <option value="RD021" selected>RD021</option>
+                            <option value="RD023">RD023</option>
+                        </select>
+                    </div>
+                    <span id="mensajeCantidadGlobal" class="mensaje-cantidad"></span>
+                    <span id="mensajeGuardarPieles" class="mensaje-guardar"></span>
+                </div>
+            </div>
+        </div>
+
+        <div id="contenedorLotes" class="contenedor-lotes">
+            <div class="sin-datos">Cargando lotes de pieles...</div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: ÓRDENES DE VENTA PENDIENTES -->
+<div class="modal fade" id="modalOrdenesPieles" tabindex="-1"
+     aria-labelledby="modalOrdenesPielesLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalOrdenesPielesLabel">
+                    Órdenes de venta pendientes
+                </h5>
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div id="mensajeOrdenesPieles" class="alert alert-info"
+                     style="display:none;"></div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover" id="tablaOrdenesPieles">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Folio</th>
+                                <th>Cliente</th>
+                                <th>Unidades</th>
+                                <th>Capturadas</th>
+                                <th>Pendientes</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyOrdenesPieles"></tbody>
+                    </table>
+                </div>
+                <div class="small text-muted">
+                    Haz doble clic en una orden pendiente para seleccionarla.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-pieles btn-cerrar-modal"
+                        data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: ÓRDENES POR SURTIR -->
+<div class="modal fade" id="modalOrdenesPorSurtir" tabindex="-1"
+     aria-labelledby="modalOrdenesPorSurtirLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalOrdenesPorSurtirLabel">
+                    Órdenes de venta por surtir
+                </h5>
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div id="mensajePorSurtir" class="alert alert-info"
+                     style="display:none;"></div>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover">
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Folio</th>
+                            <th>Cliente</th>
+                            <th>Pieles</th>
+                            <th>Precio unitario</th>
+                            <th>Orden de venta</th>
+                            <th>Compilado de pieles</th>
+                            <th>Precio unitario compilado</th>
+                            <th>Estado</th>
+                            <th style="min-width:230px;">Acciones</th>
+                        </tr>
+                        <tbody id="tbodyOrdenesPorSurtir"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-pieles btn-cerrar-modal"
+                        data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- SUBMODAL: ÓRDENES DE SURTIDO -->
+<div class="modal fade" id="modalOrdenesSurtido" tabindex="-1"
+     aria-labelledby="modalOrdenesSurtidoLabel" aria-hidden="true">
+
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalOrdenesSurtidoLabel">
+                    Seleccionar folio de surtido
+                </h5>
+
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body">
+
+                <div id="mensajeOrdenesSurtido"
+                     class="alert alert-info"
+                     style="display:none;">
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover">
+                        <thead>
+                            <tr>
+                                <th>Fecha de surtido</th>
+                                <th>Folio</th>
+                                <th>Cliente</th>
+                                <th>Capturadas</th>
+                                <th>Unidades</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="tbodyOrdenesSurtido"></tbody>
+                    </table>
+                </div>
+
+                <div class="small text-muted">
+                    Selecciona una orden para colocar su folio.
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+                <button type="button"
+                        class="btn-pieles btn-cerrar-modal"
+                        data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+<script>
+            (function () {
+                "use strict";
+
+                // =========================================================
+                // ENDPOINTS
+                // =========================================================
+                const urlRegistrarDatosSurtido =
+        '@Url.Action("RegistrarDatosSurtido", "Operaciones")';
+
+                const urlGuardarPielesSurtido =
+        '@Url.Action("GuardarPielesSurtido", "Operaciones")';
+                const urlConsultarOrdenesVenta =
+                    '@Url.Action("ConsultarOrdenesVentaPieles", "Operaciones")';
+
+                        const urlConsultarOrdenVentaPorId =
+            '@Url.Action("ConsultarOrdenVentaPorId", "Operaciones")';
+
+                const urlConsultarLotes =
+                    '@Url.Action("ConsultarLotesPieles", "Operaciones")';
+
+                const urlConsultarPielesLote =
+                    '@Url.Action("ConsultarPielesLote", "Operaciones")';
+                        const urlConsultarDatosOrdenPreasignada =
+            '@Url.Action("ConsultarDatosOrdenPreasignada", "Operaciones")';
+
+        const urlConsultarKgPreasignados =
+            '@Url.Action("ConsultarKgPreasignados", "Operaciones")';
+
+                        const urlGuardarPreasignacion =
+            '@Url.Action("GuardarPreasignacion", "Operaciones")';
+
+        const urlConsultarPreasignacion =
+            '@Url.Action("ConsultarPreasignacion", "Operaciones")';
+
+        const urlConsultarPreviasPieles =
+            '@Url.Action("ConsultarPreviasPieles", "Operaciones")';
+
+        const urlEliminarPielPreasignacion =
+            '@Url.Action("EliminarPielPreasignacion", "Operaciones")';
+
+        const urlCancelarPreasignacion =
+            '@Url.Action("CancelarPreasignacion", "Operaciones")';
+            const urlConsultarOrdenesPieles =
+        '@Url.Action("ConsultarOrdenesPieles", "Operaciones")';
+
+
+                // =========================================================
+                // ESTADO DE LA VISTA
+                // =========================================================
+                let ordenes = [];
+                let lotes = [];
+                let ordenesSurtidoConsultadas = [];
+
+                let cargandoLotes = false;
+                let errorCargaLotes = false;
+                let mensajeErrorLotes = "";
+
+                let cargandoOrdenes = false;
+                let errorCargaOrdenes = false;
+                let mensajeErrorOrdenes = "";
+
+                let ordenActual = null;
+                let seleccionadas = new Set();
+                let ordenDetalleActual = null;
+
+                    let datosEconomicosOrdenActual = null;
+        let consultaDatosOrdenToken = 0;
+
+                    let preasignaciones = new Map();
+        let preasignacionActual = null;
+        let guardandoPreasignacion = false;
+
+        let productoCodigo = "RD021";
+
+                const $ = id => document.getElementById(id);
+
+                    $("selectorProductoPieles").addEventListener("change", async function () {
+
+        productoCodigo = this.value;
+
+        // Limpiar la orden seleccionada.
+        ordenActual = null;
+        preasignacionActual = null;
+        ordenDetalleActual = null;
+
+        // Limpiar pieles seleccionadas.
+        seleccionadas.clear();
+
+        // Deshabilitar validación y limpiar datos económicos.
+        habilitarValidacion(false);
+        limpiarDatosEconomicosPrincipal();
+
+        // Limpiar datos de la orden y solicitud de surtido.
+        $("cantidadPielesGlobal").value = "";
+        $("txtClienteOrden").value = "";
+        $("txtSolicitudSurtidoId").value = "";
+        $("txtFolioSurtido").value = "";
+
+        mensaje("mensajeCantidadGlobal", "");
+        mensaje("mensajeGuardarPieles", "");
+
+        try {
+
+            // Consultar órdenes del nuevo producto.
+            await cargarOrdenesVenta();
+
+            // Consultar inventario del nuevo producto.
+            await cargarLotesYPieles();
+
+            // Volver a comprobar las reservas.
+            await cargarPreasignacionesActivas();
+
+            renderizarOrdenes();
+            renderizarLotes();
+
+        } catch (error) {
+
+            console.error("Error al cambiar producto:", error);
+
+            mensaje(
+                "mensajeCantidadGlobal",
+                error.message || "No fue posible actualizar el producto.",
+                "error"
+            );
+        }
+    });
+
+
+
+
+                function escapar(valor) {
+                    return String(valor ?? "").replace(/[&<>"']/g, c => ({
+                        "&": "&amp;",
+                        "<": "&lt;",
+                        ">": "&gt;",
+                        '"': "&quot;",
+                        "'": "&#39;"
+                    })[c]);
+                }
+
+                function obtener(obj, camel, pascal) {
+                    return obj?.[camel] ?? obj?.[pascal] ?? null;
+                }
+                    function obtenerTimestamp(fecha) {
+        if (!fecha) return Number.MAX_SAFE_INTEGER;
+
+        const texto = String(fecha).trim();
+
+        // Formato yyyy-MM-dd (incluye fecha con hora).
+        let coincidencia = texto.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+
+        if (coincidencia) {
+            return new Date(
+                Number(coincidencia[1]),
+                Number(coincidencia[2]) - 1,
+                Number(coincidencia[3])
+            ).getTime();
+        }
+
+        // Formato dd/MM/yyyy.
+        coincidencia = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+
+        if (coincidencia) {
+            return new Date(
+                Number(coincidencia[3]),
+                Number(coincidencia[2]) - 1,
+                Number(coincidencia[1])
+            ).getTime();
+        }
+
+        const timestamp = Date.parse(texto);
+
+        return Number.isFinite(timestamp)
+            ? timestamp
+            : Number.MAX_SAFE_INTEGER;
+    }
+                function fechaMx(fecha) {
+                    if (!fecha) return "—";
+                    const texto = String(fecha);
+                    const p = texto.substring(0, 10).split("-");
+                    return p.length === 3 && p[0].length === 4
+                        ? `${p[2]}/${p[1]}/${p[0]}`
+                        : texto;
+                }
+
+                function pesoMx(peso) {
+                    return Number(peso || 0).toLocaleString("es-MX", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    }) + " kg";
+                }
+                    function monedaMx(valor) {
+            return Number(valor || 0).toLocaleString("es-MX", {
+                style: "currency",
+                currency: "MXN",
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+                function mensaje(id, texto, tipo = "info") {
+                    const el = $(id);
+                    if (!el) return;
+
+                    el.textContent = texto;
+                    el.style.color = tipo === "error" ? "#b42318" :
+                        tipo === "exito" ? "#198754" : "#1670a8";
+                }
+
+                function todasLasPieles() {
+                    return lotes.flatMap(l => l.pieles || []);
+                }
+
+                function estadoClase(estado) {
+                    if (estado === "Por surtir") return "estado-por-surtir";
+                    if (estado === "Surtida") return "estado-surtida";
+                    return "estado-pendiente";
+                }
+
+                // =========================================================
+                // CARGAR LOTES Y SUS PIELES DESDE LOS ENDPOINTS
+                // =========================================================
+
+
+
+
+                    async function cargarPreasignacionesActivas() {
+
+            preasignaciones.clear();
+
+            const response = await fetch(urlConsultarPreviasPieles, {
+                method: "GET",
+                headers: { "Accept": "application/json" }
+            });
+
+            if (!response.ok) {
+                throw new Error("No fue posible consultar las preasignaciones activas.");
+            }
+
+            const resultado = await response.json();
+
+            if (!resultado.success) {
+                throw new Error(resultado.mensaje || "Error al consultar preasignaciones.");
+            }
+
+            const encabezados = resultado.datos || [];
+
+            // Consultamos el detalle de cada preasignación.
+            const consultas = await Promise.all(
+                encabezados.map(async encabezado => {
+
+                    const ordenVentaId = Number(
+                        obtener(encabezado, "ordenVentaId", "OrdenVentaId")
+                    );
+
+                    const url = new URL(urlConsultarPreasignacion, window.location.href);
+                    url.searchParams.set("ordenVentaId", ordenVentaId);
+
+                    const responseDetalle = await fetch(url.toString(), {
+                        method: "GET",
+                        headers: { "Accept": "application/json" }
+                    });
+
+                    if (!responseDetalle.ok) {
+                        throw new Error(`No fue posible consultar la orden ${ordenVentaId}.`);
+                    }
+
+                    const detalle = await responseDetalle.json();
+
+                    if (!detalle.success || !detalle.existe) {
+                        return null;
+                    }
+
+                    const datos = detalle.datos;
+
+                    return {
+                        id: Number(obtener(datos, "preasignacionId", "PreasignacionId")),
+                        ordenVentaId: ordenVentaId,
+                        estado: obtener(datos, "estado", "Estado"),
+                        usuario: obtener(datos, "usuario", "Usuario"),
+                        pieles: (obtener(datos, "pieles", "Pieles") || []).map(p => ({
+                            id: Number(obtener(p, "produccionId", "ProduccionId")),
+                            loteId: Number(obtener(p, "loteId", "LoteId")),
+                            codigo: obtener(p, "codigoEtiqueta", "CodigoEtiqueta") || "",
+                            peso: Number(obtener(p, "pesoNeto", "PesoNeto") || 0)
+                        }))
+                    };
+                })
+            );
+
+            consultas.filter(Boolean).forEach(p => {
+                preasignaciones.set(p.ordenVentaId, p);
+            });
+
+            // Aplicamos las reservas a las pieles cargadas.
+            todasLasPieles().forEach(piel => {
+
+                piel.estado = "Disponible";
+                piel.reserva = null;
+                piel.preasignacionId = null;
+
+                for (const previa of preasignaciones.values()) {
+
+                    const reservada = previa.pieles.some(p => p.id === piel.id);
+
+                    if (reservada) {
+                        piel.estado = "Preasignada";
+                        piel.reserva = previa.ordenVentaId;
+                        piel.preasignacionId = previa.id;
+                        break;
+                    }
+                }
+            });
+        }
+
+
+        async function cargarLotesYPieles() {
+            cargandoLotes = true;
+            errorCargaLotes = false;
+            mensajeErrorLotes = "";
+            renderizarLotes();
+
+            try {
+                const responseLotes = await fetch(urlConsultarLotes, {
+                    method: "GET",
+                    headers: { "Accept": "application/json" }
+                });
+
+                if (!responseLotes.ok) {
+                    throw new Error(`Error al consultar lotes (${responseLotes.status}).`);
+                }
+
+                const datosLotes = await responseLotes.json();
+
+                const lotesBase = (Array.isArray(datosLotes) ? datosLotes : []).map(l => ({
+                    id: Number(obtener(l, "loteId", "LoteId")),
+                    lote: obtener(l, "lote", "Lote") ?? "",
+                    fecha: obtener(l, "fechaProduccion", "FechaProduccion") ?? "",
+                    pieles: []
+                }));
+
+                const resultados = await Promise.all(lotesBase.map(async lote => {
+                    const url = new URL(urlConsultarPielesLote, window.location.href);
+                    url.searchParams.set("loteId", String(lote.id));
+                    url.searchParams.set("productoCodigo", productoCodigo);
+
+
+                    const responsePieles = await fetch(url.toString(), {
+                        method: "GET",
+                        headers: { "Accept": "application/json" }
+                    });
+
+                    if (!responsePieles.ok) {
+                        throw new Error(
+                            `Error al consultar las pieles del lote ${lote.lote} (${responsePieles.status}).`
+                        );
+                    }
+
+                    const datosPieles = await responsePieles.json();
+
+                    lote.pieles = (Array.isArray(datosPieles) ? datosPieles : []).map(p => ({
+                        id: Number(obtener(p, "produccionId", "ProduccionId")),
+                        loteId: Number(obtener(p, "loteId", "LoteId")),
+                        lote: obtener(p, "lote", "Lote") ?? lote.lote,
+                        codigo: obtener(p, "codigoEtiqueta", "CodigoEtiqueta") ?? "",
+                        peso: Number(obtener(p, "pesoNeto", "PesoNeto") ?? 0),
+                        fecha: obtener(p, "fechaProduccion", "FechaProduccion") ?? lote.fecha,
+
+                        // El inventario se muestra inicialmente sin preasignaciones.
+                        estado: "Disponible",
+                        reserva: null,
+                        preasignacionId: null
+                    }));
+
+                    return lote;
+                }));
+
+    lotes = resultados.sort((a, b) => {
+        const fechaA = new Date(a.fecha).getTime();
+        const fechaB = new Date(b.fecha).getTime();
+
+        return fechaA - fechaB;
+    });
+
+                // No consultar preasignaciones aquí.
+                // El inventario es independiente de ese proceso.
+
+            } catch (error) {
+                console.error("Error al cargar lotes y pieles:", error);
+
+                lotes = [];
+                errorCargaLotes = true;
+                mensajeErrorLotes = error.message ||
+                    "No fue posible cargar los lotes y las pieles.";
+
+            } finally {
+                cargandoLotes = false;
+                renderizarLotes();
+            }
+        }
+
+
+
+        window.abrirModalOrdenesPorSurtir = async function () {
+            try {
+                await cargarOrdenesVenta();
+
+                // El inventario se consulta independientemente.
+                await cargarLotesYPieles();
+
+                // Las preasignaciones se consultan únicamente para este modal.
+                await cargarPreasignacionesActivas();
+
+                renderizarOrdenesPorSurtir();
+
+                bootstrap.Modal.getOrCreateInstance(
+                    $("modalOrdenesPorSurtir")
+                ).show();
+
+            } catch (error) {
+                console.error(error);
+                alert("No fue posible consultar las órdenes por surtir.");
+            }
+        };
+
+                window.cargarLotesYPieles = cargarLotesYPieles;
+
+                // =========================================================
+                // DIBUJAR LOTES Y PIELES
+                // =========================================================
+                function renderizarLotes() {
+                    const contenedor = $("contenedorLotes");
+                    if (!contenedor) return;
+
+                    if (cargandoLotes) {
+                        contenedor.innerHTML = '<div class="alert alert-info">Cargando lotes y pieles...</div>';
+                        return;
+                    }
+
+                    if (errorCargaLotes) {
+                        contenedor.innerHTML = `
+                            <div class="alert alert-danger">
+                                ${escapar(mensajeErrorLotes)}
+                                <button type="button" class="btn btn-sm btn-outline-danger ms-2"
+                                        onclick="cargarLotesYPieles()">Reintentar</button>
+                            </div>`;
+                        return;
+                    }
+
+                    if (!lotes.length) {
+                        contenedor.innerHTML = '<div class="alert alert-warning">No hay lotes para mostrar.</div>';
+                        return;
+                    }
+
+                    contenedor.innerHTML = lotes.map(lote => {
+                        const disponibles = lote.pieles.filter(p =>
+                            p.estado === "Disponible" ||
+                            (p.estado === "Preasignada" && p.reserva === ordenActual?.id)
+                        ).length;
+
+                        return `
+                            <section class="lote-pieles">
+                                <div class="lote-header">
+                                    <div>
+                                        <div class="lote-titulo">${escapar(lote.lote)}</div>
+                                        <div class="lote-fecha">Producción: ${fechaMx(lote.fecha)}</div>
+                                    </div>
+                                    <span class="lote-contador">${disponibles} disponibles para seleccionar</span>
+                                </div>
+                                <div class="rejilla-pieles">
+                                    ${lote.pieles.slice().sort((a, b) =>
+                            String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id
+                        ).map(p => {
+                            const propia = p.estado === "Preasignada" &&
+                                p.reserva === ordenActual?.id;
+                            const marcada = seleccionadas.has(p.id);
+                            const bloqueada = p.estado === "Surtida" ||
+                                (p.estado === "Preasignada" && !propia);
+
+                            const clase = p.estado === "Surtida" ? "surtida" :
+                                bloqueada ? "reservada" :
+                                    marcada ? "seleccionada" : "";
+
+                            const estadoTexto = p.estado === "Surtida" ? "SURTIDA" :
+                                bloqueada ? "RESERVADA" :
+                                    marcada ? "SELECCIONADA" :
+                                        propia ? "PREASIGNADA A ESTA ORDEN" : "DISPONIBLE";
+
+                            return `
+                                            <div class="tarjeta-piel ${clase}"
+                                                 data-piel-id="${p.id}" role="button"
+                                                 tabindex="${bloqueada ? -1 : 0}"
+                                                 aria-disabled="${bloqueada}">
+                                                <div class="piel-codigo">${escapar(p.codigo)}</div>
+                                                <div class="piel-detalle">Producción: ${p.id}</div>
+                                                <div class="piel-detalle">${fechaMx(p.fecha)}</div>
+                                                <div class="piel-peso">${pesoMx(p.peso)}</div>
+                                                <span class="piel-estado">${estadoTexto}</span>
+                                            </div>`;
+                        }).join("")}
+                                </div>
+                            </section>`;
+                    }).join("");
+                }
+
+                // =========================================================
+                // CONSULTAR ÓRDENES DE VENTA
+                // =========================================================
+                    async function cargarOrdenesVenta() {
+
+        const url = new URL(
+            urlConsultarOrdenesVenta,
+            window.location.href
+        );
+
+        url.searchParams.set("productoCodigo", productoCodigo);
+
+        const response = await fetch(url.toString(), {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error("No fue posible consultar las órdenes de venta.");
+        }
+
+        const resultado = await response.json();
+
+        // Conserva aquí tu normalización actual de las órdenes.
+        ordenes = resultado.map(o => {
+            const anterior = ordenes.find(
+                x => Number(x.id) === Number(obtener(o, "id", "Id"))
+            );
+
+            const serie = obtener(o, "serie", "Serie") ?? "";
+            const consecutivo = obtener(o, "consecutivo", "Consecutivo") ?? "";
+            const cajas = Number(obtener(o, "cajas", "Cajas") ?? 0);
+
+            return {
+                id: Number(obtener(o, "id", "Id")),
+                fecha: obtener(o, "fechaEntrega", "FechaEntrega"),
+                folio: [serie, consecutivo].filter(Boolean).join("-"),
+                cliente: obtener(o, "nombreCliente", "NombreCliente") ??
+                    obtener(o, "cliente", "Cliente") ?? "",
+                clienteCodigo: obtener(o, "cliente", "Cliente") ?? "",
+                vendedor: obtener(o, "vendedor", "Vendedor") ?? "",
+                ruta: obtener(o, "ruta", "Ruta") ?? "",
+                presentacion: obtener(o, "presentacion", "Presentacion") ?? "",
+                observacion: obtener(o, "observacion", "Observacion") ?? "",
+                cajas: cajas,
+                unidades: cajas,
+                capturadas: anterior?.capturadas ?? 0,
+                estado: anterior?.estado ?? "Pendiente",
+                pieles: anterior?.pieles ?? [],
+                remision: anterior?.remision ?? ""
+            };
+        });
+
+        renderizarOrdenes();
+    }
+
+                function renderizarOrdenes() {
+                    const tbody = $("tbodyOrdenesPieles");
+                    const mensajeEl = $("mensajeOrdenesPieles");
+                    if (!tbody || !mensajeEl) return;
+
+                    if (cargandoOrdenes) {
+                        tbody.innerHTML = "";
+                        mensajeEl.className = "alert alert-info";
+                        mensajeEl.textContent = "Consultando órdenes de venta...";
+                        mensajeEl.style.display = "block";
+                        return;
+                    }
+
+                    if (errorCargaOrdenes) {
+                        tbody.innerHTML = "";
+                        mensajeEl.className = "alert alert-danger";
+                        mensajeEl.textContent = mensajeErrorOrdenes;
+                        mensajeEl.style.display = "block";
+                        return;
+                    }
+
+                    const pendientes = ordenes.filter(o => o.estado === "Pendiente");
+
+                    tbody.innerHTML = pendientes.map(o => {
+                        const faltantes = Math.max(0, o.unidades - o.capturadas);
+                        return `
+                            <tr data-orden-id="${o.id}"
+                                class="${ordenActual?.id === o.id ? "orden-seleccionada" : ""}"
+                                style="cursor:pointer">
+                                <td>${fechaMx(o.fecha)}</td>
+                                <td><strong>${escapar(o.folio)}</strong></td>
+                                <td>${escapar(o.cliente)}</td>
+                                <td class="text-center">${o.unidades}</td>
+                                <td class="text-center">${o.capturadas}</td>
+                                <td class="text-center">${faltantes}</td>
+                                <td><span class="badge-estado ${estadoClase(o.estado)}">${escapar(o.estado)}</span></td>
+                            </tr>`;
+                    }).join("");
+
+                    mensajeEl.className = pendientes.length ? "alert alert-info" : "alert alert-warning";
+                    mensajeEl.textContent = pendientes.length
+                        ? ""
+                        : "No hay órdenes pendientes de preasignación.";
+                    mensajeEl.style.display = pendientes.length ? "none" : "block";
+                }
+
+                window.abrirModalOrdenesPieles = async function () {
+                    bootstrap.Modal.getOrCreateInstance($("modalOrdenesPieles")).show();
+                    await cargarOrdenesVenta();
+                    renderizarOrdenes();
+                };
+
+
+        async function seleccionarOrden(id) {
+
+            try {
+
+                id = Number(id);
+
+                if (!Number.isInteger(id) || id <= 0) {
+                    throw new Error("El ID de la orden no es válido.");
+                }
+
+                    // Actualizar inventario y comprobar qué pieles están ocupadas.
+        await cargarLotesYPieles();
+        await cargarPreasignacionesActivas();
+
+                // 1. Buscar primero en el listado principal.
+                let orden = ordenes.find(o => Number(o.id) === id);
+
+                // 2. Si no está en el listado, consultarla individualmente.
+                // Esto ocurre con las órdenes que ya tienen preasignación.
+                if (!orden) {
+                    orden = await consultarOrdenVentaPorId(id);
+                }
+
+                if (!orden) {
+                    throw new Error("No se encontró la orden de venta.");
+                }
+
+                // 3. Establecer la orden actual.
+                ordenActual = orden;
+
+                seleccionadas.clear();
+                preasignacionActual = null;
+
+                habilitarValidacion(false);
+                limpiarDatosEconomicosPrincipal();
+
+                $("txtClienteOrden").value = orden.cliente || "";
+                $("txtSolicitudSurtidoId").value =
+                    `${orden.folio} (${orden.id})`;
+
+                const cantidad = Math.max(
+                    0,
+                    Number(orden.unidades || 0) -
+                    Number(orden.capturadas || 0)
+                );
+
+                $("cantidadPielesGlobal").value = cantidad;
+
+                mensaje(
+                    "mensajeCantidadGlobal",
+                    "Consultando preasignación..."
+                );
+
+                // 4. Consultar la preasignación de la orden.
+                const url = new URL(
+                    urlConsultarPreasignacion,
+                    window.location.href
+                );
+
+                url.searchParams.set("ordenVentaId", orden.id);
+
+                const response = await fetch(url.toString(), {
+                    method: "GET",
+                    headers: {
+                        "Accept": "application/json"
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error(
+                        "No fue posible consultar la preasignación."
+                    );
+                }
+
+                const resultado = await response.json();
+
+                if (!resultado.success) {
+                    throw new Error(
+                        resultado.mensaje || "Error al consultar la preasignación."
+                    );
+                }
+
+                // 5. Restaurar la preasignación encontrada.
+                if (resultado.existe) {
+
+                    const datos = resultado.datos;
+
+                    const estadoPreasignacion = String(
+                        obtener(datos, "estado", "Estado") || ""
+                    ).trim().toUpperCase();
+
+                    preasignacionActual = {
+                        id: Number(
+                            obtener(datos, "preasignacionId", "PreasignacionId")
+                        ),
+                        ordenVentaId: orden.id,
+                        estado: estadoPreasignacion
+                    };
+
+                    const esBorrador =
+                        estadoPreasignacion === "BORRADOR";
+
+                    habilitarValidacion(esBorrador);
+
+                    // Los datos económicos solo se cargan para borradores.
+                    if (esBorrador) {
+                        await cargarDatosOrdenPrincipal(orden.id);
+                    }
+
+                    const pielesGuardadas =
+                        obtener(datos, "pieles", "Pieles") || [];
+
+                    pielesGuardadas.forEach(p => {
+
+                        const produccionId = Number(
+                            obtener(p, "produccionId", "ProduccionId")
+                        );
+
+                        seleccionadas.add(produccionId);
+                    });
+
+                    mensaje(
+                        "mensajeCantidadGlobal",
+                        `Preasignación recuperada. ${seleccionadas.size} piel(es) reservada(s).`,
+                        "exito"
+                    );
+
+                } else {
+
+                    preasignacionActual = null;
+
+                    habilitarValidacion(false);
+                    limpiarDatosEconomicosPrincipal();
+
+                    mensaje(
+                        "mensajeCantidadGlobal",
+                        "Orden seleccionada. Elige las pieles que deseas preasignar."
+                    );
+                }
+
+                // 6. Actualizar la interfaz.
+                mensaje("mensajeGuardarPieles", "");
+
+                renderizarOrdenes();
+                renderizarLotes();
+
+                // 7. Cerrar los modales.
+                bootstrap.Modal.getOrCreateInstance(
+                    $("modalOrdenesPieles")
+                ).hide();
+
+                bootstrap.Modal.getOrCreateInstance(
+                    $("modalOrdenesPorSurtir")
+                ).hide();
+
+            } catch (error) {
+
+                console.error("Error al seleccionar la orden:", error);
+
+                mensaje(
+                    "mensajeCantidadGlobal",
+                    error.message || "Error al recuperar la orden.",
+                    "error"
+                );
+            }
+        }
+
+
+                $("tbodyOrdenesPieles").addEventListener("dblclick", e => {
+                    const fila = e.target.closest("tr[data-orden-id]");
+                    if (fila) seleccionarOrden(Number(fila.dataset.ordenId));
+                });
+
+                $("tbodyOrdenesSurtido").addEventListener("click", function (e) {
+
+            const fila = e.target.closest("tr[data-indice]");
+
+            if (!fila) return;
+
+            const indice = Number(fila.dataset.indice);
+
+            const orden = ordenesSurtidoConsultadas[indice];
+
+            if (!orden) return;
+
+
+
+        const solicitudSurtidoId = obtener(orden, "solicitudSurtidoId", "SolicitudSurtidoId");
+        $("txtFolioSurtido").value = solicitudSurtidoId || "";
+
+
+
+            bootstrap.Modal.getOrCreateInstance(
+                $("modalOrdenesSurtido")
+            ).hide();
+
+        });
+                function actualizarContadorSeleccion() {
+                    const cantidad = Number($("cantidadPielesGlobal").value);
+                    mensaje("mensajeCantidadGlobal",
+                        `${seleccionadas.size} piel(es) seleccionada(s)` +
+                        (cantidad > 0 ? ` de ${cantidad} solicitada(s).` : "."),
+                        seleccionadas.size === cantidad && cantidad > 0 ? "exito" : "info");
+                }
+
+                function alternarPiel(id) {
+                    const piel = todasLasPieles().find(p => p.id === id);
+                    if (!piel) return;
+
+                    if (!ordenActual) {
+                        mensaje("mensajeCantidadGlobal", "Primero selecciona una orden de venta.", "error");
+                        return;
+                    }
+
+                    if (piel.estado === "Surtida" ||
+                        (piel.estado === "Preasignada" && piel.reserva !== ordenActual.id)) {
+                        mensaje("mensajeCantidadGlobal", "Esta piel no está disponible.", "error");
+                        return;
+                    }
+
+                    const cantidad = Number($("cantidadPielesGlobal").value);
+                    if (!Number.isInteger(cantidad) || cantidad < 1) {
+                        mensaje("mensajeCantidadGlobal", "Ingresa una cantidad válida.", "error");
+                        return;
+                    }
+
+                    if (seleccionadas.has(id)) {
+                        seleccionadas.delete(id);
+                    } else {
+                        if (seleccionadas.size >= cantidad) {
+                            mensaje("mensajeCantidadGlobal", `Solo puedes seleccionar ${cantidad} piel(es).`, "error");
+                            return;
+                        }
+                        seleccionadas.add(id);
+                    }
+
+                    actualizarContadorSeleccion();
+                    renderizarLotes();
+                }
+
+                $("contenedorLotes").addEventListener("click", e => {
+                    const tarjeta = e.target.closest("[data-piel-id]");
+                    if (tarjeta) alternarPiel(Number(tarjeta.dataset.pielId));
+                });
+
+                $("contenedorLotes").addEventListener("keydown", e => {
+                    if (e.key !== "Enter" && e.key !== " ") return;
+                    const tarjeta = e.target.closest("[data-piel-id]");
+                    if (!tarjeta) return;
+                    e.preventDefault();
+                    alternarPiel(Number(tarjeta.dataset.pielId));
+                });
+
+                $("cantidadPielesGlobal").addEventListener("change", function () {
+                    const cantidad = Number(this.value);
+
+                    if (!Number.isInteger(cantidad) || cantidad < 1) {
+                        this.value = "";
+                        seleccionadas.clear();
+                        renderizarLotes();
+                        mensaje("mensajeCantidadGlobal", "Ingresa una cantidad entera mayor que cero.", "error");
+                        return;
+                    }
+
+                    if (seleccionadas.size > cantidad) {
+                        seleccionadas.clear();
+                        renderizarLotes();
+                    }
+
+                    actualizarContadorSeleccion();
+                });
+
+                    window.seleccionarPielesAntiguasGlobal = function () {
+
+        if (!ordenActual) {
+            mensaje(
+                "mensajeCantidadGlobal",
+                "Primero selecciona una orden de venta.",
+                "error"
+            );
+            return;
+        }
+
+        const cantidad = Number($("cantidadPielesGlobal").value);
+
+        if (!Number.isInteger(cantidad) || cantidad < 1) {
+            mensaje(
+                "mensajeCantidadGlobal",
+                "Ingresa una cantidad válida.",
+                "error"
+            );
+            return;
+        }
+
+        // Obtener únicamente pieles disponibles o reservadas
+        // para la misma orden.
+        const disponibles = todasLasPieles()
+            .filter(p =>
+                p.estado === "Disponible" ||
+                (p.estado === "Preasignada" &&
+                    p.reserva === ordenActual.id)
+            )
+
+            // Orden cronológico: más antiguas primero.
+            .sort((a, b) => {
+                const fechaA = obtenerTimestamp(a.fecha);
+                const fechaB = obtenerTimestamp(b.fecha);
+
+                return fechaA - fechaB || a.id - b.id;
+            });
+
+        if (disponibles.length < cantidad) {
+            mensaje(
+                "mensajeCantidadGlobal",
+                `Solo hay ${disponibles.length} piel(es) disponibles.`,
+                "error"
+            );
+            return;
+        }
+
+        // Limpiar selección anterior.
+        seleccionadas.clear();
+
+        // Tomar primero las pieles más antiguas.
+        disponibles
+            .slice(0, cantidad)
+            .forEach(p => seleccionadas.add(p.id));
+
+        renderizarLotes();
+        actualizarContadorSeleccion();
+    };
+
+                // =========================================================
+                // GUARDAR PREASIGNACIÓN (SIMULACIÓN EN MEMORIA)
+                // =========================================================
+                    window.guardarPielesSeleccionadas = async function () {
+
+            if (guardandoPreasignacion) return;
+
+            if (!ordenActual) {
+                mensaje("mensajeGuardarPieles", "Selecciona una orden de venta.", "error");
+                return;
+            }
+
+            const cantidad = Number($("cantidadPielesGlobal").value);
+
+            if (!Number.isInteger(cantidad) || cantidad < 1) {
+                mensaje("mensajeGuardarPieles",
+                    "La cantidad debe ser un entero mayor que cero.", "error");
+                return;
+            }
+
+            if (seleccionadas.size !== cantidad) {
+                mensaje("mensajeGuardarPieles",
+                    `Debes seleccionar exactamente ${cantidad} piel(es). Actualmente: ${seleccionadas.size}.`,
+                    "error");
+                return;
+            }
+
+            const pieles = todasLasPieles()
+                .filter(p => seleccionadas.has(p.id));
+
+            if (pieles.length !== cantidad || pieles.some(p =>
+                p.estado === "Surtida" ||
+                (p.estado === "Preasignada" && p.reserva !== ordenActual.id)
+            )) {
+                mensaje("mensajeGuardarPieles",
+                    "Una o más pieles ya no están disponibles. Actualiza la información.",
+                    "error");
+                return;
+            }
+
+    const modelo = {
+        OrdenVentaId: Number(ordenActual.id),
+        ProductoCodigo: productoCodigo,
+
+        Pieles: pieles.map(p => ({
+            LoteId: Number(p.loteId),
+            ProduccionId: Number(p.id),
+            CodigoEtiqueta: p.codigo,
+            PesoNeto: Number(p.peso)
+        }))
+    };
+
+
+            try {
+
+                guardandoPreasignacion = true;
+
+                mensaje("mensajeGuardarPieles", "Guardando preasignación...");
+
+                const response = await fetch(urlGuardarPreasignacion, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json"
+                    },
+                    body: JSON.stringify(modelo)
+                });
+
+                const resultado = await response.json();
+
+                if (!response.ok || !resultado.success) {
+                    throw new Error(
+                        resultado.mensaje ||
+                        resultado.error ||
+                        "No fue posible guardar la preasignación."
+                    );
+                }
+
+                const folio = ordenActual.folio;
+
+                // Recuperamos las reservas reales desde SQL Server.
+                await cargarLotesYPieles();
+
+        preasignacionActual = {
+            id: Number(resultado.preasignacionId),
+            ordenVentaId: ordenActual.id,
+            estado: "BORRADOR"
+        };
+
+        ordenActual = null;
+        seleccionadas.clear();
+
+        habilitarValidacion(false);
+        limpiarDatosEconomicosPrincipal();
+
+        $("cantidadPielesGlobal").value = "";
+        $("txtClienteOrden").value = "";
+        $("txtSolicitudSurtidoId").value = "";
+        $("txtFolioSurtido").value = "";
+
+
+                $("cantidadPielesGlobal").value = "";
+                $("txtClienteOrden").value = "";
+                $("txtSolicitudSurtidoId").value = "";
+
+                mensaje("mensajeCantidadGlobal", "");
+
+                mensaje("mensajeGuardarPieles",
+                    `${resultado.mensaje} Orden: ${folio}. Las pieles permanecen reservadas.`,
+                    "exito");
+
+            } catch (error) {
+
+                console.error("Error al guardar preasignación:", error);
+
+                mensaje("mensajeGuardarPieles",
+                    error.message || "Error al guardar la preasignación.",
+                    "error");
+
+            } finally {
+                guardandoPreasignacion = false;
+            }
+        };
+
+                // =========================================================
+                // MODAL DE ÓRDENES POR SURTIR
+                // =========================================================
+
+        function renderizarOrdenesPorSurtir() {
+
+            const tbody = $("tbodyOrdenesPorSurtir");
+            const mensajeEl = $("mensajePorSurtir");
+
+            const lista = Array.from(preasignaciones.values()).map(p => {
+
+                const orden = ordenes.find(o => o.id === p.ordenVentaId);
+
+                return {
+                    ...p,
+                    folio: orden?.folio || `Orden ${p.ordenVentaId}`,
+                    cliente: orden?.cliente || "Cliente no consultado",
+                    fecha: orden?.fecha || null
+                };
+
+            });
+
+            if (!lista.length) {
+
+                tbody.innerHTML = "";
+
+                mensajeEl.className = "alert alert-warning";
+                mensajeEl.textContent = "No hay preasignaciones activas.";
+                mensajeEl.style.display = "block";
+
+                return;
+            }
+
+            mensajeEl.style.display = "none";
+
+            tbody.innerHTML = lista.map(p => `
+                <tr data-por-surtir-id="${p.ordenVentaId}">
+
+                    <td>${fechaMx(p.fecha)}</td>
+
+                    <td>
+                        <strong>${escapar(p.folio)}</strong>
+                    </td>
+
+                    <td>${escapar(p.cliente)}</td>
+
+                    <td class="text-center">
+                        ${p.pieles.length}
+                    </td>
+
+        <!-- PRECIO UNITARIO EDITABLE -->
+        <td id="precio-unitario-${p.ordenVentaId}">
+            <span class="text-muted">
+                Consultando...
+            </span>
+        </td>
+
+                    <!-- DATOS DE LA ORDEN DE VENTA -->
+                    <td id="datos-orden-${p.ordenVentaId}">
+                        <span class="text-muted">
+                            Consultando...
+                        </span>
+                    </td>
+
+                    <!-- PESO DEL COMPILADO -->
+                      <td id="datos-compilado-${p.ordenVentaId}">
+            <span class="text-muted">Consultando...</span>
+        </td>
+
+        <td id="precio-unitario-compilado-${p.ordenVentaId}">
+            <span class="text-muted">Consultando...</span>
+        </td>
+
+                    <td>
+                        ${escapar(p.estado || "BORRADOR")}
+                    </td>
+
+                    <td>
+                        <div class="tabla-accion">
+
+                            <button type="button"
+                                    class="btn-pieles btn-seleccionar-pieles"
+                                    data-accion="modificar"
+                                    data-id="${p.ordenVentaId}">
+                                Modificar orden
+                            </button>
+
+                            <button type="button"
+                                    class="btn-pieles btn-revertir"
+                                    data-accion="cancelar"
+                                    data-id="${p.id}">
+                                Cancelar
+                            </button>
+
+                        </div>
+                    </td>
+
+                </tr>
+            `).join("");
+        }
+
+
+
+
+        async function cargarDatosPreasignacion(ordenVentaId) {
+
+            const celdaPrecio = document.getElementById(`precio-unitario-${ordenVentaId}`);
+            const celdaOrden = document.getElementById(`datos-orden-${ordenVentaId}`);
+            const celdaCompilado = document.getElementById(`datos-compilado-${ordenVentaId}`);
+
+            try {
+
+                const urlOrden = new URL(urlConsultarDatosOrdenPreasignada, window.location.origin);
+                urlOrden.searchParams.set("ordenVentaId", ordenVentaId);
+
+                const urlCompilado = new URL(urlConsultarKgPreasignados, window.location.origin);
+                urlCompilado.searchParams.set("ordenVentaId", ordenVentaId);
+
+                const [respuestaOrden, respuestaCompilado] = await Promise.all([
+                    fetch(urlOrden),
+                    fetch(urlCompilado)
+                ]);
+
+                if (!respuestaOrden.ok)
+                    throw new Error(`Error en datos de orden: HTTP ${respuestaOrden.status}`);
+
+                if (!respuestaCompilado.ok)
+                    throw new Error(`Error en peso compilado: HTTP ${respuestaCompilado.status}`);
+
+                const datosOrden = await respuestaOrden.json();
+                const pesoCompilado = await respuestaCompilado.json();
+
+                const precioUnitario = Number(datosOrden.Precio ?? datosOrden.precio ?? 0);
+                const pesoOrden = Number(datosOrden.Peso ?? datosOrden.peso ?? 0);
+                const pesoTotalCompilado = Number(pesoCompilado);
+
+                    const precioTotalOrden = pesoOrden * precioUnitario;
+
+        const precioUnitarioCompilado = pesoTotalCompilado > 0
+            ? precioTotalOrden / pesoTotalCompilado
+            : 0;
+                // Mostrar precio unitario editable
+                if (celdaPrecio) {
+
+                    celdaPrecio.innerHTML = `
+                        <input
+                            type="number"
+                            class="form-control form-control-sm input-precio-unitario"
+                            data-orden-id="${ordenVentaId}"
+                            value="${precioUnitario}"
+                            min="0"
+                            step="0.000001"
+                            style="min-width:110px; max-width:130px;"
+                        />
+                    `;
+
+                }
+
+                // Mostrar datos de la orden
+                    if (celdaOrden) {
+            celdaOrden.innerHTML = `
+                <div>
+                    <strong>${pesoMx(pesoOrden)}</strong>
+                </div>
+
+                <div class="text-success small precio-total-orden"
+                     id="precio-total-orden-${ordenVentaId}">
+                    ${monedaMx(precioTotalOrden)}
+                </div>
+            `;
+        }
+
+                // Mostrar peso del compilado
+                    if (celdaCompilado) {
+            celdaCompilado.innerHTML = `
+                <div>
+                    <strong>${pesoMx(pesoTotalCompilado)}</strong>
+                </div>
+
+                <div class="text-success small precio-total-compilado"
+                     id="precio-total-compilado-${ordenVentaId}">
+                    ${monedaMx(precioTotalOrden)}
+                </div>
+            `;
+        }
+            const celdaPrecioCompilado = document.getElementById(
+            `precio-unitario-compilado-${ordenVentaId}`
+        );
+
+        if (celdaPrecioCompilado) {
+            celdaPrecioCompilado.innerHTML = `
+                <strong id="valor-precio-compilado-${ordenVentaId}">
+                    ${precioUnitarioCompilado.toLocaleString("es-MX", {
+                        minimumFractionDigits: 4,
+                        maximumFractionDigits: 6
+                    })}
+                </strong>
+            `;
+        }
+
+            } catch (error) {
+
+                console.error("Error al cargar datos de preasignación:", error);
+
+                if (celdaPrecio)
+                    celdaPrecio.textContent = "Error";
+
+                if (celdaOrden)
+                    celdaOrden.textContent = "No se pudieron obtener los datos.";
+
+                if (celdaCompilado)
+                    celdaCompilado.textContent = "No se pudieron obtener los datos.";
+
+            }
+        }
+
+
+
+            $("modalOrdenesPorSurtir").addEventListener(
+            "shown.bs.modal",
+            async function () {
+
+                const ids = Array.from(preasignaciones.values())
+                    .map(p => p.ordenVentaId);
+
+                await Promise.all(
+                    ids.map(id => cargarDatosPreasignacion(id))
+                );
+
+            }
+        );
+
+
+
+                function mostrarDetalleOrden(id) {
+                    const orden = ordenes.find(o => o.id === id && o.estado === "Por surtir");
+                    if (!orden) return;
+
+                    ordenDetalleActual = id;
+                    const pieles = todasLasPieles().filter(p => orden.pieles.includes(p.id));
+
+                    $("detalleOrdenPorSurtir").innerHTML = `
+                        <div><strong>Orden:</strong> ${escapar(orden.folio)}</div>
+                        <div><strong>Cliente:</strong> ${escapar(orden.cliente)}</div>
+                        <div><strong>Estatus:</strong> Por surtir</div>
+                        <div class="table-responsive mt-2">
+                            <table class="table table-sm table-bordered mb-0">
+                                <thead><tr><th>Etiqueta</th><th>Lote</th><th>Peso</th><th>Estado de piel</th></tr></thead>
+                                <tbody>
+                                    ${pieles.map(p => {
+                        const lote = lotes.find(l => l.pieles.some(lp => lp.id === p.id));
+                        return `<tr>
+                                            <td>${escapar(p.codigo)}</td>
+                                            <td>${escapar(lote?.lote || "")}</td>
+                                            <td>${pesoMx(p.peso)}</td>
+                                            <td>${p.estado === "Preasignada" ? "Preasignada" : escapar(p.estado)}</td>
+                                        </tr>`;
+                    }).join("")}
+                                </tbody>
+                            </table>
+                        </div>`;
+
+                    document.querySelectorAll("#tbodyOrdenesPorSurtir tr").forEach(fila => {
+                        fila.classList.toggle("table-active",
+                            Number(fila.dataset.porSurtirId) === id);
+                    });
+                }
+
+
+                    $("tbodyOrdenesPorSurtir").addEventListener("click", async e => {
+
+            // 1. Si el clic fue dentro de un campo editable,
+            // no ejecutar ninguna acción de la fila.
+            if (e.target.closest("input, select, textarea")) {
+                return;
+            }
+
+            // 2. Detectar si se hizo clic en un botón.
+            const boton = e.target.closest("button[data-accion]");
+
+            if (boton) {
+
+                const id = Number(boton.dataset.id);
+                const accion = boton.dataset.accion;
+
+                if (accion === "modificar") {
+
+                    await seleccionarOrden(id);
+
+                }
+                else if (accion === "cancelar") {
+
+                    await cancelarPreasignacion(id);
+
+                }
+
+                return;
+            }
+
+            // 3. Los clics en cualquier otra parte de la fila
+            // no deben modificar la selección.
+        });
+                        $("tbodyOrdenesPorSurtir").addEventListener("input", function (e) {
+
+            if (!e.target.classList.contains("input-precio-unitario"))
+                return;
+
+            const ordenVentaId = Number(e.target.dataset.ordenId);
+            const precioUnitario = Number(e.target.value);
+
+            const celdaOrden = document.getElementById(
+                `datos-orden-${ordenVentaId}`
+            );
+
+            const celdaCompilado = document.getElementById(
+                `datos-compilado-${ordenVentaId}`
+            );
+
+            if (!celdaOrden || !celdaCompilado)
+                return;
+
+            // Peso de la orden.
+            const pesoOrden = Number(
+                celdaOrden.querySelector("strong")?.textContent
+                    .replace(/[^\d.,-]/g, "")
+                    .replace(/,/g, "") || 0
+            );
+
+            // Peso compilado.
+            const pesoCompilado = Number(
+                celdaCompilado.querySelector("strong")?.textContent
+                    .replace(/[^\d.,-]/g, "")
+                    .replace(/,/g, "") || 0
+            );
+
+            // Importe total de la orden.
+            const precioTotalOrden = pesoOrden * precioUnitario;
+
+            // Precio por kg que debe tener el compilado.
+            const precioUnitarioCompilado = pesoCompilado > 0
+                ? precioTotalOrden / pesoCompilado
+                : 0;
+
+            // Actualizar importe de la orden.
+            const totalOrdenEl = document.getElementById(
+                `precio-total-orden-${ordenVentaId}`
+            );
+
+            if (totalOrdenEl) {
+                totalOrdenEl.textContent = monedaMx(precioTotalOrden);
+            }
+
+            // Actualizar importe del compilado.
+            const totalCompiladoEl = document.getElementById(
+                `precio-total-compilado-${ordenVentaId}`
+            );
+
+            if (totalCompiladoEl) {
+                totalCompiladoEl.textContent = monedaMx(precioTotalOrden);
+            }
+
+            // Actualizar precio unitario del compilado.
+            const precioCompiladoEl = document.getElementById(
+                `valor-precio-compilado-${ordenVentaId}`
+            );
+
+            if (precioCompiladoEl) {
+                precioCompiladoEl.textContent =
+                    precioUnitarioCompilado.toLocaleString("es-MX", {
+                        minimumFractionDigits: 4,
+                        maximumFractionDigits: 6
+                    });
+            }
+        });
+                async function cancelarPreasignacion(preasignacionId) {
+
+                    const previa = Array.from(preasignaciones.values())
+                        .find(p => p.id === preasignacionId);
+
+                    if (!previa) return;
+
+                    if (!confirm(
+                        `¿Deseas cancelar la preasignación de la orden ${previa.ordenVentaId}?\n\n` +
+                        `Se liberarán sus ${previa.pieles.length} piel(es) reservada(s).`
+                    )) return;
+
+                    try {
+
+                        const url = new URL(urlCancelarPreasignacion, window.location.href);
+                        url.searchParams.set("preasignacionId", preasignacionId);
+
+                        const response = await fetch(url.toString(), {
+                            method: "POST",
+                            headers: {
+                                "Accept": "application/json"
+                            }
+                        });
+
+                        const resultado = await response.json();
+
+                        if (!response.ok || !resultado.success) {
+                            throw new Error(
+                                resultado.mensaje || "No fue posible cancelar la preasignación."
+                            );
+                        }
+
+                        await cargarLotesYPieles();
+                        renderizarOrdenesPorSurtir();
+
+                        mensaje(
+                            "mensajeGuardarPieles",
+                            resultado.mensaje,
+                            "exito"
+                        );
+
+                    } catch (error) {
+
+                        console.error(error);
+                        alert(error.message);
+
+                    }
+                }
+                // =========================================================
+                // SURTIDO DEFINITIVO (SIMULADO)
+                // =========================================================
+                function surtirOrden(id) {
+                    const orden = ordenes.find(o => o.id === id && o.estado === "Por surtir");
+                    if (!orden) return;
+
+                    const pieles = todasLasPieles().filter(p => orden.pieles.includes(p.id));
+
+                    if (pieles.length !== orden.pieles.length ||
+                        pieles.some(p => p.estado !== "Preasignada" || p.reserva !== id)) {
+                        alert("No se puede surtir: una o más pieles no están preasignadas correctamente.");
+                        return;
+                    }
+
+                    if (!confirm(
+                        `¿Confirmas el surtido definitivo de ${orden.folio}?\n` +
+                        `Cliente: ${orden.cliente}\nPieles: ${pieles.length}\n\n` +
+                        `Esta acción simulará la generación de una remisión.`
+                    )) return;
+
+                    pieles.forEach(p => {
+                        p.estado = "Surtida";
+                        p.reserva = null;
+                    });
+
+                    orden.capturadas = orden.pieles.length;
+                    orden.estado = "Surtida";
+                    orden.remision = "REM-PRUEBA-" + String(Date.now()).slice(-8);
+
+                    const remision = orden.remision;
+
+                    renderizarOrdenesPorSurtir();
+                    renderizarLotes();
+                    renderizarOrdenes();
+
+                    $("detalleOrdenPorSurtir").textContent =
+                        "Selecciona una orden para ver sus pieles preasignadas.";
+
+                    alert(`Surtido completado.\nRemisión generada: ${remision}`);
+
+                    console.log("SURTIDO SIMULADO", {
+                        ordenVenta: orden.folio,
+                        ordenVentaId: orden.id,
+                        cliente: orden.cliente,
+                        remision: remision,
+                        pieles: pieles.map(p => ({
+                            ProduccionId: p.id,
+                            CodigoEtiqueta: p.codigo,
+                            PesoNeto: p.peso
+                        }))
+                    });
+                }
+
+                // =========================================================
+                // REVERTIR PREASIGNACIÓN (SIMULADO)
+                // =========================================================
+                function revertirOrden(id) {
+                    const orden = ordenes.find(o => o.id === id && o.estado === "Por surtir");
+                    if (!orden) return;
+
+                    if (!confirm(
+                        `¿Revertir la preasignación de ${orden.folio}?\n` +
+                        `Las pieles se liberarán y la orden volverá a Pendiente.`
+                    )) return;
+
+                    todasLasPieles().forEach(p => {
+                        if (p.estado === "Preasignada" && p.reserva === id) {
+                            p.estado = "Disponible";
+                            p.reserva = null;
+                        }
+                    });
+
+                    orden.pieles = [];
+                    orden.estado = "Pendiente";
+                    orden.remision = "";
+
+                    renderizarOrdenesPorSurtir();
+                    renderizarLotes();
+                    renderizarOrdenes();
+
+                    $("detalleOrdenPorSurtir").textContent =
+                        "La preasignación fue revertida. Las pieles quedaron liberadas.";
+
+                    mensaje("mensajeGuardarPieles",
+                        `${orden.folio} volvió a Pendiente. Puedes seleccionar nuevas pieles.`,
+                        "exito");
+
+                    console.log("REVERSIÓN SIMULADA", {
+                        ordenVenta: orden.folio,
+                        ordenVentaId: orden.id,
+                        estado: orden.estado
+                    });
+                }
+
+                // =========================================================
+                // INICIALIZACIÓN
+                // =========================================================
+                cargarLotesYPieles();
+
+
+
+
+            window.abrirModalOrdenesSurtido = async function () {
+
+        const modalEl = document.getElementById("modalOrdenesSurtido");
+        const tbody = document.getElementById("tbodyOrdenesSurtido");
+        const mensajeEl = document.getElementById("mensajeOrdenesSurtido");
+
+        // Validar que existan los elementos HTML.
+        if (!modalEl || !tbody || !mensajeEl) {
+            console.error("No se encontraron los elementos del submodal:", {
+                modal: modalEl,
+                tbody: tbody,
+                mensaje: mensajeEl
+            });
+
+            alert("No se encontró el HTML del submodal de órdenes de surtido.");
+            return;
+        }
+
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+        tbody.innerHTML = "";
+
+        mensajeEl.className = "alert alert-info";
+        mensajeEl.textContent = "Consultando órdenes de surtido...";
+        mensajeEl.style.display = "block";
+
+        modal.show();
+
+
+
+            try {
+
+                const response = await fetch(urlConsultarOrdenesPieles, {
+                    method: "GET",
+                    headers: {
+                        "Accept": "application/json"
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error("No fue posible consultar las órdenes de surtido.");
+                }
+
+                const resultado = await response.json();
+
+                // Admite tanto una lista directa como una lista dentro de un objeto.
+                ordenesSurtidoConsultadas = Array.isArray(resultado)
+                    ? resultado
+                    : (
+                        resultado.datos ??
+                        resultado.Datos ??
+                        resultado.data ??
+                        resultado.Data ??
+                        []
+                    );
+
+                if (!Array.isArray(ordenesSurtidoConsultadas)) {
+                    throw new Error("La respuesta del servidor no contiene una lista válida.");
+                }
+
+                if (!ordenesSurtidoConsultadas.length) {
+
+                    mensajeEl.className = "alert alert-warning";
+                    mensajeEl.textContent = "No hay órdenes de surtido disponibles.";
+                    return;
+                }
+
+                mensajeEl.style.display = "none";
+
+                tbody.innerHTML = ordenesSurtidoConsultadas.map((orden, index) => {
+
+                    const fecha = obtener(
+                        orden,
+                        "fechaSurtido",
+                        "FechaSurtido"
+                    );
+
+                    const folio = obtener(
+                        orden,
+                        "folio",
+                        "Folio"
+                    );
+
+                    const cliente = obtener(
+                        orden,
+                        "cliente",
+                        "Cliente"
+                    );
+
+                    const capturadas = obtener(
+                        orden,
+                        "capturadas",
+                        "Capturadas"
+                    );
+
+                    const unidades = obtener(
+                        orden,
+                        "unidades",
+                        "Unidades"
+                    );
+
+                    return `
+                        <tr data-indice="${index}" style="cursor:pointer;">
+                            <td>${escapar(fechaMx(fecha))}</td>
+                            <td><strong>${escapar(folio)}</strong></td>
+                            <td>${escapar(cliente)}</td>
+                            <td class="text-center">${capturadas ?? 0}</td>
+                            <td class="text-center">${unidades ?? 0}</td>
+                        </tr>
+                    `;
+
+                }).join("");
+
+            } catch (error) {
+
+                console.error("Error al consultar órdenes de surtido:", error);
+
+                mensajeEl.className = "alert alert-danger";
+                mensajeEl.textContent = error.message;
+                mensajeEl.style.display = "block";
+
+            }
+        };
+
+
+
+
+
+        window.validarPedido = async function () {
+
+            const btn = $("btnValidarPedido");
+
+            // La orden debe tener un borrador seleccionado.
+            if (!ordenActual?.id ||
+                !preasignacionActual ||
+                preasignacionActual.estado !== "BORRADOR" ||
+                Number(preasignacionActual.ordenVentaId) !== Number(ordenActual.id)) {
+
+                alert("Solo puedes validar una orden que tenga una preasignación en estado BORRADOR.");
+                return;
+            }
+            let validacionExitosa = false;
+            try {
+
+                // 1. Validar solicitud de surtido.
+                const solicitudSurtidoId = Number($("txtFolioSurtido")?.value);
+
+                if (!Number.isInteger(solicitudSurtidoId) || solicitudSurtidoId <= 0) {
+                    alert("Selecciona una solicitud de surtido válida.");
+                    return;
+                }
+
+                // 2. Validar datos económicos.
+                if (!datosEconomicosOrdenActual ||
+                    Number(datosEconomicosOrdenActual.ordenVentaId) !== Number(ordenActual.id)) {
+
+                    alert("No se han cargado los datos económicos de la orden.");
+                    return;
+                }
+
+                const precioUnitario = Number($("precioUnitarioPrincipal").value);
+                    const pesoOrdenVenta = Number(
+        $("pesoOrdenPrincipal").value
+    );
+                const precioUnitarioCompilado =
+                    Number(datosEconomicosOrdenActual.precioUnitarioCompilado);
+
+                    if (
+        !Number.isFinite(pesoOrdenVenta) ||
+        pesoOrdenVenta <= 0 ||
+
+        !Number.isFinite(precioUnitario) ||
+        precioUnitario < 0 ||
+
+        !Number.isFinite(precioUnitarioCompilado) ||
+        datosEconomicosOrdenActual.kgCompilados <= 0
+    ) {
+        alert("Verifica el peso, los precios y los kilogramos compilados.");
+        return;
+    }
+
+                // 3. Recuperar las pieles seleccionadas y preasignadas.
+
+        const pielesPorId = new Map(
+            todasLasPieles().map(p => [Number(p.id), p])
+        );
+
+        // Incorporar también las pieles guardadas en el borrador.
+        const preasignacion = preasignaciones.get(
+            Number(ordenActual.id)
+        );
+
+        if (preasignacion?.pieles?.length) {
+
+            preasignacion.pieles.forEach(p => {
+
+                const id = Number(p.id);
+                const pielActual = pielesPorId.get(id);
+
+                pielesPorId.set(id, {
+                    ...p,
+                    ...pielActual,
+                    id: id
+                });
+            });
+        }
+
+        const pielesSeleccionadas = Array.from(seleccionadas)
+            .map(id => pielesPorId.get(Number(id)))
+            .filter(Boolean)
+            .map(p => ({
+                LoteId: Number(p.loteId),
+                Lote: p.lote || "",
+                ProduccionId: Number(p.id),
+                CodigoEtiqueta: p.codigo || "",
+                PesoNeto: Number(p.peso),
+                FechaProduccion: p.fecha || null
+            }));
+
+
+                if (pielesSeleccionadas.length === 0) {
+                    alert("No hay pieles seleccionadas ni preasignadas.");
+                    return;
+                }
+
+                if (pielesSeleccionadas.some(p =>
+                    !p.ProduccionId ||
+                    !p.LoteId ||
+                    !p.CodigoEtiqueta ||
+                    !Number.isFinite(p.PesoNeto)
+                )) {
+                    alert("Una o más pieles tienen información incompleta.");
+                    console.error("Pieles incorrectas:", pielesSeleccionadas);
+                    return;
+                }
+
+                // 4. Construir el payload.
+    const payload = {
+
+        // Identificadores.
+        OrdenVentaId: Number(ordenActual.id),
+        PreasignacionId: Number(preasignacionActual.id),
+        SolicitudSurtidoId: solicitudSurtidoId,
+
+        // Producto y peso ajustado.
+        ProductoCodigo: productoCodigo,
+        PesoOrdenVenta: pesoOrdenVenta,
+
+        // Precios.
+        PrecioUnitario: precioUnitario,
+        PrecioUnitarioCompilado: precioUnitarioCompilado,
+        Precio: precioUnitarioCompilado,
+
+        // Detalle.
+        Pieles: pielesSeleccionadas
+    };
+
+                console.log("Datos enviados a GuardarPielesSurtido:", payload);
+
+                // 5. Enviar al endpoint.
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = "Registrando datos...";
+        }
+
+        // 6. Primero registrar los datos económicos de la orden y del surtido.
+    const datosSurtido = {
+        FolioOrdenVenta: Number(ordenActual.id),
+        SolicitudSurtidoId: solicitudSurtidoId,
+
+        ProductoCodigo: productoCodigo,
+        PesoOrdenVenta: pesoOrdenVenta,
+
+        PrecioUnitarioOrdenVenta: precioUnitario,
+        PrecioUnitarioSolicitudSurtido: precioUnitarioCompilado
+    };
+
+        console.log("Datos enviados a RegistrarDatosSurtido:", datosSurtido);
+
+        const respuestaDatos = await fetch(urlRegistrarDatosSurtido, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "text/plain"
+            },
+            body: JSON.stringify(datosSurtido)
+        });
+
+        const resultadoDatos = await respuestaDatos.text();
+
+        if (!respuestaDatos.ok) {
+            throw new Error(
+                resultadoDatos || `Error al registrar datos. HTTP ${respuestaDatos.status}`
+            );
+        }
+
+        // 7. Si el registro anterior fue exitoso, ejecutar la validación existente.
+        if (btn) {
+            btn.textContent = "Validando pedido...";
+        }
+
+        console.log("Datos enviados a GuardarPielesSurtido:", payload);
+
+        const respuesta = await fetch(urlGuardarPielesSurtido, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "text/plain"
+            },
+            body: JSON.stringify(payload)
+        });
+
+        const resultado = await respuesta.text();
+
+        if (!respuesta.ok) {
+            throw new Error(
+                resultado || `Error HTTP ${respuesta.status}`
+            );
+        }
+
+                alert(
+                    "Pedido validado correctamente.\n\n" +
+                    resultado
+                );
+                    validacionExitosa = true;
+
+        preasignacionActual.estado = "VALIDADA";
+
+        habilitarValidacion(false);
+
+            } catch (error) {
+
+                console.error("Error al validar pedido:", error);
+
+                alert(
+                    "Error al validar el pedido:\n" +
+                    error.message
+                );
+
+            }
+                finally {
+
+            if (btn) {
+                btn.textContent = "Validar pedido";
+
+                const puedeValidar =
+                    !validacionExitosa &&
+                    ordenActual?.id &&
+                    preasignacionActual?.estado === "BORRADOR" &&
+                    Number(preasignacionActual.ordenVentaId) === Number(ordenActual.id);
+
+                btn.disabled = !puedeValidar;
+            }
+        }
+        };
+
+
+
+
+            function habilitarValidacion(habilitar) {
+            const btn = $("btnValidarPedido");
+            if (btn) btn.disabled = !habilitar;
+        }
+
+        function limpiarDatosEconomicosPrincipal() {
+
+            // Invalida cualquier consulta económica anterior.
+            consultaDatosOrdenToken++;
+
+            datosEconomicosOrdenActual = null;
+
+            $("pesoOrdenPrincipal").value = "";
+            $("precioUnitarioPrincipal").value = "";
+            $("importeOrdenPrincipal").value = "";
+            $("kgCompiladosPrincipal").value = "";
+            $("precioCompiladoPrincipal").value = "";
+            $("importeCompiladoPrincipal").value = "";
+
+            $("precioUnitarioPrincipal").disabled = true;
+        }
+
+
+            $("pesoOrdenPrincipal").addEventListener("input", function () {
+
+        if (!datosEconomicosOrdenActual) return;
+
+        const peso = Number(this.value);
+
+        if (!Number.isFinite(peso) || peso < 0) return;
+
+        actualizarImportesOrdenPrincipal();
+    });
+
+            function actualizarImportesOrdenPrincipal() {
+
+        if (!datosEconomicosOrdenActual) return;
+
+        const precioUnitario = Number(
+            $("precioUnitarioPrincipal").value
+        );
+
+        const pesoOrden = Number(
+            $("pesoOrdenPrincipal").value
+        );
+
+        const kgCompilados = Number(
+            datosEconomicosOrdenActual.kgCompilados
+        );
+
+        const importeOrden = pesoOrden * precioUnitario;
+
+        const precioCompilado = kgCompilados > 0
+            ? importeOrden / kgCompilados
+            : 0;
+
+        // Actualizar los datos económicos en memoria.
+        datosEconomicosOrdenActual.pesoOrden = pesoOrden;
+        datosEconomicosOrdenActual.precioUnitario = precioUnitario;
+        datosEconomicosOrdenActual.importeOrden = importeOrden;
+        datosEconomicosOrdenActual.precioUnitarioCompilado = precioCompilado;
+
+        $("importeOrdenPrincipal").value = monedaMx(importeOrden);
+
+        $("precioCompiladoPrincipal").value =
+            precioCompilado.toFixed(6);
+
+        $("importeCompiladoPrincipal").value =
+            monedaMx(importeOrden);
+    }
+
+        async function cargarDatosOrdenPrincipal(ordenVentaId) {
+
+            limpiarDatosEconomicosPrincipal();
+
+            const token = ++consultaDatosOrdenToken;
+
+            try {
+
+                const urlOrden = new URL(
+                    urlConsultarDatosOrdenPreasignada,
+                    window.location.href
+                );
+
+                urlOrden.searchParams.set("ordenVentaId", ordenVentaId);
+
+                const urlCompilado = new URL(
+                    urlConsultarKgPreasignados,
+                    window.location.href
+                );
+
+                urlCompilado.searchParams.set("ordenVentaId", ordenVentaId);
+
+                const [respuestaOrden, respuestaCompilado] = await Promise.all([
+                    fetch(urlOrden),
+                    fetch(urlCompilado)
+                ]);
+
+                if (!respuestaOrden.ok || !respuestaCompilado.ok) {
+                    throw new Error("No fue posible consultar los datos económicos.");
+                }
+
+                const datosOrden = await respuestaOrden.json();
+                const pesoCompilado = await respuestaCompilado.json();
+
+                // Evita que una consulta anterior sobrescriba la orden seleccionada.
+                if (token !== consultaDatosOrdenToken) return;
+
+                const pesoOrden = Number(
+                    datosOrden.Peso ?? datosOrden.peso ?? 0
+                );
+
+                const precioUnitario = Number(
+                    datosOrden.Precio ?? datosOrden.precio ?? 0
+                );
+
+                const kgCompilados = Number(pesoCompilado);
+
+                datosEconomicosOrdenActual = {
+                    ordenVentaId: ordenVentaId,
+                    pesoOrden: pesoOrden,
+                    kgCompilados: kgCompilados,
+                    precioUnitario: precioUnitario,
+                    importeOrden: 0,
+                    precioUnitarioCompilado: 0
+                };
+
+                //$("pesoOrdenPrincipal").value = pesoMx(pesoOrden);
+                $("pesoOrdenPrincipal").value = pesoOrden;
+                $("precioUnitarioPrincipal").value = precioUnitario;
+                $("kgCompiladosPrincipal").value = pesoMx(kgCompilados);
+
+                $("precioUnitarioPrincipal").disabled = false;
+
+                actualizarImportesOrdenPrincipal();
+
+            }
+                 catch (error) {
+
+            console.error("Error al consultar datos económicos:", error);
+
+            if (token === consultaDatosOrdenToken) {
+
+                limpiarDatosEconomicosPrincipal();
+                habilitarValidacion(false);
+
+                mensaje(
+                    "mensajeCantidadGlobal",
+                    "No fue posible cargar los datos económicos de la orden.",
+                    "error"
+                );
+            }
+        }
+        }
+
+        $("precioUnitarioPrincipal").addEventListener("input", function () {
+
+            if (!datosEconomicosOrdenActual) return;
+
+            actualizarImportesOrdenPrincipal();
+
+        });
+
+    async function consultarOrdenVentaPorId(ordenVentaId) {
+
+        const url = new URL(
+            urlConsultarOrdenVentaPorId,
+            window.location.href
+        );
+
+        url.searchParams.set("ordenVentaId", ordenVentaId);
+
+        const response = await fetch(url.toString(), {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                await response.text() ||
+                "No fue posible consultar la orden de venta."
+            );
+        }
+
+        const o = await response.json();
+
+        if (!o) {
+            throw new Error("No se encontró la orden de venta.");
+        }
+
+        const id = Number(obtener(o, "id", "Id"));
+        const serie = obtener(o, "serie", "Serie") ?? "";
+        const consecutivo = obtener(o, "consecutivo", "Consecutivo") ?? "";
+        const cajas = Number(obtener(o, "cajas", "Cajas") ?? 0);
+
+        return {
+            id: id,
+            fecha: obtener(o, "fechaEntrega", "FechaEntrega"),
+            folio: [serie, consecutivo].filter(Boolean).join("-"),
+            cliente: obtener(o, "nombreCliente", "NombreCliente") ??
+                obtener(o, "cliente", "Cliente") ?? "",
+            clienteCodigo: obtener(o, "cliente", "Cliente") ?? "",
+            vendedor: obtener(o, "vendedor", "Vendedor") ?? "",
+            ruta: obtener(o, "ruta", "Ruta") ?? "",
+            presentacion: obtener(o, "presentacion", "Presentacion") ?? "",
+            observacion: obtener(o, "observacion", "Observacion") ?? "",
+            cajas: cajas,
+            unidades: cajas,
+            capturadas: 0,
+            estado: "Por surtir",
+            pieles: [],
+            remision: ""
+        };
+    }
+
+    window.abrirModalOrdenesPieles = abrirModalOrdenesPieles;
+            })();
+</script>
+

@@ -73,6 +73,10 @@ namespace Plataforma_CG.Controllers
         }
         public async Task<IActionResult> PielesD()
         {
+            return View("~/Views/Operaciones/Pieles/Pieles2.cshtml");
+        }
+        public async Task<IActionResult> PielesD2()
+        {
             return View("~/Views/Operaciones/Pieles/Pieles.cshtml");
         }
         AccesoPieles apl = new AccesoPieles();
@@ -91,14 +95,213 @@ namespace Plataforma_CG.Controllers
             return Ok(lista);
         }
         [HttpGet]
-        public async Task<IActionResult> ConsultarPielesLote(long loteId)
+        public async Task<IActionResult> ConsultarPielesLote(long loteId, string productoCodigo = null)
         {
             var lista = new List<PielesModel>();
-            lista = apl.ConsultarPielesPorLote(loteId);
+            lista = string.IsNullOrWhiteSpace(productoCodigo)
+                ? apl.ConsultarPielesPorLote(loteId)
+                : apl.ConsultarPielesPorLote(loteId, productoCodigo);
             return Ok(lista);
         }
+
+        [HttpGet]
+        public IActionResult ConsultarOrdenesVentaPieles(string productoCodigo)
+        {
+            if (string.IsNullOrWhiteSpace(productoCodigo))
+                return BadRequest("El código de producto es obligatorio.");
+
+            try
+            {
+                return Ok(apl.ConsultarOrdenesVentaPieles(productoCodigo));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { mensaje = "Error al consultar las órdenes de venta.", detalle = ex.Message });
+            }
+        }
+
+        [HttpGet]
+        public IActionResult ConsultarOrdenVentaPorId(long ordenVentaId)
+        {
+            if (ordenVentaId <= 0)
+                return BadRequest("ID de orden de venta inválido.");
+
+            try
+            {
+                var orden = apl.ConsultarOrdenVentaPorId(ordenVentaId);
+                return orden == null ? NotFound("No se encontró la orden de venta.") : Ok(orden);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { mensaje = "Error al consultar la orden de venta.", detalle = ex.Message });
+            }
+        }
+
         [HttpPost]
-        public IActionResult GuardarPielesSurtido(
+        public async Task<IActionResult> GuardarPreasignacion([FromBody] PreasignacionPielesModel model)
+        {
+            if (model == null || model.OrdenVentaId <= 0 || model.Pieles == null)
+                return BadRequest("La información de la preasignación no es válida.");
+
+            if (model.Pieles.Any(p => p == null || p.LoteId <= 0 || p.ProduccionId <= 0 ||
+                string.IsNullOrWhiteSpace(p.CodigoEtiqueta) || p.PesoNeto <= 0))
+                return BadRequest("Una o más pieles contienen información inválida.");
+
+            if (model.Pieles.Select(p => p.ProduccionId).Distinct().Count() != model.Pieles.Count)
+                return BadRequest("La lista contiene pieles duplicadas.");
+
+            model.Usuario = User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(model.Usuario))
+                return Unauthorized();
+
+            try
+            {
+                int id = await apl.GuardarAsync(model);
+                return Ok(new { success = true, preasignacionId = id, mensaje = "Preasignación guardada correctamente." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, mensaje = "Error al guardar la preasignación.", error = ex.Message });
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ConsultarPreasignacion(int ordenVentaId)
+        {
+            if (ordenVentaId <= 0)
+                return BadRequest("La orden no es válida.");
+
+            var usuario = User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(usuario))
+                return Unauthorized();
+
+            try
+            {
+                var resultado = await apl.ConsultarAsync(ordenVentaId, usuario);
+                return Ok(new { success = true, existe = resultado != null, datos = resultado });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, mensaje = "Error al consultar la preasignación.", error = ex.Message });
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ConsultarPreviasPieles()
+        {
+            var usuario = User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(usuario))
+                return Unauthorized();
+
+            try
+            {
+                return Ok(new { success = true, datos = await apl.ConsultarPreviasAsync(usuario) });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, mensaje = "Error al consultar las preasignaciones.", error = ex.Message });
+            }
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> EliminarPielPreasignacion(int preasignacionId, long produccionId)
+        {
+            var usuario = User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(usuario))
+                return Unauthorized();
+
+            try
+            {
+                bool resultado = await apl.EliminarPielAsync(preasignacionId, produccionId, usuario);
+                return resultado
+                    ? Ok(new { success = true, mensaje = "Piel liberada correctamente." })
+                    : BadRequest(new { success = false, mensaje = "La piel no está reservada o la previa ya no está activa." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, mensaje = "Error al liberar la piel.", error = ex.Message });
+            }
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> CancelarPreasignacion(int preasignacionId)
+        {
+            var usuario = User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(usuario))
+                return Unauthorized();
+
+            try
+            {
+                bool resultado = await apl.CancelarAsync(preasignacionId, usuario);
+                return resultado
+                    ? Ok(new { success = true, mensaje = "Preasignación cancelada y pieles liberadas correctamente." })
+                    : BadRequest(new { success = false, mensaje = "La previa no existe o ya no está activa." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, mensaje = "Error al cancelar la preasignación.", error = ex.Message });
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ConsultarDatosOrdenPreasignada(long ordenVentaId)
+        {
+            if (ordenVentaId <= 0)
+                return BadRequest("OrdenVentaId inválido.");
+            try
+            {
+                return Ok(await apl.ContarPesoOrd(ordenVentaId));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ex.Message);
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ConsultarKgPreasignados(long ordenVentaId)
+        {
+            if (ordenVentaId <= 0)
+                return BadRequest("OrdenVentaId inválido.");
+            try
+            {
+                return Ok(await apl.ContarPesoPreasig(ordenVentaId));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ex.Message);
+            }
+        }
+
+        [HttpPost]
+        public IActionResult RegistrarDatosSurtido([FromBody] RegistrarDatosSurtidoModel model)
+        {
+            if (model == null || model.FolioOrdenVenta <= 0 || model.SolicitudSurtidoId <= 0 ||
+                model.PreasignacionId <= 0 ||
+                string.IsNullOrWhiteSpace(model.ProductoCodigo))
+                return BadRequest("Los datos de surtido no son válidos.");
+
+            var usuario = User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(usuario))
+                return Unauthorized();
+
+            if (model.PrecioUnitarioOrdenVenta < 0 || model.PrecioUnitarioSolicitudSurtido < 0 || model.PesoOrdenVenta <= 0)
+                return BadRequest("Los precios y el peso deben ser válidos.");
+
+            try
+            {
+                bool actualizado = apl.ActualizarPrecio(
+                    checked((int)model.FolioOrdenVenta), model.PreasignacionId, usuario, model.ProductoCodigo,
+                    model.PrecioUnitarioOrdenVenta, model.PesoOrdenVenta);
+                return actualizado ? Ok("Datos recibidos correctamente.") : NotFound("No se encontró el producto de la orden de venta.");
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ex.Message);
+            }
+        }
+        [HttpPost]
+        public async Task<IActionResult> GuardarPielesSurtido(
     [FromBody] GuardarPielesSurtidoModel model)
         {
             try
@@ -124,17 +327,33 @@ namespace Plataforma_CG.Controllers
                         "No se recibieron pieles."
                     );
                 }
-                var res = "";
-                // Aquí posteriormente hacemos el INSERT
-                // de las pieles seleccionadas.
-                try
-                {
-                   res= apl.InsertarPielesPedido(model,User.Identity.Name);
-                }
-                catch (Exception)
-                {
+                var usuario = User.Identity?.Name;
+                if (string.IsNullOrWhiteSpace(usuario))
+                    return Unauthorized();
 
+                if (model.PreasignacionId > 0 &&
+                    (model.OrdenVentaId <= 0 || string.IsNullOrWhiteSpace(model.ProductoCodigo) ||
+                     model.Precio < 0 || model.PesoOrdenVenta <= 0))
+                    return BadRequest("Faltan los datos de la preasignación o del producto.");
+
+                var res = apl.InsertarPielesPedido(model, usuario);
+                if (string.IsNullOrWhiteSpace(res))
+                    return StatusCode(500, "No se pudo completar el surtido de pieles.");
+
+                if (model.PreasignacionId > 0)
+                {
+                    var movimientoRegistrado = await apl.RegistrarMovimiento(
+                        model.SolicitudSurtidoId,
+                        model.ProductoCodigo,
+                        model.Precio.ToString(CultureInfo.InvariantCulture),
+                        model.Pieles.Count);
+                    if (!movimientoRegistrado)
+                        return StatusCode(500, "El surtido se registró, pero no se pudo registrar el movimiento de precio.");
+
+                    if (!apl.CompletarPreasignacion(model.PreasignacionId, model.OrdenVentaId, usuario))
+                        return Conflict("El surtido se registró, pero no se pudo cerrar la preasignación.");
                 }
+
                 return Ok(res);
             }
             catch (Exception ex)
