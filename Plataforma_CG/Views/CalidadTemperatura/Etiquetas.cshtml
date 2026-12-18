@@ -1,0 +1,187 @@
+@model TemperaturaEtiquetasPagina
+@{
+    Layout = "~/Views/Shared/_Layout2.cshtml";
+    ViewData["Title"] = "Etiquetas de ubicación";
+    var edicion = Model.Edicion;
+    var seleccion = Model.Ubicaciones.SingleOrDefault(u => u.Id == edicion.UbicacionId);
+    var plantas = Model.Ubicaciones.Select(u => u.Planta).Distinct().ToArray();
+    var editando = edicion.Codigo is not null;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/calidad-temperatura.css" asp-append-version="true">
+}
+
+<div id="calidad-temperatura">
+    <header class="module-header">
+        <div class="shell title-area">
+            <p class="section-label">Calidad</p>
+            <h1>Etiquetas de ubicación</h1>
+            <p>Prepara códigos para capturar temperaturas en áreas, procesos y almacenes.</p>
+        </div>
+    </header>
+
+    <div class="shell main">
+        <nav class="module-nav" aria-label="Control de temperatura">
+            <a asp-action="Index" class="module-nav-link"><i class="bi bi-arrow-left" aria-hidden="true"></i> Control de temperatura</a>
+        </nav>
+
+        @if (Model.Mensaje is not null)
+        {
+            <div class="notice" data-tone="@(Model.Error ? "negative" : "positive")" role="status">
+                <p>@Model.Mensaje</p>
+                @if (Model.Duplicada is { } codigo)
+                {
+                    <div class="label-actions">
+                        <a asp-action="Etiquetas" asp-route-editar="@codigo" class="button secondary">Editar existente</a>
+                        <a href="#etiqueta-@codigo" class="button secondary">Ver opciones de reimpresión</a>
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="workspace label-workspace">
+            <section class="panel" aria-labelledby="form-etiqueta-titulo">
+                <div class="panel-title">
+                    <span class="panel-icon"><i class="bi bi-qr-code" aria-hidden="true"></i></span>
+                    <div>
+                        <h2 id="form-etiqueta-titulo">@(editando ? "Editar etiqueta" : "Nueva etiqueta")</h2>
+                        @if (editando) { <p>@edicion.Codigo</p> }
+                    </div>
+                </div>
+
+                <form method="post" asp-action="GuardarEtiqueta" class="label-form" id="form-etiqueta">
+                    <script id="ubicaciones-etiquetas" type="application/json">@Json.Serialize(Model.Ubicaciones)</script>
+                    <input type="hidden" name="Codigo" value="@edicion.Codigo">
+                    <fieldset disabled="@(plantas.Length == 0)">
+                        <div class="form-grid">
+                            <label class="field" for="tipo-etiqueta">Tipo de medición
+                                <select id="tipo-etiqueta" name="Tipo" required>
+                                    <option value="area" selected="@(edicion.Tipo == "area")">Área / proceso</option>
+                                    <option value="almacen" selected="@(edicion.Tipo == "almacen")">Almacén</option>
+                                </select>
+                            </label>
+                            <label class="field" for="metodo-etiqueta">Método de medición
+                                <select id="metodo-etiqueta" name="Metodo" required>
+                                    <option value="Aire ambiente" selected="@(edicion.Metodo == "Aire ambiente")">Aire ambiente</option>
+                                    <option value="Superficie" selected="@(edicion.Metodo == "Superficie")">Superficie</option>
+                                </select>
+                            </label>
+                            <label class="field" for="planta-etiqueta">Planta
+                                <select id="planta-etiqueta" required>
+                                    <option value="">Elige planta</option>
+                                    @foreach (var planta in plantas)
+                                    {
+                                        <option value="@planta" selected="@(seleccion?.Planta == planta)">@planta</option>
+                                    }
+                                </select>
+                            </label>
+                            <label class="field" for="zona-etiqueta">Zona
+                                <select id="zona-etiqueta" name="UbicacionId" required disabled="@(seleccion is null)">
+                                    <option value="">Elige zona</option>
+                                    @foreach (var zona in Model.Ubicaciones.Where(u => u.Planta == seleccion?.Planta))
+                                    {
+                                        <option value="@zona.Id" selected="@(zona.Id == edicion.UbicacionId)">@zona.Zona</option>
+                                    }
+                                </select>
+                            </label>
+                            <label class="field wide" for="punto-etiqueta"><span>Punto de toma <small>Opcional</small></span>
+                                <input id="punto-etiqueta" name="Punto" maxlength="100" value="@edicion.Punto" placeholder="Ej. Puerta 2">
+                            </label>
+                        </div>
+                        <div class="label-actions">
+                            <button class="button primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> Guardar etiqueta</button>
+                            @if (editando) { <a asp-action="Etiquetas" class="button secondary">Nueva etiqueta</a> }
+                        </div>
+                    </fieldset>
+                </form>
+                @if (plantas.Length == 0)
+                {
+                    <p class="notice" role="status">Configura una ubicación activa para crear etiquetas.</p>
+                }
+            </section>
+
+            <section class="panel" aria-labelledby="etiquetas-titulo">
+                <div class="panel-title">
+                    <span class="panel-icon"><i class="bi bi-tag" aria-hidden="true"></i></span>
+                    <div><h2 id="etiquetas-titulo">Etiquetas registradas</h2></div>
+                </div>
+                <form id="configurar-impresora-etiquetas" class="label-printer" asp-antiforgery="false">
+                    <h3>Impresora Zebra</h3>
+                    <div class="form-grid">
+                        <label class="field" for="impresora-etiquetas-ip">IP de la impresora
+                            <input id="impresora-etiquetas-ip" inputmode="decimal" autocomplete="off" maxlength="15"
+                                   placeholder="Ej. 192.168.1.50" required>
+                        </label>
+                        <div class="field">
+                            <label for="impresora-etiquetas-dpi">Resolución</label>
+                            <select id="impresora-etiquetas-dpi">
+                                <option value="203">203 dpi</option>
+                                <option value="300">300 dpi</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="label-actions">
+                        <button class="button secondary" type="submit">Guardar impresora</button>
+                    </div>
+                    <p class="field-hint" id="impresora-etiquetas-estado" role="status"></p>
+                </form>
+                @if (Model.Etiquetas.Count == 0)
+                {
+                    <p class="field-hint">Aún no hay etiquetas de ubicación.</p>
+                }
+                else
+                {
+                    <label class="field" for="buscar-etiquetas">Buscar etiqueta
+                        <input id="buscar-etiquetas" type="search" placeholder="Planta, zona, punto o código" autocomplete="off">
+                    </label>
+                    <p class="field-hint" id="etiquetas-sin-resultados" role="status" hidden>Sin etiquetas para esta búsqueda.</p>
+                    <div class="labels-list" tabindex="0" role="region" aria-label="Listado de etiquetas registradas">
+                        @foreach (var etiqueta in Model.Etiquetas)
+                        {
+                            var tipo = etiqueta.Tipo == "area" ? "Área / proceso" : "Almacén";
+                            var lugar = $"{etiqueta.Planta} · {etiqueta.Zona}";
+                            <article class="label-record" id="etiqueta-@etiqueta.Codigo"
+                                     data-lugar="@($"{lugar} {etiqueta.Punto} {etiqueta.Codigo} {tipo}")">
+                                <div class="label-record-title">
+                                    <h3>@lugar</h3>
+                                    <code>@etiqueta.Codigo</code>
+                                </div>
+                                <p class="field-hint">@tipo · @etiqueta.Metodo</p>
+                                @if (!string.IsNullOrEmpty(etiqueta.Punto)) { <p class="field-hint">@etiqueta.Punto</p> }
+                                @if (!etiqueta.UbicacionActiva) { <p class="field-hint">Ubicación inactiva</p> }
+                                <div class="label-actions">
+                                    <a asp-action="Etiquetas" asp-route-editar="@etiqueta.Codigo" class="button secondary">Editar</a>
+                                    @if (etiqueta.UbicacionActiva)
+                                    {
+                                        <a asp-action="DescargarEtiqueta" asp-route-codigo="@etiqueta.Codigo" class="button secondary">
+                                            <i class="bi bi-download" aria-hidden="true"></i> PDF
+                                        </a>
+                                        <a asp-action="Index" asp-route-etiqueta="@etiqueta.Codigo" class="button secondary">Abrir captura</a>
+                                        <form class="label-print" method="post" asp-action="ImprimirEtiqueta" asp-route-codigo="@etiqueta.Codigo">
+                                            <input type="hidden" name="ip">
+                                            <input type="hidden" name="dpi">
+                                            <button class="button secondary" type="submit">
+                                                <i class="bi bi-printer" aria-hidden="true"></i> Imprimir por IP
+                                            </button>
+                                        </form>
+                                    }
+                                    <form method="post" asp-action="EliminarEtiqueta" asp-route-codigo="@etiqueta.Codigo"
+                                          class="label-delete" data-codigo="@etiqueta.Codigo">
+                                        <button class="button secondary label-delete-button" type="submit">
+                                            <i class="bi bi-trash" aria-hidden="true"></i> Eliminar
+                                        </button>
+                                    </form>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script type="module" src="~/js/calidad-temperatura-etiquetas.js" asp-append-version="true"></script>
+}

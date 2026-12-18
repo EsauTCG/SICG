@@ -13,7 +13,9 @@ public sealed record CalidadTemperaturaPagina(
     bool CatalogoDisponible,
     IReadOnlyList<TemperaturaUbicacion> Ubicaciones,
     IReadOnlyList<TemperaturaRango> Rangos,
-    IReadOnlyList<TemperaturaTipo> Tipos);
+    IReadOnlyList<TemperaturaTipo> Tipos,
+    TemperaturaEtiqueta? Etiqueta = null,
+    string? MensajeEtiqueta = null);
 
 public sealed class TemperaturaCaptura
 {
@@ -41,12 +43,47 @@ public sealed class TemperaturaCaptura
     [StringLength(80)]
     public string? Lote { get; init; }
 
+    [StringLength(5500)]
+    public string? ComprobanteTrazabilidad { get; init; }
+
     [StringLength(100)]
     public string? Punto { get; init; }
+
+    [StringLength(12)]
+    public string? EtiquetaUbicacion { get; init; }
 
     [StringLength(500)]
     public string? Observacion { get; init; }
 }
+
+public sealed record TemperaturaEtiqueta(string Codigo, int UbicacionId, string Tipo, string Metodo, string Punto,
+    string Planta, string Zona, bool UbicacionActiva);
+
+public sealed class TemperaturaEtiquetaEdicion
+{
+    [StringLength(12)]
+    public string? Codigo { get; init; }
+
+    [Range(1, int.MaxValue)]
+    public int UbicacionId { get; init; }
+
+    [Required, RegularExpression("^(area|almacen)$")]
+    public string Tipo { get; init; } = "area";
+
+    [Required, StringLength(20)]
+    public string Metodo { get; init; } = "Aire ambiente";
+
+    [StringLength(100)]
+    public string? Punto { get; init; }
+}
+
+public sealed record TemperaturaEtiquetasPagina(
+    IReadOnlyList<TemperaturaUbicacion> Ubicaciones,
+    IReadOnlyList<TemperaturaEtiqueta> Etiquetas,
+    TemperaturaEtiquetaEdicion Edicion,
+    string? Mensaje,
+    string? Duplicada,
+    bool Error);
 
 public sealed class TemperaturaFiltro
 {

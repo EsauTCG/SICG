@@ -10,8 +10,8 @@
 }
 
 <div id="calidad-temperatura" data-mediciones="@Url.Action("Mediciones")" data-exportar="@Url.Action("Exportar")"
-     data-hoy="@hoy">
-    <script id="catalogo" type="application/json">@Json.Serialize(new { Model.Tipos, Model.Ubicaciones, Model.Rangos })</script>
+     data-trazabilidad="@Url.Action("Trazabilidad")" data-ubicacion-etiqueta="@Url.Action("UbicacionEtiqueta")" data-hoy="@hoy">
+    <script id="catalogo" type="application/json">@Json.Serialize(new { Model.Tipos, Model.Ubicaciones, Model.Rangos, Model.Etiqueta })</script>
     <header class="module-header">
         <div class="shell title-area">
             <p class="section-label">Calidad</p>
@@ -28,6 +28,7 @@
             <button type="button" aria-pressed="false" aria-controls="bitacora" data-page="bitacora">
                 <i class="bi bi-clock-history" aria-hidden="true"></i> Bitácora
             </button>
+            <a asp-action="Etiquetas" class="module-nav-link"><i class="bi bi-qr-code" aria-hidden="true"></i> Etiquetas</a>
         </nav>
 
         @if (!Model.CatalogoDisponible || plantas.Count == 0)
@@ -48,6 +49,21 @@
                         <p>Selecciona el punto de control y registra la lectura.</p>
                     </div>
                 </div>
+
+                @if (Model.CatalogoDisponible && plantas.Count > 0)
+                {
+                    <form id="escanear-ubicacion" method="get" asp-action="Index" class="field scan-location">
+                        <label for="codigo-ubicacion">Etiqueta de ubicación</label>
+                        <div class="reference-search">
+                            <input id="codigo-ubicacion" name="etiqueta" autocomplete="off" autocapitalize="characters"
+                                   spellcheck="false" maxlength="512" placeholder="Escanea o escribe el código">
+                            <button class="button secondary" type="submit" id="cargar-ubicacion">
+                                <i class="bi bi-upc-scan" aria-hidden="true"></i> Cargar
+                            </button>
+                        </div>
+                        <p class="field-hint" id="estado-ubicacion" role="status">@Model.MensajeEtiqueta</p>
+                    </form>
+                }
 
                 <form id="captura-form" method="post" asp-action="Guardar">
                     <fieldset id="campos-captura" disabled="@(plantas.Count == 0)">
@@ -84,10 +100,22 @@
                             </label>
                         </div>
                         <div class="form-grid" id="trazabilidad" hidden>
-                            <p class="field-hint wide">Ingresa la etiqueta o el lote. Puedes usar un lector que escriba el código en el campo.</p>
-                            <label class="field" for="referencia">Etiqueta o arete
-                                <input id="referencia" maxlength="80" autocomplete="off" placeholder="Captura o escanea el código">
+                            <div class="field wide">
+                                <label for="referencia">Etiqueta o arete</label>
+                                <div class="reference-search">
+                                    <input id="referencia" maxlength="80" autocomplete="off" autocapitalize="characters"
+                                           spellcheck="false" placeholder="Escanea o escribe el código">
+                                    <button type="button" class="button secondary" id="buscar-referencia" aria-label="Buscar etiqueta o arete">
+                                        <i class="bi bi-search" aria-hidden="true"></i> Buscar
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="notice wide" id="referencia-estado" role="status" hidden></p>
+                            <label class="field wide" for="referencia-coincidencia" id="referencia-opciones" hidden>
+                                Coincidencias en TIF Meat
+                                <select id="referencia-coincidencia"></select>
                             </label>
+                            <dl class="detail-grid trace-result wide" id="referencia-datos" aria-label="Datos de trazabilidad" hidden></dl>
                             <label class="field" for="lote">Lote
                                 <input id="lote" maxlength="80" autocomplete="off">
                             </label>
@@ -208,7 +236,7 @@
                         <option value="sin-rango">Sin rango</option>
                     </select>
                 </label>
-                <label class="field" for="filtro-referencia">Etiqueta, arete o lote
+                <label class="field" for="filtro-referencia">Etiqueta, arete, lote, artículo o código de ubicación
                     <input id="filtro-referencia" name="referencia" maxlength="80" autocomplete="off">
                 </label>
                 <button type="submit" class="button primary filter-button"><i class="bi bi-funnel" aria-hidden="true"></i> Aplicar filtros</button>

@@ -20883,6 +20883,213 @@ WHERE
                 .Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Where(x => !string.IsNullOrWhiteSpace(x));
 
+        // ASOCIACIÓN Y DESASOCIACIÓN DE ETIQUETAS — P1 / TIF
+        private async Task<SqlConnection> AbrirAsociacionEtiquetasAsync(string source)
+        {
+            source = ValidarPlantaAsociacionEtiquetas(source);
+            var cs = GetMeatConnectionString(source);
+            if (string.IsNullOrWhiteSpace(cs))
+                throw new InvalidOperationException("Falta la cadena Meat de la planta seleccionada.");
+            var cn = new SqlConnection(cs);
+            try
+            {
+                await cn.OpenAsync(HttpContext.RequestAborted);
+                if (!string.Equals(cn.Database, source == "TIF" ? "TIF_Meat" : "Meat", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("La conexion no apunta a la base de la planta seleccionada.");
+                return cn;
+            }
+            catch { await cn.DisposeAsync(); throw; }
+        }
+
+        [HttpGet("AsociarDesasociarEtiquetas")]
+        [RevisarPermiso("PRODUCCION_ETIQUETAS", "LEER")]
+        public async Task<IActionResult> AsociarDesasociarEtiquetas(string source = "P1")
+        {
+            if (!EsPlantaAsociacionValida(source)) return BadRequest("Planta no válida.");
+            var login = (User?.Identity?.Name ?? "").Trim();
+            var permiso = await PermisosHelper.ObtenerPermisoEfectivoAsync(_db, login, "PRODUCCION_ETIQUETAS");
+            ViewBag.Source = ValidarPlantaAsociacionEtiquetas(source);
+            ViewBag.PuedeEscribir = permiso.Item2;
+            return View("~/Views/ProcesosCG/AsociarDesasociarEtiquetas.cshtml");
+        }
+
+        private static bool EsPlantaAsociacionValida(string source)
+            => string.Equals(source, "P1", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(source, "TIF", StringComparison.OrdinalIgnoreCase);
+
+        private static string ValidarPlantaAsociacionEtiquetas(string source)
+        {
+            if (!EsPlantaAsociacionValida(source)) throw new ArgumentException("Planta no válida.");
+            return source.ToUpperInvariant();
+        }
+
+        [HttpGet("ConsultarAsociacionEtiqueta")]
+        [RevisarPermiso("PRODUCCION_ETIQUETAS", "LEER")]
+        public async Task<IActionResult> ConsultarAsociacionEtiqueta(string codigo, int? solicitudId, string source)
+        {
+            if (!EsPlantaAsociacionValida(source)) return BadRequest(new { ok = false, msg = "Planta no válida." });
+            codigo = (codigo ?? "").Trim();
+            if (codigo.Length == 0 || codigo.Length > 50 || (solicitudId.HasValue && solicitudId.Value <= 0))
+                return BadRequest(new { ok = false, msg = "Revise la etiqueta y solicitud." });
+            try
+            {
+                await using var cn = await AbrirAsociacionEtiquetasAsync(source);
+                const string sql = @"
+SELECT ProduccionId,LoteId,CodigoEtiqueta,Articulo,Almacen,Estatus,PesoNeto,Unidades,UltimoProcesoId
+FROM dbo.Produccion WHERE CodigoEtiqueta=@Codigo;
+SELECT l.SolicitudProduccionId,l.FechaHora,s.EstatusId,s.ProcesoId,p.Nombre AS Proceso,
+       CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.SIGO_EtiquetasProduccionPermitidos x WHERE x.ProcesoId=s.ProcesoId AND x.EstatusId=s.EstatusId) THEN 1 ELSE 0 END AS bit) AS Permitida,
+       CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.ProduccionLog g WHERE g.ProduccionId=l.ProduccionId AND g.FechaHora>=l.FechaHora) THEN 1 ELSE 0 END AS bit) AS TieneMovimientos
+FROM dbo.ProduccionLogistica l JOIN dbo.Produccion a ON a.ProduccionId=l.ProduccionId
+JOIN dbo.SolicitudProduccion s ON s.SolicitudProduccionId=l.SolicitudProduccionId
+JOIN dbo.Proceso p ON p.ProcesoId=s.ProcesoId
+WHERE a.CodigoEtiqueta=@Codigo ORDER BY l.FechaHora DESC;
+SELECT s.SolicitudProduccionId,s.EstatusId,s.ProcesoId,p.Nombre AS Proceso,s.Articulo,
+    CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.SIGO_EtiquetasProduccionPermitidos x WHERE x.ProcesoId=s.ProcesoId AND x.EstatusId=s.EstatusId) THEN 1 ELSE 0 END AS bit) AS Permitida
+FROM dbo.SolicitudProduccion s JOIN dbo.Proceso p ON p.ProcesoId=s.ProcesoId
+WHERE s.SolicitudProduccionId=@SolicitudId;
+SELECT ISNULL((SELECT Habilitado FROM dbo.SIGO_EtiquetasProduccionConfig WHERE Id=1),0) AS Habilitado;";
+                using var grid = await cn.QueryMultipleAsync(new CommandDefinition(sql,
+                    new { Codigo = new DbString { Value = codigo, IsAnsi = true, Length = 50 }, SolicitudId = solicitudId },
+                    commandTimeout: 30, cancellationToken: HttpContext.RequestAborted));
+                var etiqueta = await grid.ReadSingleOrDefaultAsync<AsociacionEtiquetaDto>();
+                var relaciones = (await grid.ReadAsync<AsociacionSolicitudDto>()).ToList();
+                var solicitud = await grid.ReadSingleOrDefaultAsync<AsociacionSolicitudDto>();
+                var habilitado = await grid.ReadSingleAsync<bool>();
+                if (etiqueta == null) return NotFound(new { ok = false, msg = "Etiqueta no encontrada." });
+                if (solicitudId.HasValue && solicitud == null)
+                    return NotFound(new { ok = false, msg = "Solicitud no encontrada." });
+                return Ok(new { ok = true, source = ValidarPlantaAsociacionEtiquetas(source), etiqueta, relaciones, solicitud, habilitado });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error consultando etiquetas de produccion");
+                return StatusCode(500, new { ok = false, msg = "No fue posible consultar. Revise instalación y conexión Meat de la planta." });
+            }
+        }
+
+        [HttpPost("MoverAsociacionEtiqueta")]
+        [ValidateAntiForgeryToken]
+        [RevisarPermiso("PRODUCCION_ETIQUETAS", "ESCRIBIR")]
+        public async Task<IActionResult> MoverAsociacionEtiqueta([FromForm] string source, [FromForm] string accion, [FromForm] string codigo,
+            [FromForm] int solicitudId, [FromForm] string motivo)
+        {
+            if (!EsPlantaAsociacionValida(source)) return BadRequest(new { ok = false, msg = "Planta no válida." });
+            accion = (accion ?? "").Trim().ToUpperInvariant();
+            codigo = (codigo ?? "").Trim();
+            motivo = (motivo ?? "").Trim();
+            var usuario = User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(usuario) || usuario.Length > 256)
+                return StatusCode(403, new { ok = false, msg = "No se pudo identificar al usuario de la sesion." });
+            if ((accion != "ASOCIAR" && accion != "DESASOCIAR") || solicitudId <= 0 ||
+                codigo.Length == 0 || codigo.Length > 50 || motivo.Length == 0 || motivo.Length > 500)
+                return BadRequest(new { ok = false, msg = "Complete los datos y el motivo." });
+            var (_, puedeEscribir, _) = await PermisosHelper.ObtenerPermisoEfectivoAsync(_db, usuario, "PRODUCCION_ETIQUETAS");
+            if (!puedeEscribir) return StatusCode(403, new { ok = false, msg = "Sin permiso ESCRIBIR." });
+            try
+            {
+                await using var cn = await AbrirAsociacionEtiquetasAsync(source);
+                await cn.ExecuteAsync(new CommandDefinition("dbo.SIGO_EtiquetasProduccionMover",
+                    new
+                    {
+                        Accion = new DbString { Value = accion, IsAnsi = true, Length = 12 },
+                        CodigoEtiqueta = new DbString { Value = codigo, IsAnsi = true, Length = 50 },
+                        SolicitudProduccionId = solicitudId,
+                        Usuario = usuario,
+                        Motivo = motivo
+                    }, commandType: CommandType.StoredProcedure, commandTimeout: 30,
+                    cancellationToken: HttpContext.RequestAborted));
+                return Ok(new
+                {
+                    ok = true,
+                    msg = accion == "ASOCIAR"
+                    ? "Etiqueta asociada. Inventario desactivado."
+                    : "Etiqueta desasociada. Inventario activado."
+                });
+            }
+            catch (SqlException ex) when (ex.Number >= 51000 && ex.Number <= 51018)
+            {
+                return Conflict(new { ok = false, msg = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error moviendo etiqueta de produccion");
+                return StatusCode(500, new { ok = false, msg = "No se pudo confirmar el movimiento. Consulte nuevamente antes de reintentar." });
+            }
+        }
+
+        private sealed class AsociacionEtiquetaDto
+        {
+            public int ProduccionId { get; set; }
+            public int LoteId { get; set; }
+            public string CodigoEtiqueta { get; set; } = "";
+            public string Articulo { get; set; } = "";
+            public string Almacen { get; set; } = "";
+            public bool Estatus { get; set; }
+            public double PesoNeto { get; set; }
+            public int Unidades { get; set; }
+            public int UltimoProcesoId { get; set; }
+        }
+        private sealed class AsociacionSolicitudDto
+        {
+            public int SolicitudProduccionId { get; set; }
+            public int EstatusId { get; set; }
+            public int ProcesoId { get; set; }
+            public string Proceso { get; set; } = "";
+            public string Articulo { get; set; } = "";
+            public DateTime? FechaHora { get; set; }
+            public bool Permitida { get; set; }
+            public bool TieneMovimientos { get; set; }
+        }
+
+        [HttpGet("HistorialAsociacionEtiquetas")]
+        [RevisarPermiso("PRODUCCION_ETIQUETAS", "LEER")]
+        public async Task<IActionResult> HistorialAsociacionEtiquetas(string source, string codigo = "", int? solicitudId = null)
+        {
+            if (!EsPlantaAsociacionValida(source)) return BadRequest(new { ok = false, msg = "Planta no válida." });
+            codigo = (codigo ?? "").Trim();
+            if (codigo.Length > 50 || (solicitudId.HasValue && solicitudId.Value <= 0))
+                return BadRequest(new { ok = false, msg = "Filtro no válido." });
+            try
+            {
+                await using var cn = await AbrirAsociacionEtiquetasAsync(source);
+                const string sql = @"SELECT TOP (100) Id, Planta, FechaHora, Accion, Usuario, CodigoEtiqueta,
+                    ProduccionId, SolicitudProduccionId, Articulo, Almacen, PesoNeto, EstatusAnterior, EstatusNuevo, Motivo
+                    FROM dbo.SIGO_EtiquetasProduccionAuditoria
+                    WHERE (@Codigo='' OR CodigoEtiqueta=@Codigo)
+                      AND (@SolicitudId IS NULL OR SolicitudProduccionId=@SolicitudId)
+                    ORDER BY Id DESC;";
+                var rows = await cn.QueryAsync<AsociacionAuditoriaDto>(new CommandDefinition(sql,
+                    new { Codigo = new DbString { Value = codigo, IsAnsi = true, Length = 50 }, SolicitudId = solicitudId },
+                    commandTimeout: 30, cancellationToken: HttpContext.RequestAborted));
+                return Ok(new { ok = true, source = ValidarPlantaAsociacionEtiquetas(source), rows });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error consultando historial de asociación de etiquetas");
+                return StatusCode(500, new { ok = false, msg = "No fue posible consultar la auditoría de la planta." });
+            }
+        }
+
+        private sealed class AsociacionAuditoriaDto
+        {
+            public long Id { get; set; }
+            public string Planta { get; set; } = "";
+            public DateTime FechaHora { get; set; }
+            public string Accion { get; set; } = "";
+            public string Usuario { get; set; } = "";
+            public string CodigoEtiqueta { get; set; } = "";
+            public int ProduccionId { get; set; }
+            public int SolicitudProduccionId { get; set; }
+            public string Articulo { get; set; } = "";
+            public string Almacen { get; set; } = "";
+            public double PesoNeto { get; set; }
+            public bool EstatusAnterior { get; set; }
+            public bool EstatusNuevo { get; set; }
+            public string Motivo { get; set; } = "";
+        }
+
+
     }
 }
 

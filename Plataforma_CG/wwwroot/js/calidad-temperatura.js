@@ -2,16 +2,19 @@ import { crearReceptor } from "./calidad-temperatura-ble.js";
 
 const modulo = document.getElementById("calidad-temperatura");
 const $ = id => modulo.querySelector(`#${id}`);
-const { tipos, ubicaciones, rangos } = JSON.parse($("catalogo").textContent);
+const { tipos, ubicaciones, rangos, etiqueta: etiquetaInicial } = JSON.parse($("catalogo").textContent);
 const form = $("captura-form");
 const planta = $("planta");
 const zona = $("zona");
 const metodo = $("metodo");
 const temperatura = $("temperatura");
 const observacion = $("observacion");
+const punto = $("punto");
 const campos = $("campos-captura");
 const referencia = $("referencia");
 const lote = $("lote");
+const buscarReferenciaBoton = $("buscar-referencia");
+const referenciaCoincidencia = $("referencia-coincidencia");
 const tipoCaptura = () => tipos.find(tipo => tipo.clave === form.elements.tipo.value);
 const formatoNumero = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2, minimumFractionDigits: 1 });
 const fechaCompleta = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", dateStyle: "medium", timeStyle: "short" });
@@ -25,6 +28,11 @@ const evaluaciones = {
 let lecturaPendiente;
 let lecturaCapturada;
 let intentoGuardado;
+let consultaReferencia;
+let etiquetaAplicada;
+let consultaEtiqueta;
+let resultadosReferencia = [];
+let loteAutocompletado;
 let consultaRecientes;
 let consultaHistorial;
 let filtrosAplicados;
@@ -79,9 +87,11 @@ function mostrarMensaje(mensaje = "", tono = "") {
 }
 
 function cambiarTipo() {
+    limpiarEtiquetaAplicada();
     const tipo = tipoCaptura();
     metodo.replaceChildren(...tipo.metodos.map(nombre => new Option(nombre, nombre)));
     $("trazabilidad").hidden = !["producto", "canal"].includes(tipo.clave);
+    limpiarBusquedaReferencia();
     referencia.value = "";
     lote.value = "";
     limpiarLectura();
@@ -91,6 +101,7 @@ form.addEventListener("change", evento => {
     if (evento.target.name === "tipo") cambiarTipo();
 });
 planta.addEventListener("change", () => {
+    limpiarEtiquetaAplicada();
     const opciones = ubicaciones.filter(ubicacion => ubicacion.planta === planta.value);
     zona.replaceChildren(
         new Option(planta.value ? "Elige zona" : "Sin planta", ""),
@@ -99,7 +110,11 @@ planta.addEventListener("change", () => {
     zona.disabled = !planta.value;
     limpiarLectura();
 });
-[zona, metodo].forEach(campo => campo.addEventListener("change", limpiarLectura));
+[zona, metodo].forEach(campo => campo.addEventListener("change", () => {
+    limpiarEtiquetaAplicada();
+    limpiarLectura();
+}));
+punto.addEventListener("input", limpiarEtiquetaAplicada);
 temperatura.addEventListener("input", () => {
     lecturaCapturada = undefined;
     actualizarLectura();
@@ -110,10 +125,6 @@ $("signo").addEventListener("click", () => {
     temperatura.dispatchEvent(new Event("input"));
     temperatura.focus();
 });
-referencia.addEventListener("keydown", evento => {
-    if (evento.key === "Enter") evento.preventDefault();
-});
-
 function nuevoId() {
     if (crypto.randomUUID) return crypto.randomUUID();
     const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -140,9 +151,202 @@ async function solicitar(url, opciones = {}) {
     return json;
 }
 
+function limpiarEtiquetaAplicada() {
+    if (!etiquetaAplicada) return;
+    etiquetaAplicada = undefined;
+    $("codigo-ubicacion").value = "";
+    $("estado-ubicacion").textContent = "Ubicación editada manualmente.";
+}
+
+function aplicarEtiqueta(etiqueta) {
+    const ubicacion = ubicaciones.find(u => u.id === etiqueta.ubicacionId);
+    const radio = [...form.querySelectorAll('[name="tipo"]')].find(campo => campo.value === etiqueta.tipo);
+    if (!ubicacion || !radio) throw new Error("La ubicación no está disponible. Actualiza la página e intenta de nuevo.");
+    etiquetaAplicada = undefined;
+    radio.checked = true;
+    cambiarTipo();
+    planta.value = ubicacion.planta;
+    planta.dispatchEvent(new Event("change"));
+    zona.value = etiqueta.ubicacionId;
+    metodo.value = etiqueta.metodo;
+    punto.value = etiqueta.punto;
+    etiquetaAplicada = etiqueta;
+    $("codigo-ubicacion").value = etiqueta.codigo;
+    $("estado-ubicacion").textContent = [ubicacion.planta, ubicacion.zona, etiqueta.punto].filter(Boolean).join(" · ");
+    actualizarLectura();
+}
+
+function codigoUbicacion(valor) {
+    const directo = /^\*?(CT[0-9a-f]{10})\*?$/i.exec(valor.trim());
+    if (directo) return directo[1].toUpperCase();
+    try {
+        const url = new URL(valor);
+        return /^CT[0-9a-f]{10}$/i.test(url.searchParams.get("etiqueta") ?? "")
+            ? url.searchParams.get("etiqueta").toUpperCase()
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+async function cargarEtiqueta(codigo) {
+    if (campos.disabled || consultaEtiqueta?.codigo === codigo) return;
+    const entrada = $("codigo-ubicacion");
+    const estado = $("estado-ubicacion");
+    consultaEtiqueta?.control.abort();
+    const consulta = { codigo, control: new AbortController() };
+    consultaEtiqueta = consulta;
+    estado.textContent = "Cargando ubicación…";
+    try {
+        const url = urlConFiltros(modulo.dataset.ubicacionEtiqueta, new URLSearchParams({ codigo }));
+        const etiqueta = await solicitar(url, { signal: consulta.control.signal });
+        if (consultaEtiqueta !== consulta || codigoUbicacion(entrada.value) !== codigo) return;
+        aplicarEtiqueta(etiqueta);
+        if (document.activeElement === entrada) temperatura.focus();
+    } catch (error) {
+        if (!consulta.control.signal.aborted) estado.textContent = error.message;
+    } finally {
+        if (consultaEtiqueta === consulta) consultaEtiqueta = undefined;
+    }
+}
+
+const escaneo = $("escanear-ubicacion");
+if (escaneo) {
+    const entrada = $("codigo-ubicacion");
+    entrada.addEventListener("input", () => {
+        const codigo = codigoUbicacion(entrada.value);
+        if (codigo) cargarEtiqueta(codigo);
+        else if (consultaEtiqueta) {
+            consultaEtiqueta.control.abort();
+            consultaEtiqueta = undefined;
+            $("estado-ubicacion").textContent = "";
+        }
+    });
+    escaneo.addEventListener("submit", evento => {
+        evento.preventDefault();
+        const codigo = codigoUbicacion(entrada.value);
+        if (codigo) cargarEtiqueta(codigo);
+        else $("estado-ubicacion").textContent = "Escanea una etiqueta de ubicación de SIGO o escribe el código impreso.";
+    });
+}
+
+function estadoReferencia(mensaje = "", tono = "") {
+    const estado = $("referencia-estado");
+    estado.textContent = mensaje;
+    estado.dataset.tone = tono;
+    estado.hidden = !mensaje;
+}
+
+function columnasTrazabilidad(registro, loteMeat = registro.lote) {
+    return [
+        [registro.usaArticuloBase ? "Artículo de producción" : "Artículo Meat", registro.articuloId],
+        ["Nombre del artículo", registro.nombre],
+        ["Etiqueta Meat", registro.codigoEtiqueta],
+        ["Almacén Meat", registro.almacen],
+        ["Lote Meat", loteMeat],
+        ["Línea de peso caliente", registro.lineaPesoCaliente],
+        ["Clasificación de peso caliente", registro.clasificacionPesoCaliente]
+    ];
+}
+
+function mostrarTrazabilidad(registro) {
+    if (lote.value === loteAutocompletado) lote.value = "";
+    const datos = $("referencia-datos");
+    datos.replaceChildren();
+    datos.hidden = !registro;
+    loteAutocompletado = undefined;
+    if (!registro) return;
+
+    const loteConsultado = registro.lote?.trim();
+    if (loteConsultado && loteConsultado.length <= lote.maxLength) {
+        lote.value = loteConsultado;
+        loteAutocompletado = loteConsultado;
+    }
+
+    datos.replaceChildren(...columnasTrazabilidad(registro).map(([titulo, valor]) => {
+        const fila = document.createElement("div");
+        fila.append(texto("dt", titulo), texto("dd", valor?.trim() || "—"));
+        return fila;
+    }));
+    estadoReferencia(loteAutocompletado ? "Datos encontrados. Lote completado." : "Datos encontrados. Ingresa el lote manualmente.", "positive");
+}
+
+function limpiarBusquedaReferencia() {
+    consultaReferencia?.abort();
+    consultaReferencia = undefined;
+    resultadosReferencia = [];
+    $("referencia-opciones").hidden = true;
+    referenciaCoincidencia.replaceChildren();
+    buscarReferenciaBoton.disabled = false;
+    $("guardar").disabled = false;
+    mostrarTrazabilidad();
+    estadoReferencia();
+}
+
+async function buscarReferencia() {
+    if (consultaReferencia || campos.disabled) return;
+    limpiarBusquedaReferencia();
+    const codigo = referencia.value.trim();
+    if (!codigo || codigo.length > 50) {
+        estadoReferencia("Ingresa una etiqueta o un arete de hasta 50 caracteres.", "negative");
+        referencia.focus();
+        return;
+    }
+
+    const consulta = new AbortController();
+    consultaReferencia = consulta;
+    buscarReferenciaBoton.disabled = true;
+    $("guardar").disabled = true;
+    estadoReferencia("Consultando TIF Meat…");
+    try {
+        const resultados = await solicitar(urlConFiltros(modulo.dataset.trazabilidad, new URLSearchParams({ codigo })), {
+            signal: consulta.signal
+        });
+        if (consulta.signal.aborted) return;
+        resultadosReferencia = resultados;
+        if (resultadosReferencia.length === 1) {
+            mostrarTrazabilidad(resultadosReferencia[0]);
+        } else {
+            referenciaCoincidencia.replaceChildren(
+                new Option("Elige una coincidencia", ""),
+                ...resultadosReferencia.map((registro, indice) => new Option(
+                    [registro.codigoEtiqueta, registro.articuloId, registro.nombre, registro.lote].filter(Boolean).join(" · "),
+                    String(indice)
+                ))
+            );
+            $("referencia-opciones").hidden = false;
+            estadoReferencia("Hay varias coincidencias. Elige la que corresponda.");
+        }
+    } catch (error) {
+        if (!consulta.signal.aborted) estadoReferencia(error.message, "negative");
+    } finally {
+        if (consultaReferencia === consulta) {
+            consultaReferencia = undefined;
+            buscarReferenciaBoton.disabled = false;
+            $("guardar").disabled = false;
+        }
+    }
+}
+
+referencia.addEventListener("input", limpiarBusquedaReferencia);
+referencia.addEventListener("keydown", evento => {
+    if (evento.key !== "Enter" || evento.isComposing) return;
+    evento.preventDefault();
+    buscarReferencia();
+});
+buscarReferenciaBoton.addEventListener("click", buscarReferencia);
+referenciaCoincidencia.addEventListener("change", () => {
+    mostrarTrazabilidad(resultadosReferencia[referenciaCoincidencia.value]);
+    if (!referenciaCoincidencia.value) estadoReferencia("Hay varias coincidencias. Elige la que corresponda.");
+});
+
 form.addEventListener("submit", async evento => {
     evento.preventDefault();
-    if (campos.disabled) return;
+    if (campos.disabled || consultaReferencia) return;
+    if (consultaEtiqueta) {
+        mostrarMensaje("Espera a que se cargue la ubicación escaneada.");
+        return;
+    }
     const valor = valorTemperatura();
     if (valor === null) {
         mostrarMensaje("Ingresa una temperatura entre −100 y 300 °C con hasta dos decimales.", "negative");
@@ -150,18 +354,26 @@ form.addEventListener("submit", async evento => {
         return;
     }
     const tipo = tipoCaptura().clave;
+    if (resultadosReferencia.length > 1 && !referenciaCoincidencia.value) {
+        estadoReferencia("Elige una coincidencia para identificar la medición.", "negative");
+        referenciaCoincidencia.focus();
+        return;
+    }
     if (["producto", "canal"].includes(tipo) && !referencia.value.trim() && !lote.value.trim()) {
         mostrarMensaje("Ingresa la etiqueta o el lote para identificar el producto o canal.", "negative");
         referencia.focus();
         return;
     }
+    const seleccion = resultadosReferencia.length === 1 ? resultadosReferencia[0] : resultadosReferencia[referenciaCoincidencia.value];
+    const { comprobante, ...trazabilidad } = seleccion ?? {};
     const datos = {
         ubicacionId: Number(zona.value), tipo, metodo: metodo.value,
         temperatura: valor, origen: lecturaCapturada ? "Bluetooth" : "Manual", equipo: lecturaCapturada?.equipo,
-        referencia: referencia.value.trim(), lote: lote.value.trim(), punto: $("punto").value.trim(),
+        referencia: referencia.value.trim(), lote: lote.value.trim(), punto: punto.value.trim(),
+        etiquetaUbicacion: etiquetaAplicada?.codigo,
         observacion: observacion.value.trim()
     };
-    const firma = JSON.stringify(datos);
+    const firma = JSON.stringify({ datos, trazabilidad });
     if (intentoGuardado?.firma !== firma) intentoGuardado = { id: nuevoId(), firma };
 
     campos.disabled = true;
@@ -174,13 +386,14 @@ form.addEventListener("submit", async evento => {
                 "Content-Type": "application/json",
                 RequestVerificationToken: form.elements.__RequestVerificationToken.value
             },
-            body: JSON.stringify({ ...datos, solicitudId: intentoGuardado.id })
+            body: JSON.stringify({ ...datos, comprobanteTrazabilidad: comprobante, solicitudId: intentoGuardado.id })
         });
         intentoGuardado = undefined;
         limpiarLectura();
+        limpiarBusquedaReferencia();
         referencia.value = "";
         lote.value = "";
-        $("punto").value = "";
+        punto.value = etiquetaAplicada?.punto ?? "";
         observacion.value = "";
         mostrarMensaje("Medición guardada en la bitácora.", "positive");
         cargarRecientes();
@@ -257,6 +470,7 @@ function nombreTipo(clave) {
 }
 
 function detalle(registro) {
+    const trazabilidadGuardada = registro.usaArticuloBase == null ? [] : columnasTrazabilidad(registro, registro.loteMeat);
     const camposDetalle = [
         ["Temperatura", temperaturaTexto(registro.temperatura)],
         ["Evaluación", evaluaciones[registro.evaluacion].texto],
@@ -269,7 +483,9 @@ function detalle(registro) {
         ["Origen", registro.origen],
         ["Termómetro", registro.equipo],
         ["Etiqueta o arete", registro.referencia],
+        ["Etiqueta de ubicación", registro.etiquetaUbicacion],
         ["Lote", registro.lote],
+        ...trazabilidadGuardada,
         ["Punto de medición", registro.punto],
         ["Rango de referencia", registro.minimo === null ? "Sin rango" : `${formatoNumero.format(registro.minimo)} a ${temperaturaTexto(registro.maximo)}`],
         ["Observación", registro.observacion, true]
@@ -292,6 +508,8 @@ function fila(registro, breve) {
     const desc = document.createElement("span");
     desc.append(texto("span", `${registro.planta} · ${registro.zona}`, "record-title"),
         texto("span", meta.join(" · "), "record-meta"));
+    const articulo = [registro.articuloId, registro.nombre].filter(Boolean).join(" · ");
+    if (!breve && articulo) desc.append(texto("span", articulo, "record-meta"));
     const valor = document.createElement("span");
     const estado = evaluaciones[registro.evaluacion];
     const etiqueta = texto("span", estado.texto, "pill");
@@ -382,4 +600,8 @@ $("anterior").addEventListener("click", () => cargarHistorial(paginaActual - 1))
 $("siguiente").addEventListener("click", () => cargarHistorial(paginaActual + 1));
 
 cambiarTipo();
+if (etiquetaInicial && escaneo) {
+    try { aplicarEtiqueta(etiquetaInicial); }
+    catch (error) { $("estado-ubicacion").textContent = error.message; }
+}
 cargarRecientes();

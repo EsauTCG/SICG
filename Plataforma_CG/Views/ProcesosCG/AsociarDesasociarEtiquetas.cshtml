@@ -1,0 +1,1016 @@
+@{
+    Layout = "~/Views/Shared/_Layout2.cshtml";
+    ViewData["Title"] = "Asociar / desasociar etiquetas";
+    var sourceInicial = ((ViewBag.Source as string) ?? "P1").ToUpperInvariant();
+    var puedeEscribir = ViewBag.PuedeEscribir is bool b && b;
+}
+<style>
+    #ep {
+        --ink: #231a1c;
+        --muted: #76686b;
+        --line: #e6dfe0;
+        --green: #2f7a55;
+        --red: #b42d2d;
+        --tinto: #8d3e46;
+        --surface: #fff;
+        --field: #fff;
+        --paper: #f6f4f4;
+        color: var(--ink);
+        max-width: 1320px;
+        margin: 14px auto;
+        padding: 14px 16px;
+        background: var(--paper);
+        font-family: Poppins,Segoe UI,system-ui,sans-serif
+    }
+
+        #ep * {
+            box-sizing: border-box
+        }
+
+        #ep h1 {
+            font-size: 26px;
+            margin: 0 0 4px;
+            font-weight: 750
+        }
+
+        #ep h2 {
+            font-size: 17px;
+            margin: 0 0 14px;
+            font-weight: 700
+        }
+
+        #ep .sub {
+            color: var(--muted);
+            font-size: 14px;
+            margin: 0 0 20px
+        }
+
+        #ep .tabs {
+            display: flex;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 4px;
+            background: var(--paper);
+            gap: 4px;
+            margin-bottom: 16px
+        }
+
+            #ep .tabs button {
+                flex: 1;
+                border: 0;
+                background: transparent;
+                padding: 12px 6px;
+                color: var(--muted);
+                font-weight: 700;
+                border-radius: 7px;
+                cursor: pointer
+            }
+
+                #ep .tabs button[aria-selected=true] {
+                    background: var(--surface);
+                    color: var(--ink);
+                    box-shadow: 0 1px 4px #172b3c18
+                }
+
+        #ep .cols {
+            display: grid;
+            grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+            gap: 16px;
+            align-items: start
+        }
+
+        #ep .panel {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 19px;
+            box-shadow: 0 2px 8px #172b3c08
+        }
+
+        #ep label {
+            display: block;
+            font-weight: 650;
+            margin: 14px 0 6px;
+            font-size: 14px
+        }
+
+        #ep input, #ep textarea {
+            width: 100%;
+            border: 1px solid #b9c7d4;
+            border-radius: 7px;
+            background: var(--field);
+            padding: 11px;
+            font: inherit;
+            color: var(--ink);
+            min-height: 44px
+        }
+
+            #ep input:focus, #ep textarea:focus {
+                outline: 2px solid var(--tinto);
+                outline-offset: 1px
+            }
+
+        #ep button.action {
+            border: 0;
+            border-radius: 8px;
+            font-weight: 700;
+            min-height: 44px;
+            padding: 12px 16px;
+            width: 100%;
+            cursor: pointer;
+            margin-top: 14px;
+            background: var(--tinto);
+            color: white
+        }
+
+            #ep button.action:disabled {
+                opacity: .45;
+                cursor: not-allowed
+            }
+
+        #ep button.commit {
+            background: var(--green)
+        }
+
+        #ep[data-mode=DESASOCIAR] button.commit {
+            background: var(--red)
+        }
+
+        #ep dl {
+            margin: 0;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px
+        }
+
+        #ep dt {
+            font-size: 12px;
+            color: var(--muted);
+            margin: 0 0 3px
+        }
+
+        #ep dd {
+            margin: 0;
+            font-weight: 650;
+            overflow-wrap: anywhere
+        }
+
+        #ep .state {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 5px;
+            background: #edf2f7;
+            font-weight: 700;
+            font-size: 12px;
+            margin-bottom: 14px
+        }
+
+        #ep .active {
+            color: #0e6a41;
+            background: #e3f7ec
+        }
+
+        #ep .inactive {
+            color: #855211;
+            background: #fff1d9
+        }
+
+        #ep .info {
+            font-size: 13px;
+            margin-top: 12px;
+            padding: 10px 12px;
+            border-radius: 7px;
+            background: #edf4fa;
+            color: #284d68
+        }
+
+            #ep .info.error {
+                background: #fce9e9;
+                color: #902d35
+            }
+
+            #ep .info.ok {
+                background: #e3f7ec;
+                color: #146a4e
+            }
+
+        #ep .rels {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid var(--line);
+            font-size: 14px
+        }
+
+            #ep .rels div {
+                margin: 6px 0;
+                overflow-wrap: anywhere
+            }
+
+        #ep [hidden] {
+            display: none !important
+        }
+
+    body[data-theme="dark"] #ep {
+        --ink: #edf0f3;
+        --muted: #a9b0b9;
+        --line: #363b43;
+        --green: #2f7a55;
+        --red: #b42d2d;
+        --tinto: #ad5962;
+        --surface: #202328;
+        --field: #181a1e;
+        --paper: #16181c
+    }
+
+    #ep .plant {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px
+    }
+
+    #ep .plant-options {
+        display: flex;
+        gap: 6px
+    }
+
+        #ep .plant-options button {
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            background: var(--surface);
+            color: var(--ink);
+            font-weight: 700;
+            padding: 10px 22px;
+            cursor: pointer
+        }
+
+            #ep .plant-options button[aria-pressed=true] {
+                background: var(--tinto);
+                color: #fff;
+                border-color: var(--tinto)
+            }
+
+            #ep .plant-options button:disabled {
+                opacity: .55;
+                cursor: not-allowed
+            }
+
+    #ep .history {
+        margin-top: 16px
+    }
+
+    #ep .history-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px
+    }
+
+        #ep .history-head h2 {
+            margin: 0
+        }
+
+    #ep .history-filters {
+        display: flex;
+        gap: 8px;
+        align-items: end;
+        flex-wrap: wrap;
+        margin: 12px 0
+    }
+
+        #ep .history-filters > div {
+            flex: 1;
+            min-width: 150px
+        }
+
+        #ep .history-filters label {
+            margin-top: 0
+        }
+
+        #ep .history-filters button {
+            width: auto;
+            margin: 0
+        }
+
+    #ep .scroll {
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 8px
+    }
+
+    #ep table {
+        border-collapse: collapse;
+        min-width: 1050px;
+        width: 100%;
+        font-size: 13px
+    }
+
+    #ep th, #ep td {
+        text-align: left;
+        padding: 10px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+        white-space: normal
+    }
+
+    #ep th {
+        background: var(--paper);
+        font-size: 12px;
+        white-space: nowrap;
+        color: var(--muted)
+    }
+
+    #ep td:nth-child(4) {
+        white-space: nowrap;
+        font-family: ui-monospace,Consolas,monospace
+    }
+
+    #ep td:last-child {
+        min-width: 190px;
+        overflow-wrap: anywhere
+    }
+
+    #ep .history-status {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 8px
+    }
+
+    #ep .capture-tabs {
+        margin-bottom: 12px;
+        display: flex;
+        gap: 6px
+    }
+
+        #ep .capture-tabs button, #ep .secondary-btn {
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            background: var(--surface);
+            color: var(--ink);
+            font-weight: 650;
+            padding: 9px 16px;
+            cursor: pointer
+        }
+
+            #ep .capture-tabs button[aria-selected=true] {
+                background: var(--tinto);
+                color: #fff;
+                border-color: var(--tinto)
+            }
+
+            #ep .capture-tabs button:disabled, #ep .secondary-btn:disabled {
+                opacity: .5;
+                cursor: not-allowed
+            }
+
+    #ep .bulk-grid {
+        display: grid;
+        grid-template-columns: minmax(280px,1fr) minmax(0,2fr);
+        gap: 16px;
+        align-items: start
+    }
+
+        #ep .bulk-grid textarea {
+            resize: vertical
+        }
+
+    #ep #ep-b-list {
+        min-height: 152px;
+        font-family: ui-monospace,Consolas,monospace;
+        line-height: 1.45
+    }
+
+    #ep .bulk-tools {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 12px 0
+    }
+
+        #ep .bulk-tools .secondary-btn {
+            padding: 8px 12px;
+            font-size: 13px
+        }
+
+            #ep .bulk-tools .secondary-btn:last-child {
+                margin-left: auto
+            }
+
+    #ep .bulk-stats {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 8px 0 12px
+    }
+
+    #ep .bulk-chip {
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
+        padding: 5px 9px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        white-space: nowrap;
+        font-size: 12px
+    }
+
+        #ep .bulk-chip strong {
+            font-variant-numeric: tabular-nums
+        }
+
+    #ep .bulk-grid table {
+        min-width: 720px
+    }
+
+    #ep .bulk-grid .scroll {
+        max-height: 440px
+    }
+
+    #ep .bulk-grid th {
+        position: sticky;
+        top: 0;
+        z-index: 1
+    }
+
+    #ep .bulk-grid input[type=checkbox] {
+        width: 17px;
+        height: 17px;
+        min-height: 0;
+        padding: 0;
+        accent-color: var(--tinto);
+        cursor: pointer
+    }
+
+    #ep .bulk-grid td:nth-child(2) {
+        font-family: ui-monospace,Consolas,monospace;
+        white-space: nowrap
+    }
+
+    #ep .bulk-grid td:nth-child(4) {
+        font-family: inherit
+    }
+
+    #ep .bulk-grid .state {
+        margin: 0;
+        font-size: 11px;
+        white-space: nowrap
+    }
+
+    #ep .bad-state {
+        color: #902d35;
+        background: #fce9e9
+    }
+
+    #ep .bulk-progress {
+        width: 100%;
+        height: 9px;
+        border: none;
+        accent-color: var(--tinto);
+        margin: 8px 0;
+        display: block
+    }
+
+    #ep #ep-b-limit {
+        margin: 7px 0 0
+    }
+
+    @@media(max-width:920px) {
+        #ep .bulk-grid {
+            grid-template-columns: 1fr
+        }
+    }
+
+    @@media(max-width:720px) {
+        #ep {
+            padding: 0 10px;
+            margin: 12px auto
+        }
+
+            #ep .cols {
+                grid-template-columns: 1fr;
+                gap: 12px
+            }
+
+            #ep .panel {
+                padding: 15px
+            }
+
+            #ep h1 {
+                font-size: 21px
+            }
+    }
+
+    /* Bitácora: ventana modal nativa, fuera del flujo principal. */
+    #ep .plant-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    #ep #ep-h-open {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: 1px solid var(--tinto);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--tinto);
+        padding: 10px 16px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    #ep #ep-h-open:hover:not(:disabled) {
+        background: var(--tinto);
+        color: #fff;
+    }
+
+    #ep #ep-h-open:disabled {
+        opacity: .45;
+        cursor: not-allowed;
+    }
+
+    #ep #ep-h-modal {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        padding: 20px;
+        width: min(1280px, calc(100% - 32px));
+        max-width: none;
+        max-height: 86vh;
+        max-height: 86dvh;
+        background: var(--surface);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: 0 18px 64px rgba(30, 15, 20, .30);
+        overflow: auto;
+    }
+
+    #ep #ep-h-modal:not([open]) {
+        display: none;
+    }
+
+    #ep #ep-h-modal[open] {
+        display: flex;
+        flex-direction: column;
+    }
+
+    #ep #ep-h-modal::backdrop {
+        background: rgba(18, 13, 15, .62);
+    }
+
+    #ep #ep-h-modal .history-head {
+        flex: none;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    #ep #ep-h-modal .history-filters {
+        flex: none;
+    }
+
+    #ep #ep-h-modal .scroll {
+        flex: 1 1 auto;
+        min-height: 100px;
+        max-height: 62vh;
+        overflow: auto;
+    }
+
+    #ep #ep-h-modal th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+
+    #ep #ep-h-modal .history-status {
+        flex: none;
+        margin-bottom: 0;
+    }
+
+    #ep #ep-h-close {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        border-radius: 8px;
+        padding: 8px 13px;
+        cursor: pointer;
+        font-weight: 650;
+        flex: none;
+    }
+
+    #ep #ep-h-open:focus-visible,
+    #ep #ep-h-close:focus-visible {
+        outline: 2px solid var(--tinto);
+        outline-offset: 2px;
+    }
+
+    @@media(max-width:720px) {
+        #ep #ep-h-modal {
+            width: calc(100% - 16px);
+            max-height: 94vh;
+            max-height: 94dvh;
+            padding: 13px;
+        }
+
+        #ep #ep-h-modal .history-head h2 {
+            font-size: 16px;
+        }
+
+        #ep #ep-h-modal .history-filters button {
+            width: 100%;
+        }
+    }
+
+</style>
+<section id="ep" data-mode="ASOCIAR" data-source="@sourceInicial" data-write="@(puedeEscribir ? "true" : "false")">
+    <div class="plant">
+        <div><h1>Asociar / desasociar etiquetas</h1><p class="sub" style="margin:4px 0 0">Producción · <span id="ep-plant-name"></span></p></div>
+        <div class="plant-actions">
+            <div class="plant-options" role="group" aria-label="Planta">
+                <button type="button" id="ep-p1" aria-pressed="false">Planta 1</button>
+                <button type="button" id="ep-tif" aria-pressed="false">TIF 776</button>
+            </div>
+            <button type="button" id="ep-h-open" aria-haspopup="dialog" aria-controls="ep-h-modal" aria-expanded="false">
+                <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Bitácora
+            </button>
+        </div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Operación">
+        <button type="button" role="tab" id="ep-asoc" aria-selected="true">Asociar</button>
+        <button type="button" role="tab" id="ep-des" aria-selected="false">Desasociar</button>
+    </div>
+    <div class="capture-tabs" role="tablist" aria-label="Tipo de captura">
+        <button type="button" role="tab" id="ep-individual" aria-selected="true">Individual</button>
+        <button type="button" role="tab" id="ep-masivo" aria-selected="false">Masivo</button>
+    </div>
+    <div class="cols" id="ep-individual-panel">
+        <form id="ep-form" class="panel" autocomplete="off" action="@Url.Action("MoverAsociacionEtiqueta", "ProcesosCg")">
+            @Html.AntiForgeryToken()
+            <h2 id="ep-title">Agregar a solicitud</h2>
+            <div id="ep-sol-wrap">
+                <label for="ep-sol">Solicitud de producción</label>
+                <input id="ep-sol" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="10" placeholder="Número de solicitud" />
+            </div>
+            <label for="ep-code">Código de etiqueta</label>
+            <input id="ep-code" maxlength="50" type="text" placeholder="Escanea o captura la etiqueta" autocapitalize="off" spellcheck="false" />
+            <button class="action" type="button" id="ep-search">Consultar etiqueta</button>
+            <label for="ep-reason">Motivo de la corrección</label>
+            <textarea id="ep-reason" rows="2" maxlength="500" placeholder="Describe el motivo" disabled></textarea>
+            <button class="action commit" type="submit" id="ep-commit" disabled>Asociar etiqueta</button>
+            <div class="info" id="ep-msg" role="status" aria-live="polite">Consulta la etiqueta antes de guardar.</div>
+        </form>
+        <div class="panel">
+            <h2>Detalle de la etiqueta</h2>
+            <p id="ep-empty" class="sub">Escanea una etiqueta para consultar su información.</p>
+            <div id="ep-details" hidden>
+                <span class="state" id="ep-state"></span>
+                <dl>
+                    <div><dt>Etiqueta</dt><dd id="ep-d-code"></dd></div>
+                    <div><dt>Producción ID</dt><dd id="ep-d-id"></dd></div>
+                    <div><dt>Artículo</dt><dd id="ep-d-sku"></dd></div>
+                    <div><dt>Peso neto</dt><dd id="ep-d-kg"></dd></div>
+                    <div><dt>Lote</dt><dd id="ep-d-lote"></dd></div>
+                    <div><dt>Almacén</dt><dd id="ep-d-alm"></dd></div>
+                    <div><dt>Último proceso</dt><dd id="ep-d-proc"></dd></div>
+                </dl>
+                <div class="rels" id="ep-rels"></div>
+                <div class="info" id="ep-next"></div>
+            </div>
+        </div>
+    </div>
+    <div class="bulk-grid" id="ep-masivo-panel" hidden>
+        <div class="panel">
+            <h2 id="ep-b-title">Asociar varias etiquetas</h2>
+            <div id="ep-b-sol-wrap">
+                <label for="ep-b-sol">Solicitud de producción destino</label>
+                <input id="ep-b-sol" inputmode="numeric" maxlength="10" placeholder="Número de solicitud" />
+            </div>
+            <label for="ep-b-list">Etiquetas</label>
+            <textarea id="ep-b-list" rows="7" placeholder="Escanea una por línea o pega una columna de Excel" autocapitalize="off" spellcheck="false"></textarea>
+            <p class="sub" id="ep-b-limit">Hasta 200 etiquetas distintas por lote. Se omiten duplicados.</p>
+            <button type="button" class="action" id="ep-b-check">Validar etiquetas</button>
+            <label for="ep-b-reason">Motivo común de la corrección</label>
+            <textarea id="ep-b-reason" rows="2" maxlength="500" placeholder="Describe el motivo"></textarea>
+            <button type="button" class="action commit" id="ep-b-save" disabled>Asociar seleccionadas (0)</button>
+            <div class="info" id="ep-b-msg" role="status" aria-live="polite">Agrega las etiquetas para validarlas.</div>
+        </div>
+        <div class="panel">
+            <h2>Resultado de validación</h2>
+            <div class="bulk-stats" id="ep-b-stats"></div>
+            <div class="bulk-tools">
+                <button type="button" class="secondary-btn" id="ep-b-all" disabled>Seleccionar válidas</button>
+                <button type="button" class="secondary-btn" id="ep-b-none" disabled>Quitar selección</button>
+                <button type="button" class="secondary-btn" id="ep-b-stop" hidden>Detener después de la actual</button>
+            </div>
+            <progress id="ep-b-progress" class="bulk-progress" max="1" value="0" hidden></progress>
+            <div class="scroll"><table><thead><tr><th></th><th>Etiqueta</th><th>Artículo</th><th>Kg</th><th>Solicitud</th><th>Resultado</th></tr></thead><tbody id="ep-b-body"></tbody></table></div>
+            <p class="history-status">El servidor comprueba nuevamente las reglas al guardar. Cada etiqueta se guarda y audita por separado.</p>
+        </div>
+    </div>
+    <dialog id="ep-h-modal" aria-labelledby="ep-h-title">
+        <div class="history-head">
+            <h2 id="ep-h-title">Bitácora de movimientos · <span id="ep-history-plant"></span></h2>
+            <button type="button" id="ep-h-close" aria-label="Cerrar bitácora">Cerrar <span aria-hidden="true">×</span></button>
+        </div>
+        <div class="history-filters">
+            <div><label for="ep-h-code">Etiqueta (opcional)</label><input id="ep-h-code" maxlength="50" placeholder="Código de etiqueta" /></div>
+            <div><label for="ep-h-sol">Solicitud (opcional)</label><input id="ep-h-sol" inputmode="numeric" maxlength="10" placeholder="Número de solicitud" /></div>
+            <button type="button" class="action" id="ep-h-search">Consultar historial</button>
+        </div>
+        <div class="scroll"><table><thead><tr><th>Fecha y hora</th><th>Planta</th><th>Movimiento</th><th>Etiqueta</th><th>Solicitud</th><th>Usuario</th><th>Estatus</th><th>Almacén</th><th>Motivo</th></tr></thead><tbody id="ep-h-body"></tbody></table></div>
+        <p class="history-status" id="ep-h-msg" role="status" aria-live="polite">Últimos 100 movimientos por planta.</p>
+    </dialog>
+</section>
+<script>
+    (function () {
+        const $ = id => document.getElementById(id), root = $('ep'), form = $('ep-form');
+        const url = '@Url.Action("ConsultarAsociacionEtiqueta", "ProcesosCg")';
+        const historyUrl = '@Url.Action("HistorialAsociacionEtiquetas", "ProcesosCg")';
+        const puedeEscribir = root.dataset.write === 'true';
+        let source = root.dataset.source === 'TIF' ? 'TIF' : 'P1', modo = 'ASOCIAR', previo = null, ocupado = false, secuencia = 0, hSeq = 0;
+        const plantName = () => source === 'TIF' ? 'TIF 776' : 'Planta 1';
+        const MAX_BULK = 200;
+        let captura = 'INDIVIDUAL', bulkRows = [], bulkContext = null, bulkSaving = false, bulkStop = false;
+        const get = (obj, k) => obj?.[k] ?? obj?.[k.charAt(0).toUpperCase() + k.slice(1)];
+        function msg(text, kind = '') { $('ep-msg').textContent = text; $('ep-msg').className = 'info ' + kind; }
+        function reset() { secuencia++; previo = null; $('ep-details').hidden = true; $('ep-empty').hidden = false; $('ep-reason').value = ''; $('ep-reason').disabled = true; buttons(); }
+        function buttons() {
+            $('ep-search').disabled = ocupado; $('ep-commit').disabled = ocupado || !previo?.permitido || !$('ep-reason').value.trim();
+            $('ep-p1').disabled = ocupado; $('ep-tif').disabled = ocupado; $('ep-asoc').disabled = ocupado; $('ep-des').disabled = ocupado; $('ep-sol').disabled = ocupado; $('ep-code').disabled = ocupado; bulkButtons();
+        }
+        function mode(value) {
+            if (ocupado || value === modo) return; modo = value; root.dataset.mode = value; reset(); const a = value === 'ASOCIAR'; $('ep-asoc').setAttribute('aria-selected', String(a)); $('ep-des').setAttribute('aria-selected', String(!a)); $('ep-sol-wrap').hidden = !a; $('ep-title').textContent = a ? 'Agregar a solicitud' : 'Retirar de solicitud'; $('ep-commit').textContent = a ? 'Asociar etiqueta' : 'Desasociar etiqueta'; msg('Consulta la etiqueta antes de guardar.'); clearBulk(false, true); paintBulkMode();
+            if (captura === 'MASIVO') (a ? $('ep-b-sol') : $('ep-b-list')).focus(); else (a ? $('ep-sol') : $('ep-code')).focus();
+        }
+        function paintPlant() { $('ep-p1').setAttribute('aria-pressed', String(source === 'P1')); $('ep-tif').setAttribute('aria-pressed', String(source === 'TIF')); $('ep-plant-name').textContent = plantName(); $('ep-history-plant').textContent = plantName(); }
+        function setPlant(next) { if (ocupado || next === source) return; source = next; reset(); clearBulk(true, true); $('ep-sol').value = ''; $('ep-code').value = ''; $('ep-h-code').value = ''; $('ep-h-sol').value = ''; paintPlant(); msg('Planta seleccionada: ' + plantName() + '. Consulta la etiqueta.'); history(); if (captura === 'MASIVO') (modo === 'ASOCIAR' ? $('ep-b-sol') : $('ep-b-list')).focus(); else (modo === 'ASOCIAR' ? $('ep-sol') : $('ep-code')).focus(); }
+        $('ep-p1').onclick = () => setPlant('P1'); $('ep-tif').onclick = () => setPlant('TIF');
+        $('ep-asoc').onclick = () => mode('ASOCIAR'); $('ep-des').onclick = () => mode('DESASOCIAR');
+        ['ep-code', 'ep-sol'].forEach(id => $(id).addEventListener('input', () => { reset(); msg('Consulta la etiqueta antes de guardar.'); }));
+        $('ep-reason').addEventListener('input', buttons);
+        const number = v => new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+        function relation(container, text) { let item = document.createElement('div'); item.textContent = text; container.appendChild(item); }
+        async function readResponse(res) { const type = res.headers.get('content-type') || ''; if (!type.includes('application/json')) throw Error('No se recibió una respuesta válida. Revise su sesión y permisos.'); return res.json(); }
+        async function buscar() {
+            if (ocupado || captura !== 'INDIVIDUAL') return; reset();
+            const codigo = $('ep-code').value.trim(), solicitud = $('ep-sol').value.trim();
+            if (!codigo) { msg('Captura una etiqueta.', 'error'); $('ep-code').focus(); return; }
+            if (modo === 'ASOCIAR' && (!/^\d+$/.test(solicitud) || Number(solicitud) <= 0 || Number(solicitud) > 2147483647)) { msg('Captura una solicitud válida.', 'error'); $('ep-sol').focus(); return; }
+            const current = secuencia; ocupado = true; buttons(); msg('Consultando...');
+            try {
+                const q = new URLSearchParams({ codigo, source }); if (modo === 'ASOCIAR') q.set('solicitudId', solicitud);
+                const res = await fetch(url + '?' + q, { credentials: 'same-origin', cache: 'no-store' }), data = await readResponse(res);
+                if (current !== secuencia) return;
+                if (!res.ok || !data.ok) throw Error(data.msg || 'No fue posible consultar.');
+                const e = data.etiqueta, rel = data.relaciones || [], s = data.solicitud;
+                const activo = get(e, 'estatus') === true, asoc = modo === 'ASOCIAR', proceso = Number(get(e, 'ultimoProcesoId'));
+                $('ep-d-proc').textContent = proceso === 17 ? '17 · Vendida / embarcada' : proceso === 29 ? '29 · Eliminada' : String(proceso);
+                $('ep-d-code').textContent = get(e, 'codigoEtiqueta'); $('ep-d-id').textContent = get(e, 'produccionId');
+                $('ep-d-sku').textContent = get(e, 'articulo'); $('ep-d-kg').textContent = number(get(e, 'pesoNeto')) + ' kg';
+                $('ep-d-lote').textContent = get(e, 'loteId'); $('ep-d-alm').textContent = get(e, 'almacen');
+                $('ep-state').textContent = activo ? 'Disponible · Estatus 1' : 'Inactiva · Estatus 0';
+                $('ep-state').className = 'state ' + (activo ? 'active' : 'inactive');
+                const box = $('ep-rels'); box.replaceChildren();
+                if (asoc && s) relation(box, 'Solicitud destino #' + get(s, 'solicitudProduccionId') + ' · ' + get(s, 'proceso') + ' · Estatus ' + get(s, 'estatusId'));
+                if (rel.length) rel.forEach(r => relation(box, 'Asociación #' + get(r, 'solicitudProduccionId') + ' · ' + get(r, 'proceso') + ' · Estatus ' + get(r, 'estatusId')));
+                else relation(box, 'Sin asociaciones registradas.');
+                let error = '', id = asoc ? Number(solicitud) : (rel.length === 1 ? get(rel[0], 'solicitudProduccionId') : 0);
+                error = previewError(data, modo);
+                previo = { source, codigo: get(e, 'codigoEtiqueta'), id, permitido: !error };
+                $('ep-next').textContent = asoc ? 'Al guardar: se agrega a la solicitud y el inventario cambia a 0.' : 'Al guardar: se elimina la relación y el inventario cambia a 1.';
+                $('ep-details').hidden = false; $('ep-empty').hidden = true; $('ep-reason').disabled = !!error;
+                msg(error || 'Etiqueta consultada. Captura el motivo y confirma.', error ? 'error' : 'ok');
+            } catch (e) { msg(e.message, 'error'); } finally { ocupado = false; buttons(); }
+        }
+        $('ep-search').onclick = buscar;
+        $('ep-code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } });
+        $('ep-sol').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('ep-code').focus(); } });
+        form.addEventListener('submit', async e => {
+            e.preventDefault(); if (captura !== 'INDIVIDUAL' || ocupado || !previo?.permitido || previo.source !== source) return;
+            const motivo = $('ep-reason').value.trim(); if (!motivo) return;
+            if (!window.confirm((modo === 'ASOCIAR' ? 'Asociar' : 'Desasociar') + ' ' + previo.codigo + (modo === 'ASOCIAR' ? ' a la solicitud #' : ' de la solicitud #') + previo.id + ' en ' + plantName() + '?')) return;
+            const body = new FormData(); body.set('source', previo.source); body.set('accion', modo); body.set('codigo', previo.codigo); body.set('solicitudId', String(previo.id)); body.set('motivo', motivo);
+            body.set('__RequestVerificationToken', form.querySelector('input[name=__RequestVerificationToken]').value);
+            ocupado = true; buttons(); $('ep-reason').disabled = true; msg('Guardando...');
+            try {
+                const res = await fetch(form.action, { method: 'POST', body, credentials: 'same-origin' }), data = await readResponse(res);
+                if (!res.ok || !data.ok) throw Error(data.msg || 'No fue posible guardar.');
+                $('ep-code').value = ''; reset(); msg(data.msg, 'ok'); history();
+            } catch (error) { reset(); msg(error.message + ' Consulta nuevamente antes de reintentar.', 'error'); }
+            finally { ocupado = false; buttons(); $('ep-code').focus(); }
+        });
+        function openHistory() {
+            if (ocupado || $('ep-h-modal').open) return;
+            $('ep-h-modal').showModal();
+            $('ep-h-open').setAttribute('aria-expanded', 'true');
+            $('ep-h-code').focus();
+            history();
+        }
+        function closeHistory() {
+            if ($('ep-h-modal').open) $('ep-h-modal').close();
+        }
+        async function history() {
+            if (!$('ep-h-modal').open) return;
+            const seq = ++hSeq, selected = source, body = $('ep-h-body'), status = $('ep-h-msg'), code = $('ep-h-code').value.trim(), sol = $('ep-h-sol').value.trim();
+            body.replaceChildren();
+            if (sol && (!/^\d+$/.test(sol) || Number(sol) <= 0 || Number(sol) > 2147483647)) { status.textContent = 'Solicitud de filtro no válida.'; return; }
+            status.textContent = 'Consultando historial de ' + plantName() + '...';
+            try {
+                const q = new URLSearchParams({ source: selected, codigo: code }); if (sol) q.set('solicitudId', sol);
+                const res = await fetch(historyUrl + '?' + q, { credentials: 'same-origin', cache: 'no-store' }), data = await readResponse(res);
+                if (seq !== hSeq || selected !== source || !$('ep-h-modal').open) return;
+                if (!res.ok || !data.ok) throw Error(data.msg || 'No fue posible consultar.');
+                const rows = data.rows || [];
+                for (const r of rows) {
+                    const tr = document.createElement('tr');
+                    const action = get(r, 'accion'), date = String(get(r, 'fechaHora') || '').replace('T', ' ').slice(0, 19);
+                    const values = [date, get(r, 'planta') === 'TIF' ? 'TIF 776' : 'Planta 1', action, get(r, 'codigoEtiqueta'), '#' + get(r, 'solicitudProduccionId'), get(r, 'usuario'), (get(r, 'estatusAnterior') ? 1 : 0) + ' → ' + (get(r, 'estatusNuevo') ? 1 : 0), get(r, 'almacen'), get(r, 'motivo')];
+                    for (const [i, v] of values.entries()) { const td = document.createElement('td'); if (i === 2) { const span = document.createElement('span'); span.className = 'state ' + (action === 'ASOCIAR' ? 'inactive' : 'active'); span.textContent = String(v ?? ''); td.appendChild(span); } else td.textContent = String(v ?? ''); tr.appendChild(td); } body.appendChild(tr);
+                }
+                status.textContent = rows.length ? rows.length + ' movimientos (máximo 100).' : 'Sin movimientos con estos filtros.';
+            } catch (e) { if (seq === hSeq && selected === source && $('ep-h-modal').open) status.textContent = e.message; }
+        }
+
+        function previewError(data, action) {
+            const e = data.etiqueta, rel = data.relaciones || [], activo = get(e, 'estatus') === true,
+                proceso = Number(get(e, 'ultimoProcesoId')), asoc = action === 'ASOCIAR';
+            if (proceso === 17) return 'Etiqueta vendida o embarcada (proceso 17). No se permite asociar ni desasociar.';
+            if (proceso === 29) return 'Etiqueta eliminada (proceso 29). No se permite asociar ni desasociar.';
+            if (!puedeEscribir) return 'Sin permiso para modificar etiquetas.';
+            if (!data.habilitado) return 'Módulo en solo consulta; requiere habilitación.';
+            if (asoc && !data.solicitud) return 'Solicitud destino no encontrada.';
+            if (asoc && (!activo || rel.length)) return 'La etiqueta no está libre para asociar.';
+            if (!asoc && (activo || rel.length !== 1)) return 'La etiqueta no tiene una asociación única e inactiva.';
+            if (!asoc && get(rel[0], 'tieneMovimientos')) return 'Hay movimientos posteriores o simultáneos. Requiere revisión.';
+            return '';
+        }
+        function bulkMsg(text, kind = '') { $('ep-b-msg').textContent = text; $('ep-b-msg').className = 'info ' + kind; }
+        function picked() { return bulkRows.filter(r => r.state === 'valid' && r.selected); }
+        function bulkButtons() {
+            const selected = picked().length, valid = bulkRows.some(r => r.state === 'valid');
+            $('ep-individual').disabled = ocupado; $('ep-masivo').disabled = ocupado; $('ep-h-open').disabled = ocupado;
+            ['ep-b-sol', 'ep-b-list', 'ep-b-reason', 'ep-b-check'].forEach(id => $(id).disabled = ocupado);
+            $('ep-b-save').disabled = ocupado || !puedeEscribir || !bulkContext || !selected || !$('ep-b-reason').value.trim();
+            $('ep-b-save').textContent = (modo === 'ASOCIAR' ? 'Asociar' : 'Desasociar') + ' seleccionadas (' + selected + ')';
+            $('ep-b-all').disabled = ocupado || !valid;
+            $('ep-b-none').disabled = ocupado || !selected;
+            $('ep-b-stop').hidden = !bulkSaving; $('ep-b-stop').disabled = bulkStop;
+            $('ep-b-body').querySelectorAll('input[type=checkbox]').forEach(el => el.disabled = ocupado || el.dataset.valid !== '1');
+        }
+        function paintBulkMode() {
+            const a = modo === 'ASOCIAR';
+            $('ep-b-title').textContent = a ? 'Asociar varias etiquetas' : 'Desasociar varias etiquetas';
+            $('ep-b-sol-wrap').hidden = !a;
+            $('ep-b-list').placeholder = a ? 'Escanea una por línea o pega una columna de Excel' : 'Escanea las etiquetas; se localizará la solicitud de cada una';
+            bulkButtons();
+        }
+        function clearBulk(clearInputs = false, clearReason = false) {
+            bulkRows = []; bulkContext = null;
+            if (clearInputs) { $('ep-b-list').value = ''; $('ep-b-sol').value = ''; }
+            if (clearReason) $('ep-b-reason').value = '';
+            $('ep-b-progress').hidden = true; renderBulk(); bulkMsg('Agrega las etiquetas para validarlas.');
+        }
+        function setCapture(next) {
+            if (ocupado || next === captura) return;
+            captura = next; reset(); clearBulk(false, true);
+            $('ep-individual').setAttribute('aria-selected', String(next === 'INDIVIDUAL'));
+            $('ep-masivo').setAttribute('aria-selected', String(next === 'MASIVO'));
+            $('ep-individual-panel').hidden = next !== 'INDIVIDUAL';
+            $('ep-masivo-panel').hidden = next !== 'MASIVO';
+            msg('Consulta la etiqueta antes de guardar.'); paintBulkMode();
+            if (next === 'MASIVO') (modo === 'ASOCIAR' ? $('ep-b-sol') : $('ep-b-list')).focus();
+            else (modo === 'ASOCIAR' ? $('ep-sol') : $('ep-code')).focus();
+        }
+        function summarizeBulk() {
+            const target = $('ep-b-stats'); target.replaceChildren();
+            const counts = [['Total', bulkRows.length], ['Seleccionadas', picked().length],
+            ['Prevalidadas', bulkRows.filter(r => r.state === 'valid').length],
+            ['Bloqueadas', bulkRows.filter(r => r.state === 'blocked').length],
+            ['Guardadas', bulkRows.filter(r => r.state === 'saved').length],
+            ['Rechazadas', bulkRows.filter(r => r.state === 'failed').length],
+            ['Por revisar', bulkRows.filter(r => r.state === 'unknown' || r.state === 'unsent').length]];
+            for (const [label, val] of counts) { const chip = document.createElement('span'), b = document.createElement('strong'); chip.className = 'bulk-chip'; chip.append(document.createTextNode(label + ': ')); b.textContent = String(val); chip.appendChild(b); target.appendChild(chip); }
+            bulkButtons();
+        }
+        function renderBulk() {
+            const body = $('ep-b-body'); body.replaceChildren();
+            if (!bulkRows.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.textContent = 'Aún no hay etiquetas validadas.'; tr.appendChild(td); body.appendChild(tr); }
+            const labels = { queued: 'Pendiente', checking: 'Validando', valid: 'Prevalidada', blocked: 'Bloqueada', saving: 'Guardando', saved: 'Guardada', failed: 'Rechazada', unknown: 'Por confirmar', unsent: 'No enviada' };
+            for (const row of bulkRows) {
+                const tr = document.createElement('tr'), sel = document.createElement('td'), box = document.createElement('input'); box.type = 'checkbox'; box.checked = row.selected; box.dataset.valid = row.state === 'valid' ? '1' : '0'; box.setAttribute('aria-label', 'Seleccionar ' + row.input);
+                box.addEventListener('change', () => { row.selected = box.checked; summarizeBulk(); });
+                sel.appendChild(box); tr.appendChild(sel);
+                for (const v of [row.codigo || row.input, row.articulo || '—', row.kg == null ? '—' : number(row.kg), row.id ? '#' + row.id : '—']) { const td = document.createElement('td'); td.textContent = String(v); tr.appendChild(td); }
+                const td = document.createElement('td'), span = document.createElement('span'); span.className = 'state ' + (row.state === 'valid' || row.state === 'saved' ? 'active' : row.state === 'failed' || row.state === 'blocked' ? 'bad-state' : row.state === 'unknown' ? 'inactive' : ''); span.textContent = labels[row.state]; td.appendChild(span);
+                if (row.message) { const detail = document.createElement('div'); detail.textContent = row.message; td.appendChild(detail); }
+                tr.appendChild(td); body.appendChild(tr);
+            }
+            summarizeBulk();
+        }
+        function validSol(value) { return /^\d+$/.test(value) && Number(value) > 0 && Number(value) <= 2147483647; }
+        async function validateBulk() {
+            if (ocupado || captura !== 'MASIVO') return;
+            clearBulk();
+            const raw = $('ep-b-list').value.trim().split(/[\s,;]+/).filter(Boolean),
+                seen = new Set(), codes = raw.filter(code => { const key = code.toUpperCase(); if (seen.has(key)) return false; seen.add(key); return true; });
+            if (!codes.length) { bulkMsg('Captura al menos una etiqueta.', 'error'); return; }
+            if (codes.length > MAX_BULK) { bulkMsg('Máximo ' + MAX_BULK + ' etiquetas distintas por lote. Divide la lista antes de validar.', 'error'); return; }
+            const sol = $('ep-b-sol').value.trim(), asoc = modo === 'ASOCIAR';
+            if (asoc && !validSol(sol)) { bulkMsg('Captura una solicitud válida.', 'error'); $('ep-b-sol').focus(); return; }
+            const context = { source, action: modo, sol: asoc ? Number(sol) : null };
+            bulkRows = codes.map(input => ({ input, state: 'queued', selected: false, message: '' }));
+            const distinctProd = new Set();
+            ocupado = true; const progress = $('ep-b-progress'); progress.hidden = false; progress.max = codes.length; progress.value = 0; renderBulk();
+            try {
+                for (let i = 0; i < bulkRows.length; i++) {
+                    const row = bulkRows[i]; row.state = 'checking'; renderBulk(); bulkMsg('Validando ' + (i + 1) + ' de ' + codes.length + ' en ' + plantName() + '...');
+                    try {
+                        if (row.input.length > 50) throw Error('El código supera 50 caracteres.');
+                        const q = new URLSearchParams({ codigo: row.input, source: context.source }); if (asoc) q.set('solicitudId', String(context.sol));
+                        const res = await fetch(url + '?' + q, { credentials: 'same-origin', cache: 'no-store' }), data = await readResponse(res);
+                        if (!res.ok || !data.ok) throw Error(data.msg || 'No fue posible consultar.');
+                        if (data.source !== context.source) throw Error('La respuesta no coincide con la planta seleccionada.');
+                        const e = data.etiqueta, rel = data.relaciones || [], prod = get(e, 'produccionId');
+                        row.codigo = get(e, 'codigoEtiqueta'); row.articulo = get(e, 'articulo'); row.kg = get(e, 'pesoNeto'); row.id = asoc ? context.sol : (rel.length === 1 ? get(rel[0], 'solicitudProduccionId') : null);
+                        let err = previewError(data, context.action);
+                        if (!err && distinctProd.has(prod)) err = 'Producción duplicada en este lote.';
+                        if (err) { row.state = 'blocked'; row.message = err; }
+                        else { distinctProd.add(prod); row.state = 'valid'; row.selected = true; }
+                    } catch (e) { row.state = 'blocked'; row.message = e.message || 'No fue posible consultar.'; }
+                    progress.value = i + 1; renderBulk();
+                }
+                bulkContext = context;
+                const n = picked().length, dup = raw.length - codes.length;
+                bulkMsg('Validación terminada: ' + n + ' prevalidada(s), ' + (codes.length - n) + ' bloqueada(s)' + (dup ? ', ' + dup + ' duplicado(s) omitido(s)' : '') + '.' + (n ? ' Captura el motivo y confirma.' : ''), n ? 'ok' : 'error');
+            } finally { ocupado = false; renderBulk(); }
+        }
+        function stopBulk() { if (bulkSaving) { bulkStop = true; bulkMsg('Deteniendo después de la etiqueta actual...'); bulkButtons(); } }
+        async function saveBulk() {
+            if (ocupado || captura !== 'MASIVO' || !puedeEscribir || !bulkContext) return;
+            const context = bulkContext, selected = picked(), reason = $('ep-b-reason').value.trim();
+            if (!selected.length || !reason || reason.length > 500 || context.source !== source || context.action !== modo) return;
+            if (!window.confirm((modo === 'ASOCIAR' ? 'Asociar' : 'Desasociar') + ' ' + selected.length + ' etiqueta(s) en ' + plantName() + (modo === 'ASOCIAR' ? ' a la solicitud #' + context.sol : ' de sus respectivas solicitudes') + '? Cada etiqueta se guarda por separado; las rechazadas no se modifican.')) return;
+            if (!form.querySelector('input[name=__RequestVerificationToken]')?.value) { bulkMsg('Falta el token de sesión. Recarga la página.', 'error'); return; }
+            const token = form.querySelector('input[name=__RequestVerificationToken]').value;
+            ocupado = true; bulkSaving = true; bulkStop = false; const progress = $('ep-b-progress'); progress.hidden = false; progress.max = selected.length; progress.value = 0; renderBulk();
+            try {
+                for (let i = 0; i < selected.length; i++) {
+                    if (bulkStop) break;
+                    const row = selected[i]; row.state = 'saving'; row.selected = false; renderBulk(); bulkMsg('Guardando ' + (i + 1) + ' de ' + selected.length + '...');
+                    const body = new FormData(); body.set('source', context.source); body.set('accion', context.action); body.set('codigo', row.codigo); body.set('solicitudId', String(row.id)); body.set('motivo', reason); body.set('__RequestVerificationToken', token);
+                    try {
+                        const res = await fetch(form.action, { method: 'POST', body, credentials: 'same-origin' }), data = await readResponse(res);
+                        if (res.ok && data.ok) { row.state = 'saved'; row.message = data.msg || 'Movimiento registrado.'; }
+                        else if ([400, 409].includes(res.status) && data.ok === false) { row.state = 'failed'; row.message = data.msg || 'Operación rechazada.'; }
+                        else if ([401, 403].includes(res.status)) { row.state = 'failed'; row.message = data.msg || 'Sin acceso. Revisa tu sesión.'; bulkStop = true; }
+                        else { row.state = 'unknown'; row.message = (data.msg || 'No se pudo confirmar el resultado.') + ' Consulta el historial antes de reintentar.'; bulkStop = true; }
+                    } catch (e) { row.state = 'unknown'; row.message = 'No se confirmó la respuesta. Consulta el historial antes de reintentar. ' + (e.message || ''); bulkStop = true; }
+                    progress.value = i + 1; renderBulk();
+                }
+            } finally {
+                for (const row of selected) if (row.state === 'valid') { row.state = 'unsent'; row.selected = false; row.message = 'No enviada; vuelve a validar antes de procesarla.'; }
+                // No permitir enviar una selección previa tras guardar: requiere nueva validación.
+                for (const row of bulkRows) if (row.state === 'valid') { row.state = 'unsent'; row.selected = false; row.message = 'No seleccionada; vuelve a validar antes de procesarla.'; }
+                const ok = bulkRows.filter(r => r.state === 'saved').length, rejected = bulkRows.filter(r => r.state === 'failed').length,
+                    unknown = bulkRows.filter(r => r.state === 'unknown').length, unsent = bulkRows.filter(r => r.state === 'unsent').length;
+                bulkContext = null; bulkSaving = false; ocupado = false; renderBulk();
+                bulkMsg('Resultado: ' + ok + ' guardada(s), ' + rejected + ' rechazada(s), ' + unknown + ' por confirmar y ' + unsent + ' no enviada(s).' + (unknown ? ' Revisa el historial antes de volver a intentar.' : ''), unknown || rejected || unsent ? 'error' : 'ok');
+                $('ep-h-code').value = ''; $('ep-h-sol').value = ''; history();
+            }
+        }
+        $('ep-individual').onclick = () => setCapture('INDIVIDUAL');
+        $('ep-masivo').onclick = () => setCapture('MASIVO');
+        $('ep-b-check').onclick = validateBulk; $('ep-b-save').onclick = saveBulk; $('ep-b-stop').onclick = stopBulk;
+        $('ep-b-all').onclick = () => { for (const r of bulkRows) if (r.state === 'valid') r.selected = true; renderBulk(); };
+        $('ep-b-none').onclick = () => { for (const r of bulkRows) r.selected = false; renderBulk(); };
+        ['ep-b-list', 'ep-b-sol'].forEach(id => $(id).addEventListener('input', () => { clearBulk(); bulkMsg('Lista modificada. Vuelve a validar las etiquetas.'); }));
+        $('ep-b-reason').addEventListener('input', bulkButtons);
+        window.addEventListener('beforeunload', e => { if (bulkSaving) { e.preventDefault(); e.returnValue = ''; } });
+
+        $('ep-h-open').onclick = openHistory;
+        $('ep-h-close').onclick = closeHistory;
+        $('ep-h-modal').addEventListener('close', () => {
+            hSeq++;
+            $('ep-h-open').setAttribute('aria-expanded', 'false');
+            $('ep-h-open').focus();
+        });
+        $('ep-h-modal').addEventListener('click', e => {
+            const modal = $('ep-h-modal');
+            if (e.target !== modal) return;
+            const rect = modal.getBoundingClientRect();
+            if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) closeHistory();
+        });
+        ['ep-h-code', 'ep-h-sol'].forEach(id => $(id).addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); history(); }
+        }));
+        $('ep-h-search').onclick = history;
+        paintPlant(); paintBulkMode(); renderBulk(); buttons();
+    })();
+</script>
