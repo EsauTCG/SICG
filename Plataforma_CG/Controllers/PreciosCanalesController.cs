@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Plataforma_CG.Data;
+using Plataforma_CG.Filters;
 using Plataforma_CG.Models;
 using System.Globalization;
 
@@ -9,23 +10,41 @@ namespace Plataforma_CG.Controllers
     [Route("PreciosCanales")]
     public class PreciosCanalesController : Controller
     {
+        private const string ClaveModulo = "PRECIOS_CANALES";
+
         private readonly AppDbContext _context;
+        private readonly AppDbContextUsuarios _permisosContext;
         private readonly ILogger<PreciosCanalesController> _logger;
 
         public PreciosCanalesController(
             AppDbContext context,
+            AppDbContextUsuarios permisosContext,
             ILogger<PreciosCanalesController> logger)
         {
             _context = context;
+            _permisosContext = permisosContext;
             _logger = logger;
         }
 
         [HttpGet("")]
         [HttpGet("Index")]
         [HttpGet("/Comercial/PreciosCanales")]
-        public IActionResult Index() => View("~/Views/Comercial/PreciosCanales.cshtml");
+        [RevisarPermiso(ClaveModulo, "LEER")]
+        public async Task<IActionResult> Index()
+        {
+            var permisos = await PermisosHelper.ObtenerPermisoEfectivoAsync(
+                _permisosContext,
+                User?.Identity?.Name ?? string.Empty,
+                ClaveModulo);
+
+            ViewBag.PuedeEscribir = permisos.PuedeEscribir;
+            ViewBag.PuedeEliminar = permisos.PuedeEliminar;
+
+            return View("~/Views/Comercial/PreciosCanales.cshtml");
+        }
 
         [HttpGet("Catalogos")]
+        [RevisarPermiso(ClaveModulo, "LEER")]
         public async Task<IActionResult> Catalogos(CancellationToken cancellationToken)
         {
             try
@@ -60,6 +79,7 @@ namespace Plataforma_CG.Controllers
         }
 
         [HttpGet("ClasificacionesProveedor")]
+        [RevisarPermiso(ClaveModulo, "LEER")]
         public async Task<IActionResult> ClasificacionesProveedor(
             string proveedor,
             string planta,
@@ -95,6 +115,7 @@ namespace Plataforma_CG.Controllers
 
         [HttpPost("GuardarClasificacionesProveedor")]
         [ValidateAntiForgeryToken]
+        [RevisarPermiso(ClaveModulo, "LEER")]
         public async Task<IActionResult> GuardarClasificacionesProveedor(
             [FromBody] GuardarClasificacionesProveedorRequest request,
             CancellationToken cancellationToken)
@@ -134,20 +155,35 @@ namespace Plataforma_CG.Controllers
                     && item.Planta == request.Planta
                     && item.TipoCanal == request.TipoCanal)
                 .ToListAsync(cancellationToken);
-            var usuario = User?.Identity?.Name;
-            var ahora = DateTime.Now;
-
-            var quitar = existentes
-                .Where(item => !idsValidosSet.Contains(item.ArticuloId)
-                    || !articulos.Contains(item.ArticuloId, StringComparer.OrdinalIgnoreCase))
-                .ToList();
-            _context.Set<ProveedorClasificacionCanal>().RemoveRange(quitar);
-
             var existentesIds = existentes
                 .Select(item => item.ArticuloId)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var articulosSolicitados = articulos.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var quitar = existentes
+                .Where(item => !idsValidosSet.Contains(item.ArticuloId)
+                    || !articulosSolicitados.Contains(item.ArticuloId))
+                .ToList();
             var agregar = articulos
                 .Where(id => !existentesIds.Contains(id))
+                .Where(idsValidosSet.Contains)
+                .ToList();
+
+            var permisosEfectivos = await PermisosHelper.ObtenerPermisoEfectivoAsync(
+                _permisosContext,
+                User?.Identity?.Name ?? string.Empty,
+                ClaveModulo);
+
+            if (agregar.Count > 0 && !permisosEfectivos.PuedeEscribir)
+                return StatusCode(403, new { mensaje = "No tienes permiso para asignar clasificaciones." });
+
+            if (quitar.Count > 0 && !permisosEfectivos.PuedeEliminar)
+                return StatusCode(403, new { mensaje = "No tienes permiso para quitar clasificaciones asignadas." });
+
+            var usuario = User?.Identity?.Name;
+            var ahora = DateTime.Now;
+            _context.Set<ProveedorClasificacionCanal>().RemoveRange(quitar);
+
+            var nuevasAsignaciones = agregar
                 .Select(id => new ProveedorClasificacionCanal
                 {
                     ProveedorCodigo = request.Proveedor,
@@ -159,7 +195,7 @@ namespace Plataforma_CG.Controllers
                 })
                 .ToList();
 
-            _context.Set<ProveedorClasificacionCanal>().AddRange(agregar);
+            _context.Set<ProveedorClasificacionCanal>().AddRange(nuevasAsignaciones);
             await _context.SaveChangesAsync(cancellationToken);
 
             return Ok(new
@@ -170,6 +206,7 @@ namespace Plataforma_CG.Controllers
         }
 
         [HttpGet("Precios")]
+        [RevisarPermiso(ClaveModulo, "LEER")]
         public async Task<IActionResult> Precios(
             string proveedor,
             string planta,
@@ -194,6 +231,7 @@ namespace Plataforma_CG.Controllers
         }
 
         [HttpGet("Matriz")]
+        [RevisarPermiso(ClaveModulo, "LEER")]
         public async Task<IActionResult> Matriz(
             string proveedor,
             string planta,
@@ -274,6 +312,7 @@ namespace Plataforma_CG.Controllers
         }
 
         [HttpGet("Movimientos")]
+        [RevisarPermiso(ClaveModulo, "LEER")]
         public async Task<IActionResult> Movimientos(
             string proveedor,
             string planta,
@@ -341,6 +380,7 @@ namespace Plataforma_CG.Controllers
 
         [HttpPost("Guardar")]
         [ValidateAntiForgeryToken]
+        [RevisarPermiso(ClaveModulo, "ESCRIBIR")]
         public async Task<IActionResult> Guardar(
             [FromBody] GuardarPrecioCanalRequest request,
             CancellationToken cancellationToken)
@@ -452,6 +492,7 @@ namespace Plataforma_CG.Controllers
 
         [HttpPost("GuardarMatriz")]
         [ValidateAntiForgeryToken]
+        [RevisarPermiso(ClaveModulo, "ESCRIBIR")]
         public async Task<IActionResult> GuardarMatriz(
             [FromBody] GuardarPrecioCanalRequest request,
             CancellationToken cancellationToken)

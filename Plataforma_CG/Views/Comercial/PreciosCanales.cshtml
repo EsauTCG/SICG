@@ -739,6 +739,8 @@
 
 <script>
 (() => {
+    const puedeEscribir = @(ViewBag.PuedeEscribir == true ? "true" : "false");
+    const puedeEliminar = @(ViewBag.PuedeEliminar == true ? "true" : "false");
     const api = '/PreciosCanales';
     const byId = id => document.getElementById(id);
     const proveedores = byId('proveedor');
@@ -1198,6 +1200,10 @@
     }
 
     async function inicializar() {
+        byId('guardar').hidden = !puedeEscribir;
+        byId('abrirClasificaciones').hidden = !puedeEscribir && !puedeEliminar;
+        byId('guardarClasificaciones').hidden = !puedeEscribir && !puedeEliminar;
+
         try {
             const response = await fetch(`${api}/Catalogos`);
             const data = await leerRespuestaJson(response);
@@ -1385,11 +1391,15 @@
                 const tipoTexto = String(clasificacion.tipoArticuloNombre ?? '').trim()
                     || (tipoArticulo ? 'Sin descripción' : 'Sin tipo');
                 const marcada = asignadas.has(clasificacion.id) ? 'checked' : '';
+                const puedeCambiarAsignacion = marcada
+                    ? puedeEliminar
+                    : puedeEscribir;
+                const deshabilitada = puedeCambiarAsignacion ? '' : 'disabled';
 
                 return `<label class="pc-classification-option"
                               data-texto="${escapeHtml(`${clasificacion.id} ${clasificacion.nombre} ${tipoTexto}`.toLocaleLowerCase('es-MX'))}"
                               data-tipo-articulo="${tipoDato}">
-                    <input type="checkbox" value="${id}" ${marcada}>
+                    <input type="checkbox" value="${id}" ${marcada} ${deshabilitada}>
                     <span><strong>${id}</strong> · ${nombre} <small>${escapeHtml(tipoTexto)}</small></span>
                 </label>`;
             }).join('');
