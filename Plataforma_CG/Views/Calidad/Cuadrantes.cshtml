@@ -397,7 +397,7 @@
             <div class="panel-header">
                 <div>
                     <h2 class="panel-title">Selecciona uno o varios cuadrantes</h2>
-                    <p class="panel-subtitle">Toca cada cuadrante donde se detectó el hallazgo; puedes seleccionar varios.</p>
+                <p class="panel-subtitle">Selecciona los cuadrantes con hallazgos. Al guardar, los restantes se registran sin hallazgos.</p>
                 </div>
                 <div class="inspection-toolbar">
                     <div class="view-switch">
@@ -528,10 +528,6 @@
                     <button type="button" class="damage-btn" data-finding="Espinas"><span class="damage-icon">✦</span>Espinas</button>
                     <button type="button" class="damage-btn" data-finding="Otro"><span class="damage-icon">✍</span>Otro</button>
                 </div>
-                <div style="display:flex;justify-content:flex-end;margin:-2px 0 12px">
-                    <button type="button" class="btn btn-sm" id="applyFindingsToRemainingBtn" disabled title="Selecciona de una vez los cuadrantes que faltan de este lado"><i class="bi bi-check2-square"></i> Seleccionar cuadrantes restantes</button>
-                </div>
-
                 <div class="field-grid">
                     <div>
                         <span class="label">Acción correctiva</span>
@@ -552,8 +548,9 @@
                 <div class="action-grid">
                     <button class="btn" id="cancelBtn">Cancelar</button>
                     <button class="btn" id="clearBtn">Limpiar</button>
-                    <button class="btn btn-success btn-full" id="savecua"><i class="bi bi-plus-square"></i> Guardar cuadrante(s) seleccionado(s)</button>
-                    <button class="btn btn-primary btn-full" id="saveBtn"><i class="bi bi-check2-circle"></i> Liberar lado</button>
+                    <button type="button" class="btn btn-success btn-full" id="savecua"><i class="bi bi-plus-square"></i> Agregar otro hallazgo</button>
+                    <button type="button" class="btn btn-primary btn-full" id="saveBtn"><i class="bi bi-check2-circle"></i> Guardar Lado 1 y hallazgo</button>
+                    <button type="button" class="btn btn-success btn-full" id="saveBothBtn"><i class="bi bi-check2-all"></i> Guardar hallazgo y liberar ambos lados</button>
                 </div>
             </div>
         </aside>
@@ -1025,14 +1022,8 @@
         $$('#correctiveRow .choice-btn').forEach(b => { b.disabled = state.noFindings; b.classList.toggle('active', b.dataset.corrective === state.correctiveAction); });
         $$('#reinspectionRow .choice-btn').forEach(b => b.classList.toggle('active', b.dataset.reinspection === state.reinspection));
         $('#noFindingsBtn').classList.toggle('active', state.noFindings);
-        const saveBtn = $('#saveBtn'), cua = $('#savecua'), c = currentChannel();
-        const alreadyRecorded = new Set(c ? c.records.filter(r => r.side === state.side).flatMap(r => r.quadrants) : []);
-        const quadrantsRemaining = [1, 2, 3, 4, 5, 6].some(q => !alreadyRecorded.has(q));
-        const applyAllBtn = $('#applyFindingsToRemainingBtn');
-        applyAllBtn.disabled = !quadrantsRemaining;
-        applyAllBtn.title = applyAllBtn.disabled
-            ? `Los seis cuadrantes del ${nombreLado(state.side)} ya tienen registro.`
-            : `Seleccionar todos los cuadrantes del ${nombreLado(state.side)} que aún no tienen registro.`;
+        const saveBtn = $('#saveBtn'), cua = $('#savecua'), both = $('#saveBothBtn'), c = currentChannel();
+        both.style.display = state.editId ? 'none' : '';
         if (state.editId) {
             cua.style.display = 'none';
             saveBtn.innerHTML = '<i class="bi bi-check2-circle"></i> Actualizar corrección';
@@ -1040,11 +1031,14 @@
         } else {
             cua.style.display = '';
             const guardados = c ? c.records.filter(r => r.side === state.side).flatMap(r => r.quadrants) : [];
-            const enPantalla = state.selectedQuadrants.map(x => parseInt(x.split('-')[0]));
-            const revisados = new Set([...guardados, ...enPantalla]).size;
-            saveBtn.innerHTML = `<i class="bi bi-check2-circle"></i> Guardar ${nombreLado(state.side)} <span style="opacity:.8;font-weight:500">(${revisados}/6)</span>`;
-            saveBtn.disabled = revisados < 6 || guardando;
-            saveBtn.title = revisados < 6 ? `Faltan cuadrantes: llevas ${revisados} de 6.` : 'Guardar el lado en el servidor';
+            const hayCaptura = guardados.length > 0 || state.selectedQuadrants.length > 0 || state.noFindings;
+            const tieneHallazgo = (!state.noFindings && state.findings.length > 0 && state.selectedQuadrants.length > 0) ||
+                !!c?.records.some(r => r.side === state.side && r.findings?.length);
+            saveBtn.innerHTML = `<i class="bi bi-check2-circle"></i> Guardar ${nombreLado(state.side)}${tieneHallazgo ? ' y hallazgo' : ''}`;
+            both.disabled = !tieneHallazgo || guardando;
+            both.title = 'Guardar el hallazgo y liberar los cuadrantes restantes de ambos lados';
+            saveBtn.disabled = !hayCaptura || guardando;
+            saveBtn.title = 'Guardar el lado y registrar los cuadrantes restantes sin hallazgos';
         }
         $('#formPanel').classList.toggle('form-editing', !!state.editId);
     }
@@ -1074,30 +1068,42 @@
         return true;
     }
 
-    async function saveRecord() {
+    async function saveRecord(liberarAmbos = false) {
         const c = currentChannel();
         if (!c) return toast('Selecciona una canal válida primero.', 'warning');
         if (guardando) return;
+        if (liberarAmbos) {
+            if (state.editId) return;
+            if (!confirm('¿Ya revisaste ambos lados? Se guardará el hallazgo y se marcarán sin hallazgos los cuadrantes restantes de ambos lados.')) return;
+        }
         const verificationChannel = $('#verificationChannel').value.trim();
         if (!verificationChannel) return toast('Captura C: de verificación.', 'warning');
         if (!state.editId && state.selectedQuadrants.length > 0 && !saveQuadrant()) return;
+        if (!state.editId && state.findings.length && !state.selectedQuadrants.length)
+            return toast('Selecciona el cuadrante donde se encontró el hallazgo.', 'warning');
 
         const delLado = c.records.filter(r => r.side === state.side);
-        const revisados = new Set(delLado.flatMap(r => r.quadrants));
-        if (revisados.size < 6) return toast(`Faltan cuadrantes: llevas ${revisados.size} de 6.`, 'warning');
+        if (!state.editId && !delLado.length && !state.noFindings)
+            return toast('Selecciona un cuadrante con hallazgo o marca “Sin hallazgos”.', 'warning');
 
         let verdes = [], amarillos = [], rojos = [], allFindings = [], hasError = false, obs = '';
         if (state.editId) {
-            const oldR = delLado[0];
-            allFindings = oldR.findings;
-            hasError = state.correctiveAction === 'X' || state.reinspection === 'NC' || !$('#verificationComplies').checked;
-            verdes = oldR.verdes || [];
-            if (!hasError) { amarillos = [...new Set([...(oldR.amarillos || []), ...(oldR.rojos || [])])]; rojos = []; }
-            else { amarillos = oldR.amarillos || []; rojos = oldR.rojos || []; }
+            allFindings = state.noFindings ? [] : [...state.findings];
+            if (!state.noFindings && (!allFindings.length || !state.selectedQuadrants.length))
+                return toast('Selecciona el hallazgo y sus cuadrantes, o marca “Sin hallazgos”.', 'warning');
+            if (allFindings.includes('Otro') && !$('#observation').value.trim())
+                return toast('Para “Otro” describe el hallazgo en observaciones.', 'warning');
+            const afectados = allFindings.length ? state.selectedQuadrants.map(k => +k.split('-')[0]) : [];
+            hasError = allFindings.length > 0 && (state.correctiveAction === 'X' || state.reinspection === 'NC' || !$('#verificationComplies').checked);
+            if (hasError) rojos = afectados; else amarillos = afectados;
             obs = $('#observation').value.trim();
         } else {
             delLado.forEach(r => {
-                if (!r.findings.length) verdes.push(...r.quadrants);
+                if ((r.amarillos?.length || r.rojos?.length || r.verdes?.length)) {
+                    amarillos.push(...(r.amarillos || []));
+                    rojos.push(...(r.rojos || []));
+                }
+                else if (!r.findings.length) verdes.push(...r.quadrants);
                 else if (r.correctiveAction === 'X' || r.reinspection === 'NC' || !r.verificationComplies) rojos.push(...r.quadrants);
                 else amarillos.push(...r.quadrants);
             });
@@ -1106,6 +1112,8 @@
             obs = delLado.map(r => r.observation).filter(o => o && o !== 'OK').join(' | ') || $('#observation').value.trim();
         }
         const ord = a => [...new Set(a)].sort((x, y) => x - y);
+        const afectados = new Set([...amarillos, ...rojos]);
+        verdes = [1, 2, 3, 4, 5, 6].filter(q => !afectados.has(q));
         const registro = {
             id: uid(), side: state.side, findings: allFindings, quadrants: [1, 2, 3, 4, 5, 6],
             verdes: ord(verdes), amarillos: ord(amarillos), rojos: ord(rojos),
@@ -1115,24 +1123,66 @@
             observation: obs || (allFindings.length ? 'Lado con hallazgos.' : 'Lado sin hallazgos.'),
             inspector: USUARIO_LOGUEADO, datetime: nowLabel()
         };
-        const futuro = deriveStatus({ records: [...c.records.filter(r => r.side !== state.side), registro], isReview: c.isReview });
+        const esConsolidado = r => !!(r.verdes?.length || r.amarillos?.length || r.rojos?.length);
+        const futuro = deriveStatus({ records: [...c.records.filter(r => r.side !== state.side && (!liberarAmbos || esConsolidado(r))), registro], isReview: c.isReview });
 
         // CORRECCIÓN: un doble clic guardaba la vista dos veces
         guardando = true;
-        const btn = $('#saveBtn'); btn.disabled = true; btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Guardando…';
+        const btn = $('#saveBtn'); $('#saveBothBtn').disabled = true; btn.disabled = true; btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Guardando…';
+        let ladoGuardado = false;
         try {
             await postServidor(urlMonitoreo(c, futuro, registro.verdes, registro.amarillos, registro.rojos), registro);
-            c.records = c.records.filter(r => r.side !== state.side);
+            c.records = c.records.filter(r => r.side !== registro.side);
             c.records.push(registro);
             c.status = futuro;
+            ladoGuardado = true;
             log(`${nombreLado(registro.side)} de ${c.id} guardado (${futuro}).`, futuro === 'No conforme' ? 'danger' : 'success');
+            if (liberarAmbos) {
+                const otroLado = registro.side === 'EXT' ? 'INT' : 'EXT';
+                const otros = c.records.filter(r => r.side === otroLado);
+                if (!otros.length || otros.some(r => !esConsolidado(r))) {
+                    const amar = [], rojo = [];
+                    otros.forEach(r => {
+                        if (esConsolidado(r)) {
+                            amar.push(...(r.amarillos || [])); rojo.push(...(r.rojos || []));
+                        } else if (r.findings?.length) {
+                            if (r.correctiveAction === 'X' || r.reinspection === 'NC' || !r.verificationComplies) rojo.push(...r.quadrants);
+                            else amar.push(...r.quadrants);
+                        }
+                    });
+                    const afectadosOtro = new Set([...amar, ...rojo]);
+                    const hallazgosOtro = [...new Set(otros.flatMap(r => r.findings || []))];
+                    const errorOtro = rojo.length > 0;
+                    const registroOtro = {
+                        id: uid(), side: otroLado, findings: hallazgosOtro, quadrants: [1,2,3,4,5,6],
+                        verdes: [1,2,3,4,5,6].filter(q => !afectadosOtro.has(q)),
+                        amarillos: ord(amar), rojos: ord(rojo),
+                        correctiveAction: hallazgosOtro.length ? (errorOtro ? 'X' : '√') : 'N/A',
+                        reinspection: errorOtro ? 'NC' : 'SC',
+                        verificationChannel, verificationComplies: !errorOtro,
+                        observation: otros.map(r => r.observation).filter(o => o && o !== 'OK').join(' | ') || (hallazgosOtro.length ? 'Lado con hallazgos.' : 'Lado sin hallazgos.'),
+                        inspector: USUARIO_LOGUEADO, datetime: nowLabel()
+                    };
+                    const final = deriveStatus({ records: [...c.records.filter(r => r.side !== otroLado), registroOtro], isReview: c.isReview });
+                    await postServidor(urlMonitoreo(c, final, registroOtro.verdes, registroOtro.amarillos, registroOtro.rojos), registroOtro);
+                    c.records = c.records.filter(r => r.side !== otroLado);
+                    c.records.push(registroOtro); c.status = final;
+                    log(`${nombreLado(otroLado)} de ${c.id} guardado (${final}).`, 'success');
+                }
+                resetForm(false); renderAll(); setStep(3);
+                toast(`Ambos lados guardados. Estatus: ${c.status}`, c.status === 'No conforme' ? 'warning' : 'success');
+                return;
+            }
             const eraEdicion = !!state.editId, lado = state.side;
             guardando = false;
             if (eraEdicion) { state.editId = null; resetForm(false); renderAll(); setStep(3); toast('Corrección aplicada.', 'success'); }
             else if (lado === 'EXT' && !new Set(c.records.map(r => r.side)).has('INT')) { resetForm(false); state.side = 'INT'; syncFormButtons(); renderAll(); toast('Lado 1 guardado. Continúa con el Lado 2.', 'success'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
             else { resetForm(false); renderAll(); setStep(3); toast(`Canal inspeccionada. Estatus: ${c.status}`, c.status === 'No conforme' ? 'warning' : 'success'); }
         } catch (e) {
-            toast('No se guardó en el servidor: ' + (e.message || 'error de red'), 'danger');
+            if (ladoGuardado) {
+                resetForm(false); renderAll();
+                toast('El primer lado se guardó. No se pudo guardar el otro lado: ' + (e.message || 'error de red'), 'danger');
+            } else toast('No se guardó en el servidor: ' + (e.message || 'error de red'), 'danger');
         } finally {
             guardando = false; syncFormButtons();
         }
@@ -1153,8 +1203,9 @@
         state.editId = r.id; state.side = r.side;
         state.findings = [...r.findings]; state.noFindings = !r.findings.length;
         const wasBad = r.correctiveAction === 'X' || r.reinspection === 'NC' || !r.verificationComplies;
-        const base = wasBad ? [...(r.amarillos || []), ...(r.rojos || [])] : (r.verdes || []);
-        state.selectedQuadrants = (base.length ? base : r.quadrants).map(q => `${q}-${r.side}`);
+        const afectados = [...new Set([...(r.amarillos || []), ...(r.rojos || [])])];
+        const base = r.findings.length ? (afectados.length ? afectados : r.quadrants) : [];
+        state.selectedQuadrants = base.map(q => `${q}-${r.side}`);
         state.correctiveAction = wasBad ? '√' : r.correctiveAction;
         state.reinspection = wasBad ? 'SC' : r.reinspection;
         $('#verificationComplies').checked = true;
@@ -1426,6 +1477,7 @@
         z.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); z.dispatchEvent(new Event('click')); } });
     });
     $$('#sideRow .choice-btn').forEach(b => b.addEventListener('click', () => {
+        if (guardando) return;
         if (state.side === b.dataset.side) return;
         state.side = b.dataset.side; state.selectedQuadrants = [];
         syncFormButtons(); renderCurrent(); renderQuadrants();
@@ -1437,24 +1489,10 @@
         syncFormButtons();
     }));
     $('#noFindingsBtn').addEventListener('click', () => setNoFindings(!state.noFindings));
-    $('#applyFindingsToRemainingBtn').addEventListener('click', () => {
-        const c = currentChannel(); if (!c) return;
-        const yaRegistrados = new Set(c.records.filter(r => r.side === state.side).flatMap(r => r.quadrants));
-        const seleccionar = [1, 2, 3, 4, 5, 6].filter(q => !yaRegistrados.has(q));
-        if (!seleccionar.length) return toast('Todos los cuadrantes de este lado ya tienen registro.', 'info');
-        const clavesActuales = state.selectedQuadrants.filter(key => {
-            const [q, side] = key.split('-');
-            return side !== state.side || !yaRegistrados.has(+q);
-        });
-        const claves = new Set(clavesActuales);
-        seleccionar.forEach(q => claves.add(`${q}-${state.side}`));
-        state.selectedQuadrants = [...claves];
-        syncFormButtons(); renderCurrent(); renderQuadrants();
-        toast(`Se seleccionaron ${seleccionar.length} cuadrantes restantes del ${nombreLado(state.side)}. Ahora puedes registrar hallazgos o marcarlos sin hallazgos.`, 'success');
-    });
     $$('#correctiveRow .choice-btn').forEach(b => b.addEventListener('click', () => { state.correctiveAction = b.dataset.corrective; syncFormButtons(); }));
     $$('#reinspectionRow .choice-btn').forEach(b => b.addEventListener('click', () => { state.reinspection = b.dataset.reinspection; syncFormButtons(); }));
-    $('#saveBtn').addEventListener('click', saveRecord);
+    $('#saveBtn').addEventListener('click', () => saveRecord(false));
+    $('#saveBothBtn').addEventListener('click', () => saveRecord(true));
     $('#savecua').addEventListener('click', saveQuadrant);
     $('#clearBtn').addEventListener('click', () => resetForm(true));
     $('#cancelBtn').addEventListener('click', () => { resetForm(false); toast('Captura cancelada.', 'warning'); });
