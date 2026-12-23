@@ -1,0 +1,403 @@
+@{
+    Layout = "~/Views/Shared/_Layout2.cshtml";
+    ViewData["Title"] = "Salidas de material de producción";
+}
+<style>
+    .salidas-page { --s-bg: var(--es-surface, #fff); --s-head: var(--es-head, #f8fafc); --s-ink: var(--es-ink, #1e293b); --s-muted: var(--es-muted, #64748b); --s-line: var(--es-line, #e2e8f0); --s-accent: var(--es-tinto, #8d3e46); color: var(--s-ink); padding: 16px; }
+    .salidas-page [hidden] { display: none !important; }
+    .sal-card { background: var(--s-bg); border: 1px solid var(--s-line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .sal-header { border-top: 4px solid var(--s-accent); }
+    .sal-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .sal-heading h3, .sal-title { font-weight: 800; margin: 0; color: var(--s-ink); }
+    .sal-heading i, .sal-title i { color: var(--s-accent); }
+    .sal-account { border: 1px solid var(--es-tinto-line, #e8d3d6); background: var(--es-tinto-soft, #f7eced); color: var(--s-accent); border-radius: 20px; padding: 5px 12px; font-size: .78rem; font-weight: 700; }
+    .sal-note { margin: 12px 0; padding: 10px 12px; border: 1px solid #b7791f; border-radius: 9px; background: #fffbeb; color: #854d0e; font-size: .82rem; }
+    body[data-theme="dark"] .sal-note { background: #422d14; color: #fde68a; }
+    .sal-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    .sal-controls > div { flex: 1 1 140px; }
+    .sal-controls label, .sal-label { display: block; font-size: .75rem; color: var(--s-muted); font-weight: 700; margin-bottom: 4px; }
+    .sal-controls :is(input, select) { background: var(--es-field, #fff); color: var(--s-ink); border-color: var(--s-line); }
+    .sal-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sal-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .sal-stat { margin: 0; border-top: 3px solid var(--s-accent); }
+    .sal-stat strong { font-size: 1.3rem; overflow-wrap: anywhere; }
+    .sal-title { font-size: 1rem; }
+    .sal-table-wrap { max-height: 72vh; overflow: auto; border: 1px solid var(--s-line); border-radius: 9px; margin-top: 12px; }
+    .sal-table { width: 100%; border-collapse: collapse; color: var(--s-ink); font-size: .82rem; }
+    .sal-table th { position: sticky; top: 0; background: var(--s-head); color: var(--s-muted); font-size: .7rem; text-transform: uppercase; text-align: left; z-index: 1; }
+    .sal-table th, .sal-table td { padding: 10px 9px; border-bottom: 1px solid var(--s-line); vertical-align: top; }
+    .sal-table tbody tr:hover { background: var(--s-head); }
+    .sal-table .num { text-align: right; white-space: nowrap; }
+    .sal-table .sku { font-weight: 800; color: var(--s-accent); }
+    .sal-table details { font-size: .73rem; color: var(--s-muted); margin-top: 4px; }
+    .sal-table summary { cursor: pointer; }
+    .sal-small { color: var(--s-muted); font-size: .75rem; }
+    .sal-empty { padding: 26px !important; text-align: center; color: var(--s-muted); }
+    .sal-loading { position: fixed; inset: 0; z-index: 20000; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: #0f172aa6; backdrop-filter: blur(3px); color: white; }
+    .sal-loading.show { display: flex; }
+    .sal-loading img { width: 180px; max-width: 60vw; border-radius: 14px; }
+    .sal-error { width: min(380px,90vw); border: 1px solid var(--es-line, #ddd); border-radius: 14px; padding: 20px; text-align: center; background: var(--es-surface, #fff); color: var(--es-ink, #222); }
+    .sal-error::backdrop { background: #0f172aa6; }
+    .sal-error img { width: 260px; max-width: 100%; border-radius: 10px; }
+    .sal-modal { width: min(820px, 94vw); max-height: 90vh; overflow-y: auto; border: 1px solid var(--es-line, #ddd); border-radius: 14px; padding: 20px; background: var(--es-surface, #fff); color: var(--es-ink, #222); }
+    .sal-modal::backdrop { background: #0f172aa6; backdrop-filter: blur(3px); }
+    .sal-modal input { background: var(--es-field, #fff); color: var(--es-ink, #222); border-color: var(--es-line, #ddd); }
+    .sal-modal-actions { display: flex; justify-content: end; gap: 8px; margin-top: 18px; }
+    .sal-modal-section { border: 1px solid var(--es-line, #ddd); border-radius: 10px; padding: 12px; margin-top: 14px; }
+    .sal-modal .sal-small { color: var(--es-muted, #64748b); }
+    .sal-bitacora { max-height: 260px; overflow: auto; }
+    .sal-bitacora table { width: 100%; font-size: .78rem; border-collapse: collapse; }
+    .sal-bitacora th, .sal-bitacora td { padding: 7px; border-bottom: 1px solid var(--es-line, #ddd); vertical-align: top; }
+    .sal-estado { font-weight: 700; }
+    .sal-estado.correcta { color: var(--es-ok, #23734c); }
+    .sal-estado.fallida { color: var(--es-bad, #b42d2d); }
+    .sal-resumen-table { display: table; }
+    .salidas-page { max-width: 1800px; margin: 0 auto; padding: clamp(10px, 1.5vw, 24px); }
+    .salidas-page .sal-card { border-radius: 14px; box-shadow: 0 3px 12px #1720330b; }
+    .salidas-page .sal-header { background: linear-gradient(120deg, var(--s-bg), var(--s-head)); padding: clamp(14px, 2vw, 24px); }
+    .salidas-page .sal-heading h3 { font-size: clamp(1.25rem, 2vw, 1.75rem); letter-spacing: -.035em; }
+    .salidas-page .sal-heading > div:first-child .sal-small { margin-top: 4px; font-size: .85rem; }
+    .salidas-page .sal-note { border-color: var(--s-line); background: var(--s-head); color: var(--s-muted); border-left: 3px solid var(--s-accent); }
+    .salidas-page .sal-controls { gap: 12px; }
+    .salidas-page .sal-controls > div:not(.sal-actions) { flex: 0 1 210px; }
+    .salidas-page .sal-controls .form-control, .salidas-page .sal-controls .form-select { min-height: 36px; border-radius: 8px; }
+    .salidas-page .sal-stat { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 82px; }
+    .salidas-page .sal-stat strong { font-size: clamp(1.15rem, 2vw, 1.55rem); line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .salidas-page .sal-title { display: flex; align-items: center; gap: 5px; }
+    .salidas-page .sal-table-wrap { border-radius: 10px; }
+    .salidas-page .sal-table th { letter-spacing: .035em; }
+    .salidas-page .sal-table tbody tr:nth-child(even) { background: var(--s-head); }
+    .salidas-page .sal-table tbody tr:hover { box-shadow: inset 3px 0 var(--s-accent); }
+    .sal-modal { padding: 0; width: min(860px, 94vw); max-height: 90vh; box-shadow: 0 18px 60px #0004; }
+    .sal-modal .sal-modal-header { padding: 18px 20px; border-bottom: 1px solid var(--es-line, #ddd); background: var(--es-head, #f8fafc); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .sal-modal .sal-modal-header h4 { margin: 0; font-weight: 800; }
+    .sal-modal .sal-modal-header i { color: var(--es-tinto, #8d3e46); }
+    .sal-modal .sal-modal-content { padding: 4px 20px 18px; }
+    .sal-modal .sal-modal-section { padding: 14px; background: var(--es-head, #f8fafc); }
+    .sal-modal .sal-modal-section h5 { font-size: 1rem; font-weight: 750; margin-bottom: 10px; }
+    .sal-modal .sal-modal-section .d-flex h5 { margin-bottom: 0; }
+    .sal-modal .sal-modal-section i { color: var(--es-tinto, #8d3e46); }
+    .sal-modal .form-label, .sal-modal .form-check { font-size: .83rem; font-weight: 600; }
+    .sal-modal .sal-modal-actions { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--es-line, #ddd); }
+    .sal-modal .sal-bitacora { border: 1px solid var(--es-line, #ddd); border-radius: 8px; background: var(--es-surface, #fff); }
+    .sal-modal .sal-bitacora th { position: sticky; top: 0; background: var(--es-head, #f8fafc); color: var(--es-muted, #64748b); }
+    .sal-modal .sal-bitacora th, .sal-modal .sal-bitacora td { padding: 9px; }
+    body[data-theme="dark"] .sal-modal .sal-modal-header, body[data-theme="dark"] .sal-modal .sal-modal-section, body[data-theme="dark"] .sal-modal .sal-bitacora th { background: var(--es-head, #253244); }
+    @@media (max-width: 700px) {
+        .sal-modal .sal-modal-header { padding: 14px; }
+        .sal-modal .sal-modal-content { padding: 2px 12px 12px; }
+        .sal-modal .sal-bitacora { overflow-x: auto; }
+        .sal-modal .sal-bitacora table { min-width: 520px; }
+        .salidas-page .sal-controls > div:not(.sal-actions) { flex: 1 1 130px; }
+        .salidas-page { padding: 8px; }
+        .sal-stats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+        .sal-card { padding: 11px; }
+        .sal-table-wrap { max-height: none; border: 0; overflow: visible; }
+        .sal-table, .sal-table tbody { display: block; }
+        .sal-table thead { display: none; }
+        .sal-table tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border: 1px solid var(--s-line); border-radius: 9px; padding: 8px; margin-bottom: 8px; }
+        .sal-table td { border: 0; padding: 4px; text-align: left !important; white-space: normal !important; }
+        .sal-table td::before { display: block; font-size: .68rem; color: var(--s-muted); font-weight: 700; }
+        .sal-table td:nth-child(4)::before { content: "Almacén"; }
+        .sal-table td:nth-child(1)::before { content: "Fecha"; }
+        .sal-table td:nth-child(2)::before { content: "Salida SAP"; }
+        .sal-table td:nth-child(3)::before { content: "Planta"; }
+        .sal-table td:nth-child(5)::before { content: "Material"; }
+        .sal-table td:nth-child(6)::before { content: "Descripción"; }
+        .sal-table td:nth-child(7)::before { content: "Cantidad"; }
+        .sal-table td:nth-child(8)::before { content: "Precio SAP"; }
+        .sal-table td:nth-child(9)::before { content: "Total SAP"; }
+        .sal-table td:nth-child(6) { grid-column: 1 / -1; }
+        .sal-table.sal-resumen-table { display: table; }
+        .sal-resumen-table thead { display: table-header-group; }
+        .sal-resumen-table tbody { display: table-row-group; }
+        .sal-resumen-table tbody tr { display: table-row; }
+        .sal-resumen-table td { display: table-cell; }
+        .sal-resumen-table td::before { content: none !important; }
+        .sal-resumen-wrap { overflow-x: auto; }
+    }
+</style>
+<div class="sal-loading" id="salLoading" role="status"><img src="~/images/vacanavidad.gif" asp-append-version="true" alt="" /><strong>Consultando SAP...</strong></div>
+<dialog class="sal-error" id="salError" aria-labelledby="salErrorTitulo">
+    <img src="~/images/95.gif" asp-append-version="true" alt="" />
+    <h3 id="salErrorTitulo" class="mt-3">Error al consultar SAP</h3><p id="salErrorMensaje"></p>
+    <form method="dialog"><button class="btn btn-danger btn-sm">Cerrar</button></form>
+</dialog>
+<main class="salidas-page">
+    @Html.AntiForgeryToken()
+    <section class="sal-card sal-header">
+        <div class="sal-heading">
+            <div><h3><i class="bi bi-box-arrow-up-right me-2"></i>Salidas de material de producción</h3><div class="sal-small">Consulta diaria de materiales consumidos y costos SAP</div></div>
+            <div class="sal-actions">
+                <span class="sal-account"><i class="bi bi-journal-text me-1"></i>11110500 · Producción en Proceso</span>
+                <button type="button" class="btn btn-danger btn-sm" id="salAbrirSap"><i class="bi bi-cloud-download me-1"></i>Consultar SAP</button>
+            </div>
+        </div>
+        <div class="sal-note"><strong>Historial de SIGO.</strong> Revisa las salidas guardadas por fecha. Usa Consultar SAP para importar o actualizar las salidas de un día.</div>
+        <div class="sal-controls">
+            <div><label for="salFecha">Fecha guardada</label><input type="date" id="salFecha" class="form-control form-control-sm" /></div>
+            <div><label for="salPlanta">Planta</label><select id="salPlanta" class="form-select form-select-sm">
+                <option value="">Todas</option>
+            </select></div>
+            <div class="sal-actions"><button type="button" class="btn btn-outline-secondary btn-sm" id="salHistorial"><i class="bi bi-arrow-clockwise me-1"></i>Actualizar vista</button></div>
+            <div class="sal-actions"><a class="btn btn-outline-danger btn-sm disabled" id="salPdf" aria-disabled="true" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i>Reporte PDF</a></div>
+        </div>
+    </section>
+    <section class="sal-stats" id="salStats">
+        <div class="sal-card sal-stat"><span class="sal-label">Documentos</span><strong id="salDocs">0</strong></div>
+        <div class="sal-card sal-stat"><span class="sal-label">Líneas de material</span><strong id="salLineas">0</strong></div>
+        <div class="sal-card sal-stat"><span class="sal-label">Cantidad acumulada</span><strong id="salCantidad">0</strong></div>
+        <div class="sal-card sal-stat"><span class="sal-label">Total de línea SAP</span><strong id="salTotal">$0.00</strong></div>
+    </section>
+    <section class="sal-card">
+        <div class="sal-heading"><h4 class="sal-title"><i class="bi bi-calendar3 me-1"></i>Gasto diario por área y almacén</h4><span class="sal-small" id="salEstadoResumen">Sin consulta</span></div>
+        <div class="sal-table-wrap sal-resumen-wrap">
+            <table class="sal-table sal-resumen-table">
+                <thead><tr><th>Fecha</th><th>Planta</th><th>Área</th><th>Almacén</th><th class="num">Documentos</th><th class="num">Líneas</th><th class="num">Gasto SAP</th></tr></thead>
+                <tbody id="salResumenDiario"><tr><td colspan="7" class="sal-empty">Consulta SAP o abre el historial guardado.</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+    <section class="sal-card" id="salDetalle">
+        <div class="sal-heading"><h4 class="sal-title"><i class="bi bi-list-ul me-1"></i>Detalle de salidas</h4><span class="sal-small" id="salResumen"></span></div>
+        <div class="sal-table-wrap">
+            <table class="sal-table">
+                <thead><tr><th>Fecha</th><th>Salida SAP</th><th>Planta</th><th>Almacén</th><th>Material</th><th>Descripción</th><th class="num">Cantidad</th><th class="num">Precio SAP</th><th class="num">Total SAP</th></tr></thead>
+                <tbody id="salFilas"><tr><td colspan="9" class="sal-empty">Selecciona fechas y consulta SAP.</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<dialog class="sal-modal" id="salSapModal" aria-labelledby="salSapTitulo">
+    <header class="sal-modal-header">
+        <div><h4 id="salSapTitulo"><i class="bi bi-cloud-download me-2"></i>Consultar SAP</h4><div class="sal-small">Importación diaria y programación</div></div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="salCerrarModal" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+    </header>
+    <div class="sal-modal-content">
+    <section class="sal-modal-section">
+        <h5>Consulta manual</h5>
+        <label for="salSapFecha" class="form-label">Fecha de SAP</label>
+        <input type="date" id="salSapFecha" class="form-control" required />
+        <div class="sal-small mt-2">Si el día ya existe, sus salidas se actualizarán.</div>
+    </section>
+    <section class="sal-modal-section">
+        <h5><i class="bi bi-calendar-check me-1"></i>Programación diaria</h5>
+        <label class="form-check"><input class="form-check-input" type="checkbox" id="salProgActiva" /> Activar consulta automática</label>
+        <div class="row g-2 mt-1">
+            <div class="col-sm-5"><label for="salProgHora" class="form-label">Hora de ejecución</label><input type="time" id="salProgHora" class="form-control" value="06:00" required /></div>
+            <div class="col-sm-7"><label for="salProgDia" class="form-label">Día a consultar</label><select id="salProgDia" class="form-select"><option value="anterior">Día anterior</option><option value="hoy">Mismo día</option></select></div>
+        </div>
+        <div class="sal-small mt-2">Hora de Ciudad de México. Si falla, SIGO reintenta cada 5 minutos mientras esté en ejecución. Al guardar una nueva hora, respeta ese horario.</div>
+        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="salGuardarProg">Guardar programación</button>
+        <div class="sal-small mt-2" id="salProgMensaje" role="status"></div>
+    </section>
+    <section class="sal-modal-section">
+        <div class="d-flex justify-content-between align-items-center gap-2">
+            <h5 class="mb-0"><i class="bi bi-journal-text me-1"></i>Bitácora de ejecuciones</h5>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="salRefrescarLog">Actualizar</button>
+        </div>
+        <div class="sal-bitacora mt-2">
+            <table><thead><tr><th>Inicio</th><th>Fecha datos</th><th>Origen</th><th>Estado</th><th>Detalle</th></tr></thead>
+                <tbody id="salLogFilas"><tr><td colspan="5">Cargando...</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+    <div class="sal-modal-actions">
+        <button type="button" class="btn btn-outline-secondary" id="salCancelarSap">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="salConsultar">Consultar y guardar</button>
+    </div>
+    </div>
+</dialog>
+@section Scripts {
+<script>
+(() => {
+    const el = id => document.getElementById(id);
+    const numero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
+    const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+    const fechaHoraMexico = new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', dateStyle: 'short', timeStyle: 'short' });
+    const tokenSolicitud = () => document.querySelector('input[name="__RequestVerificationToken"]').value;
+    const fecha = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    const hoy = new Date();
+    let filasSap = [];
+    function fechas() { el('salFecha').value = fecha(hoy); }
+    fechas();
+    function mostrar(filas) {
+        const pdf = el('salPdf');
+        if (filas.length) {
+            const parametros = new URLSearchParams({ fecha: el('salFecha').value });
+            if (el('salPlanta').value) parametros.set('planta', el('salPlanta').value);
+            pdf.href = '/Operaciones/SalidasProduccionSap/ReportePdf?' + parametros;
+            pdf.classList.remove('disabled'); pdf.setAttribute('aria-disabled', 'false');
+        } else {
+            pdf.removeAttribute('href'); pdf.classList.add('disabled'); pdf.setAttribute('aria-disabled', 'true');
+        }
+        const cuerpo = el('salFilas'); cuerpo.replaceChildren();
+        el('salDocs').textContent = numero.format(new Set(filas.map(x => x.docEntry)).size);
+        el('salLineas').textContent = numero.format(filas.length);
+        el('salCantidad').textContent = numero.format(filas.reduce((a,x) => a + Number(x.cantidad || 0),0));
+        el('salTotal').textContent = dinero.format(filas.reduce((a,x) => a + Number(x.totalLineaSap || 0),0));
+        el('salResumen').textContent = filas.length ? numero.format(filas.length) + ' líneas' : '';
+        if (!filas.length) {
+            const tr = document.createElement('tr'), td = document.createElement('td');
+            td.colSpan = 9; td.className = 'sal-empty'; td.textContent = 'Sin salidas para la cuenta y el rango seleccionado.';
+            tr.append(td); cuerpo.append(tr); return;
+        }
+        filas.forEach(x => {
+            const tr = document.createElement('tr');
+            const valores = [x.fecha, x.documentoSap, x.planta || 'Sin planta', x.almacen, x.sku, x.descripcion,
+                numero.format(x.cantidad) + ' ' + (x.unidadMedida || ''), dinero.format(x.precioSap), dinero.format(x.totalLineaSap)];
+            valores.forEach((v,i) => {
+                const td = document.createElement('td'); td.textContent = v ?? '—';
+                if (i >= 6) td.className = 'num';
+                if (i === 4) td.className = 'sku';
+                if (i === 3 && x.dimension3) { const sub = document.createElement('div'); sub.className = 'sal-small'; sub.textContent = x.dimension3; td.append(sub); }
+                if (i === 5) { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = 'Ver detalle'; d.append(s, document.createTextNode('StockPrice: ' + dinero.format(x.costoInventarioSap || 0))); td.append(d); }
+                tr.append(td);
+            });
+            cuerpo.append(tr);
+        });
+    }
+    function aplicarPlanta() {
+        const planta = el('salPlanta').value;
+        const visibles = planta ? filasSap.filter(x => x.planta === planta) : filasSap;
+        mostrar(visibles);
+        const grupos = new Map();
+        for (const x of visibles) {
+            const clave = JSON.stringify([x.fecha, x.planta, x.dimension3, x.almacen]);
+            const grupo = grupos.get(clave) || { fecha: x.fecha, planta: x.planta, area: x.dimension3, almacen: x.almacen, documentos: new Set(), lineas: 0, importeSap: 0 };
+            grupo.documentos.add(x.docEntry); grupo.lineas++; grupo.importeSap += Number(x.totalLineaSap) || 0;
+            grupos.set(clave, grupo);
+        }
+        mostrarResumen([...grupos.values()].map(g => ({ ...g, documentos: g.documentos.size })));
+    }
+    function mostrarResumen(filas) {
+        const cuerpo = el('salResumenDiario'); cuerpo.replaceChildren();
+        for (const x of filas) {
+            const tr = document.createElement('tr');
+            [x.fecha, x.planta || 'Sin planta', x.area || 'Sin área', x.almacen || 'Sin almacén', numero.format(x.documentos), numero.format(x.lineas), dinero.format(x.importeSap)]
+                .forEach((v,i) => { const td = document.createElement('td'); td.textContent = v; if (i >= 4) td.className = 'num'; tr.append(td); });
+            cuerpo.append(tr);
+        }
+        if (!filas.length) {
+            const tr = document.createElement('tr'), td = document.createElement('td');
+            td.colSpan = 7; td.className = 'sal-empty'; td.textContent = 'Sin resumen para el periodo seleccionado.';
+            tr.append(td); cuerpo.append(tr);
+        }
+    }
+    function actualizarPlantas() {
+        const selector = el('salPlanta');
+        const anterior = selector.value;
+        selector.replaceChildren(new Option('Todas', ''));
+        [...new Set(filasSap.map(x => String(x.planta || '').trim()).filter(Boolean))]
+            .sort((a,b) => a.localeCompare(b, 'es-MX'))
+            .forEach(p => selector.add(new Option(p, p)));
+        if ([...selector.options].some(o => o.value === anterior)) selector.value = anterior;
+    }
+    el('salPlanta').addEventListener('change', aplicarPlanta);
+    let lecturaHistorial = 0;
+    async function cargarHistorial() {
+        const dia = el('salFecha').value;
+        if (!dia) return;
+        const solicitud = ++lecturaHistorial;
+        el('salEstadoResumen').textContent = 'Leyendo SIGO...';
+        try {
+            const q = new URLSearchParams({ fecha: dia });
+            const r = await fetch('/Operaciones/SalidasProduccionSap/Historial?' + q);
+            const datos = await r.json();
+            if (!r.ok || !datos.ok) throw new Error(datos.mensaje || 'No se pudo leer el historial.');
+            if (solicitud !== lecturaHistorial) return;
+            filasSap = datos.filas || [];
+            actualizarPlantas(); aplicarPlanta();
+            el('salEstadoResumen').textContent = filasSap.length ? 'Historial guardado en SIGO' : 'Sin salidas guardadas para este día';
+        } catch (e) {
+            if (solicitud !== lecturaHistorial) return;
+            filasSap = []; actualizarPlantas(); aplicarPlanta();
+            el('salEstadoResumen').textContent = 'No se pudo leer SIGO';
+            el('salErrorMensaje').textContent = e.message; el('salError').showModal();
+        }
+    }
+    el('salFecha').addEventListener('change', cargarHistorial);
+    el('salHistorial').onclick = cargarHistorial;
+    async function cargarProgramacion() {
+        el('salGuardarProg').disabled = true;
+        el('salProgMensaje').textContent = 'Leyendo programación...';
+        try {
+            const r = await fetch('/Operaciones/SalidasProduccionSap/Programacion');
+            const datos = await r.json();
+            if (!r.ok || !datos.ok) throw new Error(datos.mensaje || 'No se pudo leer la programación.');
+            el('salProgActiva').checked = datos.activa;
+            el('salProgHora').value = datos.hora;
+            el('salProgDia').value = datos.consultarDiaAnterior ? 'anterior' : 'hoy';
+            el('salProgMensaje').textContent = '';
+            el('salGuardarProg').disabled = false;
+        } catch (e) {
+            el('salProgMensaje').textContent = 'No se pudo leer la programación. Verifica las tablas de SIGO.';
+        }
+    }
+    async function cargarBitacora() {
+        const cuerpo = el('salLogFilas');
+        cuerpo.innerHTML = '<tr><td colspan="5">Cargando...</td></tr>';
+        try {
+            const r = await fetch('/Operaciones/SalidasProduccionSap/Bitacora');
+            const datos = await r.json();
+            if (!r.ok || !datos.ok) throw new Error();
+            cuerpo.replaceChildren();
+            for (const x of datos.filas || []) {
+                const tr = document.createElement('tr');
+                const inicio = x.inicioUtc ? fechaHoraMexico.format(new Date(x.inicioUtc.endsWith('Z') ? x.inicioUtc : x.inicioUtc + 'Z')) : '—';
+                const detalle = [x.lineas != null ? x.lineas + ' líneas' : '', x.usuario || '', x.mensaje || ''].filter(Boolean).join(' · ');
+                [inicio, x.fechaDatos, x.origen, x.estado, detalle].forEach((v,i) => {
+                    const td = document.createElement('td'); td.textContent = v || '—';
+                    if (i === 3) { td.className = 'sal-estado ' + (x.estado === 'Correcta' ? 'correcta' : x.estado === 'Fallida' ? 'fallida' : ''); }
+                    tr.append(td);
+                });
+                cuerpo.append(tr);
+            }
+            if (!cuerpo.children.length) cuerpo.innerHTML = '<tr><td colspan="5">Sin ejecuciones registradas.</td></tr>';
+        } catch (e) { cuerpo.innerHTML = '<tr><td colspan="5">No se pudo leer la bitácora. Verifica las tablas de SIGO.</td></tr>'; }
+    }
+    el('salGuardarProg').onclick = async () => {
+        if (!el('salProgHora').reportValidity()) return;
+        const boton = el('salGuardarProg'); boton.disabled = true;
+        try {
+            const r = await fetch('/Operaciones/SalidasProduccionSap/Programacion', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': tokenSolicitud() },
+                body: JSON.stringify({ activa: el('salProgActiva').checked, hora: el('salProgHora').value,
+                    consultarDiaAnterior: el('salProgDia').value === 'anterior' })
+            });
+            const datos = await r.json();
+            if (!r.ok || !datos.ok) throw new Error(datos.mensaje || 'No se pudo guardar.');
+            el('salProgMensaje').textContent = 'Programación guardada.';
+        } catch (e) { el('salProgMensaje').textContent = e.message || 'No se pudo guardar la programación.'; }
+        finally { boton.disabled = false; }
+    };
+    el('salRefrescarLog').onclick = cargarBitacora;
+    el('salAbrirSap').onclick = () => {
+        el('salSapFecha').value = el('salFecha').value || fecha(hoy);
+        el('salSapModal').showModal();
+        cargarProgramacion(); cargarBitacora();
+    };
+    el('salCancelarSap').onclick = () => el('salSapModal').close();
+    el('salCerrarModal').onclick = () => el('salSapModal').close();
+    el('salConsultar').onclick = async () => {
+        const dia = el('salSapFecha').value;
+        if (!dia) { el('salSapFecha').reportValidity(); return; }
+        el('salSapModal').close();
+        ++lecturaHistorial;
+        const boton = el('salConsultar'); boton.disabled = true; el('salLoading').classList.add('show');
+        try {
+            const q = new URLSearchParams({ fecha: dia });
+            const token = tokenSolicitud();
+            const r = await fetch('/Operaciones/SalidasProduccionSap/Consultar?' + q, { method: 'POST', headers: { 'RequestVerificationToken': token } });
+            const datos = await r.json();
+            if (!r.ok || !datos.ok) throw new Error((datos.mensaje || 'Consulta fallida.') + (datos.detalle ? ' ' + datos.detalle : ''));
+            el('salFecha').value = dia;
+            await cargarHistorial();
+        } catch (e) {
+            el('salErrorMensaje').textContent = e.message || 'Error consultando SAP.'; el('salError').showModal();
+        } finally { boton.disabled = false; el('salLoading').classList.remove('show'); }
+    };
+    cargarHistorial();
+})();
+</script>
+}
