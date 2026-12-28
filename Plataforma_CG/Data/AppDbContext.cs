@@ -30,6 +30,9 @@ namespace Plataforma_CG.Data
         public DbSet<ArticuloConsumiblesSap> ArticuloConsumiblesSap { get; set; }
         public DbSet<ArticuloConsumiblesSapAlmacen> ArticuloConsumiblesSapAlmacen { get; set; }
         public DbSet<CuentaContableSap> CuentasContablesSap { get; set; }
+        public DbSet<SalidaProduccionDiaria> SalidasProduccionDiarias => Set<SalidaProduccionDiaria>();
+        public DbSet<ProgramacionSalidasProduccion> ProgramacionSalidasProduccion => Set<ProgramacionSalidasProduccion>();
+        public DbSet<EjecucionSalidasProduccion> EjecucionesSalidasProduccion => Set<EjecucionSalidasProduccion>();
 
         public DbSet<Presentacion> Presentacion { get; set; }
         public DbSet<ClienteSap> ClienteSap { get; set; }
@@ -206,6 +209,48 @@ public DbSet<RefaccionMaquina> RefaccionMaquinas { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<ProgramacionSalidasProduccion>(e =>
+            {
+                e.ToTable("ProgramacionSalidasProduccion");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).ValueGeneratedNever();
+                e.Property(x => x.Hora).HasColumnType("time");
+                e.Property(x => x.ModificadoPor).HasMaxLength(150);
+                e.Property(x => x.ModificadoUtc).HasColumnType("datetime2");
+            });
+            modelBuilder.Entity<EjecucionSalidasProduccion>(e =>
+            {
+                e.ToTable("EjecucionSalidasProduccion");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Clave).HasMaxLength(100).IsRequired();
+                e.Property(x => x.Origen).HasMaxLength(20).IsRequired();
+                e.Property(x => x.Estado).HasMaxLength(20).IsRequired();
+                e.Property(x => x.Usuario).HasMaxLength(150);
+                e.Property(x => x.Mensaje).HasMaxLength(2000);
+                e.Property(x => x.InicioUtc).HasColumnType("datetime2");
+                e.Property(x => x.FinUtc).HasColumnType("datetime2");
+                e.HasIndex(x => x.Clave).IsUnique();
+                e.HasIndex(x => x.InicioUtc);
+            });
+            modelBuilder.Entity<SalidaProduccionDiaria>(e =>
+            {
+                e.ToTable("SalidaProduccionDetalleDiario");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Fecha).HasColumnType("date");
+                e.Property(x => x.Cuenta).HasMaxLength(30).IsRequired();
+                e.Property(x => x.Planta).HasMaxLength(100).IsRequired();
+                e.Property(x => x.Area).HasMaxLength(100).IsRequired();
+                e.Property(x => x.Almacen).HasMaxLength(50).IsRequired();
+                e.Property(x => x.Sku).HasMaxLength(100).IsRequired();
+                e.Property(x => x.Descripcion).HasMaxLength(254).IsRequired();
+                e.Property(x => x.UnidadMedida).HasMaxLength(100).IsRequired();
+                e.Property(x => x.Cantidad).HasColumnType("decimal(19,6)");
+                e.Property(x => x.PrecioSap).HasColumnType("decimal(19,6)");
+                e.Property(x => x.TotalLineaSap).HasColumnType("decimal(19,6)");
+                e.Property(x => x.CostoInventarioSap).HasColumnType("decimal(19,6)");
+                e.Property(x => x.ConsultadoUtc).HasColumnType("datetime2");
+                e.HasIndex(x => new { x.Fecha, x.Cuenta, x.DocEntry, x.Linea }).IsUnique();
+            });
 
             // =========================
             // OrdenVenta ↔ OrdenVentaProducto
