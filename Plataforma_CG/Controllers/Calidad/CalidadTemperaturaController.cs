@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Dapper;
 using Microsoft.AspNetCore.DataProtection;
@@ -301,7 +299,8 @@ public sealed partial class CalidadTemperaturaController(
     [HttpGet("Mediciones")]
     public async Task<IActionResult> Mediciones([FromQuery] TemperaturaFiltro filtro, CancellationToken ct)
     {
-        if (!ModelState.IsValid || !PeriodoValido(filtro))
+        var hoy = Hoy;
+        if (!ModelState.IsValid || !PeriodoValido(filtro, hoy))
             return BadRequest(new { mensaje = "Selecciona un periodo válido de hasta 31 días." });
 
         var sql = $"""
@@ -315,7 +314,7 @@ public sealed partial class CalidadTemperaturaController(
         try
         {
             await using var cn = Conexion();
-            using var resultados = await cn.QueryMultipleAsync(new CommandDefinition(sql, Parametros(filtro), cancellationToken: ct));
+            using var resultados = await cn.QueryMultipleAsync(new CommandDefinition(sql, Parametros(filtro, hoy), cancellationToken: ct));
             var resumen = await resultados.ReadSingleAsync<ResumenMediciones>();
             var registros = (await resultados.ReadAsync<Medicion>()).AsList();
             return Ok(new { registros, resumen, pagina = filtro.Pagina, tamanoPagina = TamanoPagina });
@@ -329,43 +328,22 @@ public sealed partial class CalidadTemperaturaController(
     [HttpGet("Exportar")]
     public async Task<IActionResult> Exportar([FromQuery] TemperaturaFiltro filtro, CancellationToken ct)
     {
-        if (!ModelState.IsValid || !PeriodoValido(filtro))
+        var hoy = Hoy;
+        if (!ModelState.IsValid || !PeriodoValido(filtro, hoy))
             return BadRequest("Selecciona un periodo válido de hasta 31 días.");
 
         try
         {
             await using var cn = Conexion();
-            var registros = await cn.QueryAsync<Medicion>(new CommandDefinition(
+            var registros = (await cn.QueryAsync<Medicion>(new CommandDefinition(
                 $"SELECT {Columnas} {ConsultaFiltrada} ORDER BY RegistradaUtc DESC, Id DESC;",
-                Parametros(filtro), cancellationToken: ct));
-            var csv = new StringBuilder("\uFEFFFecha (hora de planta),Usuario,Planta,Zona,Tipo,Método,Temperatura (°C),Origen,Equipo,Etiqueta o arete,Lote,Punto,Observación,Mínimo,Máximo,Evaluación"
-                + ",Artículo Meat,Nombre del artículo,Etiqueta Meat,Almacén Meat,Lote Meat,Línea de peso caliente,Clasificación de peso caliente,Artículo base por falta de clasificación,Etiqueta de ubicación\r\n");
-            foreach (var registro in registros)
-            {
-                var fecha = TimeZoneInfo.ConvertTime(registro.RegistradaUtc, HoraPlanta);
-                csv.AppendJoin(",", new[]
-                {
-                    fecha.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-                    Celda(registro.UsuarioNombre), Celda(registro.Planta), Celda(registro.Zona),
-                    Celda(Tipos.SingleOrDefault(t => t.Clave == registro.Tipo)?.Nombre ?? registro.Tipo),
-                    Celda(registro.Metodo), Numero(registro.Temperatura), Celda(registro.Origen), Celda(registro.Equipo),
-                    Celda(registro.Referencia), Celda(registro.Lote), Celda(registro.Punto), Celda(registro.Observacion),
-                    Numero(registro.Minimo), Numero(registro.Maximo), Celda(registro.Evaluacion switch
-                    {
-                        "dentro" => "Dentro de rango",
-                        "fuera" => "Fuera de rango",
-                        _ => "Sin rango"
-                    }),
-                    Celda(registro.ArticuloId), Celda(registro.Nombre), Celda(registro.CodigoEtiqueta),
-                    Celda(registro.Almacen), Celda(registro.LoteMeat), Celda(registro.LineaPesoCaliente),
-                    Celda(registro.ClasificacionPesoCaliente), registro.UsaArticuloBase is bool articuloBase
-                        ? Celda(articuloBase ? "Sí" : "No")
-                        : "",
-                    Celda(registro.EtiquetaUbicacion)
-                }).Append("\r\n");
-            }
-
-            return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv; charset=utf-8", $"temperaturas-calidad-{Hoy:yyyy-MM-dd}.csv");
+                Parametros(filtro, hoy), cancellationToken: ct))).AsList();
+            var desde = filtro.Desde ?? hoy;
+            var hasta = filtro.Hasta ?? hoy;
+            var periodo = desde == hasta ? FormattableString.Invariant($"{desde:yyyy-MM-dd}")
+                : FormattableString.Invariant($"{desde:yyyy-MM-dd}_a_{hasta:yyyy-MM-dd}");
+            return File(CrearExcelBitacora(registros, filtro, desde, hasta),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"temperaturas-calidad-{periodo}.xlsx");
         }
         catch (SqlException ex)
         {
@@ -394,17 +372,15 @@ public sealed partial class CalidadTemperaturaController(
         return StatusCode(StatusCodes.Status503ServiceUnavailable, new { mensaje = "La bitácora de temperaturas no está disponible. Intenta de nuevo." });
     }
 
-    private static bool PeriodoValido(TemperaturaFiltro filtro)
+    private static bool PeriodoValido(TemperaturaFiltro filtro, DateOnly hoy)
     {
-        var hoy = Hoy;
         var desde = filtro.Desde ?? hoy;
         var hasta = filtro.Hasta ?? hoy;
         return desde >= new DateOnly(2000, 1, 1) && hasta <= hoy && hasta.DayNumber - desde.DayNumber is >= 0 and < 31;
     }
 
-    private static object Parametros(TemperaturaFiltro filtro)
+    private static object Parametros(TemperaturaFiltro filtro, DateOnly hoy)
     {
-        var hoy = Hoy;
         DateTimeOffset Utc(DateOnly dia) => TimeZoneInfo.ConvertTimeToUtc(dia.ToDateTime(TimeOnly.MinValue), HoraPlanta);
         return new
         {
@@ -415,17 +391,6 @@ public sealed partial class CalidadTemperaturaController(
     }
 
     private static string? Limpiar(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
-    private static string Numero(decimal? numero) => numero?.ToString("0.##", CultureInfo.InvariantCulture) ?? "";
-
-    private static string Celda(string? texto)
-    {
-        if (string.IsNullOrEmpty(texto))
-            return "";
-
-        if (texto.TrimStart().FirstOrDefault() is '=' or '+' or '-' or '@' || texto[0] is '\t' or '\r' or '\n')
-            texto = "'" + texto;
-        return "\"" + texto.Replace("\"", "\"\"") + "\"";
-    }
 
     private sealed record ContextoCaptura(string Planta, string Zona, decimal? Minimo, decimal? Maximo);
     private sealed record TrazabilidadVerificada(string Referencia, TrazabilidadMedicion Datos);
