@@ -95,7 +95,7 @@ public sealed class SalidasProduccionSapController : Controller
                 .Select(x => new { fecha = x.Fecha, documentoSap = x.Documento, docEntry = x.DocEntry, linea = x.Linea,
                     sku = x.Sku, descripcion = x.Descripcion, planta = x.Planta, dimension3 = x.Area, almacen = x.Almacen,
                     cantidad = x.Cantidad, precioSap = x.PrecioSap, totalLineaSap = x.TotalLineaSap,
-                    costoInventarioSap = x.CostoInventarioSap, unidadMedida = x.UnidadMedida })
+                    importeDiarioSap = x.ImporteDiarioSap, unidadMedida = x.UnidadMedida })
                 .ToListAsync(cancellationToken);
             return Json(new { ok = true, filas });
         }
@@ -110,13 +110,13 @@ public sealed class SalidasProduccionSapController : Controller
     public async Task<IActionResult> ReportePdf(DateOnly fecha, string? planta, [FromServices] IWebHostEnvironment entorno, CancellationToken ct)
     {
         var consulta = _db.SalidasProduccionDiarias.AsNoTracking().Where(x => x.Cuenta == CuentaWip && x.Fecha == fecha);
-        if (!string.IsNullOrWhiteSpace(planta)) consulta = consulta.Where(x => x.Planta == planta);
         var filas = await consulta.OrderBy(x => x.Planta).ThenBy(x => x.Area).ThenBy(x => x.Almacen)
             .ThenByDescending(x => x.Documento).ThenBy(x => x.Linea).ToListAsync(ct);
-        if (filas.Count == 0) return NotFound("No hay salidas guardadas para la selección.");
+        if (!filas.Any(x => string.IsNullOrWhiteSpace(planta) || x.Planta == planta))
+            return NotFound("No hay salidas guardadas para la selección.");
         var rutaLogo = Path.Combine(entorno.WebRootPath, "images", "logoCubo.png");
         var logo = System.IO.File.Exists(rutaLogo) ? await System.IO.File.ReadAllBytesAsync(rutaLogo, ct) : null;
-        var pdf = SalidasProduccionPdf.Generar(fecha, filas, logo);
+        var pdf = SalidasProduccionPdf.Generar(fecha, filas, logo, planta);
         return File(pdf, "application/pdf", $"Salidas-produccion-{fecha:yyyy-MM-dd}.pdf");
     }
 

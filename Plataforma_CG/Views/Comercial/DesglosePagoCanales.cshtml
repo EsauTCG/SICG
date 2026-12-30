@@ -1,0 +1,210 @@
+@{
+    Layout = "~/Views/Shared/_Layout2.cshtml";
+    ViewData["Title"] = "Desglose de pago por lote · Precios por canal";
+}
+
+<style>
+    .mp-page {
+        --mp-bg: #f1f4f7;
+        --mp-card: #fff;
+        --mp-soft: #f6f8fa;
+        --mp-line: #d7e0e7;
+        --mp-text: #253746;
+        --mp-muted: #617483;
+        --mp-accent: #842c38;
+        --mp-green: #18774d;
+        --mp-amber: #906000;
+        color: var(--mp-text);
+        background: var(--mp-bg);
+        padding: clamp(16px, 3vw, 36px);
+        min-height: 75vh;
+        border-radius: 14px;
+    }
+    body[data-theme="dark"] .mp-page, body.dark-mode .mp-page, html[data-theme="dark"] .mp-page {
+        --mp-bg: #151e27;
+        --mp-card: #21272c;
+        --mp-soft: #292f36;
+        --mp-line: #394550;
+        --mp-text: #edf3f8;
+        --mp-muted: #b0c2d1;
+        --mp-accent: #ee9ba5;
+        --mp-green: #7ed6a7;
+        --mp-amber: #f1c46c;
+    }
+    .mp-page * { box-sizing: border-box; }
+    .mp-wrap { max-width: 1500px; margin: auto; }
+    .mp-heading, .mp-section-head, .mp-actions {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; flex-wrap: wrap;
+    }
+    .mp-heading { margin-bottom: 20px; }
+    .mp-page h1 { font-size: clamp(24px, 3vw, 36px); margin: 4px 0; font-weight: 700; }
+    .mp-page h2 { font-size: 19px; margin: 0 0 5px; font-weight: 700; }
+    .mp-page p { margin: 0; color: var(--mp-muted); }
+    .mp-eyebrow { color: var(--mp-accent); font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+    .mp-card {
+        background: var(--mp-card); border: 1px solid var(--mp-line);
+        border-radius: 12px; padding: 18px; margin-bottom: 16px;
+    }
+    .mp-back, .mp-page select {
+        border: 1px solid var(--mp-line); border-radius: 8px;
+        color: var(--mp-text); background: var(--mp-soft); padding: 10px 14px;
+    }
+    .mp-back { text-decoration: none; }
+    .mp-fields, .mp-metrics {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;
+    }
+    .mp-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .mp-label { font-size: 12px; font-weight: 700; color: var(--mp-muted); }
+    .mp-field strong { padding: 10px 0; overflow-wrap: anywhere; }
+    .mp-metric { background: var(--mp-card); border: 1px solid var(--mp-line); border-radius: 12px; padding: 16px; }
+    .mp-metrics { margin-bottom: 16px; }
+    .mp-value { display: block; font-size: clamp(20px, 2.2vw, 30px); font-weight: 700; margin-top: 6px; }
+    .mp-total { color: var(--mp-green); }
+    .mp-badge { border: 1px solid currentColor; border-radius: 20px; padding: 5px 12px; font-size: 12px; font-weight: 700; }
+    .mp-ok { color: var(--mp-green); }
+    .mp-warning { color: var(--mp-amber); }
+    .mp-alert { border: 1px solid var(--mp-amber); color: var(--mp-amber); padding: 12px; border-radius: 8px; margin: 12px 0; }
+    .mp-table-wrap { overflow-x: auto; margin-top: 14px; }
+    .mp-page table { width: 100%; border-collapse: collapse; min-width: 830px; font-size: 14px; }
+    .mp-page th, .mp-page td { padding: 12px 10px; border-bottom: 1px solid var(--mp-line); text-align: right; white-space: nowrap; }
+    .mp-page th { background: var(--mp-soft); font-size: 12px; color: var(--mp-muted); }
+    .mp-page th:first-child, .mp-page td:first-child, .mp-page th:nth-child(2), .mp-page td:nth-child(2) { text-align: left; }
+    .mp-page tfoot td { font-weight: 700; background: var(--mp-soft); }
+    .mp-page details { margin-top: 10px; color: var(--mp-muted); }
+    .mp-page summary { cursor: pointer; font-weight: 600; }
+    .mp-page details p { margin-top: 8px; }
+</style>
+
+<main class="mp-page">
+    <div class="mp-wrap">
+        <header class="mp-heading">
+            <div>
+                <div class="mp-eyebrow">VISTA PRELIMINAR · DATOS DE EJEMPLO</div>
+                <h1>Desglose de pago del lote</h1>
+                <p>Vista previa del cálculo a partir de la recepción y los precios semanales.</p>
+            </div>
+            <a class="mp-back" href="/PreciosCanales">Volver a precios</a>
+        </header>
+
+        <section class="mp-card">
+            <h2>Datos de recepción</h2>
+            <div class="mp-fields">
+                <label class="mp-field">
+                    <span class="mp-label">Lote de ejemplo</span>
+                    <select id="mp-lote">
+                        <option value="completo">Lote 10001 · completo</option>
+                        <option value="pendiente">Lote 10002 · falta precio</option>
+                    </select>
+                </label>
+                <div class="mp-field"><span class="mp-label">Proveedor</span><strong id="mp-proveedor"></strong></div>
+                <div class="mp-field"><span class="mp-label">Planta</span><strong id="mp-planta"></strong></div>
+                <div class="mp-field"><span class="mp-label">Fecha de recepción</span><strong id="mp-fecha"></strong></div>
+                <div class="mp-field"><span class="mp-label">Semana de precio</span><strong id="mp-semana"></strong></div>
+            </div>
+        </section>
+
+        <section class="mp-metrics" aria-label="Resumen del lote">
+            <div class="mp-metric"><span class="mp-label">Peso bruto</span><strong class="mp-value" id="mp-bruto"></strong></div>
+            <div class="mp-metric"><span class="mp-label">Peso neto</span><strong class="mp-value" id="mp-neto"></strong></div>
+            <div class="mp-metric"><span class="mp-label" id="mp-total-label">Total estimado</span><strong class="mp-value mp-total" id="mp-total"></strong></div>
+        </section>
+
+        <section class="mp-card">
+            <div class="mp-section-head">
+                <div>
+                    <h2>Detalle por clasificación</h2>
+                    <p>Precio por kg según proveedor, planta, tipo, clasificación y semana.</p>
+                </div>
+                <span class="mp-badge" id="mp-estado"></span>
+            </div>
+            <div class="mp-alert" id="mp-alerta" hidden>
+                Hay clasificaciones sin precio. El subtotal mostrado es parcial y el pago queda pendiente.
+            </div>
+            <div class="mp-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Clasificación</th><th>Tipo</th><th>Bruto (kg)</th><th>Tara %</th>
+                            <th>Neto (kg)</th><th>Precio / kg</th><th>Importe</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mp-filas"></tbody>
+                    <tfoot><tr><td colspan="6" id="mp-pie-label">Total estimado</td><td id="mp-pie-total"></td></tr></tfoot>
+                </table>
+            </div>
+            <details>
+                <summary>Cómo se calcula</summary>
+                <p>Peso neto = peso bruto × (1 − tara / 100). Importe = peso neto × precio por kg. Los importes se redondean a centavos y se suman por lote. Moneda de ejemplo MXN.</p>
+            </details>
+        </section>
+        <p>Esta vista utiliza datos simulados. No cierra lotes ni genera pagos.</p>
+    </div>
+</main>
+
+<script>
+    (() => {
+        const lotes = {
+            completo: {
+                proveedor: "Juan Gutiérrez Padilla", planta: "TIF", fecha: "16/12/2026", semana: "51 · 2026",
+                filas: [
+                    { nombre: "CANAL NOVILLO SELECTO", tipo: "Canal", bruto: 12500, tara: 0, precio: 105 },
+                    { nombre: "CANAL NOVILLO PINTO 2", tipo: "Canal", bruto: 8200, tara: 0, precio: 100 },
+                    { nombre: "CANAL DE RES", tipo: "Canal", bruto: 5400, tara: 0, precio: 65 }
+                ]
+            },
+            pendiente: {
+                proveedor: "Proveedor de ejemplo", planta: "P1", fecha: "16/12/2026", semana: "51 · 2026",
+                filas: [
+                    { nombre: "PRODUCTO DE EJEMPLO A", tipo: "Caja", bruto: 4200, tara: 2, precio: 88 },
+                    { nombre: "PRODUCTO DE EJEMPLO B", tipo: "Caja", bruto: 2100, tara: 3, precio: null }
+                ]
+            }
+        };
+        const obtener = id => document.getElementById(id);
+        const kg = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 3 });
+        const moneda = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
+        const redondear = (valor, decimales) => Number(valor.toFixed(decimales));
+
+        function mostrarLote() {
+            const lote = lotes[obtener("mp-lote").value];
+            let bruto = 0, neto = 0, total = 0, pendiente = false;
+            const cuerpo = obtener("mp-filas");
+            cuerpo.replaceChildren();
+            for (const campo of ["proveedor", "planta", "fecha", "semana"]) {
+                obtener("mp-" + campo).textContent = lote[campo];
+            }
+            for (const fila of lote.filas) {
+                const pesoNeto = redondear(fila.bruto * (1 - fila.tara / 100), 3);
+                const importe = fila.precio === null ? null : redondear(pesoNeto * fila.precio, 2);
+                bruto += fila.bruto;
+                neto += pesoNeto;
+                if (importe === null) pendiente = true;
+                else total += importe;
+                const tr = document.createElement("tr");
+                const valores = [fila.nombre, fila.tipo, kg.format(fila.bruto), fila.tara + "%",
+                    kg.format(pesoNeto), fila.precio === null ? "Sin precio" : moneda.format(fila.precio),
+                    importe === null ? "Pendiente" : moneda.format(importe)];
+                for (const valor of valores) {
+                    const td = document.createElement("td");
+                    td.textContent = valor;
+                    tr.appendChild(td);
+                }
+                cuerpo.appendChild(tr);
+            }
+            obtener("mp-bruto").textContent = kg.format(bruto) + " kg";
+            obtener("mp-neto").textContent = kg.format(neto) + " kg";
+            obtener("mp-total").textContent = moneda.format(total);
+            obtener("mp-pie-total").textContent = moneda.format(total);
+            const etiqueta = pendiente ? "Subtotal parcial" : "Total estimado";
+            obtener("mp-total-label").textContent = etiqueta;
+            obtener("mp-pie-label").textContent = etiqueta;
+            obtener("mp-estado").textContent = pendiente ? "Precio pendiente" : "Cálculo completo";
+            obtener("mp-estado").className = "mp-badge " + (pendiente ? "mp-warning" : "mp-ok");
+            obtener("mp-alerta").hidden = !pendiente;
+            obtener("mp-total").className = "mp-value" + (pendiente ? " mp-warning" : " mp-total");
+        }
+        obtener("mp-lote").addEventListener("change", mostrarLote);
+        mostrarLote();
+    })();
+</script>

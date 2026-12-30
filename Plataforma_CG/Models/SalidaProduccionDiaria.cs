@@ -18,6 +18,8 @@ public sealed class SalidaProduccionDiaria
     public decimal PrecioSap { get; set; }
     public decimal TotalLineaSap { get; set; }
     public decimal CostoInventarioSap { get; set; }
+    // El neto del diario se guarda una sola vez por folio. Null indica que esta fila no contiene el neto.
+    public decimal? ImporteDiarioSap { get; set; }
     public DateTime ConsultadoUtc { get; set; }
 }
 
