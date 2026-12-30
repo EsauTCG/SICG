@@ -248,8 +248,12 @@ public DbSet<RefaccionMaquina> RefaccionMaquinas { get; set; }
                 e.Property(x => x.PrecioSap).HasColumnType("decimal(19,6)");
                 e.Property(x => x.TotalLineaSap).HasColumnType("decimal(19,6)");
                 e.Property(x => x.CostoInventarioSap).HasColumnType("decimal(19,6)");
+                e.Property(x => x.ImporteDiarioSap).HasColumnType("decimal(19,6)");
                 e.Property(x => x.ConsultadoUtc).HasColumnType("datetime2");
                 e.HasIndex(x => new { x.Fecha, x.Cuenta, x.DocEntry, x.Linea }).IsUnique();
+                e.HasIndex(x => new { x.Fecha, x.Cuenta, x.DocEntry })
+                    .HasDatabaseName("UX_SalidaProduccionDetalleDiario_ImportePorFolio")
+                    .IsUnique().HasFilter("[ImporteDiarioSap] IS NOT NULL");
             });
 
             // =========================
@@ -616,6 +620,7 @@ public DbSet<RefaccionMaquina> RefaccionMaquinas { get; set; }
                 entity.Property(x => x.Planta).HasMaxLength(10).IsRequired();
                 entity.Property(x => x.TipoCanal).HasMaxLength(20).IsRequired();
                 entity.Property(x => x.FechaInicioSemana).HasColumnType("date");
+                entity.Property(x => x.Sexo).HasMaxLength(1).IsRequired();
                 entity.Property(x => x.Precio).HasColumnType("decimal(19,4)");
                 entity.Property(x => x.UsuarioRegistro).HasMaxLength(150);
                 entity.HasIndex(x => new
@@ -624,7 +629,8 @@ public DbSet<RefaccionMaquina> RefaccionMaquinas { get; set; }
                     x.ArticuloId,
                     x.Planta,
                     x.TipoCanal,
-                    x.FechaInicioSemana
+                    x.FechaInicioSemana,
+                    x.Sexo
                 }).IsUnique();
             });
 
@@ -656,6 +662,7 @@ public DbSet<RefaccionMaquina> RefaccionMaquinas { get; set; }
                 entity.Property(x => x.Planta).HasMaxLength(10).IsRequired();
                 entity.Property(x => x.TipoCanal).HasMaxLength(20).IsRequired();
                 entity.Property(x => x.CampoModificado).HasMaxLength(15).IsRequired();
+                entity.Property(x => x.Sexo).HasMaxLength(1);
                 entity.Property(x => x.FechaInicioSemana).HasColumnType("date");
                 entity.Property(x => x.ValorAnterior).HasColumnType("decimal(19,4)");
                 entity.Property(x => x.ValorNuevo).HasColumnType("decimal(19,4)");

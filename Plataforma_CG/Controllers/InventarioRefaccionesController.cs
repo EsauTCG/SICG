@@ -1539,7 +1539,9 @@ namespace Plataforma_CG.Controllers
         {
             var consumibles = await _context.ArticuloConsumiblesSap
                 .AsNoTracking()
-                .Where(x => x.Activo && x.ItemsGroupCode == GrupoRefacciones)
+                .Where(x => x.Activo && (x.ItemsGroupCode == GrupoRefacciones ||
+                    x.ProductoCodigo.Trim().ToUpper().StartsWith("TA") ||
+                    x.ProductoCodigo.Trim().ToUpper().StartsWith("MAN")))
                 .ToListAsync();
 
             var almacenes = await _context.ArticuloConsumiblesSapAlmacen

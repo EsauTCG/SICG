@@ -253,6 +253,201 @@ namespace Plataforma_CG.Controllers
             return View("~/Views/InventariosSistemas/GestionUsuariosWifi.cshtml");
         }
 
+        private static List<FilaWifiExcel> LeerExcelWifi(IFormFile? archivo)
+        {
+            if (archivo == null || archivo.Length == 0 || archivo.Length > ImportadorUsuariosWifiExcel.MaxBytes ||
+                !string.Equals(Path.GetExtension(archivo.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Selecciona un archivo .xlsx de hasta 5 MB.");
+
+            using var memoria = new MemoryStream();
+            archivo.CopyTo(memoria);
+            memoria.Position = 0;
+            return ImportadorUsuariosWifiExcel.Leer(memoria);
+        }
+
+        private (Dictionary<int, string> Errores, Dictionary<int, int> Correcciones) RevisarExcelWifi(
+            List<FilaWifiExcel> filas, bool corregirExistentes)
+        {
+            var errores = filas.Where(f => f.Error.Length > 0).ToDictionary(f => f.Fila, f => f.Error);
+            var correcciones = new Dictionary<int, int>();
+            foreach (var grupo in filas.Where(f => f.Error.Length == 0)
+                .GroupBy(f => f.NumeroUsuario, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            {
+                var elegida = grupo.OrderByDescending(f => f.EnUso).ThenBy(f => f.Fila).First();
+                foreach (var repetida in grupo.Where(f => f.Fila != elegida.Fila))
+                    errores[repetida.Fila] = $"Usuario repetido. Se conserva la fila {elegida.Fila}" +
+                        (elegida.EnUso ? " (En uso)." : ".");
+            }
+            foreach (var grupo in filas.Where(f => !errores.ContainsKey(f.Fila))
+                .GroupBy(f => f.Cuenta, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            {
+                var elegida = grupo.OrderByDescending(f => f.EnUso).ThenBy(f => f.Fila).First();
+                foreach (var repetida in grupo.Where(f => f.Fila != elegida.Fila))
+                    errores[repetida.Fila] = $"Cuenta repetida. Se conserva la fila {elegida.Fila}.";
+            }
+            var existentes = _context.UsuariosWifi.AsNoTracking()
+                .Select(u => new { u.Id, u.Usuario, u.NumeroEmpleado }).ToList();
+            var porUsuario = existentes.ToLookup(u => u.Usuario, StringComparer.OrdinalIgnoreCase);
+            var porEmpleado = existentes.ToLookup(u => u.NumeroEmpleado, StringComparer.OrdinalIgnoreCase);
+            foreach (var fila in filas.Where(f => f.Error.Length == 0))
+            {
+                if (errores.ContainsKey(fila.Fila)) continue;
+                var usuarios = porUsuario[fila.Cuenta].ToList();
+                var empleados = porEmpleado[fila.NumeroUsuario].ToList();
+                if (usuarios.Count > 0)
+                {
+                    errores[fila.Fila] = "La cuenta ya existe en SIGO.";
+                    continue;
+                }
+                if (empleados.Count > 0)
+                {
+                    if (corregirExistentes && empleados.Count == 1 &&
+                        string.Equals(empleados[0].Usuario, fila.NumeroUsuario, StringComparison.OrdinalIgnoreCase))
+                        correcciones[fila.Fila] = empleados[0].Id;
+                    else
+                        errores[fila.Fila] = "El número de empleado ya existe en SIGO.";
+                }
+            }
+            return (errores, correcciones);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(6 * 1024 * 1024)]
+        [RevisarPermiso("INVENTARIOSISTEMAS", "ESCRIBIR")]
+        public IActionResult VistaPreviaUsuariosWifiExcel(IFormFile? archivo, bool corregirExistentes = false)
+        {
+            try
+            {
+                var filas = LeerExcelWifi(archivo);
+                var (errores, correcciones) = RevisarExcelWifi(filas, corregirExistentes);
+                var catalogo = _context.AreasInventario.AsNoTracking().ToList()
+                    .Where(a => !string.IsNullOrWhiteSpace(a.Nombre))
+                    .GroupBy(a => a.Nombre.Trim(), StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.Any(a => a.Activa), StringComparer.OrdinalIgnoreCase);
+                var areas = filas.Where(f => f.Error.Length == 0).Select(f => f.AreaOrigen)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(a => a)
+                    .Select(a => new { Nombre = a, Accion = catalogo.TryGetValue(a, out var activa)
+                        ? (activa ? "Se reutilizará" : "Se reactivará") : "Se creará" }).ToList();
+                return Json(new { ok = true, areas, filas = filas.Select(f => new
+                {
+                    f.Fila, f.Cuenta, f.AreaOrigen, f.Nombre, f.Estado, f.EstadoOrigen,
+                    Actualizar = correcciones.ContainsKey(f.Fila),
+                    Error = errores.GetValueOrDefault(f.Fila, "")
+                }) });
+            }
+            catch (InvalidDataException ex) { return BadRequest(new { ok = false, mensaje = ex.Message }); }
+            catch (Exception ex) when (ex is not Microsoft.EntityFrameworkCore.DbUpdateException && ex is not Microsoft.Data.SqlClient.SqlException)
+            {
+                return BadRequest(new { ok = false, mensaje = "No se pudo leer el archivo Excel. Verifica que sea un .xlsx válido." });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(6 * 1024 * 1024)]
+        [RevisarPermiso("INVENTARIOSISTEMAS", "ESCRIBIR")]
+        public IActionResult ImportarUsuariosWifiExcel(IFormFile? archivo, string opciones)
+        {
+            List<FilaWifiExcel> filas;
+            OpcionesImportacionWifi config;
+            try
+            {
+                filas = LeerExcelWifi(archivo);
+                config = JsonSerializer.Deserialize<OpcionesImportacionWifi>(opciones ?? "", new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                    ?? throw new InvalidDataException("Falta la configuración de la importación.");
+            }
+            catch (InvalidDataException ex) { return BadRequest(new { ok = false, mensaje = ex.Message }); }
+            catch (Exception) { return BadRequest(new { ok = false, mensaje = "El archivo o la configuración no son válidos." }); }
+
+            using var tx = _context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            try
+            {
+                var (errores, correcciones) = RevisarExcelWifi(filas, config.CorregirExistentes);
+                var areas = _context.AreasInventario.ToList()
+                    .Where(a => !string.IsNullOrWhiteSpace(a.Nombre))
+                    .GroupBy(a => a.Nombre.Trim(), StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.Activa).ThenBy(a => a.Id).First(),
+                        StringComparer.OrdinalIgnoreCase);
+                var areasCreadas = 0;
+                var areasReactivadas = 0;
+                var empleados = _context.UsuariosWifi.AsNoTracking().Select(u => u.NumeroEmpleado).ToList()
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var candidatos = new List<(FilaWifiExcel Fila, string Empleado)>();
+                foreach (var fila in filas.Where(f => !errores.ContainsKey(f.Fila)))
+                {
+                    if (config.FilasSeleccionadas != null && !config.FilasSeleccionadas.Contains(fila.Fila))
+                    {
+                        errores[fila.Fila] = "Fila omitida por el operador.";
+                        continue;
+                    }
+                    var empleado = fila.NumeroUsuario;
+                    if (empleado.Length == 0 || empleado.Length > 20)
+                    {
+                        errores[fila.Fila] = "El número de empleado debe tener entre 1 y 20 caracteres.";
+                        continue;
+                    }
+                    candidatos.Add((fila, empleado));
+                }
+                var empleadosRepetidos = candidatos.GroupBy(c => c.Empleado, StringComparer.OrdinalIgnoreCase)
+                    .Where(g => g.Count() > 1).SelectMany(g => g).Select(c => c.Fila.Fila).ToHashSet();
+                var nuevos = new List<UsuarioWifi>();
+                var actualizados = 0;
+                foreach (var (fila, empleado) in candidatos)
+                {
+                    if (correcciones.TryGetValue(fila.Fila, out var idCorreccion))
+                    {
+                        var registro = _context.UsuariosWifi.Single(u => u.Id == idCorreccion);
+                        var actorEdicion = (User?.Identity?.Name ?? "Sistema").Trim();
+                        registro.Usuario = fila.Cuenta;
+                        registro.ModificadoPor = actorEdicion.Length > 120 ? actorEdicion[..120] : actorEdicion;
+                        _context.UsuariosWifiAuditoria.Add(CrearEventoWifi(registro, "EDICIÓN MASIVA: USUARIO"));
+                        actualizados++;
+                        continue;
+                    }
+                    if (empleados.Contains(empleado) || empleadosRepetidos.Contains(fila.Fila))
+                    {
+                        errores[fila.Fila] = "El número de empleado está repetido.";
+                        continue;
+                    }
+                    var actor = (User?.Identity?.Name ?? "Sistema").Trim();
+                    if (actor.Length > 120) actor = actor[..120];
+                    if (!areas.TryGetValue(fila.AreaOrigen, out var area))
+                    {
+                        area = new AreaInventario { Nombre = fila.AreaOrigen.ToUpperInvariant(), Activa = true };
+                        _context.AreasInventario.Add(area);
+                        areas.Add(fila.AreaOrigen, area);
+                        areasCreadas++;
+                    }
+                    else if (!area.Activa)
+                    {
+                        area.Activa = true;
+                        areasReactivadas++;
+                    }
+                    var usuario = new UsuarioWifi
+                    {
+                        NombreCompleto = fila.Nombre, NumeroEmpleado = empleado, Usuario = fila.Cuenta,
+                        Contrasena = CifrarContrasenaWifi(fila.NumeroUsuario), FechaCreacion = DateTime.Today,
+                        AreaInventario = area, Estado = fila.Estado, ModificadoPor = actor
+                    };
+                    _context.UsuariosWifi.Add(usuario);
+                    nuevos.Add(usuario);
+                }
+                _context.SaveChanges();
+                foreach (var usuario in nuevos)
+                    _context.UsuariosWifiAuditoria.Add(CrearEventoWifi(usuario, "ALTA MASIVA DE USUARIO"));
+                _context.SaveChanges();
+                tx.Commit();
+                return Json(new { ok = true, importados = nuevos.Count, actualizados, omitidos = errores.Count, areasCreadas, areasReactivadas,
+                    errores = errores.OrderBy(e => e.Key).Select(e => new { fila = e.Key, mensaje = e.Value }) });
+            }
+            catch (DbUpdateException)
+            {
+                tx.Rollback();
+                return StatusCode(409, new { ok = false, mensaje = "No se guardó la carga. Verifica los duplicados y vuelve a intentarlo." });
+            }
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         [RevisarPermiso("INVENTARIOSISTEMAS", "ESCRIBIR")]

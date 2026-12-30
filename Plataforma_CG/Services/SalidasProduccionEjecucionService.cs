@@ -41,9 +41,12 @@ public sealed class SalidasProduccionEjecucionService
         {
             using var scope = _scopes.CreateScope();
             var importador = scope.ServiceProvider.GetRequiredService<SalidasProduccionImportador>();
-            registro.Lineas = await importador.ImportarAsync(fecha, cancellationToken);
+            var (lineas, foliosPendientes) = await importador.ImportarAsync(fecha, cancellationToken);
+            registro.Lineas = lineas;
             registro.Estado = "Correcta";
-            registro.Mensaje = "Salidas del día guardadas en SIGO.";
+            registro.Mensaje = foliosPendientes > 0
+                ? $"Salidas guardadas en SIGO. Folios sin importe en el diario: {foliosPendientes}."
+                : "Salidas del día guardadas en SIGO.";
         }
         catch (Exception ex)
         {

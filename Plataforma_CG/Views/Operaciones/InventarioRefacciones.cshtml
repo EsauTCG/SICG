@@ -1545,6 +1545,30 @@
         overscroll-behavior: contain;
     }
 
+    .ref-pos-line-card { border: 1px solid var(--ref-border); border-radius: 12px; padding: 14px; margin-bottom: 12px; background: var(--ref-card); }
+    .ref-pos-line-head { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+    .ref-pos-line-article { display: flex; gap: 10px; align-items: center; flex: 1 1 250px; min-width: 0; }
+    .ref-pos-line-article .ref-pos-name { font-weight: 700; overflow-wrap: anywhere; }
+    .ref-pos-line-values { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+    .ref-pos-line-label { display: block; font-size: .72rem; font-weight: 700; color: var(--ref-text-muted); margin-bottom: 5px; }
+    .ref-pos-line-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ref-border); }
+    .ref-pos-line-field { min-width: 0; }
+    .ref-pos-line-field:has(.select2-cuenta-sap) { grid-column: span 2; }
+    .ref-pos-line-field .select2-container { width: 100% !important; }
+    #vistaPos { height: auto; min-height: calc(100vh - 120px); }
+    #vistaPos > .ref-pos-layout { flex: 0 0 auto; grid-template-rows: minmax(220px, 260px) auto; }
+    #vistaPos .ref-pos-ticket-wrap { min-height: 420px; }
+    #vistaPos #posLista { flex: 1 1 auto; min-height: 340px; max-height: 65vh; overflow: auto; }
+    .ref-pos-qty-input { width: 64px; min-width: 48px; border: 1px solid var(--ref-border); border-radius: 6px; background: var(--ref-card); color: var(--ref-text); text-align: center; padding: 3px; font-weight: 700; }
+    .ref-pos-qty-input::-webkit-inner-spin-button, .ref-pos-qty-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .ref-pos-qty-input { appearance: textfield; }
+    .ref-pos-cuenta-dropdown { width: min(380px, 85vw) !important; }
+    .ref-pos-cuenta-dropdown .select2-results__option { white-space: normal; overflow-wrap: anywhere; }
+    @@media (max-width: 600px) {
+        .ref-pos-line-field:has(.select2-cuenta-sap) { grid-column: span 1; }
+        .ref-pos-line-card { padding: 10px; }
+    }
+
     .pos-sap-table {
         width: 100%;
         min-width: 1040px;
@@ -7731,13 +7755,16 @@
                         return;
                     }
                     linea.cantidad++;
+                    seleccionarAlmacenPos(linea, item);
                 } else {
                     if (item.stock <= 0) {
                         alert(`"${item.desc}" se encuentra agotado.`);
                         $('#posScan').val('').trigger('focus');
                         return;
                     }
-                    posLineas.push({ id: item.id, sku: item.sku, desc: item.desc, stock: item.stock, cantidad: 1, maquina: '', sap: valoresPredeterminadosSap(), foto: item.foto, unidad: item.unidadMedidaInventario || 'PZAS' });
+                    const nuevaLinea = { id: item.id, sku: item.sku, desc: item.desc, stock: item.stock, costo: Number(item.costo) || 0, cantidad: 1, maquina: '', sap: valoresPredeterminadosSap(), foto: item.foto, unidad: item.unidadMedidaInventario || 'PZAS' };
+                    prepararSapPos(nuevaLinea, item);
+                    posLineas.push(nuevaLinea);
                 }
 
                 // Bip auditivo
@@ -7784,6 +7811,49 @@
                 if (!linea) return;
                 linea.sap = linea.sap || valoresPredeterminadosSap();
                 linea.sap[campo] = valor;
+                if (campo === 'WarehouseCode') asignarPlantaSapPos(linea);
+            }
+
+            function stockAlmacenPos(item, codigo) {
+                const almacen = (Array.isArray(item?.almacenes) ? item.almacenes : [])
+                    .find(a => String(a.codigo || a.warehouseCode || '').toUpperCase() === String(codigo || '').toUpperCase());
+                const stock = almacen?.stock ?? almacen?.inStock;
+                return stock == null ? null : Number(stock);
+            }
+
+            function asignarPlantaSapPos(linea) {
+                const planta = plantaDeAlmacenRef(linea.sap?.WarehouseCode);
+                if (!planta) return;
+                const opciones = valorConfigSap(sapSalidaConfig.opciones || {}, 'CostingCode') || [];
+                const candidatos = planta === 'P1' ? ['PLANTA1', 'P1'] : ['TIF'];
+                const valor = opciones.find(o => candidatos.includes(String(o).trim().toUpperCase()));
+                if (valor !== undefined) linea.sap.CostingCode = valor;
+            }
+
+            function seleccionarAlmacenPos(linea, item) {
+                const opciones = almacenesPermitidosItem(item);
+                const actual = linea.sap.WarehouseCode;
+                const stockActual = stockAlmacenPos(item, actual);
+                if (opciones.includes(actual) && stockActual !== null && stockActual >= linea.cantidad) {
+                    asignarPlantaSapPos(linea);
+                    return;
+                }
+                const conStock = opciones.map(codigo => ({ codigo, stock: stockAlmacenPos(item, codigo) }))
+                    .filter(a => a.stock !== null && a.stock >= linea.cantidad)
+                    .sort((a, b) => b.stock - a.stock);
+                linea.sap.WarehouseCode = conStock[0]?.codigo || '';
+                asignarPlantaSapPos(linea);
+            }
+
+            function prepararSapPos(linea, item) {
+                for (const campo of camposSapSalida) {
+                    if (campo.key === 'WarehouseCode') continue;
+                    const opciones = valorConfigSap(sapSalidaConfig.opciones || {}, campo.key) || [];
+                    const actual = linea.sap[campo.key];
+                    if (!opciones.includes(actual) && opciones.length)
+                        linea.sap[campo.key] = campo.requerido ? opciones[0] : '';
+                }
+                seleccionarAlmacenPos(linea, item);
             }
 
             function cerrarPos() {
@@ -7805,12 +7875,37 @@
                 }
 
                 linea.cantidad = nueva;
+                seleccionarAlmacenPos(linea, inventario.find(x => Number(x.id) === Number(id)));
                 renderPos();
+                filtrarCatalogoPos();
+            }
+
+            function establecerCantidadPos(id, valor) {
+                const linea = posLineas.find(l => l.id === id);
+                if (!linea) return;
+                const tarjeta = document.querySelector(`#posLista [data-pos-id="${id}"]`);
+                const cantidad = Number(valor);
+                if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > linea.stock) {
+                    alert(`Escribe una cantidad entera entre 1 y ${linea.stock}.`);
+                    if (tarjeta) tarjeta.querySelector('.ref-pos-qty-input').value = linea.cantidad;
+                    return;
+                }
+                if (cantidad === linea.cantidad) return;
+                linea.cantidad = cantidad;
+                seleccionarAlmacenPos(linea, inventario.find(x => Number(x.id) === Number(id)));
+                if (tarjeta) {
+                    const almacen = tarjeta.querySelector('[data-pos-almacen]');
+                    if (almacen) almacen.value = linea.sap.WarehouseCode || '';
+                    tarjeta.querySelector('.ref-pos-line-importe').textContent = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format((Number(linea.costo) || 0) * cantidad);
+                }
+                $('#posResumen').text(`${posLineas.length} artículo(s) • ${posLineas.reduce((s, l) => s + l.cantidad, 0)} pza(s)`);
+                filtrarCatalogoPos();
             }
 
             function quitarLineaPos(id) {
                 posLineas = posLineas.filter(l => l.id !== id);
                 renderPos();
+                filtrarCatalogoPos();
             }
 
             function renderPos() {
@@ -7829,21 +7924,20 @@
                     return;
                 }
 
-                const camposVisibles = camposSapSalida.filter(campo =>
-                    (valorConfigSap(sapSalidaConfig.opciones || {}, campo.key) || []).length > 0);
-                const maquinaColumna = posModoMaquina === 'porArticulo' ? '<th class="pos-machine-cell">Máquina / Equipo</th>' : '';
-                const encabezadosSap = camposVisibles.map(campo => `<th class="pos-select-cell">${campo.label}</th>`).join('');
+                const camposVisibles = camposSapSalida.filter(campo => campo.key === 'WarehouseCode' || campo.key === 'AccountCode');
+                const formatoCostoPos = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
                 let filas = '';
 
                 posLineas.forEach(l => {
                     const itemInventario = inventario.find(x => Number(x.id) === Number(l.id));
+                    const costoUnitario = Number(itemInventario?.costo ?? l.costo) || 0;
                     const opcionesMaquina = '<option value="">Seleccionar máquina...</option>' +
                         maquinas.map(m => {
                             const sel = (l.maquina || '') === m.nombre ? ' selected' : '';
                             return `<option value="${escapeHtml(m.nombre)}"${sel}>${escapeHtml(m.nombre)}</option>`;
                         }).join('');
                     const maquinaCelda = posModoMaquina === 'porArticulo'
-                        ? `<td class="pos-machine-cell"><select class="form-select form-select-sm select2-dinamico" onchange="setMaquinaPos(${l.id}, this.value)">${opcionesMaquina}</select></td>`
+                        ? `<div class="ref-pos-line-field"><label class="ref-pos-line-label">Máquina / Equipo</label><select class="form-select form-select-sm select2-dinamico" onchange="setMaquinaPos(${l.id}, this.value)">${opcionesMaquina}</select></div>`
                         : '';
 
                     const fotoHtml = l.foto
@@ -7856,31 +7950,49 @@
                         const valorActual = l.sap && l.sap[campo.key] !== undefined
                             ? l.sap[campo.key]
                             : (valorConfigSap(sapSalidaConfig.valores || {}, campo.key) || '');
-                        const seleccionado = lista.includes(valorActual) ? valorActual : (campo.requerido ? lista[0] : '');
+                        const seleccionado = lista.includes(valorActual) ? valorActual : (campo.key === 'WarehouseCode' ? '' : (campo.requerido ? lista[0] : ''));
                         l.sap = l.sap || {};
                         l.sap[campo.key] = seleccionado;
-                        const opcionVacia = campo.requerido ? '' : '<option value="">(Sin asignar)</option>';
+                        const opcionVacia = campo.key === 'WarehouseCode' ? '<option value="">Selecciona almacén</option>' : (campo.requerido ? '' : '<option value="">(Sin asignar)</option>');
                         const opciones = lista.map(valor =>
-                            `<option value="${escapeHtml(valor)}" ${String(valor) === String(seleccionado) ? 'selected' : ''}>${escapeHtml(etiquetaOpcionSap(campo.key, valor))}</option>`
+                            `<option value="${escapeHtml(valor)}" ${String(valor) === String(seleccionado) ? 'selected' : ''}>${escapeHtml(etiquetaOpcionSap(campo.key, valor))}${campo.key === 'WarehouseCode' && stockAlmacenPos(itemInventario, valor) !== null ? ' · Stock: ' + stockAlmacenPos(itemInventario, valor).toLocaleString('es-MX') : ''}</option>`
                         ).join('');
                         const claseBusqueda = campo.key === 'AccountCode' ? ' select2-cuenta-sap' : '';
-                        return `<td class="pos-select-cell"><select class="form-select form-select-sm${claseBusqueda}" aria-label="${campo.label} para ${escapeHtml(l.sku)}" onchange="setSapPos(${l.id}, '${campo.key}', this.value)">${opcionVacia}${opciones}</select></td>`;
+                        return `<div class="ref-pos-line-field"><label class="ref-pos-line-label">${escapeHtml(campo.label)}</label><select class="form-select form-select-sm${claseBusqueda}" ${campo.key === 'WarehouseCode' ? 'data-pos-almacen' : ''} aria-label="${campo.label} para ${escapeHtml(l.sku)}" onchange="setSapPos(${l.id}, '${campo.key}', this.value)">${opcionVacia}${opciones}</select></div>`;
                     }).join('');
 
-                    filas += `<tr>
-                                                <td class="pos-articulo-cell"><div class="d-flex align-items-center gap-2">${fotoHtml}<div class="min-w-0"><div class="fw-bold text-truncate" title="${escapeHtml(l.desc)}">${escapeHtml(l.desc)}</div><small class="text-muted">${escapeHtml(l.sku)} · Disponible: ${l.stock}</small></div></div></td>
-                                                <td class="pos-qty-cell"><div class="ref-pos-line-controls"><button type="button" title="Quitar 1" onclick="cambiarCantidadPos(${l.id}, -1)"><i class="bi bi-dash"></i></button><span>${l.cantidad}</span><button type="button" title="Agregar 1" onclick="cambiarCantidadPos(${l.id}, 1)"><i class="bi bi-plus"></i></button></div><button class="btn btn-link text-danger p-0 ms-1 border-0" title="Quitar artículo" onclick="quitarLineaPos(${l.id})"><i class="bi bi-x-circle-fill"></i></button></td>
-                                                ${maquinaCelda}${sapCeldas}
-                                            </tr>`;
+                    filas += `<article class="ref-pos-line-card" data-pos-id="${l.id}">
+                        <div class="ref-pos-line-head">
+                            <div class="ref-pos-line-article">${fotoHtml}<div class="min-w-0"><div class="ref-pos-name">${escapeHtml(l.desc)}</div><small class="text-muted">${escapeHtml(l.sku)} · Disponible: ${l.stock}</small></div></div>
+                            <div class="ref-pos-line-values">
+                                <div><span class="ref-pos-line-label">Cantidad</span><div class="ref-pos-line-controls"><button type="button" title="Quitar 1" onclick="cambiarCantidadPos(${l.id}, -1)"><i class="bi bi-dash"></i></button><input class="ref-pos-qty-input" type="number" min="1" max="${l.stock}" step="1" value="${l.cantidad}" aria-label="Cantidad para ${escapeHtml(l.sku)}" onchange="establecerCantidadPos(${l.id}, this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" /><button type="button" title="Agregar 1" onclick="cambiarCantidadPos(${l.id}, 1)"><i class="bi bi-plus"></i></button></div></div>
+                                <div><span class="ref-pos-line-label">Precio unitario</span>${formatoCostoPos.format(costoUnitario)}</div>
+                                <div><span class="ref-pos-line-label">Importe estimado</span><strong class="ref-pos-line-importe">${formatoCostoPos.format(costoUnitario * l.cantidad)}</strong></div>
+                                <button type="button" class="btn btn-outline-danger btn-sm" title="Quitar artículo" aria-label="Quitar artículo" onclick="quitarLineaPos(${l.id})"><i class="bi bi-trash"></i></button>
+                            </div>
+                        </div>
+                        ${(maquinaCelda || sapCeldas) ? `<div class="ref-pos-line-fields">${maquinaCelda}${sapCeldas}</div>` : ''}
+                    </article>`;
                 });
 
-                cont.html(`<table class="pos-sap-table"><thead><tr><th class="pos-articulo-cell">Artículo</th><th class="pos-qty-cell">Cantidad</th>${maquinaColumna}${encabezadosSap}</tr></thead><tbody>${filas}</tbody></table>`);
+                cont.html(filas);
 
                 if ($.fn.select2) {
                     cont.find('.select2-cuenta-sap').select2({
                         width: '100%',
                         minimumResultsForSearch: 0,
                         dropdownParent: $('#vistaPos')
+                    }).on('select2:open', function () {
+                        const desplegable = $(this).data('select2')?.$dropdown;
+                        if (!desplegable) return;
+                        desplegable.addClass('ref-pos-cuenta-dropdown');
+                        requestAnimationFrame(() => {
+                            const exceso = desplegable[0].getBoundingClientRect().right - window.innerWidth + 12;
+                            if (exceso > 0) {
+                                const contenedor = desplegable.parent();
+                                contenedor.css('left', (parseFloat(contenedor.css('left')) || 0) - exceso);
+                            }
+                        });
                     });
                 }
 
@@ -7911,6 +8023,16 @@
                     const sinMaquina = posLineas.find(l => !(l.maquina || '').trim());
                     if (sinMaquina) {
                         alert(`Asigna la máquina o equipo destino para "${sinMaquina.desc}".`);
+                        return;
+                    }
+                }
+
+                for (const linea of posLineas) {
+                    const almacen = linea.sap?.WarehouseCode;
+                    const item = inventario.find(x => Number(x.id) === Number(linea.id));
+                    const stock = stockAlmacenPos(item, almacen);
+                    if (!almacen || (stock !== null && stock < linea.cantidad)) {
+                        alert(`Selecciona un almacén con stock suficiente para ${linea.sku}.`);
                         return;
                     }
                 }
