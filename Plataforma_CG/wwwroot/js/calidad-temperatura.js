@@ -11,6 +11,8 @@ const temperatura = $("temperatura");
 const observacion = $("observacion");
 const punto = $("punto");
 const campos = $("campos-captura");
+const captura = $("captura");
+const entradaUbicacion = $("codigo-ubicacion");
 const referencia = $("referencia");
 const lote = $("lote");
 const buscarReferenciaBoton = $("buscar-referencia");
@@ -204,7 +206,12 @@ async function cargarEtiqueta(codigo) {
         aplicarEtiqueta(etiqueta);
         if (document.activeElement === entrada) temperatura.focus();
     } catch (error) {
-        if (!consulta.control.signal.aborted) estado.textContent = error.message;
+        if (consulta.control.signal.aborted) return;
+        if (etiquetaAplicada && etiquetaAplicada.codigo !== codigo && codigoUbicacion(entrada.value) === codigo) {
+            entrada.value = etiquetaAplicada.codigo;
+            if (document.activeElement === entrada) entrada.select();
+        }
+        estado.textContent = error.message;
     } finally {
         if (consultaEtiqueta === consulta) consultaEtiqueta = undefined;
     }
@@ -212,9 +219,8 @@ async function cargarEtiqueta(codigo) {
 
 const escaneo = $("escanear-ubicacion");
 if (escaneo) {
-    const entrada = $("codigo-ubicacion");
-    entrada.addEventListener("input", () => {
-        const codigo = codigoUbicacion(entrada.value);
+    entradaUbicacion.addEventListener("input", () => {
+        const codigo = codigoUbicacion(entradaUbicacion.value);
         if (codigo) cargarEtiqueta(codigo);
         else if (consultaEtiqueta) {
             consultaEtiqueta.control.abort();
@@ -224,10 +230,122 @@ if (escaneo) {
     });
     escaneo.addEventListener("submit", evento => {
         evento.preventDefault();
-        const codigo = codigoUbicacion(entrada.value);
+        const codigo = codigoUbicacion(entradaUbicacion.value);
         if (codigo) cargarEtiqueta(codigo);
         else $("estado-ubicacion").textContent = "Escanea una etiqueta de ubicación de SIGO o escribe el código impreso.";
     });
+    escucharEscaneoUbicacion();
+}
+
+function prepararEscaneo() {
+    if (!entradaUbicacion || captura.hidden) return;
+    entradaUbicacion.focus({ preventScroll: true });
+    entradaUbicacion.select();
+}
+
+function escucharEscaneoUbicacion() {
+    const pausa = 120;
+    let pendiente;
+    let temporizador;
+    let finSufijo = 0;
+
+    const disponible = destino => !captura.hidden && !campos.disabled && !$("detalle").open
+        && (captura.contains(destino) || !destino.closest?.("input, textarea, [contenteditable]"));
+
+    function soltarTexto() {
+        clearTimeout(temporizador);
+        const lectura = pendiente;
+        pendiente = undefined;
+        const campo = lectura?.campo;
+        if (!campo) return;
+
+        const { selectionStart: inicio, selectionEnd: fin, maxLength } = campo;
+        const capacidad = maxLength < 0 ? lectura.texto.length : maxLength - campo.value.length + fin - inicio;
+        const texto = lectura.texto.slice(0, Math.max(0, capacidad));
+        if (!texto) return;
+        campo.setRangeText(texto, inicio, fin, "end");
+        campo.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    function recibir(codigo, evento) {
+        clearTimeout(temporizador);
+        pendiente = undefined;
+        evento?.preventDefault();
+        evento?.stopPropagation();
+        finSufijo = performance.now() + pausa;
+        entradaUbicacion.value = codigo;
+        prepararEscaneo();
+        cargarEtiqueta(codigo);
+    }
+
+    function terminarEscaneo() {
+        if (pendiente?.codigo && disponible(pendiente.destino)) recibir(pendiente.codigo);
+        else soltarTexto();
+    }
+
+    function inicioValido(texto) {
+        const valor = texto.toLowerCase();
+        return /^\*?(?:c(?:t[0-9a-f]{0,10})?)?$/.test(valor)
+            || "http://".startsWith(valor) || "https://".startsWith(valor)
+            || /^https?:\/\/\S*$/.test(valor);
+    }
+
+    document.addEventListener("keydown", evento => {
+        if (!disponible(evento.target)) return;
+        const tecla = evento.key;
+        if (tecla === "Shift") return;
+        if (evento.isComposing || evento.ctrlKey || evento.altKey || evento.metaKey || evento.repeat) {
+            soltarTexto();
+            return;
+        }
+        const ahora = performance.now();
+        if (ahora < finSufijo && ["Enter", "Tab", "*"].includes(tecla)) {
+            evento.preventDefault();
+            evento.stopPropagation();
+            return;
+        }
+        finSufijo = 0;
+        if (tecla.length !== 1) {
+            if (pendiente?.codigo && pendiente.destino === evento.target && (tecla === "Enter" || tecla === "Tab"))
+                recibir(pendiente.codigo, evento);
+            else soltarTexto();
+            return;
+        }
+
+        // El handheld escribe una ráfaga. Se retiene solo un posible prefijo de etiqueta.
+        if (pendiente && (pendiente.destino !== evento.target || ahora - pendiente.hora >= pausa)) soltarTexto();
+        let texto = (pendiente?.texto ?? "") + tecla;
+        let codigo = texto.length >= 12 ? codigoUbicacion(texto) : null;
+        if (texto.length > entradaUbicacion.maxLength || (!codigo && !inicioValido(texto))) {
+            soltarTexto();
+            if (!inicioValido(tecla)) return;
+            texto = tecla;
+            codigo = null;
+        }
+        const destino = evento.target;
+        const campo = destino.matches?.('input[type="text"], input:not([type]), textarea')
+            && !destino.readOnly && destino.selectionStart !== null ? destino : null;
+        if (campo) evento.preventDefault();
+        pendiente = { texto, codigo, destino, campo, hora: ahora };
+        clearTimeout(temporizador);
+        temporizador = setTimeout(terminarEscaneo, pausa);
+    }, true);
+
+    function recibirTextoCompleto(evento, texto) {
+        if (!disponible(evento.target) || evento.isComposing || !evento.cancelable || !texto) return;
+        const codigo = codigoUbicacion(texto);
+        if (!codigo) return;
+        soltarTexto();
+        recibir(codigo, evento);
+    }
+
+    document.addEventListener("beforeinput", evento => recibirTextoCompleto(evento, evento.data), true);
+    document.addEventListener("paste", evento => {
+        recibirTextoCompleto(evento, evento.clipboardData?.getData("text"));
+    }, true);
+    document.addEventListener("pointerdown", soltarTexto, true);
+    document.addEventListener("focusout", soltarTexto, true);
+    document.addEventListener("compositionstart", soltarTexto, true);
 }
 
 function estadoReferencia(mensaje = "", tono = "") {
@@ -398,6 +516,7 @@ form.addEventListener("submit", async evento => {
         mostrarMensaje("Medición guardada en la bitácora.", "positive");
         cargarRecientes();
         if (!$("bitacora").hidden) cargarHistorial();
+        prepararEscaneo();
     } catch (error) {
         mostrarMensaje(error.message, "negative");
     } finally {
@@ -582,13 +701,14 @@ async function cargarHistorial(pagina = 1) {
 for (const boton of modulo.querySelectorAll("[data-page]")) {
     boton.addEventListener("click", () => {
         const pagina = boton.dataset.page;
-        $("captura").hidden = pagina !== "captura";
+        captura.hidden = pagina !== "captura";
         $("bitacora").hidden = pagina !== "bitacora";
         for (const tab of modulo.querySelectorAll(".module-nav [data-page]")) {
             tab.setAttribute("aria-pressed", String(tab.dataset.page === pagina));
         }
         if (pagina === "bitacora") cargarHistorial(paginaActual);
         if (!boton.closest(".module-nav")) modulo.querySelector(".module-nav [aria-pressed=true]").focus();
+        if (pagina === "captura") prepararEscaneo();
     });
 }
 $("filtros").addEventListener("submit", evento => {
@@ -603,5 +723,9 @@ cambiarTipo();
 if (etiquetaInicial && escaneo) {
     try { aplicarEtiqueta(etiquetaInicial); }
     catch (error) { $("estado-ubicacion").textContent = error.message; }
+}
+if (document.activeElement === document.body) {
+    if (etiquetaAplicada) temperatura.focus({ preventScroll: true });
+    else prepararEscaneo();
 }
 cargarRecientes();
