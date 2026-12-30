@@ -59,7 +59,7 @@ Entradas AS
         P.FechaProduccion AS Fecha,
         P.CodigoEtiqueta,
         P.Articulo AS SKU,
-        P.PesoNeto AS Kg,
+        CAST(P.PesoNeto AS DECIMAL(18,2)) AS Kg,
         P.LoteId,
         P.Almacen AS AlmacenId,
         P.Estatus
@@ -78,7 +78,7 @@ Salidas AS
         P.FechaProduccion AS Fecha,
         P.CodigoEtiqueta,
         P.Articulo AS SKU,
-        P.PesoNeto AS Kg,
+        CAST(P.PesoNeto AS DECIMAL(18,2)) AS Kg,
         P.LoteId,
         P.Almacen AS AlmacenId,
         P.Estatus
@@ -110,7 +110,7 @@ SELECT
     M.SKU,
     A.Nombre AS Producto,
     COUNT(*) AS CantidadEtiquetas,
-    CAST(SUM(M.Kg) AS DECIMAL(18,3)) AS TotalKg
+    CAST(SUM(M.Kg) AS DECIMAL(18,2)) AS TotalKg
 FROM Movimientos M
 LEFT JOIN TIF_CommerciaNet.dbo.Articulo A
     ON A.ArticuloId = M.SKU
@@ -157,7 +157,7 @@ SELECT
     M.CodigoEtiqueta,
     M.SKU,
     A.Nombre AS Producto,
-    CAST(M.Kg AS DECIMAL(18,3)) AS Kg,
+    CAST(M.Kg AS DECIMAL(18,2)) AS Kg,
     L.Nombre AS Lote,
     AL.Nombre AS Almacen,
     CONVERT(VARCHAR(20), M.Estatus) AS Estatus,
@@ -252,7 +252,7 @@ SELECT
     S.SKU,
     A.Nombre AS Producto,
     COUNT(*) AS CantidadEtiquetas,
-    CAST(SUM(S.Kg) AS DECIMAL(18,3)) AS TotalKg
+    CAST(SUM(S.Kg) AS DECIMAL(18,2)) AS TotalKg
 FROM Salidas S
 LEFT JOIN TIF_CommerciaNet.dbo.Articulo A
     ON A.ArticuloId = S.SKU
@@ -342,7 +342,7 @@ SELECT
     E.SKU,
     A.Nombre AS Producto,
     COUNT(*) AS CantidadEtiquetas,
-    CAST(SUM(E.Kg) AS DECIMAL(18,3)) AS TotalKg
+    CAST(SUM(E.Kg) AS DECIMAL(18,2)) AS TotalKg
 FROM Entradas E
 LEFT JOIN TIF_CommerciaNet.dbo.Articulo A
     ON A.ArticuloId = E.SKU
@@ -383,6 +383,7 @@ ORDER BY
                 string? skuEntrada)
         {
             const string sql = @"
+
 SET NOCOUNT ON;
 
 -- Catálogo inicial de entradas del Excel
@@ -399,48 +400,61 @@ VALUES
 ('Y104'), ('Y112'), ('Y113');
 
 -- Solicitudes que contienen entradas conocidas
--- y al menos una salida dentro del periodo
+-- y al menos una salida registrada.
+-- La fecha oficial será siempre SP.FechaProduccion.
+
 SELECT DISTINCT
-    PL.SolicitudProduccionId
+    SP.SolicitudProduccionId,
+    CONVERT(DATE, SP.FechaProduccion) AS FechaSolicitud
 INTO #Solicitudes
-FROM ProduccionLogistica PL
+FROM SolicitudProduccion SP
+INNER JOIN ProduccionLogistica PL
+    ON PL.SolicitudProduccionId = SP.SolicitudProduccionId
 INNER JOIN Produccion E
     ON E.ProduccionId = PL.ProduccionId
 INNER JOIN #Catalogo C
     ON C.SKU = E.Articulo
-WHERE (@SKUEntrada IS NULL
-       OR E.Articulo = @SKUEntrada)
+WHERE SP.FechaProduccion >= @FechaInicio
+  AND SP.FechaProduccion < DATEADD(DAY, 1, @FechaFin)
+  AND (
+      @SKUEntrada IS NULL
+      OR E.Articulo = @SKUEntrada
+  )
   AND EXISTS (
       SELECT 1
-      FROM Produccion S
-      WHERE S.LoteId = PL.SolicitudProduccionId
-        AND S.FechaProduccion >= @FechaInicio
-        AND S.FechaProduccion < DATEADD(DAY, 1, @FechaFin)
+      FROM Produccion P
+      WHERE P.LoteId = SP.SolicitudProduccionId
   );
 
 -- Todas las entradas del catálogo en esas solicitudes.
--- Una etiqueta se cuenta una sola vez por solicitud.
+-- FechaProduccion = fecha oficial de la solicitud.
+-- FechaEtiqueta = fecha original de producción de la etiqueta.
+
 SELECT DISTINCT
-    PL.SolicitudProduccionId,
+    S.SolicitudProduccionId,
+    S.FechaSolicitud AS FechaProduccion,
+    E.FechaProduccion AS FechaEtiqueta,
     E.ProduccionId,
-    CONVERT(DATE, E.FechaProduccion) AS FechaEntrada,
     E.Articulo AS SKU,
     E.PesoNeto AS Kg
 INTO #Entradas
 FROM #Solicitudes S
 INNER JOIN ProduccionLogistica PL
-    ON PL.SolicitudProduccionId =
-       S.SolicitudProduccionId
+    ON PL.SolicitudProduccionId = S.SolicitudProduccionId
 INNER JOIN Produccion E
     ON E.ProduccionId = PL.ProduccionId
 INNER JOIN #Catalogo C
     ON C.SKU = E.Articulo;
 
--- Salidas reales, cada etiqueta en su propia fecha.
+-- Salidas reales.
+-- Todas se asignan a la fecha oficial de su solicitud.
+-- Se conserva la fecha original de cada etiqueta.
+
 SELECT
     S.SolicitudProduccionId,
+    S.FechaSolicitud AS FechaProduccion,
+    P.FechaProduccion AS FechaEtiqueta,
     P.ProduccionId,
-    CONVERT(DATE, P.FechaProduccion) AS Fecha,
     P.Articulo AS SKU,
     P.PesoNeto AS Kg
 INTO #Salidas
@@ -449,58 +463,66 @@ INNER JOIN Produccion P
     ON P.LoteId = S.SolicitudProduccionId;
 
 -- RESULTADO 1: entradas individuales por etiqueta
+-- La fecha devuelta es la fecha de la solicitud.
+
 SELECT
-    E.FechaEntrada,
+    E.FechaProduccion,
+    E.FechaEtiqueta,
     E.SolicitudProduccionId,
     E.ProduccionId,
     P.CodigoEtiqueta,
     E.SKU,
     A.Nombre AS Producto,
     1 AS CantidadEtiquetas,
-    CAST(E.Kg AS DECIMAL(18,3)) AS TotalKg
+    CAST(E.Kg AS DECIMAL(18,2)) AS TotalKg
 FROM #Entradas E
 INNER JOIN Produccion P
     ON P.ProduccionId = E.ProduccionId
 LEFT JOIN TIF_CommerciaNet.dbo.Articulo A
     ON A.ArticuloId = E.SKU
 ORDER BY
-    E.FechaEntrada,
+    E.FechaProduccion,
     E.SolicitudProduccionId,
     E.ProduccionId;
 
--- RESULTADO 2: salidas por fecha, solicitud y SKU
+-- RESULTADO 2: salidas agrupadas por fecha oficial,
+-- solicitud y SKU.
+
 SELECT
-    S.Fecha,
+    S.FechaProduccion AS Fecha,
     S.SolicitudProduccionId,
     S.SKU,
     A.Nombre AS Producto,
     COUNT(*) AS CantidadEtiquetas,
-    CAST(SUM(S.Kg) AS DECIMAL(18,3)) AS TotalKg
+    CAST(SUM(S.Kg) AS DECIMAL(18,2)) AS TotalKg
 FROM #Salidas S
 LEFT JOIN TIF_CommerciaNet.dbo.Articulo A
     ON A.ArticuloId = S.SKU
-WHERE S.Fecha >= @FechaInicio
-  AND S.Fecha < DATEADD(DAY, 1, @FechaFin)
 GROUP BY
-    S.Fecha,
+    S.FechaProduccion,
     S.SolicitudProduccionId,
     S.SKU,
     A.Nombre
 ORDER BY
-    S.Fecha,
+    Fecha,
     S.SolicitudProduccionId,
     S.SKU;
 
--- RESULTADO 3: solicitudes con salidas
--- que también ocurren fuera del periodo
+-- RESULTADO 3: solicitudes cuyas etiquetas de salida
+-- tienen fechas originales fuera del periodo consultado.
+-- Esto es una advertencia de auditoría, no la fecha de la matriz.
+
 SELECT
     S.SolicitudProduccionId,
-    MIN(S.Fecha) AS PrimeraSalida,
-    MAX(S.Fecha) AS UltimaSalida
+    MIN(S.FechaEtiqueta) AS PrimeraSalida,
+    MAX(S.FechaEtiqueta) AS UltimaSalida
 FROM #Salidas S
-GROUP BY S.SolicitudProduccionId
-HAVING MIN(S.Fecha) < @FechaInicio
-    OR MAX(S.Fecha) > @FechaFin;
+GROUP BY
+    S.SolicitudProduccionId
+HAVING
+    MIN(S.FechaEtiqueta) < CONVERT(DATE, @FechaInicio)
+    OR MAX(S.FechaEtiqueta) >=
+       DATEADD(DAY, 1, CONVERT(DATE, @FechaFin));
 
 DROP TABLE #Salidas;
 DROP TABLE #Entradas;
@@ -523,6 +545,7 @@ DROP TABLE #Catalogo;
 
             var entradas =
                 (await multi.ReadAsync<EntradaVisceras>()).ToList();
+
             var salidas =
                 (await multi.ReadAsync<SalidasVisceras>()).ToList();
 

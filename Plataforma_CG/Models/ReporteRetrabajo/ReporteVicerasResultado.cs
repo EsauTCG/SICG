@@ -2,7 +2,8 @@
 {
     public class EntradaVisceras
     {
-        public DateTime? FechaEntrada { get; set; }
+        public DateTime? FechaProduccion { get; set; }
+        public DateTime? FechaEtiqueta { get; set; }
         public int SolicitudProduccionId { get; set; }
         public string SKU { get; set; } = "";
         public string Producto { get; set; } = "";
