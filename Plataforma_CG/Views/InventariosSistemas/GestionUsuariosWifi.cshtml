@@ -215,6 +215,7 @@
                     <button type="button" class="wifi-button" disabled title="Ejecuta el script UsuariosWifi_Seguridad.sql"><i class="bi bi-file-earmark-pdf"></i> Generar PDF</button>
                 }
                 <button type="button" class="wifi-button" id="wifiAudit"><i class="bi bi-clock-history"></i> Bitácora</button>
+                <button type="button" class="wifi-button" id="wifiImportOpen"><i class="bi bi-file-earmark-excel"></i> Carga masiva</button>
                 <button type="button" class="wifi-button wifi-button-primary" id="wifiNew"><i class="bi bi-person-plus"></i> Nuevo usuario</button>
             }
             else
@@ -373,6 +374,38 @@
     </section>
 </div>
 <div class="wifi-toast" id="wifiToast" role="status"></div>
+
+@if (ViewBag.WifiSecuritySchemaReady == true)
+{
+    <div class="wifi-modal-backdrop" id="wifiImportModal" role="dialog" aria-modal="true" aria-labelledby="wifiImportTitle">
+        <section class="wifi-modal wifi-modal-audit">
+            <header class="wifi-modal-header"><i class="bi bi-file-earmark-excel"></i><div><h2 id="wifiImportTitle">Carga masiva de usuarios Wi-Fi</h2><p>Revisa las cuentas antes de registrarlas.</p></div><button type="button" class="wifi-modal-close" id="wifiImportClose" aria-label="Cerrar">×</button></header>
+            <div class="wifi-modal-body">
+                <form id="wifiImportForm">
+                    @Html.AntiForgeryToken()
+                    <div class="wifi-form-field"><label for="wifiImportFile">Archivo Excel (.xlsx, máximo 5 MB)</label><input type="file" id="wifiImportFile" name="archivo" accept=".xlsx" required></div>
+                    <p class="wifi-help">Se requieren Cuenta y Contraseña. Cuenta se usará como Usuario y su primer segmento como área. Contraseña se usará como No. empleado y contraseña. Deshabilitado = Sí se importa como Inactivo.</p>
+                    <div class="wifi-form-field"><label><input type="checkbox" id="wifiImportCorregir"> Corregir Usuario de registros cargados anteriormente</label></div>
+                    <p class="wifi-help">Si activas esta opción, se actualizará solo Usuario cuando el No. empleado coincida con Contraseña y el Usuario actual sea ese mismo número.</p>
+                    <button type="button" class="wifi-button" id="wifiImportPreview"><i class="bi bi-eye"></i> Revisar archivo</button>
+                    <div id="wifiImportReview" hidden>
+                        <section class="wifi-form-section" style="margin-top:14px">
+                            <div class="wifi-form-section-title">Áreas del Excel</div>
+                            <div class="wifi-form-grid" id="wifiImportAreas"></div>
+                        </section>
+                        <p class="wifi-help">Usuario se toma de Cuenta. Si se repite una cuenta o número de empleado, se conserva la fila «En uso». En caso de empate se conserva la primera. Las áreas faltantes se crean al importar y las inactivas se reactivan.</p>
+                        <div class="wifi-table-wrap" style="max-height:300px;overflow:auto;margin-top:10px">
+                            <table class="wifi-table" style="min-width:680px"><thead><tr><th>Incluir</th><th>Fila</th><th>Nombre</th><th>Usuario (Cuenta)</th><th>Área origen</th><th>Estado Excel</th><th>Estado SIGO</th><th>Observación</th></tr></thead><tbody id="wifiImportRows"></tbody></table>
+                        </div>
+                    </div>
+                    <p id="wifiImportMessage" role="status" style="margin:10px 0 0"></p>
+                    <div id="wifiImportErrors" style="max-height:150px;overflow:auto"></div>
+                </form>
+            </div>
+            <footer class="wifi-modal-footer"><button type="button" class="wifi-button" id="wifiImportCancel">Cerrar</button><button type="button" class="wifi-button wifi-button-primary" id="wifiImportSave" disabled>Importar seleccionados</button></footer>
+        </section>
+    </div>
+}
 
 <script>
     (() => {
@@ -614,5 +647,87 @@
             }
         });
         filtrar();
+    })();
+</script>
+
+<script>
+    (() => {
+        const modal = document.getElementById('wifiImportModal');
+        if (!modal) return;
+        const byId = id => document.getElementById(id);
+        const form = byId('wifiImportForm'), file = byId('wifiImportFile');
+        const preview = byId('wifiImportPreview'), save = byId('wifiImportSave');
+        const review = byId('wifiImportReview'), areas = byId('wifiImportAreas');
+        const corregir = byId('wifiImportCorregir');
+        const rows = byId('wifiImportRows'), message = byId('wifiImportMessage'), errors = byId('wifiImportErrors');
+        let selectedFile = null;
+        const reset = () => {
+            selectedFile = null; review.hidden = true; save.disabled = true;
+            areas.replaceChildren(); rows.replaceChildren(); errors.replaceChildren(); message.textContent = '';
+        };
+        const close = () => { modal.classList.remove('is-open'); document.body.style.overflow = ''; if (selectedFile && save.dataset.completed === 'true') location.reload(); };
+        byId('wifiImportOpen').addEventListener('click', () => {
+            form.reset(); reset(); delete save.dataset.completed;
+            modal.classList.add('is-open'); document.body.style.overflow = 'hidden'; file.focus();
+        });
+        byId('wifiImportClose').addEventListener('click', close);
+        byId('wifiImportCancel').addEventListener('click', close);
+        modal.addEventListener('click', event => { if (event.target === modal) close(); });
+        document.addEventListener('keydown', event => { if (event.key === 'Escape' && modal.classList.contains('is-open')) close(); });
+        file.addEventListener('change', reset);
+        corregir.addEventListener('change', reset);
+        form.addEventListener('submit', event => event.preventDefault());
+        const post = async (url, opciones) => {
+            const body = new FormData();
+            body.append('__RequestVerificationToken', form.querySelector('[name="__RequestVerificationToken"]').value);
+            body.append('archivo', selectedFile || file.files[0]);
+            body.append('corregirExistentes', String(corregir.checked));
+            if (opciones) body.append('opciones', JSON.stringify(opciones));
+            const response = await fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, body });
+            let result;
+            try { result = await response.json(); } catch { throw new Error('No se pudo completar la solicitud. Verifica tus permisos.'); }
+            if (!response.ok || !result.ok) throw new Error(result.mensaje || 'No se pudo completar la solicitud.');
+            return result;
+        };
+        const addCell = (tr, value) => { const td = document.createElement('td'); td.textContent = value ?? ''; tr.append(td); return td; };
+        preview.addEventListener('click', async () => {
+            reset(); delete save.dataset.completed;
+            if (!file.files.length) { file.reportValidity(); return; }
+            selectedFile = file.files[0]; preview.disabled = true; message.textContent = 'Leyendo archivo…';
+            try {
+                const result = await post('@Url.Action("VistaPreviaUsuariosWifiExcel", "InventariosSistemas")');
+                for (const area of result.areas) {
+                    const field = document.createElement('div'); field.className = 'wifi-form-field';
+                    const label = document.createElement('span'); label.textContent = area.nombre + ' · ' + area.accion;
+                    field.append(label); areas.append(field);
+                }
+                for (const f of result.filas) {
+                    const tr = document.createElement('tr'); tr.dataset.fila = f.fila;
+                    const include = document.createElement('input'); include.type = 'checkbox'; include.checked = !f.error; include.disabled = Boolean(f.error); include.className = 'wifi-import-include';
+                    addCell(tr, '').append(include); addCell(tr, f.fila); addCell(tr, f.nombre); addCell(tr, f.cuenta); addCell(tr, f.areaOrigen);
+                    addCell(tr, f.estadoOrigen || 'Sin dato'); addCell(tr, f.estado);
+                    addCell(tr, f.error || (f.actualizar ? 'Actualizar Usuario existente' : 'Alta nueva')); rows.append(tr);
+                }
+                review.hidden = false; save.disabled = false;
+                message.textContent = `${result.filas.length} filas leídas. Revisa áreas y observaciones antes de importar.`;
+            } catch (error) { message.textContent = error.message; selectedFile = null; }
+            finally { preview.disabled = false; }
+        });
+        save.addEventListener('click', async () => {
+            if (!selectedFile) return;
+            const selected = Array.from(rows.querySelectorAll('tr')).filter(tr => tr.querySelector('.wifi-import-include').checked);
+            if (!selected.length) { message.textContent = 'Selecciona al menos una fila.'; return; }
+            const opciones = {
+                corregirExistentes: corregir.checked,
+                filasSeleccionadas: selected.map(tr => Number(tr.dataset.fila))
+            };
+            save.disabled = true; preview.disabled = true; errors.replaceChildren(); message.textContent = 'Importando…';
+            try {
+                const result = await post('@Url.Action("ImportarUsuariosWifiExcel", "InventariosSistemas")', opciones);
+                message.textContent = `Importados ${result.importados}. Actualizados ${result.actualizados}. Omitidos ${result.omitidos}. Áreas creadas: ${result.areasCreadas}. Reactivadas: ${result.areasReactivadas}. Cierra para actualizar el directorio.`;
+                (result.errores || []).forEach(e => { const p = document.createElement('div'); p.textContent = `Fila ${e.fila}: ${e.mensaje}`; errors.append(p); });
+                save.dataset.completed = 'true';
+            } catch (error) { message.textContent = error.message; save.disabled = false; preview.disabled = false; }
+        });
     })();
 </script>

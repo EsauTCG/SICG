@@ -26,6 +26,14 @@ namespace Plataforma_CG.Controllers
             _logger = logger;
         }
 
+        // Vista preliminar del desglose de pago por lote.
+        [HttpGet("DesglosePagoCanales", Name = "PreciosCanalesDesglosePago")]
+        [RevisarPermiso(ClaveModulo, "LEER")]
+        public IActionResult DesglosePagoCanales()
+        {
+            return View("~/Views/Comercial/DesglosePagoCanales.cshtml");
+        }
+
         [HttpGet("")]
         [HttpGet("Index")]
         [HttpGet("/Comercial/PreciosCanales")]
@@ -102,15 +110,20 @@ namespace Plataforma_CG.Controllers
                 .Where(item => item.ProveedorCodigo == proveedor
                     && item.Planta == planta
                     && item.TipoCanal == tipoCanal)
-                .Select(item => item.ArticuloId)
-                .OrderBy(item => item)
+                .Select(item => new { item.ArticuloId, item.PorSexo })
+                .OrderBy(item => item.ArticuloId)
                 .ToListAsync(cancellationToken);
 
             var clasificaciones = await CargarClasificacionesCatalogoAsync(
                 tipoCanal,
                 cancellationToken);
 
-            return Ok(new { articulosAsignados, clasificaciones });
+            return Ok(new
+            {
+                articulosAsignados = articulosAsignados.Select(x => x.ArticuloId),
+                idsPorSexo = articulosAsignados.Where(x => x.PorSexo).Select(x => x.ArticuloId),
+                clasificaciones
+            });
         }
 
         [HttpPost("GuardarClasificacionesProveedor")]
@@ -150,6 +163,10 @@ namespace Plataforma_CG.Controllers
             if (articulos.Any(id => !idsValidosSet.Contains(id)))
                 return BadRequest(new { mensaje = "Una o más clasificaciones no están disponibles." });
 
+            var idsPorSexo = request.IdsPorSexo?.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (idsPorSexo != null && idsPorSexo.Any(id => !articulos.Contains(id, StringComparer.OrdinalIgnoreCase)))
+                return BadRequest(new { mensaje = "Los SKU por sexo deben estar asignados al proveedor." });
+
             var existentes = await _context.Set<ProveedorClasificacionCanal>()
                 .Where(item => item.ProveedorCodigo == request.Proveedor
                     && item.Planta == request.Planta
@@ -167,13 +184,17 @@ namespace Plataforma_CG.Controllers
                 .Where(id => !existentesIds.Contains(id))
                 .Where(idsValidosSet.Contains)
                 .ToList();
+            var cambiarModo = idsPorSexo == null
+                ? new List<ProveedorClasificacionCanal>()
+                : existentes.Where(item => articulosSolicitados.Contains(item.ArticuloId)
+                    && item.PorSexo != idsPorSexo.Contains(item.ArticuloId)).ToList();
 
             var permisosEfectivos = await PermisosHelper.ObtenerPermisoEfectivoAsync(
                 _permisosContext,
                 User?.Identity?.Name ?? string.Empty,
                 ClaveModulo);
 
-            if (agregar.Count > 0 && !permisosEfectivos.PuedeEscribir)
+            if ((agregar.Count > 0 || cambiarModo.Count > 0) && !permisosEfectivos.PuedeEscribir)
                 return StatusCode(403, new { mensaje = "No tienes permiso para asignar clasificaciones." });
 
             if (quitar.Count > 0 && !permisosEfectivos.PuedeEliminar)
@@ -181,6 +202,14 @@ namespace Plataforma_CG.Controllers
 
             var usuario = User?.Identity?.Name;
             var ahora = DateTime.Now;
+            foreach (var item in cambiarModo)
+            {
+                _context.Set<PrecioCanalMovimiento>().Add(CrearMovimiento(
+                    request.Proveedor, item.ArticuloId, request.Planta, request.TipoCanal,
+                    "ModoPrecio", null, item.PorSexo ? 1m : 0m,
+                    idsPorSexo!.Contains(item.ArticuloId) ? 1m : 0m, usuario, ahora));
+                item.PorSexo = idsPorSexo!.Contains(item.ArticuloId);
+            }
             _context.Set<ProveedorClasificacionCanal>().RemoveRange(quitar);
 
             var nuevasAsignaciones = agregar
@@ -190,6 +219,7 @@ namespace Plataforma_CG.Controllers
                     Planta = request.Planta,
                     TipoCanal = request.TipoCanal,
                     ArticuloId = id,
+                    PorSexo = idsPorSexo?.Contains(id) == true,
                     UsuarioAsignacion = usuario,
                     FechaAsignacion = ahora
                 })
@@ -224,7 +254,7 @@ namespace Plataforma_CG.Controllers
                     && p.Planta == planta
                     && p.TipoCanal == tipoCanal
                     && p.FechaInicioSemana == lunes)
-                .Select(p => new { articuloId = p.ArticuloId, precio = p.Precio })
+                .Select(p => new { articuloId = p.ArticuloId, sexo = p.Sexo, precio = p.Precio })
                 .ToListAsync(cancellationToken);
 
             return Ok(new { fechaInicio = lunes, fechaFin = lunes.AddDays(6), precios });
@@ -280,6 +310,7 @@ namespace Plataforma_CG.Controllers
                 {
                     articuloId = p.ArticuloId,
                     fechaInicioSemana = p.FechaInicioSemana,
+                    sexo = p.Sexo,
                     precio = p.Precio
                 })
                 .ToListAsync(cancellationToken);
@@ -300,42 +331,45 @@ namespace Plataforma_CG.Controllers
                 tipoCanal,
                 cancellationToken);
 
-            var articulosProveedor = await _context.Set<ProveedorClasificacionCanal>()
+            var asignaciones = await _context.Set<ProveedorClasificacionCanal>()
                 .AsNoTracking()
                 .Where(x => x.ProveedorCodigo == proveedor
                     && x.Planta == planta
                     && x.TipoCanal == tipoCanal)
-                .Select(x => x.ArticuloId)
+                .Select(x => new { x.ArticuloId, x.PorSexo })
                 .ToListAsync(cancellationToken);
 
-            return Ok(new { semanas, precios, taras, articulosProveedor, clasificaciones });
+            return Ok(new
+            {
+                semanas, precios, taras, clasificaciones,
+                articulosProveedor = asignaciones.Select(x => x.ArticuloId),
+                idsPorSexo = asignaciones.Where(x => x.PorSexo).Select(x => x.ArticuloId)
+            });
         }
 
         [HttpGet("Movimientos")]
         [RevisarPermiso(ClaveModulo, "LEER")]
         public async Task<IActionResult> Movimientos(
-            string proveedor,
-            string planta,
-            string tipoCanal,
+            long? antesId,
             CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(proveedor)
-                || (planta != "P1" && planta != "TIF")
-                || !TipoCanalValido(tipoCanal))
-                return BadRequest(new { mensaje = "Selecciona un proveedor, planta y tipo válidos." });
+            const int limite = 100;
+            var consulta = _context.Set<PrecioCanalMovimiento>().AsNoTracking();
+            if (antesId.HasValue)
+                consulta = consulta.Where(m => m.Id < antesId.Value);
 
-            var registros = await _context.Set<PrecioCanalMovimiento>()
-                .AsNoTracking()
-                .Where(m => m.ProveedorCodigo == proveedor
-                    && m.Planta == planta
-                    && m.TipoCanal == tipoCanal)
-                .OrderByDescending(m => m.FechaMovimiento)
-                .Take(500)
+            var registros = await consulta
+                .OrderByDescending(m => m.Id)
+                .Take(limite + 1)
                 .Select(m => new
                 {
                     m.Id,
+                    m.ProveedorCodigo,
+                    m.Planta,
+                    m.TipoCanal,
                     m.ArticuloId,
                     m.CampoModificado,
+                    m.Sexo,
                     m.FechaInicioSemana,
                     m.ValorAnterior,
                     m.ValorNuevo,
@@ -343,6 +377,19 @@ namespace Plataforma_CG.Controllers
                     m.FechaMovimiento
                 })
                 .ToListAsync(cancellationToken);
+
+            var hayMas = registros.Count > limite;
+            if (hayMas)
+                registros.RemoveAt(limite);
+
+            var codigos = registros.Select(m => m.ProveedorCodigo).Distinct().ToList();
+            var proveedores = await _context.ProveedorSap.AsNoTracking()
+                .Where(p => codigos.Contains(p.Proveedor))
+                .Select(p => new { p.Proveedor, p.NombreProveedor })
+                .ToListAsync(cancellationToken);
+            var nombresProveedor = proveedores
+                .GroupBy(p => p.Proveedor, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().NombreProveedor, StringComparer.OrdinalIgnoreCase);
 
             var ids = registros
                 .Select(m => m.ArticuloId)
@@ -363,9 +410,15 @@ namespace Plataforma_CG.Controllers
             var movimientos = registros.Select(m => new
             {
                 m.Id,
+                m.ProveedorCodigo,
+                proveedorNombre = nombresProveedor.GetValueOrDefault(m.ProveedorCodigo),
+                m.Planta,
+                m.TipoCanal,
+                sexo = m.Sexo,
                 m.ArticuloId,
                 clasificacion = nombres.GetValueOrDefault(m.ArticuloId, "Clasificación no disponible"),
-                movimiento = m.CampoModificado == "Precio" ? "Precio semanal" : "Tara",
+                movimiento = m.CampoModificado == "Precio" ? "Precio semanal"
+                    : m.CampoModificado == "ModoPrecio" ? "Modo de precio" : "Tara",
                 semana = m.FechaInicioSemana.HasValue
                     ? $"Semana {ISOWeek.GetWeekOfYear(m.FechaInicioSemana.Value):00} / {ISOWeek.GetYear(m.FechaInicioSemana.Value)}"
                     : "—",
@@ -375,7 +428,10 @@ namespace Plataforma_CG.Controllers
                 m.FechaMovimiento
             });
 
-            return Ok(new { movimientos, limite = 500 });
+            var siguiente = hayMas
+                ? registros[^1].Id.ToString(CultureInfo.InvariantCulture)
+                : null;
+            return Ok(new { movimientos, siguiente });
         }
 
         [HttpPost("Guardar")]
@@ -395,6 +451,7 @@ namespace Plataforma_CG.Controllers
 
             if (request.Precios.Any(p =>
                 string.IsNullOrWhiteSpace(p.ArticuloId)
+                || p.Sexo != "G"
                 || p.Precio < 0
                 || p.Precio > 999999999999999m))
                 return BadRequest(new { mensaje = "Revisa los artículos y precios capturados." });
@@ -422,12 +479,19 @@ namespace Plataforma_CG.Controllers
             if (ids.Any(id => !idsValidosSet.Contains(id)))
                 return BadRequest(new { mensaje = "Una o más clasificaciones ya no están disponibles." });
 
+            if (await _context.Set<ProveedorClasificacionCanal>().AnyAsync(a =>
+                a.ProveedorCodigo == request.Proveedor && a.Planta == request.Planta
+                && a.TipoCanal == request.TipoCanal && ids.Contains(a.ArticuloId)
+                && a.PorSexo, cancellationToken))
+                return BadRequest(new { mensaje = "Usa la matriz para guardar precios por sexo." });
+
             var ahora = DateTime.Now;
             var existentes = await _context.Set<PrecioCanalSemana>()
                 .Where(p => p.ProveedorCodigo == request.Proveedor
                     && p.Planta == request.Planta
                     && p.TipoCanal == request.TipoCanal
                     && p.FechaInicioSemana == lunes
+                    && p.Sexo == "G"
                     && ids.Contains(p.ArticuloId))
                 .ToDictionaryAsync(p => p.ArticuloId, cancellationToken);
 
@@ -511,6 +575,7 @@ namespace Plataforma_CG.Controllers
 
             if (preciosSolicitados.Count + tarasSolicitadas.Count > 1000
                 || preciosSolicitados.Any(p => string.IsNullOrWhiteSpace(p.ArticuloId)
+                    || (p.Sexo != "G" && p.Sexo != "M" && p.Sexo != "H")
                     || p.Precio < 0 || p.Precio > 999999999999999m
                     || !ParametrosSemanaValidos(request.Proveedor, request.Planta, request.TipoCanal,
                         p.Anio, p.Semana, out _))
@@ -546,14 +611,23 @@ namespace Plataforma_CG.Controllers
             if (ids.Any(id => !idsValidosSet.Contains(id)))
                 return BadRequest(new { mensaje = "Una o más clasificaciones ya no están disponibles." });
 
+            var modos = await _context.Set<ProveedorClasificacionCanal>().AsNoTracking()
+                .Where(a => a.ProveedorCodigo == request.Proveedor && a.Planta == request.Planta
+                    && a.TipoCanal == request.TipoCanal && ids.Contains(a.ArticuloId))
+                .ToDictionaryAsync(a => a.ArticuloId, a => a.PorSexo, cancellationToken);
+            if (preciosSolicitados.Any(p => !modos.TryGetValue(p.ArticuloId.Trim(), out var porSexo)
+                || (porSexo ? p.Sexo == "G" : p.Sexo != "G")))
+                return BadRequest(new { mensaje = "El sexo del precio no coincide con la configuración del SKU. Recarga la matriz." });
+
             var cambios = preciosSolicitados.Select(item => new
             {
                 ArticuloId = item.ArticuloId.Trim(),
+                item.Sexo,
                 FechaInicio = ISOWeek.ToDateTime(item.Anio, item.Semana, DayOfWeek.Monday).Date,
                 item.Precio
             }).ToList();
             var clavesDuplicadas = cambios
-                .GroupBy(x => new { x.ArticuloId, x.FechaInicio })
+                .GroupBy(x => new { x.ArticuloId, x.FechaInicio, x.Sexo })
                 .Any(grupo => grupo.Count() > 1);
             if (clavesDuplicadas)
                 return BadRequest(new { mensaje = "La matriz contiene celdas duplicadas." });
@@ -579,13 +653,13 @@ namespace Plataforma_CG.Controllers
                         && ids.Contains(p.ArticuloId))
                     .ToListAsync(cancellationToken);
             }
-            var porClave = existentes.ToDictionary(p => (p.ArticuloId, p.FechaInicioSemana));
+            var porClave = existentes.ToDictionary(p => (p.ArticuloId, p.FechaInicioSemana, p.Sexo));
 
             var ahora = DateTime.Now;
             var usuario = User?.Identity?.Name;
             foreach (var item in cambios)
             {
-                if (porClave.TryGetValue((item.ArticuloId, item.FechaInicio), out var existente))
+                if (porClave.TryGetValue((item.ArticuloId, item.FechaInicio, item.Sexo), out var existente))
                 {
                     if (existente.Precio != item.Precio)
                     {
@@ -604,7 +678,7 @@ namespace Plataforma_CG.Controllers
                             precioAnterior,
                             item.Precio,
                             usuario,
-                            ahora));
+                            ahora, item.Sexo));
                     }
                 }
                 else
@@ -615,6 +689,7 @@ namespace Plataforma_CG.Controllers
                         ArticuloId = item.ArticuloId,
                         Planta = request.Planta,
                         TipoCanal = request.TipoCanal,
+                        Sexo = item.Sexo,
                         FechaInicioSemana = item.FechaInicio,
                         Precio = item.Precio,
                         UsuarioRegistro = usuario,
@@ -632,7 +707,7 @@ namespace Plataforma_CG.Controllers
                         null,
                         item.Precio,
                         usuario,
-                        ahora));
+                        ahora, item.Sexo));
                 }
             }
 
@@ -736,7 +811,8 @@ namespace Plataforma_CG.Controllers
             decimal? valorAnterior,
             decimal valorNuevo,
             string? usuario,
-            DateTime fechaMovimiento)
+            DateTime fechaMovimiento,
+            string? sexo = null)
         {
             return new PrecioCanalMovimiento
             {
@@ -745,6 +821,7 @@ namespace Plataforma_CG.Controllers
                 Planta = planta,
                 TipoCanal = tipoCanal,
                 CampoModificado = campo,
+                Sexo = sexo,
                 FechaInicioSemana = fechaInicioSemana,
                 ValorAnterior = valorAnterior,
                 ValorNuevo = valorNuevo,
@@ -853,10 +930,12 @@ namespace Plataforma_CG.Controllers
             public string Planta { get; set; } = string.Empty;
             public string TipoCanal { get; set; } = string.Empty;
             public List<string> ArticuloIds { get; set; } = new();
+            public List<string>? IdsPorSexo { get; set; }
         }
 
         public sealed class PrecioCanalItemRequest
         {
+            public string Sexo { get; set; } = "G";
             public string ArticuloId { get; set; } = string.Empty;
             public int Anio { get; set; }
             public int Semana { get; set; }

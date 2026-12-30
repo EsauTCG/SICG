@@ -63,11 +63,31 @@
     .salidas-page .sal-controls .form-control, .salidas-page .sal-controls .form-select { min-height: 36px; border-radius: 8px; }
     .salidas-page .sal-stat { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 82px; }
     .salidas-page .sal-stat strong { font-size: clamp(1.15rem, 2vw, 1.55rem); line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .salidas-page .sal-stat:last-child { border: 1px solid var(--s-accent); border-top-width: 4px; background: var(--s-head); }
+    .salidas-page .sal-stat:last-child strong { color: var(--s-accent); }
     .salidas-page .sal-title { display: flex; align-items: center; gap: 5px; }
     .salidas-page .sal-table-wrap { border-radius: 10px; }
     .salidas-page .sal-table th { letter-spacing: .035em; }
     .salidas-page .sal-table tbody tr:nth-child(even) { background: var(--s-head); }
     .salidas-page .sal-table tbody tr:hover { box-shadow: inset 3px 0 var(--s-accent); }
+    .sal-folio-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
+    .sal-folio-tools input { max-width: 430px; background: var(--es-field, var(--s-bg)); color: var(--s-ink); border-color: var(--s-line); }
+    .sal-folios { max-height: 72vh; overflow: auto; }
+    .sal-folio { border: 1px solid var(--s-line); border-radius: 10px; margin-bottom: 9px; background: var(--s-bg); }
+    .sal-folio > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 14px; cursor: pointer; list-style: none; background: var(--s-head); border-radius: 10px; }
+    .sal-folio > summary::-webkit-details-marker { display: none; }
+    .sal-folio > summary::before { content: "▸"; color: var(--s-accent); }
+    .sal-folio[open] > summary::before { content: "▾"; }
+    .sal-folio-num { font-weight: 800; color: var(--s-accent); }
+    .sal-folio-total { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding: 6px 12px; border: 1px solid var(--s-line); border-radius: 9px; background: var(--s-bg); font-variant-numeric: tabular-nums; }
+    .sal-folio-total small { font-size: .68rem; color: var(--s-muted); font-weight: 700; text-transform: uppercase; }
+    .sal-folio-total strong { font-size: 1.12rem; font-weight: 800; color: var(--s-accent); }
+    .sal-folio-body { overflow-x: auto; padding: 4px 10px 10px; }
+    .sal-folio-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .sal-folio-table th, .sal-folio-table td { padding: 8px; border-bottom: 1px solid var(--s-line); text-align: left; }
+    .sal-folio-table th { color: var(--s-muted); font-size: .7rem; text-transform: uppercase; }
+    .sal-folio-table .num { text-align: right; white-space: nowrap; }
+    .sal-folio-table details { color: var(--s-muted); font-size: .73rem; }
     .sal-modal { padding: 0; width: min(860px, 94vw); max-height: 90vh; box-shadow: 0 18px 60px #0004; }
     .sal-modal .sal-modal-header { padding: 18px 20px; border-bottom: 1px solid var(--es-line, #ddd); background: var(--es-head, #f8fafc); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .sal-modal .sal-modal-header h4 { margin: 0; font-weight: 800; }
@@ -147,25 +167,26 @@
         <div class="sal-card sal-stat"><span class="sal-label">Documentos</span><strong id="salDocs">0</strong></div>
         <div class="sal-card sal-stat"><span class="sal-label">Líneas de material</span><strong id="salLineas">0</strong></div>
         <div class="sal-card sal-stat"><span class="sal-label">Cantidad acumulada</span><strong id="salCantidad">0</strong></div>
-        <div class="sal-card sal-stat"><span class="sal-label">Total de línea SAP</span><strong id="salTotal">$0.00</strong></div>
+        <div class="sal-card sal-stat"><span class="sal-label">Total del diario · moneda local</span><strong id="salTotal">0.00</strong></div>
     </section>
     <section class="sal-card">
         <div class="sal-heading"><h4 class="sal-title"><i class="bi bi-calendar3 me-1"></i>Gasto diario por área y almacén</h4><span class="sal-small" id="salEstadoResumen">Sin consulta</span></div>
+        <div class="sal-small" id="salEstadoImportes" role="status"></div>
         <div class="sal-table-wrap sal-resumen-wrap">
             <table class="sal-table sal-resumen-table">
-                <thead><tr><th>Fecha</th><th>Planta</th><th>Área</th><th>Almacén</th><th class="num">Documentos</th><th class="num">Líneas</th><th class="num">Gasto SAP</th></tr></thead>
+                <thead><tr><th>Fecha</th><th>Planta</th><th>Área</th><th>Almacén</th><th class="num">Documentos</th><th class="num">Líneas</th><th class="num">Importe del diario</th></tr></thead>
                 <tbody id="salResumenDiario"><tr><td colspan="7" class="sal-empty">Consulta SAP o abre el historial guardado.</td></tr></tbody>
             </table>
         </div>
     </section>
     <section class="sal-card" id="salDetalle">
         <div class="sal-heading"><h4 class="sal-title"><i class="bi bi-list-ul me-1"></i>Detalle de salidas</h4><span class="sal-small" id="salResumen"></span></div>
-        <div class="sal-table-wrap">
-            <table class="sal-table">
-                <thead><tr><th>Fecha</th><th>Salida SAP</th><th>Planta</th><th>Almacén</th><th>Material</th><th>Descripción</th><th class="num">Cantidad</th><th class="num">Precio SAP</th><th class="num">Total SAP</th></tr></thead>
-                <tbody id="salFilas"><tr><td colspan="9" class="sal-empty">Selecciona fechas y consulta SAP.</td></tr></tbody>
-            </table>
+        <div class="sal-folio-tools">
+            <input type="search" id="salBuscarFolio" class="form-control form-control-sm" placeholder="Buscar folio SAP, SKU, descripción o almacén..." aria-label="Buscar en las salidas" />
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="salExpandir">Expandir folios</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="salContraer">Contraer</button>
         </div>
+        <div class="sal-folios" id="salFilas"></div>
     </section>
 </main>
 <dialog class="sal-modal" id="salSapModal" aria-labelledby="salSapTitulo">
@@ -213,7 +234,8 @@
 (() => {
     const el = id => document.getElementById(id);
     const numero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
-    const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+    const dinero = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const precio = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
     const fechaHoraMexico = new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', dateStyle: 'short', timeStyle: 'short' });
     const tokenSolicitud = () => document.querySelector('input[name="__RequestVerificationToken"]').value;
     const fecha = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
@@ -221,10 +243,10 @@
     let filasSap = [];
     function fechas() { el('salFecha').value = fecha(hoy); }
     fechas();
-    function mostrar(filas) {
+    function mostrar(foliosPlanta, filas) {
         const pdf = el('salPdf');
         if (filas.length) {
-            const parametros = new URLSearchParams({ fecha: el('salFecha').value });
+            const parametros = new URLSearchParams({ fecha: filas[0].fecha });
             if (el('salPlanta').value) parametros.set('planta', el('salPlanta').value);
             pdf.href = '/Operaciones/SalidasProduccionSap/ReportePdf?' + parametros;
             pdf.classList.remove('disabled'); pdf.setAttribute('aria-disabled', 'false');
@@ -232,49 +254,101 @@
             pdf.removeAttribute('href'); pdf.classList.add('disabled'); pdf.setAttribute('aria-disabled', 'true');
         }
         const cuerpo = el('salFilas'); cuerpo.replaceChildren();
-        el('salDocs').textContent = numero.format(new Set(filas.map(x => x.docEntry)).size);
+        el('salDocs').textContent = numero.format(foliosPlanta.length);
         el('salLineas').textContent = numero.format(filas.length);
         el('salCantidad').textContent = numero.format(filas.reduce((a,x) => a + Number(x.cantidad || 0),0));
-        el('salTotal').textContent = dinero.format(filas.reduce((a,x) => a + Number(x.totalLineaSap || 0),0));
-        el('salResumen').textContent = filas.length ? numero.format(filas.length) + ' líneas' : '';
-        if (!filas.length) {
-            const tr = document.createElement('tr'), td = document.createElement('td');
-            td.colSpan = 9; td.className = 'sal-empty'; td.textContent = 'Sin salidas para la cuenta y el rango seleccionado.';
-            tr.append(td); cuerpo.append(tr); return;
+        const importes = foliosPlanta.filter(f => f.incluido && f.neto != null);
+        el('salTotal').textContent = filas.length && !importes.length ? '—' : dinero.format(importes.reduce((a, f) => a + f.neto, 0));
+        const pendientes = foliosPlanta.filter(f => f.neto == null).length;
+        const compartidos = foliosPlanta.filter(f => !f.incluido).length;
+        el('salEstadoImportes').textContent = [
+            pendientes ? `${numero.format(pendientes)} folio(s) sin importe guardado del diario. Consulta SAP para actualizar el día.` : '',
+            compartidos ? `${numero.format(compartidos)} folio(s) de varias plantas. Su importe completo se suma en Todas.` : ''
+        ].filter(Boolean).join(' ');
+        const busqueda = el('salBuscarFolio').value.trim().toLocaleLowerCase('es-MX');
+        const coincide = x => [x.documentoSap, x.docEntry, x.sku, x.descripcion, x.planta, x.almacen, x.dimension3]
+            .some(v => String(v ?? '').toLocaleLowerCase('es-MX').includes(busqueda));
+        const folios = foliosPlanta.filter(f => !busqueda || f.visibles.some(coincide))
+            .sort((a,b) => Number(b.visibles[0].documentoSap) - Number(a.visibles[0].documentoSap));
+        el('salResumen').textContent = `${numero.format(folios.length)} folios · ${numero.format(filas.length)} líneas del filtro de planta`;
+        if (!folios.length) {
+            const vacio = document.createElement('div'); vacio.className = 'sal-empty';
+            vacio.textContent = busqueda ? 'Sin coincidencias para la búsqueda.' : 'Sin salidas guardadas para esta selección.';
+            cuerpo.append(vacio); return;
         }
-        filas.forEach(x => {
-            const tr = document.createElement('tr');
-            const valores = [x.fecha, x.documentoSap, x.planta || 'Sin planta', x.almacen, x.sku, x.descripcion,
-                numero.format(x.cantidad) + ' ' + (x.unidadMedida || ''), dinero.format(x.precioSap), dinero.format(x.totalLineaSap)];
-            valores.forEach((v,i) => {
-                const td = document.createElement('td'); td.textContent = v ?? '—';
-                if (i >= 6) td.className = 'num';
-                if (i === 4) td.className = 'sku';
-                if (i === 3 && x.dimension3) { const sub = document.createElement('div'); sub.className = 'sal-small'; sub.textContent = x.dimension3; td.append(sub); }
-                if (i === 5) { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = 'Ver detalle'; d.append(s, document.createTextNode('StockPrice: ' + dinero.format(x.costoInventarioSap || 0))); td.append(d); }
-                tr.append(td);
-            });
-            cuerpo.append(tr);
-        });
+        for (const { visibles: lineas, neto, incluido } of folios) {
+            const x = lineas[0], detalle = document.createElement('details'); detalle.className = 'sal-folio';
+            if (busqueda) detalle.open = true;
+            const resumen = document.createElement('summary');
+            const numeroFolio = document.createElement('span'); numeroFolio.className = 'sal-folio-num'; numeroFolio.textContent = 'Folio SAP ' + x.documentoSap;
+            const meta = document.createElement('span'); meta.className = 'sal-small';
+            const plantas = [...new Set(lineas.map(l => l.planta || 'Sin planta'))].join(', ');
+            const almacenes = [...new Set(lineas.map(l => l.almacen || 'Sin almacén'))].join(', ');
+            meta.textContent = `${x.fecha} · ${plantas} · ${almacenes} · ${numero.format(lineas.length)} líneas`;
+            const total = document.createElement('span'); total.className = 'sal-folio-total';
+            const etiquetaTotal = document.createElement('small');
+            etiquetaTotal.textContent = incluido ? 'Total del diario' : 'Diario del folio completo';
+            const valorTotal = document.createElement('strong');
+            valorTotal.textContent = neto == null ? 'Pendiente' : dinero.format(neto);
+            total.append(etiquetaTotal, valorTotal);
+            resumen.append(numeroFolio, meta, total); detalle.append(resumen);
+            const cont = document.createElement('div'); cont.className = 'sal-folio-body';
+            const notaPrecios = document.createElement('p'); notaPrecios.className = 'sal-small mt-2 mb-1';
+            notaPrecios.textContent = 'Precios e importes de línea informados por SAP. El gasto contable del folio proviene del diario.';
+            cont.append(notaPrecios);
+            const tabla = document.createElement('table'); tabla.className = 'sal-folio-table';
+            const cab = tabla.createTHead().insertRow();
+            for (const titulo of ['Material', 'Descripción', 'Planta / almacén', 'Cantidad', 'Precio unit. SAP', 'Total línea SAP']) {
+                const th = document.createElement('th'); th.textContent = titulo; cab.append(th);
+            }
+            const tbody = tabla.createTBody();
+            for (const l of lineas) {
+                const tr = tbody.insertRow();
+                const valores = [l.sku, l.descripcion, [l.planta, l.almacen, l.dimension3].filter(Boolean).join(' · '),
+                    numero.format(l.cantidad) + ' ' + (l.unidadMedida || ''),
+                    l.precioSap == null ? '—' : precio.format(l.precioSap),
+                    l.totalLineaSap == null ? '—' : dinero.format(l.totalLineaSap)];
+                valores.forEach((v,i) => { const td = tr.insertCell(); td.textContent = v || '—'; if (i >= 3) td.className = 'num'; });
+            }
+            cont.append(tabla); detalle.append(cont); cuerpo.append(detalle);
+        }
     }
     function aplicarPlanta() {
         const planta = el('salPlanta').value;
-        const visibles = planta ? filasSap.filter(x => x.planta === planta) : filasSap;
-        mostrar(visibles);
+        const porFolio = new Map();
+        for (const linea of filasSap) {
+            const clave = linea.docEntry ?? `${linea.fecha}|${linea.documentoSap}`;
+            if (!porFolio.has(clave)) porFolio.set(clave, []);
+            porFolio.get(clave).push(linea);
+        }
+        const folios = [];
         const grupos = new Map();
-        for (const x of visibles) {
-            const clave = JSON.stringify([x.fecha, x.planta, x.dimension3, x.almacen]);
-            const grupo = grupos.get(clave) || { fecha: x.fecha, planta: x.planta, area: x.dimension3, almacen: x.almacen, documentos: new Set(), lineas: 0, importeSap: 0 };
-            grupo.documentos.add(x.docEntry); grupo.lineas++; grupo.importeSap += Number(x.totalLineaSap) || 0;
+        const dimension = (lineas, clave, etiqueta) => new Set(lineas.map(x => x[clave])).size === 1 ? lineas[0][clave] : etiqueta;
+        for (const lineas of porFolio.values()) {
+            const visibles = planta ? lineas.filter(x => x.planta === planta) : lineas;
+            if (!visibles.length) continue;
+            const neto = lineas.find(x => x.importeDiarioSap != null)?.importeDiarioSap ?? null;
+            const incluido = visibles.length === lineas.length;
+            folios.push({ visibles, neto: neto == null ? null : Number(neto), incluido });
+            const fecha = lineas[0].fecha;
+            const plantaFolio = dimension(lineas, 'planta', 'Varias plantas');
+            const area = dimension(lineas, 'dimension3', 'Varias áreas');
+            const almacen = dimension(lineas, 'almacen', 'Varios almacenes');
+            const clave = JSON.stringify([fecha, plantaFolio, area, almacen]);
+            const grupo = grupos.get(clave) || { fecha, planta: plantaFolio, area, almacen, documentos: 0, lineas: 0, importeSap: null };
+            grupo.documentos++;
+            grupo.lineas += visibles.length;
+            if (incluido && neto != null) grupo.importeSap = (grupo.importeSap ?? 0) + Number(neto);
             grupos.set(clave, grupo);
         }
-        mostrarResumen([...grupos.values()].map(g => ({ ...g, documentos: g.documentos.size })));
+        mostrar(folios, folios.flatMap(f => f.visibles));
+        mostrarResumen([...grupos.values()]);
     }
     function mostrarResumen(filas) {
         const cuerpo = el('salResumenDiario'); cuerpo.replaceChildren();
         for (const x of filas) {
             const tr = document.createElement('tr');
-            [x.fecha, x.planta || 'Sin planta', x.area || 'Sin área', x.almacen || 'Sin almacén', numero.format(x.documentos), numero.format(x.lineas), dinero.format(x.importeSap)]
+            [x.fecha, x.planta || 'Sin planta', x.area || 'Sin área', x.almacen || 'Sin almacén', numero.format(x.documentos), numero.format(x.lineas), x.importeSap == null ? '—' : dinero.format(x.importeSap)]
                 .forEach((v,i) => { const td = document.createElement('td'); td.textContent = v; if (i >= 4) td.className = 'num'; tr.append(td); });
             cuerpo.append(tr);
         }
@@ -294,6 +368,9 @@
         if ([...selector.options].some(o => o.value === anterior)) selector.value = anterior;
     }
     el('salPlanta').addEventListener('change', aplicarPlanta);
+    el('salBuscarFolio').addEventListener('input', aplicarPlanta);
+    el('salExpandir').onclick = () => document.querySelectorAll('#salFilas .sal-folio').forEach(d => d.open = true);
+    el('salContraer').onclick = () => document.querySelectorAll('#salFilas .sal-folio').forEach(d => d.open = false);
     let lecturaHistorial = 0;
     async function cargarHistorial() {
         const dia = el('salFecha').value;

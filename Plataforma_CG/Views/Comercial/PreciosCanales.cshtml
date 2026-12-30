@@ -418,6 +418,10 @@
         text-align: center !important;
     }
 
+    #masMovimientos[hidden] {
+        display: none;
+    }
+
     .pc-classification-list {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -446,6 +450,26 @@
 
     .pc-classification-option input {
         accent-color: var(--pc-accent);
+    }
+
+    .pc-classification-option label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .pc-classification-option select {
+        border: 1px solid var(--pc-input-line);
+        border-radius: 6px;
+        padding: 5px;
+        background: var(--pc-field);
+        color: var(--pc-ink);
+    }
+
+    .pc-classification-option[hidden] {
+        display: none;
     }
 
     .pc-classification-toolbar {
@@ -556,7 +580,10 @@
             <h1>Precios semanales por canal</h1>
             <p>Administra precios semanales de proveedores cárnicos por planta y clasificación.</p>
         </div>
-        <span class="pc-badge">Captura semanal</span>
+        <div>
+            <span class="pc-badge">Captura semanal</span>
+            <a class="pc-badge" href="@Url.RouteUrl("PreciosCanalesDesglosePago")">Desglose de pago por lote</a>
+        </div>
     </header>
 
     <section class="pc-card" aria-label="Filtros de precios">
@@ -667,9 +694,9 @@
     <dialog id="modalMovimientos" class="pc-modal" aria-labelledby="tituloMovimientos">
         <div class="pc-modal-header">
             <div>
-                <h3 id="tituloMovimientos">Log de movimientos</h3>
+                <h3 id="tituloMovimientos">Log general de movimientos</h3>
                 <div id="estadoLog" class="pc-status" role="status" aria-live="polite">
-                    El historial se carga para el proveedor y filtros seleccionados.
+                    Historial de todos los proveedores, plantas y tipos.
                 </div>
             </div>
             <button type="button"
@@ -683,6 +710,9 @@
                     <thead>
                         <tr>
                             <th>Fecha y hora</th>
+                            <th>Proveedor</th>
+                            <th>Planta</th>
+                            <th>Tipo</th>
                             <th>Artículo</th>
                             <th>Clasificación</th>
                             <th>Movimiento</th>
@@ -694,12 +724,17 @@
                     </thead>
                     <tbody id="filasMovimientos">
                         <tr>
-                            <td colspan="8" class="pc-log-empty">
+                            <td colspan="11" class="pc-log-empty">
                                 Selecciona «Movimientos» para consultar el historial.
                             </td>
                         </tr>
                     </tbody>
                 </table>
+            </div>
+            <div style="display:flex; justify-content:flex-end; margin-top:12px;">
+                <button type="button" id="masMovimientos" class="pc-btn pc-btn-light" hidden>
+                    Cargar anteriores
+                </button>
             </div>
         </div>
     </dialog>
@@ -716,6 +751,10 @@
                     aria-label="Cerrar asignación de clasificaciones">Cerrar</button>
         </div>
         <div class="pc-modal-body">
+            <p class="pc-status">
+                Selecciona General para un precio único o Por sexo para capturar Macho y Hembra.
+                La tara es compartida por SKU.
+            </p>
             <div class="pc-classification-toolbar">
                 <input id="buscarAsignacion"
                        class="pc-price"
@@ -747,6 +786,7 @@
     const clasificaciones = [];
     let clasificacionesModal = [];
     let articulosAsignados = new Set();
+    let articulosPorSexo = new Set();
     let clasificacionesConfiguradas = false;
     let semanasDisponibles = 53;
     let filtrosAplicados = null;
@@ -996,9 +1036,10 @@
             return;
         }
 
-        tbody.innerHTML = lista.map(clasificacion => {
+        tbody.innerHTML = lista.flatMap(clasificacion =>
+            (articulosPorSexo.has(clasificacion.id) ? ['M', 'H'] : ['G']).map(sexo => {
             const celdas = semanas.map(semana => {
-                const clave = `${clasificacion.id}|${claveFecha(semana.inicio)}`;
+                const clave = `${clasificacion.id}|${sexo}|${claveFecha(semana.inicio)}`;
                 const precio = precios.get(clave) ?? '';
                 const valor = precio === '' ? '' : Number(precio).toFixed(2);
                 const claseSemana = semana.actual ? 'pc-week-current' : '';
@@ -1025,11 +1066,12 @@
             const nombre = escapeHtml(clasificacion.nombre);
             const tipoArticulo = escapeHtml(clasificacion.tipoArticulo || '__SIN_TIPO__');
 
-            return `<tr data-articulo="${id}" data-tipo-articulo="${tipoArticulo}">
+            const etiquetaSexo = sexo === 'M' ? 'Macho' : sexo === 'H' ? 'Hembra' : 'General';
+            return `<tr data-articulo="${id}" data-sexo="${sexo}" data-tipo-articulo="${tipoArticulo}">
                 <td class="code">${id}</td>
-                <td>${nombre}</td>
+                <td>${nombre} <small>· ${etiquetaSexo}</small></td>
                 <td>
-                    <input class="pc-tara"
+                    ${sexo === 'H' ? '<small>Compartida</small>' : `<input class="pc-tara"
                            type="number"
                            min="0"
                            max="100"
@@ -1038,11 +1080,11 @@
                            data-tara="true"
                            aria-label="Tara porcentual de ${nombre}"
                            value="${taraValor}"
-                           placeholder="0.00">
+                           placeholder="0.00">`}
                 </td>
                 ${celdas}
             </tr>`;
-        }).join('');
+        })).join('');
     }
 
     function filtrarClasificaciones() {
@@ -1177,7 +1219,7 @@
                 fin: parseFecha(semana.fin)
             }));
             const preciosPorClave = new Map(data.precios.map(p => [
-                `${p.articuloId}|${String(p.fechaInicioSemana).slice(0, 10)}`,
+                `${p.articuloId}|${p.sexo || 'G'}|${String(p.fechaInicioSemana).slice(0, 10)}`,
                 p.precio
             ]));
             const tarasPorArticulo = new Map(data.taras.map(tara => [
@@ -1185,6 +1227,7 @@
                 tara.taraPorcentaje
             ]));
             articulosAsignados = new Set(data.articulosProveedor);
+            articulosPorSexo = new Set(data.idsPorSexo || []);
             clasificaciones.splice(0, clasificaciones.length, ...data.clasificaciones);
             actualizarFiltroTipoArticulo();
             clasificacionesConfiguradas = articulosAsignados.size > 0;
@@ -1260,6 +1303,7 @@
 
             return celdasModificadas.map(input => ({
                 articuloId: row.dataset.articulo,
+                sexo: row.dataset.sexo || 'G',
                 anio: Number(input.dataset.anio),
                 semana: Number(input.dataset.semana),
                 precio: Number(input.value)
@@ -1379,6 +1423,7 @@
             }
 
             const asignadas = new Set(data.articulosAsignados);
+            const porSexo = new Set(data.idsPorSexo || []);
             clasificacionesModal = data.clasificaciones;
             const filtroTipo = byId('filtroTipoAsignacion');
             filtroTipo.innerHTML = '<option value="">Todos los tipos</option>'
@@ -1396,12 +1441,18 @@
                     : puedeEscribir;
                 const deshabilitada = puedeCambiarAsignacion ? '' : 'disabled';
 
-                return `<label class="pc-classification-option"
+                return `<div class="pc-classification-option"
                               data-texto="${escapeHtml(`${clasificacion.id} ${clasificacion.nombre} ${tipoTexto}`.toLocaleLowerCase('es-MX'))}"
                               data-tipo-articulo="${tipoDato}">
-                    <input type="checkbox" value="${id}" ${marcada} ${deshabilitada}>
-                    <span><strong>${id}</strong> · ${nombre} <small>${escapeHtml(tipoTexto)}</small></span>
-                </label>`;
+                    <label>
+                        <input type="checkbox" value="${id}" ${marcada} ${deshabilitada}>
+                        <span><strong>${id}</strong> · ${nombre} <small>${escapeHtml(tipoTexto)}</small></span>
+                    </label>
+                    <select data-modo-precio aria-label="Modo de precio de ${id}" ${puedeEscribir ? '' : 'disabled'}>
+                        <option value="G" ${porSexo.has(clasificacion.id) ? '' : 'selected'}>General</option>
+                        <option value="S" ${porSexo.has(clasificacion.id) ? 'selected' : ''}>Por sexo</option>
+                    </select>
+                </div>`;
             }).join('');
 
             byId('buscarAsignacion').value = '';
@@ -1418,6 +1469,16 @@
         const articulos = [...document.querySelectorAll(
             '#listaAsignaciones input[type="checkbox"]:checked'
         )].map(checkbox => checkbox.value);
+        const idsPorSexo = [...document.querySelectorAll('#listaAsignaciones .pc-classification-option')]
+            .filter(opcion => opcion.querySelector('input[type="checkbox"]').checked
+                && opcion.querySelector('[data-modo-precio]').value === 'S')
+            .map(opcion => opcion.querySelector('input[type="checkbox"]').value);
+
+        const modosCambiados = articulos.some(id => articulosAsignados.has(id)
+            && articulosPorSexo.has(id) !== idsPorSexo.includes(id));
+        if (modosCambiados && !window.confirm(
+            'Cambiar el modo conserva los precios anteriores en su modalidad. Revisa y captura los precios del nuevo modo. ¿Continuar?'
+        )) return;
 
         if (articulos.length === 0) {
             byId('conteoAsignaciones').textContent =
@@ -1442,7 +1503,8 @@
                     proveedor: proveedores.value,
                     planta: byId('planta').value,
                     tipoCanal: byId('tipoCanal').value,
-                    articuloIds: articulos
+                    articuloIds: articulos,
+                    idsPorSexo
                 })
             });
             const data = await leerRespuestaJson(response);
@@ -1461,26 +1523,19 @@
         }
     }
 
-    async function cargarMovimientos() {
-        if (!proveedores.value) {
-            byId('estadoLog').textContent = 'Selecciona un proveedor para consultar su historial.';
-            byId('filasMovimientos').innerHTML = `
-                <tr>
-                    <td colspan="8" class="pc-log-empty">
-                        Selecciona un proveedor para consultar los movimientos.
-                    </td>
-                </tr>`;
-            return;
+    let siguienteMovimiento = null;
+    let totalMovimientosVisibles = 0;
+
+    async function cargarMovimientos(agregar = false) {
+        if (!agregar) {
+            siguienteMovimiento = null;
+            totalMovimientosVisibles = 0;
+            byId('filasMovimientos').innerHTML = '';
         }
-
         byId('estadoLog').textContent = 'Cargando movimientos…';
-        byId('filasMovimientos').innerHTML = '';
-
-        const params = new URLSearchParams({
-            proveedor: proveedores.value,
-            planta: byId('planta').value,
-            tipoCanal: byId('tipoCanal').value
-        });
+        byId('masMovimientos').disabled = true;
+        const params = new URLSearchParams();
+        if (agregar && siguienteMovimiento) params.set('antesId', siguienteMovimiento);
 
         try {
             const response = await fetch(`${api}/Movimientos?${params}`);
@@ -1490,21 +1545,24 @@
                 throw new Error(data.mensaje || 'No se pudo cargar el log.');
             }
 
-            if (!data.movimientos.length) {
+            if (!data.movimientos.length && !agregar) {
                 byId('filasMovimientos').innerHTML = `
                     <tr>
-                        <td colspan="8" class="pc-log-empty">
-                            No hay movimientos registrados para estos filtros.
+                        <td colspan="11" class="pc-log-empty">
+                            No hay movimientos registrados.
                         </td>
                     </tr>`;
                 byId('estadoLog').textContent = 'Todavía no hay movimientos guardados.';
+                byId('masMovimientos').hidden = true;
                 return;
             }
 
-            byId('filasMovimientos').innerHTML = data.movimientos.map(movimiento => {
+            const filas = data.movimientos.map(movimiento => {
                 const esTara = movimiento.movimiento === 'Tara';
                 const sufijo = esTara ? '%' : '';
-                const formatoValor = valor => valor == null
+                const formatoValor = valor => movimiento.movimiento === 'Modo de precio'
+                    ? (valor == null ? '—' : Number(valor) === 1 ? 'Por sexo' : 'General')
+                    : valor == null
                     ? '—'
                     : `${esTara ? '' : '$ '}${Number(valor).toLocaleString('es-MX', {
                         minimumFractionDigits: 2,
@@ -1515,9 +1573,13 @@
 
                 return `<tr>
                     <td>${escapeHtml(fecha)}</td>
+                    <td>${movimiento.proveedorNombre ? escapeHtml(movimiento.proveedorNombre) + ' · ' : ''}${escapeHtml(movimiento.proveedorCodigo)}</td>
+                    <td>${escapeHtml(movimiento.planta)}</td>
+                    <td>${escapeHtml(movimiento.tipoCanal)}</td>
                     <td>${escapeHtml(movimiento.articuloId)}</td>
                     <td>${escapeHtml(movimiento.clasificacion)}</td>
-                    <td>${escapeHtml(movimiento.movimiento)}</td>
+                    <td>${escapeHtml(movimiento.movimiento)}${movimiento.sexo
+                        ? ' · ' + ({ G: 'General', M: 'Macho', H: 'Hembra' }[movimiento.sexo] || '') : ''}</td>
                     <td>${escapeHtml(movimiento.semana)}</td>
                     <td>${formatoValor(movimiento.valorAnterior)}</td>
                     <td>${formatoValor(movimiento.valorNuevo)}</td>
@@ -1525,18 +1587,21 @@
                 </tr>`;
             }).join('');
 
-            const limiteAlcanzado = data.movimientos.length >= data.limite;
-            byId('estadoLog').textContent = limiteAlcanzado
-                ? `Mostrando los ${data.limite} movimientos más recientes.`
-                : `${data.movimientos.length} movimientos encontrados.`;
+            byId('filasMovimientos').insertAdjacentHTML('beforeend', filas);
+            siguienteMovimiento = data.siguiente;
+            totalMovimientosVisibles += data.movimientos.length;
+            byId('masMovimientos').hidden = !siguienteMovimiento;
+            byId('estadoLog').textContent = `Mostrando ${totalMovimientosVisibles} movimientos de todo el módulo.`;
         } catch (error) {
             byId('estadoLog').textContent = error.message;
-            byId('filasMovimientos').innerHTML = `
+            if (!agregar) byId('filasMovimientos').innerHTML = `
                 <tr>
-                    <td colspan="8" class="pc-log-empty">
+                    <td colspan="11" class="pc-log-empty">
                         No fue posible consultar el historial.
                     </td>
                 </tr>`;
+        } finally {
+            byId('masMovimientos').disabled = false;
         }
     }
 
@@ -1584,6 +1649,7 @@
         byId('modalMovimientos').showModal();
         await cargarMovimientos();
     });
+    byId('masMovimientos').addEventListener('click', () => cargarMovimientos(true));
     byId('cerrarLog').addEventListener('click', () => {
         byId('modalMovimientos').close();
     });

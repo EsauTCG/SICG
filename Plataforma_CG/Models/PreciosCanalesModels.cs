@@ -23,6 +23,8 @@ namespace Plataforma_CG.Models
 
     public class ProveedorClasificacionCanal
     {
+        public bool PorSexo { get; set; }
+
         [Required, MaxLength(30)]
         public string ProveedorCodigo { get; set; } = string.Empty;
 
@@ -44,6 +46,9 @@ namespace Plataforma_CG.Models
     [Table("PrecioCanalSemana")]
     public class PrecioCanalSemana
     {
+        [Required, MaxLength(1)]
+        public string Sexo { get; set; } = "G";
+
         [Key]
         public int Id { get; set; }
 
@@ -102,6 +107,9 @@ namespace Plataforma_CG.Models
     [Table("PrecioCanalMovimiento")]
     public class PrecioCanalMovimiento
     {
+        [MaxLength(1)]
+        public string? Sexo { get; set; }
+
         [Key]
         public long Id { get; set; }
 

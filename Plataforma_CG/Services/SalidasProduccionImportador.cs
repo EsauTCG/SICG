@@ -21,7 +21,7 @@ public sealed class SalidasProduccionImportador
         _logger = logger;
     }
 
-    public async Task<int> ImportarAsync(DateOnly inicio, CancellationToken cancellationToken)
+    public async Task<(int Lineas, int FoliosPendientes)> ImportarAsync(DateOnly inicio, CancellationToken cancellationToken)
     {
         var fin = inicio;
             var filtro = $"DocDate ge '{inicio:yyyy-MM-dd}' and DocDate le '{fin:yyyy-MM-dd}' and Cancelled eq 'tNO'";
@@ -49,19 +49,20 @@ public sealed class SalidasProduccionImportador
             }
 
             var filas = new List<Salida>();
-            using var limite = new SemaphoreSlim(5);
+            // Una lectura a la vez reduce la presión sobre Service Layer.
+            using var limite = new SemaphoreSlim(1);
             var detalles = await Task.WhenAll(encabezados.Select(async encabezado =>
             {
                 await limite.WaitAsync(cancellationToken);
                 try
                 {
-                    var r = await _sap.GetAsync($"InventoryGenExits({encabezado.Key})");
+                    var r = await LeerSalidaConReintentoAsync(encabezado.Key, encabezado.Value.numero, cancellationToken);
                     if (!r.ok || string.IsNullOrWhiteSpace(r.response))
-                        throw new InvalidOperationException($"No se pudo leer la salida {encabezado.Key}.");
+                        throw new InvalidOperationException($"No se pudo leer el folio SAP {encabezado.Value.numero} (DocEntry {encabezado.Key}). {DescribirFalloSap(r.statusCode, r.error)}");
                     using var doc = JsonDocument.Parse(r.response);
                     if (!doc.RootElement.TryGetProperty("DocumentLines", out var lineas) || lineas.ValueKind != JsonValueKind.Array)
                         throw new InvalidOperationException("SAP no devolvió las líneas de la salida.");
-                    return lineas.EnumerateArray()
+                    var materiales = lineas.EnumerateArray()
                         .Where(l => Text(l, "AccountCode").Trim() == CuentaWip)
                         .Select(l => new Salida
                         {
@@ -74,10 +75,38 @@ public sealed class SalidasProduccionImportador
                             Cantidad = Number(l, "Quantity"), Precio = Number(l, "UnitPrice"),
                             Total = Number(l, "LineTotal"), StockPrice = Number(l, "StockPrice")
                         }).ToArray();
+                    if (materiales.Length == 0) return (Materiales: materiales, ImporteDiario: (decimal?)null);
+
+                    try
+                    {
+                        var asiento = await LeerAsientoAsync(_sap, doc.RootElement,
+                            encabezado.Key, encabezado.Value.numero, inicio, cancellationToken);
+                        return (Materiales: materiales, ImporteDiario: (decimal?)asiento.Neto);
+                    }
+                    catch (ConsultaDiarioException ex) when (ex.NoDisponible)
+                    {
+                        _logger.LogInformation("Importe contable pendiente para el folio SAP {Folio}: {Mensaje}", encabezado.Value.numero, ex.Message);
+                        return (Materiales: materiales, ImporteDiario: (decimal?)null);
+                    }
+                    catch (ConsultaDiarioException ex)
+                    {
+                        throw new InvalidOperationException($"Folio SAP {encabezado.Value.numero}: {ex.Message}", ex);
+                    }
                 }
                 finally { limite.Release(); }
             }));
-            foreach (var detalle in detalles) filas.AddRange(detalle);
+            var importesPorLinea = new Dictionary<(int DocEntry, int Linea), decimal>();
+            var foliosPendientes = 0;
+            foreach (var (materiales, importeDiario) in detalles)
+            {
+                if (materiales.Length == 0) continue;
+                filas.AddRange(materiales);
+                var primera = materiales.MinBy(x => x.Linea)!;
+                if (importeDiario.HasValue)
+                    importesPorLinea.Add((primera.DocEntry, primera.Linea), importeDiario.Value);
+                else
+                    foliosPendientes++;
+            }
             var skus = filas.Select(x => x.Sku).Distinct().ToArray();
             var unidades = await _db.ArticuloConsumiblesSap.AsNoTracking()
                 .Where(x => skus.Contains(x.ProductoCodigo))
@@ -107,7 +136,9 @@ public sealed class SalidasProduccionImportador
                     UnidadMedida = !string.IsNullOrWhiteSpace(x.Unidad) && !x.Unidad.Equals("Manual", StringComparison.OrdinalIgnoreCase)
                         ? x.Unidad : unidades.GetValueOrDefault(x.Sku) ?? "",
                     Cantidad = x.Cantidad, PrecioSap = x.Precio, TotalLineaSap = x.Total,
-                    CostoInventarioSap = x.StockPrice, ConsultadoUtc = momento
+                    CostoInventarioSap = x.StockPrice,
+                    ImporteDiarioSap = importesPorLinea.TryGetValue((x.DocEntry, x.Linea), out var importe) ? importe : null,
+                    ConsultadoUtc = momento
                 }).ToList();
             try
             {
@@ -125,8 +156,136 @@ public sealed class SalidasProduccionImportador
                 _logger.LogError(ex, "No se pudieron guardar las salidas diarias WIP.");
                 throw new InvalidOperationException("No se pudieron guardar las salidas en SIGO.", ex);
             }
-            return registros.Count;
+            return (registros.Count, foliosPendientes);
     }
+    private async Task<(bool ok, string? response, string? error, int statusCode)> LeerSalidaConReintentoAsync(
+        int docEntry, int documento, CancellationToken ct)
+    {
+        var esperas = new[] { 1, 3, 7 };
+        for (var intento = 0; ; intento++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var respuesta = await _sap.GetAsync($"InventoryGenExits({docEntry})");
+            ct.ThrowIfCancellationRequested();
+            if (respuesta.ok && !string.IsNullOrWhiteSpace(respuesta.response)) return respuesta;
+
+            var transitorio = respuesta.statusCode is 0 or 408 or 429 or 500 or 502 or 503 or 504;
+            if (!transitorio || intento >= esperas.Length)
+            {
+                _logger.LogWarning("SAP no pudo leer el folio {Folio}, DocEntry {DocEntry}: {Motivo}",
+                    documento, docEntry, DescribirFalloSap(respuesta.statusCode, respuesta.error));
+                return respuesta;
+            }
+
+            _logger.LogWarning("Reintentando lectura SAP del folio {Folio}, DocEntry {DocEntry}, HTTP {Status}.",
+                documento, docEntry, respuesta.statusCode);
+            await Task.Delay(TimeSpan.FromSeconds(esperas[intento]), ct);
+        }
+    }
+
+    private static string DescribirFalloSap(int status, string? error)
+    {
+        if (status != 0) return $"SAP respondió HTTP {status}.";
+        var texto = error ?? "";
+        if (texto.Contains("timed out", StringComparison.OrdinalIgnoreCase) ||
+            texto.Contains("timeout", StringComparison.OrdinalIgnoreCase) ||
+            texto.Contains("tiempo de espera", StringComparison.OrdinalIgnoreCase) ||
+            texto.Contains("canceled", StringComparison.OrdinalIgnoreCase))
+            return "Se agotó el tiempo de conexión con SAP.";
+        if (texto.Contains("certificate", StringComparison.OrdinalIgnoreCase) ||
+            texto.Contains("SSL", StringComparison.OrdinalIgnoreCase) ||
+            texto.Contains("certificado", StringComparison.OrdinalIgnoreCase))
+            return "Falló la conexión segura con SAP.";
+        if (texto.Contains("resolve", StringComparison.OrdinalIgnoreCase) ||
+            texto.Contains("host is known", StringComparison.OrdinalIgnoreCase) ||
+            texto.Contains("nombre o servicio", StringComparison.OrdinalIgnoreCase))
+            return "No se pudo resolver el servidor SAP.";
+        if (texto.Contains("refused", StringComparison.OrdinalIgnoreCase) ||
+            texto.Contains("rechaz", StringComparison.OrdinalIgnoreCase))
+            return "El servidor SAP rechazó la conexión.";
+        return "No hubo respuesta HTTP de SAP. Revisa la conexión y el inicio de sesión del servicio.";
+    }
+
+    public sealed record Asiento(int Id, int? Numero, decimal Debe, decimal Haber)
+    {
+        public decimal Neto => Debe - Haber;
+    }
+
+    public sealed class ConsultaDiarioException(string mensaje, bool noDisponible = false) : Exception(mensaje)
+    {
+        public bool NoDisponible { get; } = noDisponible;
+    }
+
+    public static async Task<Asiento> ConsultarDiarioAsync(ISapServiceLayerClient sap, int docEntry,
+        int documento, DateOnly fecha, CancellationToken ct)
+    {
+        using var salida = await LeerDiarioJsonAsync(sap, $"InventoryGenExits({docEntry})", "la salida", ct);
+        return await LeerAsientoAsync(sap, salida.RootElement, docEntry, documento, fecha, ct);
+    }
+
+    private static async Task<Asiento> LeerAsientoAsync(ISapServiceLayerClient sap, JsonElement encabezado,
+        int docEntry, int documento, DateOnly fecha, CancellationToken ct)
+    {
+        if (encabezado.ValueKind != JsonValueKind.Object || Int(encabezado, "DocEntry") != docEntry ||
+            Int(encabezado, "DocNum") != documento || Date(encabezado, "DocDate") != fecha)
+            throw new ConsultaDiarioException("La salida de SAP no coincide con el folio y la fecha guardados.");
+
+        if (!encabezado.TryGetProperty("TransNum", out var transNum))
+            throw new ConsultaDiarioException("SAP no devolvió el identificador del asiento para esta salida.");
+
+        var transId = Int(encabezado, "TransNum");
+        if (transId is null && transNum.ValueKind != JsonValueKind.Null)
+            throw new ConsultaDiarioException("SAP devolvió un identificador de asiento inválido.");
+        if (transId is null or <= 0)
+            throw new ConsultaDiarioException("La salida no tiene un asiento disponible en SAP.", true);
+
+        using var diario = await LeerDiarioJsonAsync(sap, $"JournalEntries({transId.Value})", "el asiento", ct);
+        var asiento = diario.RootElement;
+        if (asiento.ValueKind != JsonValueKind.Object || Int(asiento, "JdtNum") != transId)
+            throw new ConsultaDiarioException("El asiento devuelto no coincide con el identificador de la salida.");
+        if (!asiento.TryGetProperty("JournalEntryLines", out var lineas) || lineas.ValueKind != JsonValueKind.Array)
+            throw new ConsultaDiarioException("SAP no devolvió las líneas del asiento.");
+
+        // Debit y Credit del diario se expresan en moneda local.
+        decimal debe = 0, haber = 0;
+        var encontrada = false;
+        foreach (var linea in lineas.EnumerateArray())
+        {
+            if (Text(linea, "AccountCode").Trim() != CuentaWip) continue;
+            encontrada = true;
+            debe += LeerImporteDiario(linea, "Debit");
+            haber += LeerImporteDiario(linea, "Credit");
+        }
+        if (!encontrada)
+            throw new ConsultaDiarioException($"El asiento no contiene líneas para la cuenta {CuentaWip}.", true);
+
+        return new Asiento(transId.Value, Int(asiento, "Number"), debe, haber);
+    }
+
+    private static async Task<JsonDocument> LeerDiarioJsonAsync(ISapServiceLayerClient sap, string ruta, string recurso, CancellationToken ct)
+    {
+        var esperas = new[] { 1, 3, 7 };
+        for (var intento = 0; ; intento++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var respuesta = await sap.GetAsync(ruta);
+            ct.ThrowIfCancellationRequested();
+            if (respuesta.ok && !string.IsNullOrWhiteSpace(respuesta.response))
+            {
+                try { return JsonDocument.Parse(respuesta.response); }
+                catch (JsonException) { throw new ConsultaDiarioException($"SAP devolvió una respuesta inválida para {recurso}."); }
+            }
+            var transitorio = respuesta.statusCode is 0 or 408 or 429 or 500 or 502 or 503 or 504;
+            if (!transitorio || intento >= esperas.Length)
+                throw new ConsultaDiarioException($"SAP no pudo consultar {recurso}. {DescribirFalloSap(respuesta.statusCode, respuesta.error)}");
+            await Task.Delay(TimeSpan.FromSeconds(esperas[intento]), ct);
+        }
+    }
+
+    private static decimal LeerImporteDiario(JsonElement objeto, string propiedad) =>
+        decimal.TryParse(Text(objeto, propiedad), NumberStyles.Float, CultureInfo.InvariantCulture, out var n)
+            ? n : throw new ConsultaDiarioException($"El asiento contiene un importe {propiedad} inválido.");
+
     private sealed class Salida
     {
         public int DocEntry { get; init; }
@@ -145,7 +304,8 @@ public sealed class SalidasProduccionImportador
         public decimal StockPrice { get; init; }
     }
     private static string Text(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var property) && property.ValueKind != JsonValueKind.Null ? property.ToString() : "";
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var property) &&
+            property.ValueKind != JsonValueKind.Null ? property.ToString() : "";
 
     private static int? Int(JsonElement e, string name) =>
         int.TryParse(Text(e, name), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
