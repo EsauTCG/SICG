@@ -115,16 +115,24 @@ RamaDirecta AS
         CAST(NULL AS INT) AS SegundoRetrabajo,
         S.ProduccionId,
         S.CodigoEtiqueta,
-        S.FechaProduccion,
+
+        -- Fecha oficial: solicitud de producción
+        SP.FechaProduccion AS FechaProduccion,
+
+        -- Fecha original de la etiqueta
+        S.FechaProduccion AS FechaEtiqueta,
+
         S.SKU,
         S.Kg,
         'PRIMER RETRABAJO' AS Rama
     FROM SalidasPrimerRetrabajo S
     INNER JOIN Catalogo C
         ON C.SKU = S.SKU
+    INNER JOIN SolicitudProduccion SP
+        ON SP.SolicitudProduccionId = S.PrimerRetrabajo
     WHERE S.SKU <> 'RD0350'
-      AND S.FechaProduccion >= @FechaInicio
-      AND S.FechaProduccion < DATEADD(DAY, 1, @FechaFin)
+      AND SP.FechaProduccion >= @FechaInicio
+      AND SP.FechaProduccion < DATEADD(DAY, 1, @FechaFin)
 ),
 RamaRD0350 AS
 (
@@ -150,7 +158,13 @@ RamaSecundaria AS
         SR.SegundoRetrabajo,
         P.ProduccionId,
         P.CodigoEtiqueta,
-        P.FechaProduccion,
+
+        -- Fecha oficial: solicitud del segundo retrabajo
+        SP.FechaProduccion AS FechaProduccion,
+
+        -- Fecha original de la etiqueta
+        P.FechaProduccion AS FechaEtiqueta,
+
         P.Articulo AS SKU,
         P.PesoNeto AS Kg,
         'SEGUNDO RETRABAJO' AS Rama
@@ -159,8 +173,10 @@ RamaSecundaria AS
         ON P.LoteId = SR.SegundoRetrabajo
     INNER JOIN Catalogo C
         ON C.SKU = P.Articulo
-    WHERE P.FechaProduccion >= @FechaInicio
-      AND P.FechaProduccion < DATEADD(DAY, 1, @FechaFin)
+    INNER JOIN SolicitudProduccion SP
+        ON SP.SolicitudProduccionId = SR.SegundoRetrabajo
+    WHERE SP.FechaProduccion >= @FechaInicio
+      AND SP.FechaProduccion < DATEADD(DAY, 1, @FechaFin)
 ),
 Consolidado AS
 (
